@@ -296,6 +296,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `JOBS_MODEL_SIMPLE`, `JOBS_MODEL_NORMAL`, `JOBS_MODEL_COMPLEX` | `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-fable-5-1` | `claude_code`: the coder's model by complexity. |
 | `JOBS_PROGRESS_UPDATES` | `false` | A job's progress line about each quarter of its expected time; off, you hear of it only when it ends or waits for you. |
 | `CODER_MAX_BUDGET_USD`, `CODER_RC_NAME`, `CODER_SYNC_REPOS` *(Compose)* | `15`, `Home agent code`, `false` | `claude_code`: runaway guard per job; Remote Control's name and whether repositories are kept cloned. |
+| `CODER_JOBS_REMOTE_CONTROL` *(Compose)* | `true` | `claude_code`: each job also shown in the Claude app once Remote Control is turned on (it then runs on Remote Control's login). |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: news of every Claude Code session of the coder (one finished, one asks something), and how often they are looked at. |
 | `CODER_RELAY_MODEL` *(Compose)* | `claude-sonnet-5-5` | `claude_code`: the model of the short turn that passes your answer to a session. |
 | `JOBS_AGENT_ID`, `JOBS_ENVIRONMENT_ID`, `JOBS_VAULT_ID` | unset | `managed`: written by `scripts/jobs_setup.py`. |

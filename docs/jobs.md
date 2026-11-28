@@ -179,7 +179,7 @@ push channel is set. By hand:
 | `JOBS_MODEL_SIMPLE`, `JOBS_MODEL_NORMAL`, `JOBS_MODEL_COMPLEX` | Claude Sonnet, Opus, the strongest | `claude_code`: the coder's model by complexity. |
 | `JOBS_PROGRESS_UPDATES` | `false` | A ⏳ line about each quarter of a job's expected time; off, only its stops. |
 | `CODER_MAX_BUDGET_USD` | `15` | `claude_code`: runaway guard per turn. |
-| `CODER_RC_NAME`, `CODER_SYNC_REPOS` | `Home agent code`, `false` | Remote Control, below. |
+| `CODER_RC_NAME`, `CODER_SYNC_REPOS`, `CODER_JOBS_REMOTE_CONTROL` | `Home agent code`, `false`, `true` | Remote Control, below. |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: the news of the coder's sessions, below; `false` keeps the tools only. |
 | `CODER_RELAY_MODEL` | Claude Sonnet | `claude_code`: the model of the short turn that passes your answer to a session. |
 | `JOBS_AGENT_ID`, `JOBS_ENVIRONMENT_ID`, `JOBS_VAULT_ID` | unset | `managed`: written by `scripts/jobs_setup.py`. |
@@ -207,6 +207,27 @@ It runs `claude auth login` (open the link, sign in, paste the code), then Remot
 once in the terminal to answer its first questions; stop it with Ctrl-C once it shows its
 link, and the coder keeps it running (`/work/remote-control.log`). The login expires:
 Claude Code warns days before, and the same script logs in again.
+
+**The jobs in the Claude app too** (`CODER_JOBS_REMOTE_CONTROL`, on by default; `false`
+turns it off). A job runs through the Agent SDK, not through the Remote Control server, so
+on its own it never shows in the app. Once Remote Control is turned on, each turn first
+asks its own Claude Code session to open Remote Control (the SDK's `remote_control`
+control request, what `/remote-control` does in a terminal), under the name
+`<ASSISTANT_NAME> · <title>`; the next turns reattach to the same remote session (a fresh
+one if that fails), and the coder's `GET /jobs/{id}/events` gives its link as
+`remote_url`. The session is live in the app while a turn runs: you see the coder work,
+and what you type there reaches it as your own message. Between turns it stays listed but
+idle; follow-ups still go through the agent.
+
+- It needs Remote Control's full login: the setup-token can't open it, so a job shown this
+  way runs on that login instead (`CLAUDE_CODE_OAUTH_TOKEN` is emptied for it). Without
+  the login, or when the request fails (logged as a warning), the job runs as before, on
+  the setup-token, out of the app. When the login expires, jobs fall back the same way
+  until it is renewed.
+- The Python SDK has no method for this request yet; the coder sends it through the SDK's
+  internal control channel, which is why `claude-agent-sdk` is pinned in
+  `coder/Dockerfile`. Check it still works after raising that pin. Never run against the
+  real service from this repository's tests: they use a stand-in for the SDK.
 
 **Permission prompts.** A PermissionRequest hook (`coder/permission_hook.py`, set by
 `coder/setup.py` in the coder's Claude settings) posts each prompt of those sessions to

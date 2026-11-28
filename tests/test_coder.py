@@ -49,7 +49,7 @@ def scripted(*turns: list[dict[str, Any]]):
     calls: list[dict[str, Any]] = []
     script = list(turns)
 
-    async def run_turn(prompt, cwd, resume, keep=None, *, model=""):
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
         calls.append({"prompt": prompt, "cwd": cwd, "resume": resume, "model": model})
         for item in script.pop(0):
             yield item
@@ -116,7 +116,7 @@ def test_a_follow_up_resumes_the_session_and_a_message_during_a_turn_waits(clien
     gate = asyncio.Event()
     calls: list[dict[str, Any]] = []
 
-    async def run_turn(prompt, cwd, resume, keep=None, *, model=""):
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
         calls.append({"prompt": prompt, "resume": resume})
         if len(calls) == 1:
             yield {"kind": "session", "text": "sess-1"}
@@ -165,7 +165,7 @@ def test_an_interrupt_ends_the_turn_and_drops_what_was_pending(client, monkeypat
         async def interrupt(self) -> None:
             self.stop.set()
 
-    async def run_turn(prompt, cwd, resume, keep=None, *, model=""):
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
         fake = FakeClient()
         keep(fake)
         yield {"kind": "said", "text": "Working."}
@@ -184,7 +184,7 @@ def test_an_interrupt_ends_the_turn_and_drops_what_was_pending(client, monkeypat
 
 
 def test_a_failing_turn_is_reported(client, monkeypatch):
-    async def run_turn(prompt, cwd, resume, keep=None, *, model=""):
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
         yield {"kind": "said", "text": "Hm."}
         raise RuntimeError("no network")
 
@@ -242,9 +242,109 @@ def test_the_coder_says_its_own_words_in_the_users_language(monkeypatch, tmp_pat
     assert set(coder.TEXTS["fr"]) == set(coder.TEXTS["en"])
 
 
-def fake_sdk(monkeypatch) -> list[Any]:
-    """A stand-in claude_agent_sdk: each client records its options and prompt and ends its
-    turn at once."""
+class ControlChannel:
+    """The SDK's internal control channel, answering each request from a script."""
+
+    def __init__(self, *answers: Any) -> None:
+        self.answers = list(answers)
+        self.requests: list[dict[str, Any]] = []
+
+    async def _send_control_request(self, request, **_: Any):
+        self.requests.append(request)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+class FakeClient:
+    def __init__(self, channel: ControlChannel) -> None:
+        self._query = channel
+
+
+def test_with_remote_control_on_a_job_shows_in_the_app_and_reattaches(client, monkeypatch):
+    seen: list[Any] = []
+    script = [
+        [
+            {"kind": "remote", "text": "cse_1", "url": "https://claude.ai/code/cse_1"},
+            {"kind": "result", "text": "", "is_error": False},
+        ],
+        [{"kind": "result", "text": "", "is_error": False}],
+    ]
+
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
+        seen.append(remote)
+        for item in script.pop(0):
+            yield item
+
+    monkeypatch.setattr(coder, "run_turn", run_turn)
+    monkeypatch.setattr(coder, "JOBS_REMOTE_CONTROL", True)
+    monkeypatch.setattr(coder, "ASSISTANT_NAME", "Nova")
+    monkeypatch.setattr(coder.remote_control, "ready", lambda: True)
+
+    client.post("/jobs", json={"id": "rc1", "title": "Fix", "brief": "Go."}, headers=AUTH)
+    data = wait_until(client, "rc1", "idle")
+    assert data["remote_url"] == "https://claude.ai/code/cse_1"
+    assert [e["kind"] for e in data["events"]] == ["stopped"]
+    client.post("/jobs/rc1/messages", json={"text": "Again."}, headers=AUTH)
+    wait_until(client, "rc1", "idle")
+    assert seen == [coder.Remote("Nova · Fix", ""), coder.Remote("Nova · Fix", "cse_1")]
+
+
+def test_without_the_login_or_the_setting_a_job_stays_out_of_the_app(client, monkeypatch):
+    seen: list[Any] = []
+
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
+        seen.append(remote)
+        yield {"kind": "result", "text": "", "is_error": False}
+
+    monkeypatch.setattr(coder, "run_turn", run_turn)
+    monkeypatch.setattr(coder, "JOBS_REMOTE_CONTROL", True)
+    monkeypatch.setattr(coder.remote_control, "ready", lambda: False)
+    client.post("/jobs", json={"id": "rc2", "title": "Fix", "brief": "Go."}, headers=AUTH)
+    wait_until(client, "rc2", "idle")
+    monkeypatch.setattr(coder, "JOBS_REMOTE_CONTROL", False)
+    monkeypatch.setattr(coder.remote_control, "ready", lambda: True)
+    client.post("/jobs", json={"id": "rc3", "title": "Fix", "brief": "Go."}, headers=AUTH)
+    wait_until(client, "rc3", "idle")
+    assert seen == [None, None]
+
+
+def test_open_remote_control_reattaches_and_falls_back_to_a_fresh_session():
+    channel = ControlChannel(
+        Exception("no such session"),
+        {"bridge_session_id": "cse_2", "session_url": "https://claude.ai/code/cse_2"},
+    )
+    opened = asyncio.run(
+        coder.open_remote_control(FakeClient(channel), coder.Remote("Nova · Fix", "cse_1"))
+    )
+    assert opened == {"session": "cse_2", "url": "https://claude.ai/code/cse_2"}
+    base = {
+        "subtype": "remote_control",
+        "enabled": True,
+        "name": "Nova · Fix",
+        "keep_session_on_exit": True,
+    }
+    assert channel.requests == [dict(base, reattach_session_id="cse_1"), base]
+
+
+def test_open_remote_control_gives_up_quietly():
+    channel = ControlChannel(Exception("Claude.ai login was rejected"))
+    assert asyncio.run(coder.open_remote_control(FakeClient(channel), coder.Remote("x"))) is None
+    channel = ControlChannel({})
+    assert asyncio.run(coder.open_remote_control(FakeClient(channel), coder.Remote("x"))) is None
+
+
+def test_a_turn_on_the_login_empties_only_the_variables_that_are_set(monkeypatch):
+    for name in coder.remote_control.DROPPED:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-x")
+    assert coder.login_environment() == {"CLAUDE_CODE_OAUTH_TOKEN": ""}
+
+
+def fake_sdk(monkeypatch, answer: Any = None) -> list[Any]:
+    """A stand-in claude_agent_sdk: each client records its options and prompt, answers
+    the remote_control request with ``answer`` and ends its turn at once."""
     import sys
     import types
 
@@ -267,6 +367,7 @@ def fake_sdk(monkeypatch) -> list[Any]:
     class Client:
         def __init__(self, options: Options) -> None:
             self.options, self.prompts = options, []
+            self._query = ControlChannel(answer)
             clients.append(self)
 
         async def __aenter__(self) -> Client:
@@ -287,6 +388,9 @@ def fake_sdk(monkeypatch) -> list[Any]:
     for name in ("AssistantMessage", "SystemMessage", "TextBlock", "ToolUseBlock"):
         setattr(sdk, name, type(name, (), {}))
     monkeypatch.setitem(sys.modules, "claude_agent_sdk", sdk)
+    for name in coder.remote_control.DROPPED:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-x")
     monkeypatch.setattr(coder, "house_rules", lambda: "")
     return clients
 
@@ -318,3 +422,20 @@ def test_a_turn_cannot_wait_in_the_background(monkeypatch):
     assert decide("Bash", {"command": watch, "timeout": 600000}) == {}
     assert decide("Bash", {"command": "ls", "run_in_background": False}) == {}
     assert decide("Read", {"file_path": "/x", "run_in_background": True}) == {}
+
+
+def test_a_turn_shown_in_the_app_runs_on_the_login_in_the_same_session(monkeypatch):
+    clients = fake_sdk(monkeypatch, {"bridge_session_id": "cse_1", "session_url": "u"})
+    items = asyncio.run(collect(remote=coder.Remote("Nova · Fix")))
+    assert items[0] == {"kind": "remote", "text": "cse_1", "url": "u"}
+    assert items[-1]["kind"] == "result"
+    assert len(clients) == 1 and clients[0].prompts == ["Go."]
+    assert clients[0].options.env == {"CLAUDE_CODE_OAUTH_TOKEN": ""}
+
+
+def test_a_turn_remote_control_refuses_runs_again_on_the_setup_token(monkeypatch):
+    clients = fake_sdk(monkeypatch, Exception("Claude.ai login was rejected"))
+    items = asyncio.run(collect(remote=coder.Remote("Nova · Fix")))
+    assert [i["kind"] for i in items] == ["session", "result"]
+    assert [c.prompts for c in clients] == [[], ["Go."]]
+    assert [c.options.env for c in clients] == [{"CLAUDE_CODE_OAUTH_TOKEN": ""}, {}]

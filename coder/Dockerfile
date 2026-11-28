@@ -20,8 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && npm install -g @anthropic-ai/claude-code@2.1.325 \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
-# A wheel, so the Claude Code binary comes with the SDK.
-RUN pip install --only-binary=claude-agent-sdk claude-agent-sdk \
+# A wheel, so the Claude Code binary comes with the SDK. Pinned: the jobs' Remote Control
+# goes through its internal control channel (coder/app.py, open_remote_control).
+RUN pip install --only-binary=claude-agent-sdk "claude-agent-sdk==0.2.185" \
         "fastapi>=0.115" "uvicorn[standard]>=0.30" \
     && useradd --create-home --uid 10002 coder && mkdir /work && chown coder /work
 

@@ -17,6 +17,13 @@ resumed after a restart.
 A job's session lives only while a turn runs, so nothing may wait for the harness to wake it
 up again: a Bash command asked for in the background is refused (deny_background) and the
 wakeup, monitor and cron tools are off; the coder waits in the foreground instead.
+
+With CODER_JOBS_REMOTE_CONTROL on, each job also shows in the Claude app, under the coder's
+Remote Control: the turn opens Remote Control on its own session (the SDK's "remote_control"
+control request, the one /remote-control sends in a terminal), and the next turns reattach
+to the same remote session. That needs the full Claude login of Remote Control
+(coder/setup-remote-control.sh): the setup-token can't open it, so such a job runs on the
+login instead. Without the login, or when the request fails, the job runs as before.
 """
 
 from __future__ import annotations
@@ -40,6 +47,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from coder import remote_control
 from coder import sessions as claude_sessions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -96,6 +104,16 @@ TEXTS = {
     },
 }
 SAYS = TEXTS.get(os.environ.get("CODER_LANGUAGE", "en")[:2].lower(), TEXTS["en"])
+# Each job also shown in the Claude app, through Remote Control (docs/jobs.md), under the
+# assistant's name and the job's title.
+JOBS_REMOTE_CONTROL = os.environ.get("CODER_JOBS_REMOTE_CONTROL", "").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+ASSISTANT_NAME = os.environ.get("CODER_ASSISTANT_NAME", "") or "Assistant"
+REMOTE_CONTROL_SECONDS = 60
 _REPO = re.compile(r"^[\w.-]+/[\w.-]+$")
 _BRANCH = re.compile(r"^[\w./-]+$")
 _ID = re.compile(r"^[a-z0-9]{1,16}$")
@@ -118,6 +136,9 @@ class JobState:
     model: str = ""
     # Claude Code's own session id, to resume the conversation turn after turn.
     session_id: str = ""
+    # The job's Remote Control session in the Claude app, reattached turn after turn.
+    remote_session: str = ""
+    remote_url: str = ""
     events: list[dict[str, Any]] = field(default_factory=list)
     # Messages the user sent while a turn ran: together, they become the next turn.
     pending: list[str] = field(default_factory=list)
@@ -197,10 +218,18 @@ class Jobs:
         def keep(client: Any) -> None:
             self._clients[job.id] = client
 
+        remote = None
+        if JOBS_REMOTE_CONTROL and remote_control.ready():
+            remote = Remote(name=f"{ASSISTANT_NAME} · {job.title}"[:80], session=job.remote_session)
         try:
-            async for item in run_turn(prompt, job.cwd, job.session_id, keep, model=job.model):
+            async for item in run_turn(
+                prompt, job.cwd, job.session_id, keep, model=job.model, remote=remote
+            ):
                 if item["kind"] == "session":
                     job.session_id = item["text"]
+                elif item["kind"] == "remote":
+                    job.remote_session = item["text"]
+                    job.remote_url = item.get("url", "")
                 elif item["kind"] in ("said", "tool"):
                     job.add(item["kind"], item["text"])
                 elif item["kind"] == "result":
@@ -264,12 +293,62 @@ def house_rules(path: Path = RULES_FILE) -> str:
     return text.strip()
 
 
+@dataclass
+class Remote:
+    """A job shown in the Claude app: its name there, and the remote session to reattach."""
+
+    name: str
+    session: str = ""
+
+
+def login_environment() -> dict[str, str]:
+    """What a turn shown through Remote Control sets in Claude Code's environment: the
+    variables that would outrank the full login emptied (the SDK only adds to the
+    environment; Claude Code takes an empty one as unset)."""
+    return {name: "" for name in remote_control.DROPPED if os.environ.get(name)}
+
+
+async def open_remote_control(client: Any, remote: Remote) -> dict[str, str] | None:
+    """Opens Remote Control on the turn's session, reattached to ``remote.session`` when
+    there is one (a fresh one if that fails); the remote session's id and link, or None.
+    The Python SDK has no method for it yet: the request goes through its control channel,
+    as the TypeScript SDK sends it. Any failure leaves the turn to run without it."""
+    request = {
+        "subtype": "remote_control",
+        "enabled": True,
+        "name": remote.name,
+        "keep_session_on_exit": True,
+    }
+    for reattach in [remote.session, ""] if remote.session else [""]:
+        attempt = dict(request, reattach_session_id=reattach) if reattach else request
+        try:
+            response = await client._query._send_control_request(
+                attempt, timeout=REMOTE_CONTROL_SECONDS
+            )
+        except Exception as exc:
+            log.warning("Remote Control not opened for %r: %s", remote.name, exc)
+            continue
+        session = response.get("bridge_session_id")
+        if isinstance(session, str) and session:
+            url = response.get("session_url")
+            return {"session": session, "url": url if isinstance(url, str) else ""}
+        log.warning("Remote Control answered without a session for %r", remote.name)
+    return None
+
+
 async def run_turn(
-    prompt: str, cwd: str, resume: str, keep: Any = None, *, model: str = ""
+    prompt: str,
+    cwd: str,
+    resume: str,
+    keep: Any = None,
+    *,
+    model: str = "",
+    remote: Remote | None = None,
 ) -> AsyncIterator[dict[str, Any]]:
     """One Claude Code turn, as plain events: the session id, what it said, the tools it
-    used, and the result. ``keep`` receives the client, so an interrupt can reach it. The
-    SDK is imported here so the HTTP layer can be tested without it."""
+    used, and the result. ``keep`` receives the client, so an interrupt can reach it. With
+    ``remote``, the turn runs on the full login and shows in the Claude app first (a
+    "remote" event). The SDK is imported here so the HTTP layer can be tested without it."""
     from claude_agent_sdk import (
         AssistantMessage,
         ClaudeAgentOptions,
@@ -294,29 +373,40 @@ async def run_turn(
         max_buffer_size=MAX_MESSAGE_BYTES,
         model=model or None,
         resume=resume or None,
+        env=login_environment() if remote is not None else {},
     )
+    shown = remote is None
     async with ClaudeSDKClient(options) as client:
-        if keep is not None:
-            keep(client)
-        await client.query(prompt)
-        async for message in client.receive_response():
-            if isinstance(message, SystemMessage):
-                if message.subtype == "init" and (sid := message.data.get("session_id")):
-                    yield {"kind": "session", "text": sid}
-            elif isinstance(message, AssistantMessage):
-                for block in message.content:
-                    if isinstance(block, TextBlock) and block.text.strip():
-                        yield {"kind": "said", "text": block.text.strip()}
-                    elif isinstance(block, ToolUseBlock):
-                        yield {"kind": "tool", "text": block.name}
-            elif isinstance(message, ResultMessage):
-                if message.session_id:
-                    yield {"kind": "session", "text": message.session_id}
-                yield {
-                    "kind": "result",
-                    "text": message.result or "",
-                    "is_error": bool(message.is_error),
-                }
+        if remote is not None and (opened := await open_remote_control(client, remote)):
+            shown = True
+            yield {"kind": "remote", "text": opened["session"], "url": opened["url"]}
+        if shown:
+            if keep is not None:
+                keep(client)
+            await client.query(prompt)
+            async for message in client.receive_response():
+                if isinstance(message, SystemMessage):
+                    if message.subtype == "init" and (sid := message.data.get("session_id")):
+                        yield {"kind": "session", "text": sid}
+                elif isinstance(message, AssistantMessage):
+                    for block in message.content:
+                        if isinstance(block, TextBlock) and block.text.strip():
+                            yield {"kind": "said", "text": block.text.strip()}
+                        elif isinstance(block, ToolUseBlock):
+                            yield {"kind": "tool", "text": block.name}
+                elif isinstance(message, ResultMessage):
+                    if message.session_id:
+                        yield {"kind": "session", "text": message.session_id}
+                    yield {
+                        "kind": "result",
+                        "text": message.result or "",
+                        "is_error": bool(message.is_error),
+                    }
+    if not shown:
+        # Not shown in the app (an expired login, say): the turn runs as it would without
+        # it, on the setup-token, rather than on a login that may not answer.
+        async for item in run_turn(prompt, cwd, resume, keep, model=model):
+            yield item
 
 
 def _succeeded(content: Any) -> bool:
@@ -434,6 +524,7 @@ def view(job: JobState, after: int = 0) -> dict[str, Any]:
         "status": job.status,
         "session": job.session_id,
         "model": job.model,
+        "remote_url": job.remote_url,
         "events": [e for e in job.events if e["n"] > after],
     }
 
