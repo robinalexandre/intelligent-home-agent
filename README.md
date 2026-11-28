@@ -129,6 +129,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Sites behind your login, in a real Chrome next to the agent: you log in yourself from a
   link, it then opens pages, clicks and downloads (a statement, an invoice).
+- Sites that refuse a server reached through your VPN or an exit node at your home, with
+  your session and robot check kept; Chrome driven as a hand does, never solving a check.
 
 **Coding jobs and nightly review**, for people who code
 
@@ -215,7 +217,7 @@ Each feature adds its own rules on top, described on its page:
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password. After a Find My read no new site opens and a search waits, so a position can't leave. |
-| [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
+| [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. The sites you list for the VPN or your home exit never go out directly; the home exit's proxy listens on an internal network only. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
 | [Coding jobs](docs/jobs.md#guardrails), [nightly review](docs/review.md) | The coder has none of the agent's secrets and can touch only what its GitHub token can. What its sessions say is data, and only your own message is passed to one. The review hands a day of your conversations to the coder, and only to a private repository. |
 | [Claude subscription](docs/subscription.md#what-claude-code-may-do-here) | Claude Code is used as the model only: its own tools are off, the agent's tools and rules apply. |
@@ -295,7 +297,9 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Telegram**: written from the Bot API's documentation, tested against a fake only.
 - **WhatsApp**: this version ran only against a fake WAHA; `compose/waha.yml` was not started.
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
-  tailnet gates) was started; they were checked as valid YAML only.
+  tailnet gates, the exit node at home) was started here, nor Squid on its configuration;
+  they were checked by `docker compose config` only. The arm64 Chromium fallback was never
+  run with this setup.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several
   drives at once and copies between drives ran against a simulated rclone.

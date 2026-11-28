@@ -94,12 +94,14 @@ scripts/setup.py         the wizard: interactive .env writer (stdlib only). A sh
                          ask_features); run on an existing .env it adds to it
 scripts/                 build_shortcuts.py (Siri Shortcuts, macOS), mcp_login.py (a
                          connector's browser login), jobs_setup.py (Managed Agents),
-                         browser-auth.sh (the remote browser's login page), and one login
-                         or pairing script per device that needs it
+                         browser-auth.sh (the remote browser's login page), browser-check.sh
+                         and browser-signals.sh (whether Chrome answers, what a bot check
+                         sees), and one login or pairing script per device that needs it
 compose/                 one Compose file per optional container or way to reach the
                          agent, picked by COMPOSE_FILE (COMPOSE_ORDER in scripts/setup.py
                          is their order); browser*.yml, vpn.yml and browser/ are the
-                         remote browser (tools/browser.py, tools/vpn.py, docs/browser.md)
+                         remote browser (tools/browser.py, tools/vpn.py,
+                         tools/home_exit.py, browser_signals.py, docs/browser.md)
 coder/                   the coder container (its own image, compose/coder.yml): Claude
                          Code for the coding jobs; agents/coder.md holds its house rules,
                          environments/coder.yaml the Managed Agents sandbox
