@@ -230,6 +230,7 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "allow_coder_permission",
         "list_coder_sessions",
         "ask_coder_session",
+        "coder_disk_usage",
         "list_entities",
         "call_service",
         "get_surf_forecast",

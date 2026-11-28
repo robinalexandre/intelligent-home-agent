@@ -45,6 +45,7 @@ class FakeBackend:
         self.started: list[dict[str, Any]] = []
         self.sent: list[tuple[str, str]] = []
         self.interrupted: list[str] = []
+        self.cleaned: list[str] = []
         self.history: dict[str, list[Event]] = {}
         self.pushed: dict[str, asyncio.Queue] = {}
 
@@ -69,6 +70,9 @@ class FakeBackend:
 
     async def interrupt(self, session: str) -> None:
         self.interrupted.append(session)
+
+    async def cleanup(self, session: str) -> None:
+        self.cleaned.append(session)
 
     async def follow(self, session: str):
         # Marks the session as followed; each event is yielded once per follow.
@@ -224,6 +228,7 @@ async def test_a_quiet_job_ends_at_its_first_stop(tmp_path):
     assert reports.items == [(job.id, DONE, "Nothing to fix.")]
     kept = JobStore(tmp_path / "jobs.json").get(job.id)
     assert kept.quiet and kept.status == DONE
+    assert backend.cleaned == [job.session_id]
 
 
 async def test_a_job_without_a_repo_gets_no_rubric(tmp_path):
@@ -273,6 +278,8 @@ async def test_the_user_talks_to_a_job_and_stops_it(tmp_path):
     await reports.wait()
     assert reports.items == [(job.id, IDLE, "One cache or two?")]
     assert jobs.get(job.id).stop == QUESTION
+    # Idle, it may go on: its artifacts stay until it is closed.
+    assert backend.cleaned == []
 
     asked = await jobs.ask(job.id, "Use the cache too.")
     assert asked.status == RUNNING and asked.asked
@@ -302,6 +309,22 @@ async def test_an_idle_job_stops_at_once(tmp_path):
     assert (await jobs.stop(job.id)).status == STOPPED
     await jobs.aclose()
     assert backend.interrupted == []
+    assert backend.cleaned == [job.session_id]
+
+
+async def test_a_cleanup_the_runner_refuses_still_closes_the_job(tmp_path):
+    class Unreachable(FakeBackend):
+        async def cleanup(self, session: str) -> None:
+            raise ToolError("The coder is unreachable")
+
+    backend, reports = Unreachable(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("Fix", "Fix it.", "me/shop")
+    backend.feed(job.session_id, Event("said", "https://github.com/me/shop/pull/1"), stopped())
+    await reports.wait()
+    assert (await jobs.stop(job.id)).status == STOPPED
+    await jobs.aclose()
+    assert JobStore(tmp_path / "jobs.json").get(job.id).status == STOPPED
 
 
 async def test_a_silent_stop_sends_the_coder_back_to_work_and_is_not_reported(tmp_path):

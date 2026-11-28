@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from coder import app as coder
+from coder import cleanup
 
 AUTH = {"Authorization": "Bearer coder-secret"}
 
@@ -439,3 +440,43 @@ def test_a_turn_remote_control_refuses_runs_again_on_the_setup_token(monkeypatch
     assert [i["kind"] for i in items] == ["session", "result"]
     assert [c.prompts for c in clients] == [[], ["Go."]]
     assert [c.options.env for c in clients] == [{"CLAUDE_CODE_OAUTH_TOKEN": ""}, {}]
+
+
+def test_a_closed_job_is_removed_and_a_follow_up_refused(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(cleanup, "WORK", tmp_path)
+    monkeypatch.setattr(cleanup, "REPOS", tmp_path / "repos")
+    monkeypatch.setattr(cleanup, "CACHES", ())
+    monkeypatch.setattr(cleanup.claude_sessions, "sessions", lambda *_a, **_k: [])
+    release = asyncio.Event()
+
+    async def run_turn(prompt, cwd, resume, keep=None, *, model="", remote=None):
+        if prompt == "Wait.":
+            await asyncio.wait_for(release.wait(), 2)
+        yield {"kind": "result", "text": "", "is_error": False}
+
+    monkeypatch.setattr(coder, "run_turn", run_turn)
+    body = {"id": "ab12", "title": "Fix", "brief": "Fix it.", "repo": "me/shop"}
+    client.post("/jobs", json=body, headers=AUTH)
+    wait_until(client, "ab12", "idle")
+    modules = tmp_path / "ab12" / "shop" / "node_modules" / "react"
+    modules.mkdir(parents=True)
+    (modules / "index.js").write_bytes(b"x" * 8192)
+
+    client.post("/jobs/ab12/messages", json={"text": "Wait."}, headers=AUTH)
+    busy = client.post("/jobs/ab12/cleanup", headers=AUTH).json()
+    assert busy == {"cleaned": False, "freed_bytes": 0} and modules.exists()
+    release.set()
+    wait_until(client, "ab12", "idle")
+
+    done = client.post("/jobs/ab12/cleanup", headers=AUTH).json()
+    assert done["cleaned"] and done["freed_bytes"] > 0
+    # Nothing there but a clone: it goes whole.
+    assert not (tmp_path / "ab12").exists()
+    assert client.post("/jobs/nope/cleanup", headers=AUTH).status_code == 404
+    refused = client.post("/jobs/ab12/messages", json={"text": "Again."}, headers=AUTH)
+    assert refused.status_code == 409 and "start a new job" in refused.json()["detail"]
+
+    disk = client.get("/disk", headers=AUTH).json()
+    assert disk["jobs"]["count"] == 0 and disk["disk"]["total_bytes"] > 0
+    assert disk["retention_days"] == 7
+    assert client.get("/disk").status_code == 401

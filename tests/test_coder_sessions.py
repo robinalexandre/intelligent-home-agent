@@ -25,7 +25,7 @@ from intelligent_home_agent.tools import ToolContext, ToolError, ToolRegistry
 
 CODER = "http://coder:8100"
 BOOT = "2026-11-15T09:00:00Z"
-SESSION_TOOLS = {"list_coder_sessions", "ask_coder_session"}
+SESSION_TOOLS = {"list_coder_sessions", "ask_coder_session", "coder_disk_usage"}
 
 
 def session(sid: str, status: str, at: str, **extra: Any) -> dict[str, Any]:
@@ -471,3 +471,40 @@ async def test_the_news_leave_as_a_jobs_report_does_and_stay_as_data(monkeypatch
     await main.report_coder_session(app, "⚠️ The coder container stopped answering", "", "down")
     assert push.sent == [("⚠️ The coder container stopped answering",) * 2]
     assert app.state.store.peek("chat") is None
+
+
+@respx.mock
+async def test_the_disk_tool_gives_what_the_coder_holds_in_gb():
+    gb = 1024**3
+    respx.get(f"{CODER}/disk").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "disk": {"total_bytes": 100 * gb, "used_bytes": 88 * gb, "free_bytes": 12 * gb},
+                "jobs": {
+                    "bytes": 6 * gb,
+                    "count": 1,
+                    "largest": [{"job": "5a3b", "bytes": 6 * gb, "artifacts_bytes": 4 * gb}],
+                },
+                "idle_hours": 48,
+            },
+        )
+    )
+    async with httpx.AsyncClient() as http:
+        tools = {t.name: t for t in build_coder_session_tools(CoderSessions(http, CODER, "t"))}
+        data = await tools["coder_disk_usage"].handler({}, None)
+    assert data["disk"] == {"total_gb": 100.0, "used_gb": 88.0, "free_gb": 12.0}
+    assert data["jobs"]["largest"] == [{"job": "5a3b", "gb": 6.0, "artifacts_gb": 4.0}]
+    assert data["idle_hours"] == 48 and data["jobs"]["count"] == 1
+
+
+@respx.mock
+async def test_a_closed_job_asks_the_coder_to_clean_it():
+    from intelligent_home_agent.jobs_claude_code import ClaudeCodeBackend
+
+    route = respx.post(f"{CODER}/jobs/ab12/cleanup").mock(
+        return_value=httpx.Response(200, json={"cleaned": True, "freed_bytes": 12})
+    )
+    async with httpx.AsyncClient() as http:
+        await ClaudeCodeBackend(http, CODER, "shared-secret").cleanup("ab12")
+    assert route.calls[0].request.headers["authorization"] == "Bearer shared-secret"

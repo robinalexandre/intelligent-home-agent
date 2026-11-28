@@ -50,6 +50,8 @@ GRACE_SECONDS = 2 * 60
 # Polls in a row the coder doesn't answer before the user hears of it.
 DOWN_AFTER = 3
 LIST_HOURS = 48
+# Measuring the coder's disk walks every file it holds.
+DISK_SECONDS = 180
 MEANINGS = {
     WAITING: "its turn is over; it waits for the user (ask_coder_session or the Claude app)",
     RUNNING: "working right now",
@@ -70,10 +72,10 @@ class CoderSessions:
         self._url = url.rstrip("/")
         self._headers = {"Authorization": f"Bearer {token}"}
 
-    async def _get(self, path: str, params: dict[str, Any]) -> Any:
+    async def _get(self, path: str, params: dict[str, Any], seconds: float = 30) -> Any:
         try:
             resp = await self._http.get(
-                f"{self._url}{path}", params=params, headers=self._headers, timeout=30
+                f"{self._url}{path}", params=params, headers=self._headers, timeout=seconds
             )
             resp.raise_for_status()
         except httpx.HTTPStatusError as exc:
@@ -113,6 +115,28 @@ class CoderSessions:
     async def history(self, session_id: str, turns: int = 6) -> list[dict[str, str]]:
         data = await self._get(f"/sessions/{session_id}", {"turns": turns})
         return list(data.get("history") or [])
+
+    async def disk(self) -> dict[str, Any]:
+        """What the coder holds on the server's disk (coder/cleanup.py, report)."""
+        data = await self._get("/disk", {}, seconds=DISK_SECONDS)
+        if not isinstance(data, dict) or not isinstance(data.get("disk"), dict):
+            raise ToolError("The coder answered something unexpected.")
+        return data
+
+
+def in_gb(data: Any) -> Any:
+    """The coder's byte counts as gigabytes, rounded: "free_bytes" becomes "free_gb"."""
+    if isinstance(data, list):
+        return [in_gb(item) for item in data]
+    if not isinstance(data, dict):
+        return data
+    out: dict[str, Any] = {}
+    for key, value in data.items():
+        if (key == "bytes" or key.endswith("_bytes")) and isinstance(value, int | float):
+            out[key[: -len("bytes")] + "gb"] = round(value / 1024**3, 2)
+        else:
+            out[key] = in_gb(value)
+    return out
 
 
 def _where(session: dict[str, Any]) -> str:
@@ -430,6 +454,9 @@ def build_coder_session_tools(
             "note": "Delivered; its answer reaches the user by itself when its turn ends.",
         }
 
+    async def coder_disk_usage(_args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
+        return in_gb(await client.disk())
+
     async def describe_ask(args: dict[str, Any]) -> str:
         message = str(args.get("message") or "").replace("\n", " ⏎ ")
         return s.coder_session_ask_summary.format(session=args.get("session", ""), message=message)
@@ -486,5 +513,20 @@ def build_coder_session_tools(
             },
             handler=list_coder_sessions,
             taints=True,
+        ),
+        Tool(
+            name="coder_disk_usage",
+            description=(
+                "What takes the server's disk on the coder's side, for a check of the server "
+                "or a disk filling up: the disk's size, use and free room, then the coder's "
+                "jobs, its clones of the user's repositories (each with its heavy artifacts: "
+                "dependencies, builds), the package caches and the rest of its volume, the "
+                "largest first, in GB. The coder cleans these by itself (a closed job at "
+                "once, an idle one or an unused clone's artifacts after idle_hours, the "
+                "clones' pushed worktrees and branches after retention_days, the caches "
+                "over max_gb). Docker's images and the rest of the server are not seen."
+            ),
+            input_schema={"type": "object", "properties": {}},
+            handler=coder_disk_usage,
         ),
     ]

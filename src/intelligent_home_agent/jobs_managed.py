@@ -118,6 +118,9 @@ class ManagedAgentsBackend:
     async def interrupt(self, session: str) -> None:
         await self._send(session, {"type": "user.interrupt"})
 
+    async def cleanup(self, session: str) -> None:
+        """Nothing to do: Anthropic's sandbox goes with its session."""
+
     async def _send(self, session: str, event: dict[str, Any]) -> None:
         try:
             await self._sessions.events.send(session, events=[event])

@@ -157,6 +157,11 @@ class Backend(Protocol):
 
     async def interrupt(self, session: str) -> None: ...
 
+    async def cleanup(self, session: str) -> None:
+        """The job is closed: what its runner keeps of it on disk and can rebuild (its
+        dependencies, builds, caches) may go."""
+        ...
+
     def follow(self, session: str) -> AsyncIterator[Event]:
         """The session's events from the start, deduplicated by the backend, until the
         connection ends; the runner reconnects while the job is open. Raises SessionGone
@@ -295,6 +300,7 @@ class JobRunner:
         self._assistant = assistant_name
         self._reconnect_seconds = reconnect_seconds
         self._tasks: dict[str, asyncio.Task] = {}
+        self._cleanups: set[asyncio.Task] = set()
         # The jobs being followed: one object each, shared by the follower and the tools.
         self._live: dict[str, Job] = {}
 
@@ -430,6 +436,8 @@ class JobRunner:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+        if self._cleanups:
+            await asyncio.gather(*self._cleanups, return_exceptions=True)
 
     def _follow_in_background(self, job: Job) -> None:
         self._live[job.id] = job
@@ -438,9 +446,19 @@ class JobRunner:
     def _close(self, job: Job, status: str) -> None:
         job.status = status
         self._store.put(job)
+        cleanup = asyncio.create_task(self._cleanup(job))
+        self._cleanups.add(cleanup)
+        cleanup.add_done_callback(self._cleanups.discard)
         task = self._tasks.pop(job.id, None)
         if task is not None and task is not asyncio.current_task():
             task.cancel()
+
+    async def _cleanup(self, job: Job) -> None:
+        try:
+            await self._backend.cleanup(job.session_id)
+        except Exception:
+            # The coder's idle sweep cleans it later anyway.
+            log.warning("Job %s: closed, its artifacts not cleaned now", job.id, exc_info=True)
 
     async def follow(self, job: Job) -> None:
         """Read the session's events until the job is closed, reconnecting when the

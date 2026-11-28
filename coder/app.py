@@ -47,7 +47,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from coder import remote_control
+from coder import cleanup, remote_control
 from coder import sessions as claude_sessions
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -626,6 +626,12 @@ async def job_events(job_id: str, request: Request, after: int = 0) -> dict[str,
 async def send_message(job_id: str, body: MessageRequest, request: Request) -> dict[str, Any]:
     jobs = jobs_of(request)
     job = jobs.get(job_id)
+    if job.cwd and not await asyncio.to_thread(os.path.isdir, job.cwd):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This job's folder was removed once it was over (coder/cleanup.py): start a new "
+            "job, on its branch if it pushed one.",
+        )
     if jobs.running(job):
         job.pending.append(body.text)
         jobs.save(job)
@@ -641,3 +647,22 @@ async def interrupt_job(job_id: str, request: Request) -> dict[str, Any]:
     job.pending.clear()
     await jobs.interrupt(job)
     return {"status": job.status}
+
+
+@app.post("/jobs/{job_id}/cleanup", dependencies=[Depends(require_token)])
+async def cleanup_job(job_id: str, request: Request) -> dict[str, Any]:
+    """The agent closed the job (done, failed, stopped): its folder goes, or only its
+    dependencies, builds and caches when it keeps work found nowhere else. A turn still
+    running keeps them; the idle sweep comes back later."""
+    jobs = jobs_of(request)
+    job = jobs.get(job_id)
+    if jobs.running(job):
+        return {"cleaned": False, "freed_bytes": 0}
+    freed = await asyncio.to_thread(cleanup.clean_job, job.id)
+    return {"cleaned": True, "freed_bytes": freed}
+
+
+@app.get("/disk", dependencies=[Depends(require_token)])
+async def disk() -> dict[str, Any]:
+    """What the coder holds on the server's disk (coder/cleanup.py, report)."""
+    return await asyncio.to_thread(cleanup.report)

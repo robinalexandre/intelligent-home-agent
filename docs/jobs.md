@@ -101,6 +101,27 @@ your own sessions.
   test to [`coder/Dockerfile`](../coder/Dockerfile).
 - Claude Code's transcripts live on the `coder_work` volume, so a session resumes after a
   restart; a turn cut by a restart is reported as such.
+- **The coder cleans up after itself** (`coder/cleanup.py`): the server's disk is shared
+  with everything else on it. A job the agent closes (done, failed, stopped), or one idle
+  for `CODER_IDLE_HOURS` (48), goes whole: its git worktrees (`git worktree remove`, then
+  `git worktree prune`), its clone with its local branches, its temporary folders; a
+  follow-up to it is refused, start a new job. When it holds work found nowhere else
+  (commits on no remote, uncommitted changes), or another session still works there, only
+  its dependencies, builds and tool caches (`node_modules`, `dist`, `.venv`, `.next`...),
+  its pushed worktrees and its `tmp` folders go. The clones of `/work/repos` keep their
+  code and local work, and lose those artifacts once no session worked in them for
+  `CODER_IDLE_HOURS`; their extra worktrees and local branches untouched for
+  `CODER_RETENTION_DAYS` (7) go too, once every commit of theirs is on a remote (never the
+  default or the checked-out branch, never a worktree with changes or a lock). A session
+  counts as at work while it wrote within `CODER_IDLE_HOURS` or its process is alive (a
+  Remote Control session left open), and nothing it works in is touched. The coder's files
+  in `/tmp` untouched for as long go, Claude Code's own excepted. A folder git tracks a
+  file in is never removed. The package caches (npm, pnpm, pip, uv, Playwright's
+  browsers...) are emptied, largest first, once together they outgrow
+  `CODER_CACHE_MAX_GB` (5), never while a job runs. It sweeps every hour and touches
+  nothing outside the coder's container and volume (no `docker prune`).
+  `coder_disk_usage` gives the agent the detail of what the coder holds on the disk.
+  Tested against git repositories made in a temporary folder, not on a real server.
 
 ### Managed Agents (`managed`)
 
@@ -180,6 +201,7 @@ push channel is set. By hand:
 | `JOBS_PROGRESS_UPDATES` | `false` | A ⏳ line about each quarter of a job's expected time; off, only its stops. |
 | `CODER_MAX_BUDGET_USD` | `15` | `claude_code`: runaway guard per turn. |
 | `CODER_RC_NAME`, `CODER_SYNC_REPOS`, `CODER_JOBS_REMOTE_CONTROL` | `Home agent code`, `false`, `true` | Remote Control, below. |
+| `CODER_IDLE_HOURS`, `CODER_CACHE_MAX_GB`, `CODER_RETENTION_DAYS` | `48`, `5`, `7` | `claude_code`: the coder's disk cleanup, above. |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: the news of the coder's sessions, below; `false` keeps the tools only. |
 | `CODER_RELAY_MODEL` | Claude Sonnet | `claude_code`: the model of the short turn that passes your answer to a session. |
 | `JOBS_AGENT_ID`, `JOBS_ENVIRONMENT_ID`, `JOBS_VAULT_ID` | unset | `managed`: written by `scripts/jobs_setup.py`. |
