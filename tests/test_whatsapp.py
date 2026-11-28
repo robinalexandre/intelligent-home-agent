@@ -657,6 +657,50 @@ async def test_with_its_own_number_the_agent_answers_what_the_user_sends_it():
 
     assert replies.asked == ["And tomorrow?"]
     assert json.loads(send.calls[0].request.content)["chatId"] == CHAT
+    # Its account already tells its messages from the user's: no marker.
+    assert json.loads(send.calls[0].request.content)["text"] == "re: And tomorrow?"
+
+
+@respx.mock
+async def test_with_its_own_number_a_quote_is_looked_up_to_see_whose_it_is():
+    """A quoted message it no longer remembers sending (sent before a restart) is the
+    agent's when its account sent it; unknown, it is the user's, the stricter case."""
+    respx.get(MESSAGES).mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                message("m1", 101, "Yes", fromMe=False, replyTo={"id": "old1", "body": "Tue?"}),
+                message("m2", 102, "That", fromMe=False, replyTo={"id": "old2", "body": "Quote"}),
+                message("m3", 103, "And?", fromMe=False, replyTo={"id": "gone", "body": "?"}),
+            ],
+        )
+    )
+    respx.get(f"{MESSAGES}/old1").mock(
+        return_value=httpx.Response(200, json={"id": "true_x_old1", "fromMe": True})
+    )
+    respx.get(f"{MESSAGES}/old2").mock(
+        return_value=httpx.Response(200, json={"id": "false_x_old2", "fromMe": False})
+    )
+    respx.get(f"{MESSAGES}/gone").mock(return_value=httpx.Response(404))
+    respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
+    hints_accepted()
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        waha = Waha(http, WAHA_URL, "key", "me")
+        chat = WhatsAppChat(waha, CHAT, replies, clock=lambda: 100, own_number=True)
+        await chat.poll_once()
+
+    assert replies.quoted == ["own", "other", "other"]
+
+
+async def test_with_its_own_number_choices_have_no_marker():
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, Replies(), own_number=True)
+    await chat.send_choices("Which ones?", ["1. x"])
+    assert waha.sent[0] == ("Which ones?", None)
+    in_own_chat = WhatsAppChat(waha, CHAT, Replies())
+    await in_own_chat.send_choices("Which ones?", ["1. x"])
+    assert waha.sent[1] == ("🤖 Which ones?", None)
 
 
 async def test_with_its_own_number_only_the_users_votes_and_reactions_count():

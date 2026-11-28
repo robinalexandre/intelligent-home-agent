@@ -98,7 +98,9 @@ Two ways to link it:
   notify. Any number that can receive WhatsApp's code will do. Use it as a person would
   for a few days before linking it. Set `AGENT_WAHA_SESSION` to the session linked to
   that number: the agent then answers only what comes from `WHATSAPP_CHAT_ID`, your
-  number; votes and reactions from anyone else who writes to it are ignored.
+  number; votes and reactions from anyone else who writes to it are ignored. Its
+  messages carry no marker there: its account already tells them from yours, and a
+  message of its own you quote after a restart is looked up in WAHA to see whose it is.
 
 ### Setup
 
@@ -222,7 +224,7 @@ before anything else looks at it.
 | `WAHA_URL`, `WAHA_API_KEY`, `WAHA_SESSION` | unset, unset, `default` | The WAHA gateway linked to your number (`compose/waha.yml` sets the URL). |
 | `WHATSAPP_CHAT_ID` | unset | Your number as `<digits>@c.us`: the one chat the agent talks in. WhatsApp is on with this and WAHA. |
 | `AGENT_WAHA_SESSION`, `AGENT_WAHA_URL`, `AGENT_WAHA_API_KEY` | unset | A session linked to a number of the agent's own; URL and key default to `WAHA_*`. |
-| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with. |
+| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with, in your own chat (none on its own number). |
 | `WHATSAPP_POLL_SECONDS` | `5` | How often the chat is read. |
 | `WHATSAPP_READABLE_CHATS` | empty | Groups and communities the agent may sum up on request. |
 | `TELEGRAM_BOT_TOKEN` | unset | The bot's token from @BotFather. |

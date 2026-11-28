@@ -409,8 +409,7 @@ def test_the_car_is_named_by_what_it_can_do():
 def chat_and_spoken(tools=ALL_TOOLS, **kwargs):
     cfg = PromptConfig(assistant_name="Nova", language="en", timezone="UTC", tools=set(tools))
     flat = [
-        " ".join(build_system_prompt(cfg, display=d, **kwargs).split())
-        for d in ("chat", "voice")
+        " ".join(build_system_prompt(cfg, display=d, **kwargs).split()) for d in ("chat", "voice")
     ]
     return flat[0], flat[1]
 

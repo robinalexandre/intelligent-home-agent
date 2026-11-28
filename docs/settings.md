@@ -110,7 +110,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WAHA_DASHBOARD_PASSWORD`, `WAHA_DASHBOARD_USERNAME`, `WAHA_ENGINE`, `WAHA_PORT` *(Compose)* | required, `admin`, `GOWS`, `3000` | The WAHA container: its dashboard's login, its engine, its port on this machine's loopback. |
 | `WHATSAPP_CHAT_ID` | unset | Your number as `<digits>@c.us`: the one chat the agent talks in. WhatsApp is on with this and WAHA. |
 | `AGENT_WAHA_SESSION`, `AGENT_WAHA_URL`, `AGENT_WAHA_API_KEY` | unset | A session linked to a number of the agent's own; URL and key default to `WAHA_*`. |
-| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with. |
+| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with, in your own chat (none on its own number). |
 | `WHATSAPP_POLL_SECONDS` | `5` | How often the chat is read. |
 | `WHATSAPP_READABLE_CHATS` | empty | Groups and communities the agent may sum up on request. |
 | `CHAT_VOTE_GRACE_SECONDS` | `5` | How long a one-tap answer in a chat can still be changed. |
