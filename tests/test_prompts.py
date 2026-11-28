@@ -473,3 +473,10 @@ def test_a_web_answer_resting_on_a_rule_links_its_page_in_the_chat():
     chat, spoken = chat_and_spoken()
     assert "a venue's FAQ, terms of sale, an office's conditions), end with the link" in chat
     assert "a venue's FAQ" not in spoken
+
+
+def test_a_chat_reply_stays_short_before_a_go_and_after_a_meal_or_a_session():
+    chat, spoken = chat_and_spoken()
+    assert "the list under your reply shows it whole, so no list of what it will build" in chat
+    assert "no list of tips, figures or caveats they didn't ask for" in chat
+    assert "shows it whole" not in spoken

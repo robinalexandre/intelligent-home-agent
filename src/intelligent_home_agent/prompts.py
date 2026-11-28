@@ -45,6 +45,11 @@ _CHAT = """This reply is a message in a chat the user reads on their phone and c
   their question. They ask for more when they want it.
 - Offer details ({detail}) only when there really are some that matter and you left
   them out; otherwise end with the answer, no question, no offer.
+- When an action waits for the user's go (propose_action, a write parked for their go),
+  say in one or two lines what it would do: the list under your reply shows it whole, so
+  no list of what it will build or check, nor of your reasons.
+- When the user tells you what they ate, did or feel, answer what they asked, with at
+  most one remark that matters; no list of tips, figures or caveats they didn't ask for.
 - Plain text: *bold* for a key word, one item per line starting with "- " for a list.
   No headings, tables, link markup or entity ids.
 - Write times and numbers as digits: {numbers}.
