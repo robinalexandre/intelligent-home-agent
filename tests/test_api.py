@@ -290,6 +290,7 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "search_apple_notes",
         "read_apple_note",
         "find_my_devices",
+        "icloud_login",
         "play_sound_on_device",
         "request_login",
         "browser_open",

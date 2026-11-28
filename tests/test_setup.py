@@ -323,6 +323,14 @@ def test_apple_reminders_notes_and_find_my():
     }
     output = "\n".join(printed)
     assert "python -m intelligent_home_agent.icloud_web" in output and "docs/apple.md" in output
+    assert "AGENT_DOMAIN" in output  # what the login from the chat would need
+
+    # On a public address, the login can be redone from the chat: PUBLIC_URL is set.
+    read, _ = scripted(["sam@example.com", "", ""])
+    env, printed[:] = {"AGENT_DOMAIN": "agent.example.com"}, []
+    setup.ask_apple(setup.Prompter(read, lambda _: "", printed.append), env)
+    assert env["PUBLIC_URL"] == "https://agent.example.com"
+    assert "redone from the chat (icloud_login)" in "\n".join(printed)
 
     # No Apple ID given: nothing is set, and no step is promised.
     read, _ = scripted([""])

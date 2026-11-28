@@ -52,6 +52,15 @@ class Strings:
     video_name: str
     # The two photos of an exercise: its start and end positions.
     exercise_steps: tuple[str, str]
+    # The page of the iCloud login redone from the chat (icloud_web.ICloudLogin, main).
+    icloud_page_title: str
+    icloud_page_intro: str
+    icloud_page_button: str
+    icloud_link_invalid: str
+    icloud_page_failed: str
+    icloud_page_connected: str
+    icloud_page_code_sent: str
+    icloud_page_too_long: str
     # Memory (tools/memory.py, tools/procedures.py): how its writes read in that list,
     # and the words that ask to remember, for the prompt.
     remember_summary: str
@@ -314,6 +323,18 @@ LANGUAGES: dict[str, Strings] = {
         image_name="image",
         video_name="video",
         exercise_steps=("start", "end"),
+        icloud_page_title="iCloud login",
+        icloud_page_intro="The password of the Apple ID {apple_id} (not an app-specific "
+        "password). It goes to Apple and is not kept.",
+        icloud_page_button="Log in",
+        icloud_link_invalid="This iCloud link is unknown or expired: ask {assistant} for a "
+        "new one.",
+        icloud_page_failed="The iCloud login did not go through (password refused or link "
+        "expired): ask {assistant} for a new link.",
+        icloud_page_connected="iCloud is connected again; you can close this page.",
+        icloud_page_code_sent="Apple sent a 6-digit code to your devices: give it to "
+        "{assistant} in the chat (valid 10 minutes). You can close this page.",
+        icloud_page_too_long="Request too long.",
         remember_summary="Remember “{fact}”",
         forget_summary="Forget what I remember about “{words}”",
         procedure_summary="Keep the steps",
@@ -601,6 +622,18 @@ LANGUAGES: dict[str, Strings] = {
         image_name="image",
         video_name="vidéo",
         exercise_steps=("départ", "arrivée"),
+        icloud_page_title="Connexion iCloud",
+        icloud_page_intro="Mot de passe de l'identifiant Apple {apple_id} (pas un mot de "
+        "passe d'application). Il va à Apple et n'est pas gardé.",
+        icloud_page_button="Se connecter",
+        icloud_link_invalid="Ce lien iCloud est inconnu ou expiré : redemande-en un à {assistant}.",
+        icloud_page_failed="La connexion iCloud n'a pas abouti (mot de passe refusé ou lien "
+        "expiré) : redemande un lien à {assistant}.",
+        icloud_page_connected="iCloud est reconnecté, tu peux fermer cette page.",
+        icloud_page_code_sent="Apple a envoyé un code à 6 chiffres sur tes appareils : "
+        "donne-le à {assistant} dans la conversation (valable 10 minutes). Tu peux "
+        "fermer cette page.",
+        icloud_page_too_long="Requête trop longue.",
         remember_summary="Retenir « {fact} »",
         forget_summary="Oublier ce que je retiens sur « {words} »",
         procedure_summary="Retenir la démarche",

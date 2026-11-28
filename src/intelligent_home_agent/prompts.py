@@ -273,6 +273,15 @@ def _daily_help(cfg: PromptConfig) -> str:
             "family members'; give a place in words (at home, or how far) rather than "
             "coordinates, with the map link in writing. play_sound_on_device rings one."
         )
+    if "icloud_login" in t:
+        lines.append(
+            "- iCloud login (Reminders, Notes, Find My): when one of their tools says the "
+            "login has expired, tell the user in one sentence and offer to redo it from here. "
+            "icloud_login gives a one-time link where they type their Apple ID password "
+            "themselves: send it as is, in writing, and never ask for the password in the "
+            "chat. When they give the 6-digit code their devices show, call icloud_login with "
+            "it; it says when all three work again."
+        )
     if "web_search" in t:
         lines.append(
             "- Current events, opening hours, facts you are unsure of: use web_search, then "

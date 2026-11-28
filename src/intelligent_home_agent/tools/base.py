@@ -428,6 +428,9 @@ class ToolRegistry:
         # What a capability keeps doing while the app runs (refreshing an index): each is
         # called once by main's lifespan, run as a task, and cancelled when the app stops.
         self.jobs: list[Callable[[], Awaitable[None]]] = []
+        # The iCloud login redone from the chat, when set up (icloud_web.ICloudLogin): its
+        # page is served by main.
+        self.icloud_login: Any = None
         for tool in tools or []:
             self.register(tool)
 

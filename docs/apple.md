@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **What it does** | Apple Reminders read, added, changed and ticked; Apple Notes searched and read; your devices found with Find My. |
-| **What you need** | An iCloud account with Advanced Data Protection off, the `icloud` extra, and a login you type once in the agent's container (Apple ID password and 2FA code) and renew when Apple ends it. |
-| **Settings** | `ICLOUD_APPLE_ID`; optional `ICLOUD_REMINDER_LISTS`, `ICLOUD_REMINDERS_DEFAULT_LIST`, `ICLOUD_NOTES`, `ICLOUD_FIND_MY`; the wizard's `apple` item. |
+| **What you need** | An iCloud account with Advanced Data Protection off, the `icloud` extra, and a login you type once in the agent's container (Apple ID password and 2FA code) and renew when Apple ends it, there or from the chat (with `PUBLIC_URL` on HTTPS). |
+| **Settings** | `ICLOUD_APPLE_ID`; optional `ICLOUD_REMINDER_LISTS`, `ICLOUD_REMINDERS_DEFAULT_LIST`, `ICLOUD_NOTES`, `ICLOUD_FIND_MY`, and `PUBLIC_URL` for the login from the chat; the wizard's `apple` item. |
 | **Check it works** | The login command prints `Logged in: N Reminders lists`; then ask "what are my reminders?". |
-| **Verified** | Not run against the real service yet: the test suite only, against a simulated iCloud ([below](#when-the-login-expires)). |
+| **Verified** | Not run against the real service yet: the test suite only, against a simulated iCloud, the login from the chat and its page included ([below](#when-the-login-expires)). |
 
 Optional, and only useful with an iCloud account. Without it the agent still makes
 reminders on an iPhone: the Siri Shortcut creates them from the agent's `actions`
@@ -98,14 +98,36 @@ How long a session lasts is Apple's decision; count on weeks, not months, and on
 early when you change the Apple ID's password or sign devices out.
 
 - When Apple ends it, every tool answers "The iCloud login (Reminders, Notes, Find My) has
-  expired", and the agent tells you with the command to run: step 3 again, nothing else.
-  Run it in the agent's container: run on the host, it would leave the session where the
-  agent never looks.
+  expired", and the agent tells you how to log in again: from the chat (below), or step 3
+  again, nothing else. Run that one in the agent's container: run on the host, it would
+  leave the session where the agent never looks.
 - **Find My asks for a fresh login of its own** well before the session ends, sometimes
   hours after the login, while Reminders and Notes keep working. Only the password would
   renew it, and the agent doesn't keep it. It says "Find My asks for a fresh iCloud
-  login"; the same step 3 brings it back for a while. If you mostly want reminders, set
+  login"; the same login brings it back for a while. If you mostly want reminders, set
   `ICLOUD_FIND_MY=false` and ignore this.
+
+### From the chat
+
+When the agent has a public address on HTTPS (`PUBLIC_URL`, which the wizard sets from
+`AGENT_DOMAIN`), the login can be redone from any chat (WhatsApp, Telegram, the API), with
+no computer: ask "log in to iCloud again".
+
+1. `icloud_login` gives a link to the agent's own page (`/v1/icloud/login`), valid once,
+   for 10 minutes. You type the Apple ID password there: it goes from your browser to the
+   agent and on to Apple, never through the chat or the model, and is dropped as soon as
+   Apple has answered (the library's own copy included). The page loads nothing, runs no
+   script, can't be framed, is never cached, and the access log never shows the link's
+   state.
+2. Apple shows a 6-digit code on your devices; give it in the chat, and `icloud_login`
+   takes it. The code is neither kept nor written in the log; three wrong codes, or ten
+   minutes, and the login starts again from a new link.
+3. The trusted session is saved in `DATA_DIR/icloud-web`, and Reminders, Notes and Find
+   My serve from it at once, without a restart.
+
+`icloud_login` never runs from a scheduled task: you must be at your phone. Without
+`PUBLIC_URL`, or with an address that isn't HTTPS, the tool is not there and the messages
+give only the command of step 3.
 
 Nothing here was run against a real iCloud account yet: the test suite runs it against a
 simulated one, and your account may differ (a managed Apple ID, a region where iCloud on the web is

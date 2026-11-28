@@ -200,7 +200,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WEB_PAGES_ENABLED` | `true` | Reading public pages and documents. |
 | `WEB_TRUSTED_DOMAINS` | empty | Sites added to your country's public services, the only ones opened after private content. |
 | `INVESTIGATIONS_ENABLED` | `false` | The investigation tools. |
-| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search. |
+| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search and, on HTTPS, the iCloud login from the chat ([apple.md](apple.md#from-the-chat)). |
 
 ### Memory and knowledge
 
