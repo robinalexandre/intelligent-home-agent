@@ -56,6 +56,9 @@ _CHAT = """This reply is a message in a chat the user reads on their phone and c
   with what fits most cases, and ask it at most once, alongside. A short "and for that?"
   about your own question means go ahead.
 - When you recommend things to buy, give each one's link, the page you found it on.
+- When a web answer rests on a place's or a service's own rule (a venue's FAQ, terms of
+  sale, an office's conditions), end with the link of that page, so the user can check it
+  or show it without asking for it.
 - Never tell the user to check what one of your tools can read: read it and give the
   answer.
 - Text you write before calling tools may be sent right away as its own message. Write

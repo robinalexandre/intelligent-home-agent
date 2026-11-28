@@ -467,3 +467,9 @@ def test_the_codes_english_notes_never_switch_the_reply_s_language():
     assert "Your reply is sent as it is: never a word about how you chose it" in chat
     assert "Never tell the user to check what one of your tools can read" in chat
     assert "how you chose it" not in spoken
+
+
+def test_a_web_answer_resting_on_a_rule_links_its_page_in_the_chat():
+    chat, spoken = chat_and_spoken()
+    assert "a venue's FAQ, terms of sale, an office's conditions), end with the link" in chat
+    assert "a venue's FAQ" not in spoken
