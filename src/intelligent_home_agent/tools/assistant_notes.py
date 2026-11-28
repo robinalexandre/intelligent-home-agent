@@ -150,6 +150,15 @@ class NotesRepo:
     async def text(self, path: str) -> str:
         return (await self._read(path))[1]
 
+    async def text_if_any(self, path: str) -> str | None:
+        """The file's text; None when there is none (the guides app's notes pages)."""
+        resp = await self._call("GET", path)
+        if resp.status_code == 404:
+            return None
+        if resp.is_error:
+            raise ToolError(f"GitHub could not read {path}: HTTP {resp.status_code}")
+        return self._decode(resp.json()["content"])[0]
+
     async def files(self, folder: str, recursive: bool = True) -> list[str]:
         """The paths of the Markdown files of ``folder`` and of its sub-folders; [] when it
         does not exist."""
