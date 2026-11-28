@@ -446,3 +446,12 @@ def test_a_quick_calculation_goes_through_run_code_without_the_working():
     text = " ".join(prompt().split())
     assert "a quick question too (an average speed, a time saved" in text
     assert "give the result and the assumption it rests on, not the working" in text
+
+
+def test_the_chat_asks_every_missing_answer_at_once_and_a_pick_starts_the_job():
+    chat, spoken = chat_and_spoken()
+    assert "When several answers are missing before you can act" in chat
+    assert "ask everything in writing together, never one question after another." in chat
+    assert "several answers are missing" not in spoken
+    assert "picking one of the ways you just offered for it" in chat
+    assert "is their go: start the job, no poll." in chat

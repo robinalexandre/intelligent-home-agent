@@ -325,3 +325,35 @@ async def test_a_write_refused_after_a_read_still_waits_in_a_clean_request(ctx):
     assert (await registry.propose("remind", args, quoted))["status"] == "waiting_for_the_user"
     ctx.tainted = True
     assert (await registry.run("remind", args, ctx))["status"] == "already_waiting"
+
+
+async def test_a_write_taken_back_in_its_own_request_is_not_listed_under_the_reply(ctx):
+    # A watch parked opening a page, then dropped it: the reply still listed it, and the
+    # user's go on it found nothing waiting.
+    registry = registry_with_a_write([])
+    ctx.tainted = True
+    await registry.run("save", {"to_folder": "A"}, ctx)
+    await registry.run("save", {"to_folder": "B"}, ctx)
+
+    await registry.run("drop_proposals", {"numbers": [1]}, ctx)
+    text = with_waiting("Here.", ctx.actions, ctx.conversation)
+
+    assert [a["number"] for a in ctx.actions] == [2]
+    assert [p.number for p in ctx.conversation.proposals] == [2]
+    assert "Waiting for your go" in text and "to folder: A" not in text
+
+
+async def test_a_scheduled_task_never_drops_what_waits_from_another_request(ctx):
+    registry = registry_with_a_write([])
+    ctx.tainted = True
+    await registry.run("save", {"to_folder": "A"}, ctx)
+    with_waiting("", ctx.actions, ctx.conversation)
+    ctx.conversation.turn += 1
+
+    task = ToolContext(conversation=ctx.conversation, scheduled=True, tainted=True)
+    await registry.run("save", {"to_folder": "B"}, task)
+    result = await registry.run("drop_proposals", {}, task)
+
+    assert result == {"dropped": [2]}
+    assert [p.number for p in ctx.conversation.proposals] == [1]
+    assert task.actions == []

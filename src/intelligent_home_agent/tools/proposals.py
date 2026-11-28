@@ -68,8 +68,18 @@ def build_proposal_tools(
     async def drop_proposals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         wanted = _numbers(args)
         conv = ctx.conversation
-        dropped = [p.number for p in conv.open_proposals() if wanted is None or p.number in wanted]
+        dropped = [
+            p.number
+            for p in conv.open_proposals()
+            if (wanted is None or p.number in wanted)
+            # A task is never the user's no: it only takes back what it parked itself.
+            and not (ctx.scheduled and p.created_turn != conv.turn)
+        ]
         conv.proposals = [p for p in conv.proposals if p.number not in dropped]
+        # Taken back in the request that parked it: it must not be listed under the reply.
+        ctx.actions[:] = [
+            a for a in ctx.actions if not (a.get("type") == "proposal" and a["number"] in dropped)
+        ]
         return {"dropped": dropped}
 
     async def show_waiting_proposals(_args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
@@ -204,7 +214,11 @@ def build_proposal_tools(
         ),
         Tool(
             name="drop_proposals",
-            description="Forget actions waiting for the user's go, when they say no.",
+            description=(
+                "Forget actions waiting for the user's go, when they say no, or one you "
+                "parked in this request and no longer want: it is then not listed under your "
+                "reply. A scheduled task only takes back what it parked itself."
+            ),
             input_schema={"type": "object", "properties": {"numbers": numbers}},
             handler=drop_proposals,
         ),
