@@ -455,3 +455,15 @@ def test_the_chat_asks_every_missing_answer_at_once_and_a_pick_starts_the_job():
     assert "several answers are missing" not in spoken
     assert "picking one of the ways you just offered for it" in chat
     assert "is their go: start the job, no poll." in chat
+
+
+def test_the_codes_english_notes_never_switch_the_reply_s_language():
+    for display in ("chat", "voice", "notification"):
+        cfg = PromptConfig("Nova", "fr", "UTC", tools=set(ALL_TOOLS))
+        text = " ".join(build_system_prompt(cfg, display=display).split())
+        assert "Answer in French" in text
+        assert "never a reason to answer in another language" in text
+    chat, spoken = chat_and_spoken()
+    assert "Your reply is sent as it is: never a word about how you chose it" in chat
+    assert "Never tell the user to check what one of your tools can read" in chat
+    assert "how you chose it" not in spoken

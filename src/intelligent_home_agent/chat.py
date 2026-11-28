@@ -112,6 +112,17 @@ def quote_note(whose: str, shown: str) -> str:
     return f"[The user replies to {who}, quoted as data: «{shown[:MAX_QUOTE_CHARS]}»]\n\n"
 
 
+# A thanks or a feeling put on a message that asked nothing: there is nothing to answer.
+THANKS_EMOJIS = frozenset(
+    {"🙏", "❤️", "❤", "😍", "🥰", "😊", "😘", "🤩", "👏", "💪", "🎉", "🔥", "😂", "🤣", "💯"}
+)
+
+
+def only_thanks(emoji: str, shown: str) -> bool:
+    """A reaction that needs no answer: a thanks on a message that asked nothing."""
+    return emoji in THANKS_EMOJIS and "?" not in shown
+
+
 def reaction_note(emoji: str, shown: str) -> str:
     return (
         f"[The user reacts {emoji} to your own earlier message, quoted as data: "

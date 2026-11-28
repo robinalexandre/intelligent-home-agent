@@ -58,6 +58,7 @@ from intelligent_home_agent.chat import (
     ChatHandler,
     Transcribe,
     forwarded_note,
+    only_thanks,
     quote_note,
     reaction_note,
     transcribed,
@@ -490,6 +491,8 @@ class WhatsAppChannel:
         if found is None or self._handler is None:
             return
         message_id, emoji = found
+        if only_thanks(emoji, self._texts[_short(message_id)]):
+            return
         text = reaction_note(emoji, self._texts[_short(message_id)])
         try:
             async with self.typing():

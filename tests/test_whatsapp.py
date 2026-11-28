@@ -810,3 +810,24 @@ async def test_pictures_and_videos_show_as_media_else_go_as_documents():
 
     assert json.loads(video.calls[0].request.content)["convert"] is True
     assert image.call_count == 1 and document.call_count == 2
+
+
+async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
+    got: list = []
+
+    async def answer(text, files=None, quoted=""):
+        got.append(text)
+        chat._listening = False  # stop listening after this batch
+        return "Of course."
+
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, answer, vote_retry_seconds=0)
+    await chat.send("The lights are off.")
+    await chat.send("Shall I lock the door?")
+    waha._events += [
+        reaction("🙏", f"true_{CHAT}_OUT1"),
+        reaction("🙏", f"true_{CHAT}_OUT2"),
+    ]
+    await chat.listen_votes()
+
+    assert len(got) == 1 and "Shall I lock the door?" in got[0]

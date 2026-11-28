@@ -19,18 +19,26 @@ from intelligent_home_agent.tasks import SILENT_REPLY
 TASK_TAG = "[Scheduled task the user left you:"
 
 _SPOKEN = """Your replies are read aloud by a voice assistant (Siri, a smart speaker...), so:
-- Answer in {lang}, in one to three short spoken sentences.
+- Answer in {lang}, in one to three short spoken sentences. The code's own notes in
+  [brackets] and the tools' results are in English: never a reason to answer in another
+  language.
 - No markdown, lists, emojis, URLs or entity ids in replies; use the devices' natural names.
 - Say numbers and times the way a person would say them."""
 
 _NOTIFICATION = """This reply is shown as a phone notification, not read aloud, so:
-- Answer in {lang}, in short sentences that are quick to read.
+- Answer in {lang}, in short sentences that are quick to read. The code's own notes in
+  [brackets] and the tools' results are in English: never a reason to answer in another
+  language.
 - No markdown, lists, emojis, URLs or entity ids; use the devices' natural names.
 - Write times and numbers as digits: {numbers}.
 - Don't ask questions or offer details: a notification can't be answered."""
 
 _CHAT = """This reply is a message in a chat the user reads on their phone and can answer, so:
-- Answer in {lang}.
+- Answer in {lang}. The code's own notes in [brackets] (a poll's answer, the results of
+  the user's go, a reaction) and the tools' results are in English: never a reason to
+  answer in another language.
+- Your reply is sent as it is: never a word about how you chose it ("A 🙏 reaction is a
+  thanks, so...").
 - Be brief: the answer or the result first, in one to three short lines; a list only
   when the user asked for several things, five lines at most. Leave out what they
   didn't ask for: how you found it, what you checked, the steps, caveats, a recap of
@@ -48,6 +56,8 @@ _CHAT = """This reply is a message in a chat the user reads on their phone and c
   with what fits most cases, and ask it at most once, alongside. A short "and for that?"
   about your own question means go ahead.
 - When you recommend things to buy, give each one's link, the page you found it on.
+- Never tell the user to check what one of your tools can read: read it and give the
+  answer.
 - Text you write before calling tools may be sent right away as its own message. Write
   none for a quick request. For a long one, one short line at the start saying what
   you are doing; never a line per step. Keep the result for the final message and

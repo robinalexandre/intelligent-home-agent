@@ -47,6 +47,7 @@ the settings.
   answers, with `CHAT_VOTE_GRACE_SECONDS` (5 s) to change your mind before the agent
   acts on it.
 - **A reaction** on one of the agent's messages answers it: 👍 is a yes to what it asked.
+  A thanks (🙏, ❤️, 👏...) on a message that asked nothing gets no answer.
 - **Files** you send (PDF, images, text, Word, Excel, PowerPoint, OpenDocument) are read
   with their caption. A file is content written by others, like an email: no home
   control or web search in that reply, and writes wait for your go. Files the agent

@@ -619,3 +619,32 @@ async def test_an_answer_cut_by_a_restart_tells_the_user_to_send_it_again():
 
     assert sent(send)["text"] == strings("en").chat_stopped
     assert sent(send)["reply_parameters"]["message_id"] == 3
+
+
+@respx.mock
+async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
+    respx.post(f"{API}/sendMessage").mock(
+        side_effect=lambda request, route: ok({"message_id": 70 + route.call_count})
+    )
+    hints_accepted()
+    handler = Handler()
+
+    def reaction(number, emoji):
+        return {
+            "message_reaction": {
+                "chat": {"id": USER, "type": "private"},
+                "user": {"id": USER},
+                "message_id": number,
+                "new_reaction": [{"type": "emoji", "emoji": emoji}],
+            }
+        }
+
+    async with httpx.AsyncClient() as http:
+        bot = bot_with(http, handler)
+        done = await bot.channels[USER].send("The lights are off.")
+        asked = await bot.channels[USER].send("Shall I lock the door?")
+        bot.dispatch(reaction(int(done), "🙏"))
+        bot.dispatch(reaction(int(asked), "❤️"))
+        await answer_all(bot)
+
+    assert [text.rsplit("\n", 1)[-1] for text, *_ in handler.asked] == ["❤️"]
