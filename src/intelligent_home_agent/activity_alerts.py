@@ -186,7 +186,7 @@ class Conditions:
                     {"waves": w["waves_m"], "period": w["period_s"]},
                 )
                 for report in reports
-                for day in report["days"]
+                for day in report.get("days", [])
                 for w in day.get("surfable_windows", [])
                 if w["quality"] == "good" or not alert.good_only
             ]

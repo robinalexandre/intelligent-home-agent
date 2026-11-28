@@ -431,3 +431,18 @@ def test_what_the_user_already_did_is_looked_at_with_the_tools_there_are():
     only_reminders = " ".join(prompt(tools={"get_reminders", "create_reminder"}).split())
     assert "check they haven't done it already: get_reminders for a reminder." in only_reminders
     assert "haven't done it already" not in prompt(tools={"get_weather"})
+
+
+def test_a_bug_in_the_agent_itself_is_a_coding_job_on_its_own_repository():
+    text = " ".join(prompt(own_repo="sam/intelligent-home-agent").split())
+    assert "never say you can't fix it" in text
+    assert "a coding job on your own repository, sam/intelligent-home-agent." in text
+    assert "offer the job with propose_action on start_job" in text
+    assert "a coding job on your own repository." in " ".join(prompt().split())
+    assert "your own repository" not in prompt(tools=ALL_TOOLS - {"start_job"})
+
+
+def test_a_quick_calculation_goes_through_run_code_without_the_working():
+    text = " ".join(prompt().split())
+    assert "a quick question too (an average speed, a time saved" in text
+    assert "give the result and the assumption it rests on, not the working" in text

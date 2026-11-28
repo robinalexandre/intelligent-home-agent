@@ -796,6 +796,7 @@ def prompt_config(settings: Settings) -> PromptConfig:
         spot_example=spots[0].name if spots else None,
         user_name=settings.user_name,
         browser_abroad=bool(settings.vpn_control_key and settings.browser_abroad_proxy),
+        own_repo=settings.review_repo,
     )
 
 

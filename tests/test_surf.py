@@ -87,3 +87,27 @@ def test_unknown_facing_is_rejected_at_startup():
     with pytest.raises(ValueError):
         build_surf_tools(None, [SurfSpot(name="x", latitude=0, longitude=0, facing="WEST")],
                          model="best_match")  # fmt: skip
+
+
+@respx.mock
+async def test_a_spot_without_usable_data_leaves_the_others_their_report(ctx, monkeypatch):
+    spots = [SPOT, SurfSpot(name="South Point", latitude=1.0, longitude=1.0, facing="SSW")]
+    broken = {"hourly": {"time": TIMES}}  # no waves at all
+    respx.get(MARINE_URL).respond(json=[{"hourly": marine([1.0] * 24)}, broken])
+    respx.get(FORECAST_URL).respond(
+        json=[
+            {
+                "hourly": wind([5] * 24, [90] * 24),
+                "daily": {"sunrise": [f"{DAY}T08:10"], "sunset": [f"{DAY}T19:20"]},
+            }
+        ]
+        * 2
+    )
+    async with httpx.AsyncClient() as http:
+        meteo = OpenMeteo(http, "Europe/Paris")
+        monkeypatch.setattr(meteo, "now_hour", lambda: f"{DAY}T00:00")
+        (tool,) = build_surf_tools(meteo, spots, model="best_match")
+        north, south = (await tool.handler({"days": 1}, ctx))["spots"]
+
+    assert north["days"][0]["surfable_windows"]
+    assert south == {"name": "South Point", "error": "No usable forecast for this spot now."}
