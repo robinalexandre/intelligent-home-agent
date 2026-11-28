@@ -145,7 +145,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `PETKIT_QUIET_START`, `PETKIT_QUIET_END` | `22`, `8` | Hours between which nothing is read or sent. |
 | `HOME_PROXY_URL` | `HA_PROXY_URL` | HTTP proxy to reach devices on the home network from elsewhere. |
 | `HOME_TIMEOUT_SECONDS` | `10` | How long a call to a device may take. |
-| `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave. |
+| `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave; `false` also turns off the car check below. |
+| `CAR_LEFT_WAIT_SECONDS` | `180` | `POST /v1/car-left`: how long to wait for the car to report it is parked before saying what is left open or unlocked. |
 | `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_REFRESH_TOKEN` | unset | Weigh-ins from a Withings scale, read-only (`scripts/withings_login.py`). |
 
 ### Mail and calendar
@@ -230,6 +231,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `turned-down-alerts.json`, `activity-alerts.json`, `pet-alerts.json` | Alerts you turned down or asked for. |
 | `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review. |
 | `car.json` | The car's renewed login. |
+| `car-left.json` | When you last left the car and which of its links (CarPlay, Bluetooth) are up, so one stop gives one check. |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 
 ### Tasks and alerts

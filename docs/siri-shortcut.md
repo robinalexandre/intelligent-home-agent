@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **What it does** | Talk to the assistant with Siri on an iPhone, a HomePod, a Mac or CarPlay; briefings and a "leaving home" check as Shortcuts. |
+| **What it does** | Talk to the assistant with Siri on an iPhone, a HomePod, a Mac or CarPlay; briefings, a "leaving home" check and a "leaving the car" one as Shortcuts. |
 | **What you need** | The agent reachable from the phone ([setup.md, step 4](setup.md#4-reaching-the-agent)); a Mac to build the Shortcuts in one command, or ten minutes in the Shortcuts app. |
 | **Settings** | None on the agent's side beyond `AGENT_API_TOKEN` and `ASSISTANT_NAME`. |
 | **Check it works** | "Hey Siri, <assistant name>" → "Yes?" → your request → a spoken reply. |
@@ -112,6 +112,29 @@ locked and off; otherwise the notification lists what was left and what the agen
 about it. To have it done: "Hey Siri, <assistant name>" → "Yes" (or "Yes except 2"). Both
 Shortcuts use the conversation `siri`, which is what links the two; this one is kept for
 `CHAT_CONVERSATION_TTL_SECONDS` (12 hours), so the yes can wait until you have parked.
+
+## Leaving the car
+
+`python scripts/build_shortcuts.py ... --car` also builds four Shortcuts, one per link and
+direction: **Car left (CarPlay)**, **Car left (Bluetooth)**, **Car back (CarPlay)** and
+**Car back (Bluetooth)**. Add four personal automations on the iPhone, all **Run
+Immediately** with the notification off:
+
+- Automation > **CarPlay** > **Disconnects** > Run Shortcut *Car left (CarPlay)*;
+- Automation > **Bluetooth** > the car (e.g. *Audi MMI*) > **Is Disconnected** > Run
+  Shortcut *Car left (Bluetooth)*;
+- the same two with **Connects** / **Is Connected** > *Car back (CarPlay)* and *Car back
+  (Bluetooth)*.
+
+Either link going down counts (wired or wireless CarPlay, or Bluetooth alone), and the
+two of one stop give one check. Getting in, the iPhone drops Bluetooth for a moment as
+CarPlay takes over: the "connects" automations are what keep that from counting as
+leaving. By hand, each Shortcut is one **Get Contents of URL**: `POST` to
+`https://agent.example.com/v1/car-left?link=carplay&conversation_id=siri` (or
+`link=bluetooth`, or `/v1/car-connected`), header `Authorization` = `Bearer
+<AGENT_API_TOKEN>`. Nothing is shown: a few minutes later the agent says what was left in
+your chat, or through ntfy, and a yes to the main Shortcut locks the car
+([home-devices.md](home-devices.md#leaving-the-car)).
 
 ## HomePod
 

@@ -331,6 +331,9 @@ class Settings(BaseSettings):
     # Leaving home (POST /v1/departure, departure.py): what is still unlocked, on or
     # playing among the devices set up, each fix waiting for the user's go.
     departure_check: bool = True
+    # Leaving the car (POST /v1/car-left, the phone's CarPlay or Bluetooth automations):
+    # how long to wait for the car to report its parked state before reading it.
+    car_left_wait_seconds: int = Field(180, ge=0, le=900)
 
     # --- Assistant persona -------------------------------------------------------------
     assistant_name: str = "Assistant"

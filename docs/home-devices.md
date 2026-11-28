@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home. |
+| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home, and what is left open or unlocked when you leave the car. |
 | **What you need** | Per device: its address on the home network or its cloud account. Three rest on an optional library (`EXTRAS=documents,devices`). No Home Assistant needed. |
 | **Settings** | The table below, per device; the wizard's `devices` item. All of them: [settings.md](settings.md#home-devices). |
 | **Check it works** | The startup log lists the device's tools (`list_hue_lights`, `get_lock_state`...); ask "which lights are on?". A device whose library is missing is named in the log. |
@@ -410,7 +410,40 @@ Who calls it is up to you:
 - any geofencing app that can send an HTTP request.
 
 Not done here: noticing by itself that you left (from your phone leaving the Wi-Fi, for
-instance). `DEPARTURE_CHECK=false` turns the endpoint off.
+instance). `DEPARTURE_CHECK=false` turns the endpoint off, and the car check below.
+
+### Leaving the car
+
+With a [car](#car) set up, `POST /v1/car-left` tells the agent your phone just let go of
+the car: CarPlay or the car's Bluetooth disconnected
+([siri-shortcut.md](siri-shortcut.md#leaving-the-car) builds the iPhone automations).
+About three minutes later (`CAR_LEFT_WAIT_SECONDS`, time for the car to report that it is
+parked and locked), the agent reads the car; a report older than the disconnection is
+never trusted, so it wakes the car once for a fresh one. Then, in your chat, or through
+ntfy without one:
+
+```
+🚗 You left the Audi, but:
+🔓 The Audi is not locked.
+
+Waiting for your go ("yes", or "yes except 2"):
+1. Lock the Audi
+```
+
+- unlocked: offered as a lock, which waits for your go like any other write (not offered
+  with a door open, as the lock would close on nothing, nor without `CAR_PIN`);
+- a door, the trunk, the bonnet or a window open: said, since nothing closes them
+  remotely;
+- no report since you left (no network underground): said too.
+
+Nothing is said when the car is locked and shut, still in use (a passenger kept the
+ignition on) or being driven (no parked position). Both links going down for one stop
+give one check. Getting in, the phone drops Bluetooth for a moment as CarPlay takes over:
+`POST /v1/car-connected`, from the matching "connects" automations, says the phone is with
+the car again, and a link still or again up when the wait ends stops the check. Both
+endpoints take `?link=carplay` or `?link=bluetooth`; `/v1/car-left` also takes
+`conversation_id` (`default`), where the lock waits when there is no chat. It answers 202
+at once, or 503 without a car, a chat or `NTFY_URL`.
 
 ## Safety
 
@@ -421,7 +454,8 @@ instance). `DEPARTURE_CHECK=false` turns the endpoint off.
 - Opening a door needs your code or your yes, every time (see Nuki above). Turning a
   camera's monitoring off always needs your yes.
 - Unlocking the car needs your code, every time, and is never left waiting; locking
-  it and its heating wait for your go after a read. Where it is parked is your own
+  it and its heating wait for your go after a read, and the lock offered when you leave
+  the car always waits for it. Where it is parked is your own
   data, kept from the web like the rest.
 - What these accounts report (who came in, what the cameras saw, the pet's day) is your
   own data: after reading it, a web search in the same request waits for your go.

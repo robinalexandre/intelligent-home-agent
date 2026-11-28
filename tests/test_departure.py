@@ -1,7 +1,9 @@
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from intelligent_home_agent.conversations import Conversation
-from intelligent_home_agent.departure import NOTE, Departure, record
+from intelligent_home_agent.departure import NOTE, CarLeft, Departure, record
 from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError, ToolRegistry
 from intelligent_home_agent.tools.proposals import build_proposal_tools
 
@@ -289,6 +291,192 @@ async def test_direct_devices_come_before_home_assistant_entities():
     report = await Departure(home.registry(ha=True)).check(conv)
     assert report.text == ""
     assert "list_entities" not in {name for name, _ in home.calls}
+
+
+# --- Leaving the car -----------------------------------------------------------------------
+
+NOON = datetime(2026, 11, 16, 12, 0, tzinfo=UTC)
+
+
+class Car(Home):
+    def __init__(self):
+        super().__init__()
+        self.now = NOON
+        self.car = {
+            "car": "the Audi",
+            "locked": True,
+            "open_doors": [],
+            "open_windows": [],
+            "captured_at": (NOON + timedelta(minutes=1)).isoformat(),
+        }
+        self.refreshed = None
+        self.parked = True
+        self.slept = []
+
+    def car_state(self, args):
+        if args.get("refresh") and self.refreshed:
+            self.car = self.refreshed
+        return dict(self.car)
+
+    def car_tools(self, pin=True):
+        tools = [
+            self.tool("get_car_state", self.car_state),
+            self.tool("get_car_location", lambda a: {"car": "the Audi", "parked": self.parked}),
+        ]
+        if pin:
+            tools.append(
+                self.tool(
+                    "lock_car",
+                    lambda a: {"car": "the Audi", "result": "succeeded"},
+                    needs_clean_turn=True,
+                )
+            )
+        registry = ToolRegistry(tools)
+        registry.extend(build_proposal_tools(registry))
+        return registry
+
+    async def sleep(self, seconds):
+        self.slept.append(seconds)
+
+
+def car_check(car, tmp_path, *, pin=True, language="en"):
+    return CarLeft(
+        car.car_tools(pin),
+        tmp_path / "car-left.json",
+        language=language,
+        wait_seconds=180,
+        clock=lambda: car.now,
+        sleep=car.sleep,
+    )
+
+
+async def said(check, conv, link=""):
+    findings = await check.left(link)
+    return None if findings is None else check.report(conv, findings)
+
+
+async def test_a_locked_and_shut_car_says_nothing_after_the_wait(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    report = await said(car_check(car, tmp_path), conv)
+    assert report.text == "" and car.slept == [180]
+    assert ("get_car_state", {"refresh": True}) not in car.calls
+
+
+async def test_an_unlocked_car_is_offered_a_lock_that_waits_for_a_go(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.car["locked"] = False
+    report = await said(car_check(car, tmp_path), conv)
+    assert report.text == "🚗 You left the Audi, but:\n🔓 The Audi is not locked."
+    assert waiting(conv) == [("lock_car", {}, "Lock the Audi")]
+    assert not any(name == "lock_car" for name, _ in car.calls)
+    conv.turn += 1
+    conv.mark_shown([a["number"] for a in report.actions])
+    await car.car_tools().run("run_proposals", {"numbers": [1]}, ToolContext(conv))
+    assert ("lock_car", {}) in car.calls
+
+
+async def test_open_doors_and_windows_are_said_and_no_lock_offered(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.car.update(locked=False, open_doors=["trunk"], open_windows=["frontLeft", "rearRight"])
+    report = await said(car_check(car, tmp_path, language="fr"), conv)
+    assert report.text.split("\n") == [
+        "🚗 Tu as quitté the Audi, mais :",
+        "🔓 The Audi n'est pas verrouillée.",
+        "🚪 Ouvert : coffre.",
+        "🪟 Fenêtre(s) ouverte(s) : avant gauche, arrière droite.",
+        "Je ne peux rien y faire d'ici.",
+    ]
+    assert conv.proposals == []
+
+
+async def test_without_the_pin_an_unlocked_car_is_only_said(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.car["locked"] = False
+    report = await said(car_check(car, tmp_path, pin=False), conv)
+    assert "is not locked" in report.text and conv.proposals == []
+
+
+async def test_an_old_report_wakes_the_car_once(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.car["captured_at"] = (NOON - timedelta(hours=3)).isoformat()
+    car.refreshed = {"car": "the Audi", "locked": True, "captured_at": NOON.isoformat()}
+    report = await said(car_check(car, tmp_path), conv)
+    assert ("get_car_state", {"refresh": True}) in car.calls
+    assert report.text == ""
+
+
+async def test_a_report_from_before_the_drop_is_never_said_as_now(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.car.update(
+        locked=False, open_doors=["trunk"], captured_at=(NOON - timedelta(minutes=2)).isoformat()
+    )
+    report = await said(car_check(car, tmp_path), conv)
+    assert report.text.split("\n")[1].startswith("📡 The Audi has sent nothing since you left it")
+    assert "Open" not in report.text and conv.proposals == []
+
+
+async def test_a_car_still_in_use_or_driven_is_left_alone(tmp_path):
+    car = Car()
+    car.car.update(locked=False, in_use=True)
+    assert await car_check(car, tmp_path).left() == []
+    car, other = Car(), tmp_path / "other"
+    car.car["locked"] = False
+    car.parked = False
+    assert await car_check(car, other).left() is None
+
+
+async def test_an_unreadable_car_is_said(tmp_path):
+    car, conv = Car(), Conversation(id="c")
+    car.fail.add("get_car_state")
+    report = await said(car_check(car, tmp_path), conv)
+    assert "⚠️ I couldn't read the car." in report.text
+
+
+async def test_carplay_and_bluetooth_give_one_check(tmp_path):
+    car = Car()
+    car.car["locked"] = False
+    check = car_check(car, tmp_path)
+    assert await check.left("carplay")
+    assert await check.left("bluetooth") is None
+    car.now = NOON + timedelta(minutes=30)
+    car.car["captured_at"] = car.now.isoformat()
+    # Another stop, later: checked again, and the state survives a restart.
+    assert await car_check(car, tmp_path).left("carplay")
+
+
+async def test_switching_to_carplay_while_getting_in_stops_the_check(tmp_path):
+    car = Car()
+    car.car["locked"] = False
+    check = car_check(car, tmp_path)
+    check.connected("carplay")
+    # Bluetooth drops as CarPlay takes over: the phone is still with the car.
+    assert await check.left("bluetooth") is None
+    assert car.calls == []
+
+
+async def test_connecting_during_the_wait_stops_the_check(tmp_path):
+    car = Car()
+    car.car["locked"] = False
+    check = car_check(car, tmp_path)
+
+    async def back_in(seconds):
+        car.slept.append(seconds)
+        check.connected("bluetooth")
+
+    check._sleep = back_in
+    assert await check.left("carplay") is None
+    # Leaving for good a minute later is checked: the reconnection reset the stop.
+    check._sleep = car.sleep
+    car.now = NOON + timedelta(minutes=1)
+    check.state["links"] = {}
+    assert await check.left("bluetooth")
+
+
+async def test_without_the_car_nothing_is_checked(tmp_path):
+    home = Home()
+    check = CarLeft(home.registry(), tmp_path / "car-left.json")
+    assert not check.watches_the_car
+    assert await check.left() is None
 
 
 def test_the_check_is_kept_in_the_history_for_the_yes():

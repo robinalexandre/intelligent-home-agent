@@ -765,7 +765,10 @@ DEVICE_STEPS = {
     "netatmo": "run python scripts/netatmo_login.py and add the lines it writes to .env",
     "car": (
         "on a computer with a browser, run python scripts/audi_login.py --country "
-        "<your country code> and add the lines it writes to .env (docs/home-devices.md)"
+        "<your country code> and add the lines it writes to .env (docs/home-devices.md); "
+        "to hear what was left open when you leave the car, on a Mac run python "
+        "scripts/build_shortcuts.py ... --car and add the iPhone's CarPlay and Bluetooth "
+        "automations (docs/siri-shortcut.md)"
     ),
     "android-tv": (
         "on the home network, run python scripts/android_tv_pair.py <address>; to let it "

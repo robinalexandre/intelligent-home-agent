@@ -75,8 +75,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 - Without Home Assistant: Philips Hue, a Devialet speaker, a Google TV / Android TV
   device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit
   feeder and litter box, a connected car (an Audi so far, through the myAudi app's
-  unofficial API); what is still on or unlocked when you leave home
-  ([docs/home-devices.md](docs/home-devices.md)).
+  unofficial API); what is still on or unlocked when you leave home, and what is left
+  open or unlocked when you leave the car ([docs/home-devices.md](docs/home-devices.md)).
 - Weigh-ins from a Withings scale, said only when you ask ([docs/health.md](docs/health.md)).
 
 **Mail and calendar** ([docs/mail-calendar.md](docs/mail-calendar.md))
@@ -308,7 +308,8 @@ was **not run against the real service** yet, collected from the feature pages:
 - **The TV navigator**: used on one Google TV projector with Claude; other models were
   not tried on a real screen.
 - **The car**: run on one Audi and one account; nothing was run against other models or
-  markets, and no other make exists yet.
+  markets, and no other make exists yet. The check on leaving the car (CarPlay and
+  Bluetooth automations, the car woken for a fresh report) ran against fakes only.
 - **Not recorded**: runs against real services of the model providers other than
   Anthropic, of the search engines (DuckDuckGo, SearXNG, Brave, Tavily), of an
   OpenAI-compatible image server, of the Home Assistant, Google Home and Alexa recipes,

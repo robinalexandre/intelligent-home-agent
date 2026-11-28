@@ -215,6 +215,16 @@ class Strings:
     departure_homepod_fix: str
     departure_player_playing: str
     departure_player_fix: str
+    # Leaving the car (POST /v1/car-left, departure.CarLeft); car_parts names the doors and
+    # windows the maker reports (unknown names are shown as they come).
+    car_left_title: str
+    car_left_header: str
+    car_left_unreadable: str
+    car_left_silent: str
+    car_left_not_locked: str
+    car_left_open: str
+    car_left_windows: str
+    car_parts: dict[str, str]
 
     # Notes left for the user's coding sessions and scheduled tasks (tools/assistant_notes.py,
     # tools/scheduled_tasks.py): how their writes read before the user's go.
@@ -510,6 +520,27 @@ LANGUAGES: dict[str, Strings] = {
         departure_homepod_fix='Pause the HomePod "{name}"',
         departure_player_playing='🔊 "{name}" is still playing.',
         departure_player_fix='Pause "{name}"',
+        car_left_title="Leaving the car",
+        car_left_header="🚗 You left {name}, but:",
+        car_left_unreadable="⚠️ I couldn't read the car.",
+        car_left_silent=(
+            "📡 {name} has sent nothing since you left it (no network?): I don't know "
+            "whether it is locked."
+        ),
+        car_left_not_locked="🔓 {name} is not locked.",
+        car_left_open="🚪 Open: {parts}.",
+        car_left_windows="🪟 Window(s) open: {parts}.",
+        car_parts={
+            "frontLeft": "front left",
+            "frontRight": "front right",
+            "rearLeft": "rear left",
+            "rearRight": "rear right",
+            "trunk": "trunk",
+            "bonnet": "bonnet",
+            "sunRoof": "sunroof",
+            "sunRoofRear": "rear sunroof",
+            "roofCover": "roof cover",
+        },
         hosting_server_summary="{provider}: {what} on the server {server}",
         hosting_project_summary="{provider}: {what} “{project}” on the server {server}",
         hosting_actions={
@@ -814,6 +845,27 @@ LANGUAGES: dict[str, Strings] = {
         departure_homepod_fix="Mettre le HomePod « {name} » en pause",
         departure_player_playing="🔊 « {name} » joue encore.",
         departure_player_fix="Mettre « {name} » en pause",
+        car_left_title="En quittant la voiture",
+        car_left_header="🚗 Tu as quitté {name}, mais :",
+        car_left_unreadable="⚠️ Je n'ai pas pu lire la voiture.",
+        car_left_silent=(
+            "📡 {name} n'a rien envoyé depuis que tu l'as quittée (pas de réseau ?) : je ne "
+            "sais pas si elle est verrouillée."
+        ),
+        car_left_not_locked="🔓 {name} n'est pas verrouillée.",
+        car_left_open="🚪 Ouvert : {parts}.",
+        car_left_windows="🪟 Fenêtre(s) ouverte(s) : {parts}.",
+        car_parts={
+            "frontLeft": "avant gauche",
+            "frontRight": "avant droite",
+            "rearLeft": "arrière gauche",
+            "rearRight": "arrière droite",
+            "trunk": "coffre",
+            "bonnet": "capot",
+            "sunRoof": "toit ouvrant",
+            "sunRoofRear": "toit ouvrant arrière",
+            "roofCover": "rideau du toit",
+        },
         hosting_server_summary="{provider} : {what} sur le serveur {server}",
         hosting_project_summary="{provider} : {what} « {project} » sur le serveur {server}",
         hosting_actions={

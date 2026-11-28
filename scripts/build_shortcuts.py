@@ -34,6 +34,8 @@ STRINGS = {
         "recap": ("Recap", "Give me the evening recap"),
         "reminders": "Open reminders (title · due):",
         "departure": "Leaving home",
+        "car_left": "Car left",
+        "car_back": "Car back",
     },
     "fr": {
         "prompt": "Oui ?",
@@ -41,6 +43,8 @@ STRINGS = {
         "recap": ("Récap", "Fais-moi le récap du soir"),
         "reminders": "Rappels non terminés (titre · échéance) :",
         "departure": "Départ",
+        "car_left": "Voiture quittée",
+        "car_back": "Voiture retrouvée",
     },
 }
 
@@ -319,6 +323,22 @@ def leave_home(url: str, token: str, title: str) -> list[dict[str, Any]]:
     ]
 
 
+def car_link(url: str, token: str, path: str, link: str) -> list[dict[str, Any]]:
+    """Tell the agent the phone let go of the car or caught it again, through one link
+    (CarPlay or Bluetooth): run by the matching iPhone automation. Nothing to show: the
+    agent says what was left in the chat or through ntfy, a few minutes later."""
+    return [
+        action(
+            "downloadurl",
+            UUID=new_id(),
+            WFURL=f"{url.rstrip('/')}{path}?link={link}&conversation_id=siri",
+            WFHTTPMethod="POST",
+            ShowHeaders=True,
+            WFHTTPHeaders=fields([("Authorization", text(f"Bearer {token}"))]),
+        )
+    ]
+
+
 def workflow(
     actions: list[dict[str, Any]], glyph: int, color: int, takes_text: bool = False
 ) -> dict[str, Any]:
@@ -361,6 +381,12 @@ def main() -> None:
         action="store_true",
         help="Also build the Shortcut for the leaving-home automation (docs/home-devices.md)",
     )
+    parser.add_argument(
+        "--car",
+        action="store_true",
+        help="Also build the four Shortcuts for the CarPlay and Bluetooth automations that "
+        "check the car when you leave it (docs/home-devices.md)",
+    )
     parser.add_argument("--out", type=Path, default=Path("shortcuts"))
     args = parser.parse_args()
 
@@ -384,6 +410,12 @@ def main() -> None:
     if args.departure:
         title = s["departure"]
         shortcuts[title] = workflow(leave_home(url, token, title), 59809, 4282601983)
+    if args.car:
+        for key, path in (("car_left", "/v1/car-left"), ("car_back", "/v1/car-connected")):
+            for link, shown in (("carplay", "CarPlay"), ("bluetooth", "Bluetooth")):
+                shortcuts[f"{s[key]} ({shown})"] = workflow(
+                    car_link(url, token, path, link), 59809, 4292093695
+                )
     args.out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         for name, content in shortcuts.items():
