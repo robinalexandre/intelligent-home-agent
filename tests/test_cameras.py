@@ -4,6 +4,7 @@ the cameras) kept out of every result, error and log line."""
 
 import json
 import logging
+import random
 import traceback
 from io import BytesIO
 
@@ -226,6 +227,29 @@ async def test_a_failed_stream_never_quotes_its_login(tmp_path, ctx):
     assert "camera Living room did not answer" in str(error.value)
     chain = "".join(traceback.format_exception(error.value))
     assert "s3cret" not in chain and "OSError" not in chain
+
+
+def scene(*, lamp: bool) -> bytes:
+    """Near-black noise like a camera asleep (levels 6 to 26), or a dark room with a lamp."""
+    noise = random.Random(7)  # noqa: S311 - test pixels, not security
+    image = Image.new("L", (192, 108))
+    image.putdata([noise.randint(6, 26) for _ in range(192 * 108)])
+    if lamp:
+        image.paste(220, (150, 10, 170, 30))
+    out = BytesIO()
+    image.convert("RGB").save(out, "JPEG")
+    return out.getvalue()
+
+
+async def test_an_asleep_camera_says_so_and_a_dark_room_still_comes_through(tmp_path, ctx):
+    async with httpx.AsyncClient() as http:
+        asleep = camera_tools(http, tmp_path, netatmo=False, grab=FakeGrab(scene(lamp=False)))
+        with pytest.raises(ToolError, match="Living room is asleep"):
+            await asleep["take_camera_snapshot"].handler({"camera": "Living room"}, ctx)
+        assert ctx.conversation.files == {}
+        dark = camera_tools(http, tmp_path, netatmo=False, grab=FakeGrab(scene(lamp=True)))
+        result = await dark["take_camera_snapshot"].handler({"camera": "Living room"}, ctx)
+    assert list(result["created"]) == ["Living room"]
 
 
 @pytest.mark.parametrize("sent", [b"", b"<html>"])

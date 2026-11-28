@@ -24,7 +24,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageStat, UnidentifiedImageError
 
 from intelligent_home_agent.conversations import Attachment
 from intelligent_home_agent.i18n import strings
@@ -38,6 +38,10 @@ MAX_VIDEO_SECONDS = 120
 RTSP_TIMEOUT = 15.0
 RTSP_PORT = 554
 IMAGE_EXTENSIONS = {"image/jpeg": "jpg", "image/png": "png", "image/gif": "gif"}
+# A camera asleep (a privacy mode) keeps streaming flat near-black frames: brightest pixel
+# under this, and little variation. A dark room keeps lights and edges above that.
+ASLEEP_MAX_LEVEL = 40
+ASLEEP_MAX_SPREAD = 6.0
 
 Remux = Callable[[str, int], bytes]
 Grab = Callable[[str, float], bytes]
@@ -114,6 +118,17 @@ def _through(url: str, port: int) -> str:
     )
 
 
+def _asleep(data: bytes) -> bool:
+    """Whether a frame is the flat near-black one a camera asleep streams."""
+    try:
+        with Image.open(BytesIO(data)) as image:
+            gray = image.convert("L").resize((384, 216))
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        return False
+    flat = ImageStat.Stat(gray).stddev[0] < ASLEEP_MAX_SPREAD
+    return flat and gray.getextrema()[1] < ASLEEP_MAX_LEVEL
+
+
 def _checked_image(data: bytes, source: str) -> str:
     """The image's type, or an error when the camera sent something else."""
     try:
@@ -167,6 +182,12 @@ def build_camera_tools(
                 ) from None
         if not data:
             raise ToolError(f"The camera {name} sent no picture.")
+        if _asleep(data):
+            raise ToolError(
+                f"The camera {name} is asleep (a privacy mode, often on while someone is "
+                "home) or covered: it only sends a black picture until it is woken in its "
+                "own app."
+            )
         return data
 
     async def sources() -> tuple[dict[str, Callable[[], Awaitable[bytes]]], dict[str, str]]:

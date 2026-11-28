@@ -364,7 +364,10 @@ several separated by `;` (a `;` or `=` in a password is written `%3B` or `%3D`).
 address is in the camera's app or manual (many name it RTSP, ONVIF or "local stream";
 some need it turned on and a stream login set first). The agent keeps the stream's first
 whole frame. From elsewhere it reaches the camera through `HOME_PROXY_URL`, like the
-other devices on the home network.
+other devices on the home network. Many cameras have a privacy mode (often on while
+someone is home) in which they keep streaming flat black frames: such a frame is not
+sent, and the agent says the camera is asleep or covered instead. A dark room still comes
+through, its lights and edges standing out.
 
 - Reading a stream and copying a video need PyAV: the `video` extra (`EXTRAS=...,video`).
   Without it the RTSP cameras are off, the log says so, and a Netatmo event's picture
