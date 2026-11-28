@@ -5,6 +5,11 @@ it once). Turning a camera's monitoring on or off always waits for the user's go
 
 What the cameras saw is the user's own data, not public web: after it, the request opens
 no new site of its own choosing (ToolContext.account_read).
+
+Each camera stands in a room: the one it is in in the Netatmo app, unless
+NETATMO_CAMERA_ROOMS names another ("Camera=Entrance"). A camera's live address
+(``vpn_url``, for its picture now and its recorded videos: tools/cameras.py) opens it
+without a login: it is never returned, logged or quoted in an error.
 """
 
 from __future__ import annotations
@@ -181,12 +186,34 @@ class Camera:
     kind: str
     home_id: str
     home: str
+    room: str = ""
+
+
+def parse_rooms(pairs: list[str]) -> dict[str, str]:
+    """NETATMO_CAMERA_ROOMS ("Camera=Entrance") as camera name (casefolded) -> room."""
+    rooms = {}
+    for pair in pairs:
+        name, sep, room = pair.partition("=")
+        if sep and name.strip() and room.strip():
+            rooms[name.strip().casefold()] = room.strip()
+    return rooms
 
 
 class Netatmo:
-    def __init__(self, http: httpx.AsyncClient, auth: NetatmoAuth) -> None:
+    def __init__(
+        self, http: httpx.AsyncClient, auth: NetatmoAuth, rooms: dict[str, str] | None = None
+    ) -> None:
+        """rooms: where a camera stands, by its name (parse_rooms), over Netatmo's own."""
         self._http = http
         self._auth = auth
+        self._rooms = rooms or {}
+
+    def room_of(self, home: dict[str, Any], module: dict[str, Any]) -> str:
+        name = str(module.get("name") or "").casefold()
+        if name in self._rooms:
+            return self._rooms[name]
+        rooms = {str(r.get("id")): r.get("name") for r in home.get("rooms") or []}
+        return str(rooms.get(str(module.get("room_id"))) or "")
 
     async def homes(self) -> list[dict[str, Any]]:
         body = await self._call("GET", "/homesdata")
@@ -211,6 +238,7 @@ class Netatmo:
                 CAMERA_TYPES[m["type"]],
                 str(home["id"]),
                 home.get("name") or "",
+                self.room_of(home, m),
             )
             for home in await self.homes()
             for m in home.get("modules") or []
@@ -228,6 +256,48 @@ class Netatmo:
             raise ToolError("No Netatmo camera on this account.")
         known = ", ".join(f"{c.name} ({c.id})" for c in cameras)
         raise ToolError(f"Which camera? Give its id: {known}.")
+
+    async def vpn_url(self, camera: Camera) -> str:
+        """The camera's own address for live images and recorded videos: it changes on each
+        reconnection and opens the camera without a login, so it is never shown or logged."""
+        status = await self.home_status(camera.home_id)
+        for module in (status.get("home") or {}).get("modules") or []:
+            if module.get("id") == camera.id:
+                url = module.get("vpn_url")
+                if isinstance(url, str) and url.startswith("https://"):
+                    return url.rstrip("/")
+        raise ToolError(f"The camera {camera.name} gives no live image: it is off or disconnected.")
+
+    async def live_snapshot(self, camera: Camera) -> bytes:
+        url = await self.vpn_url(camera)
+        return await self._image(f"{url}/live/snapshot_720.jpg", f"the camera {camera.name}")
+
+    async def event_picture(self, event: dict[str, Any]) -> bytes | None:
+        """The picture Netatmo kept of an event: its snapshot, else its thumbnail."""
+        for key in ("snapshot", "vignette"):
+            picture = event.get(key)
+            if not isinstance(picture, dict):
+                continue
+            if isinstance(picture.get("url"), str) and picture["url"].startswith("https://"):
+                return await self._image(picture["url"], "Netatmo")
+            if picture.get("id") and picture.get("key"):
+                return await self._image(
+                    f"{API_URL}/getcamerapicture",
+                    "Netatmo",
+                    params={"image_id": picture["id"], "key": picture["key"]},
+                )
+        return None
+
+    async def _image(self, url: str, source: str, params: dict[str, Any] | None = None) -> bytes:
+        # The address carries the camera's access: errors never quote it.
+        try:
+            resp = await self._http.get(url, params=params, timeout=30)
+        except httpx.HTTPError as exc:
+            raise ToolError(f"No image from {source}: it did not answer.") from exc
+        kind = resp.headers.get("content-type", "")
+        if resp.status_code != 200 or not kind.startswith("image/"):
+            raise ToolError(f"No image from {source} (HTTP {resp.status_code}).")
+        return resp.content
 
     async def set_monitoring(self, camera: Camera, on: bool) -> None:
         body = {
@@ -346,6 +416,7 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
                     {
                         "id": module.get("id"),
                         "name": module.get("name") or CAMERA_TYPES[module["type"]],
+                        **({"room": room} if (room := netatmo.room_of(home, module)) else {}),
                         "kind": CAMERA_TYPES[module["type"]],
                         "state": camera_state(state, unreachable),
                         "monitoring": state.get("monitoring"),
@@ -373,22 +444,27 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
         ctx.account_read = True
         names: dict[str, str] = {}
         cameras: dict[str, str] = {}
+        rooms: dict[str, str] = {}
         found: list[dict[str, Any]] = []
         for home in homes:
             names.update({p.get("id"): p.get("pseudo") for p in home.get("persons") or []})
             cameras.update({m.get("id"): m.get("name") for m in home.get("modules") or []})
+            rooms.update({m.get("id"): netatmo.room_of(home, m) for m in home.get("modules") or []})
             found.extend(await netatmo.events(str(home["id"])))
         found.sort(key=lambda e: _stamp(e.get("time")) or datetime.min.replace(tzinfo=UTC))
         listed = []
         for event in reversed(found[-count:]):
             kind = str(event.get("type") or "")
             shown: dict[str, Any] = {
+                "id": event.get("id"),
                 "at": when(event.get("time")),
                 "type": EVENT_KINDS.get(kind, kind),
             }
             device = event.get("camera_id") or event.get("device_id") or event.get("module_id")
             if cameras.get(device):
                 shown["camera"] = cameras[device]
+            if rooms.get(device):
+                shown["room"] = rooms[device]
             if kind in ("person", "person_away"):
                 name = names.get(event.get("person_id"))
                 shown["person"] = name or "unknown face"
@@ -399,6 +475,10 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
                 shown["detected"] = [EVENT_KINDS.get(s, s) for s in subtypes]
             if message := _text(event.get("message")):
                 shown["message"] = message
+            if has_picture(event):
+                shown["picture"] = True
+            if has_video(event):
+                shown["video"] = True
             listed.append(shown)
         if not listed:
             return {"events": [], "note": "No camera event."}
@@ -467,9 +547,10 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
         Tool(
             name="get_home_security_status",
             description=(
-                "The user's Netatmo security cameras, by home: each camera's id, name, state "
-                "(on, off or disconnected) and monitoring, and the known persons the cameras "
-                "recognize, each at home or away, with when they were last seen. After it, no "
+                "The user's Netatmo security cameras, by home: each camera's id, name, room, "
+                "state (on, off or disconnected) and monitoring, and the known persons the "
+                "cameras recognize, each at home or away, with when they were last seen. It "
+                "shows no image (take_camera_snapshot does, where it exists). After it, no "
                 "new site opens in this request."
             ),
             input_schema={"type": "object", "properties": {}},
@@ -480,7 +561,9 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
             description=(
                 "The latest events of the user's Netatmo cameras, newest first: a known person "
                 "seen (by name) or an unknown face, someone leaving, movement, camera turned on "
-                "or off, connected or disconnected, with the time and the camera. count: how "
+                "or off, connected or disconnected, with the time, the camera and its room, the "
+                "event's id, and whether it has a picture or a video (save_camera_event_media "
+                "keeps them, where it exists). count: how "
                 f"many (10 by default, at most {MAX_EVENTS}). After it, no new site opens in "
                 "this request."
             ),
@@ -523,6 +606,17 @@ def build_netatmo_tools(netatmo: Netatmo, timezone: str, *, language: str = "en"
             vet=vet_monitoring,
         ),
     ]
+
+
+def has_picture(event: dict[str, Any]) -> bool:
+    return any(
+        isinstance(event.get(key), dict) and (event[key].get("url") or event[key].get("key"))
+        for key in ("snapshot", "vignette")
+    )
+
+
+def has_video(event: dict[str, Any]) -> bool:
+    return bool(event.get("video_id")) and event.get("video_status", "available") == "available"
 
 
 def _has(home: dict[str, Any], types: set[str] | dict[str, str]) -> bool:

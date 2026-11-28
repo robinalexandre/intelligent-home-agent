@@ -443,6 +443,13 @@ def _daily_help(cfg: PromptConfig) -> str:
             "get_camera_events for what happened, get_netatmo_measures for the weather "
             "station and the thermostat. set_camera_monitoring waits for the user's go."
         )
+    if "take_camera_snapshot" in t:
+        lines.append(
+            "- To see the home now (is the pet there, someone, a light left on), "
+            "take_camera_snapshot, then look at each picture with read_saved_file before "
+            "saying what it shows; save_camera_event_media keeps what a camera recorded of an "
+            "event. Name a camera as these tools list it."
+        )
     if "get_pet_devices_status" in t:
         lines.append(
             "- The pet feeder and litter box: get_pet_devices_status for food, meals, litter "

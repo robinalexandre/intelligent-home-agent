@@ -104,6 +104,8 @@ ALL_TOOLS = {
     "unlock_car",
     "start_car_heating",
     "get_home_security_status",
+    "take_camera_snapshot",
+    "save_camera_event_media",
     "get_pet_devices_status",
     "get_body_measurements",
     "note_delivery",

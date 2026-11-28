@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home, and what is left open or unlocked when you leave the car. |
+| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a picture now from them or any RTSP camera, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home, and what is left open or unlocked when you leave the car. |
 | **What you need** | Per device: its address on the home network or its cloud account. Three rest on an optional library (`EXTRAS=documents,devices`). No Home Assistant needed. |
 | **Settings** | The table below, per device; the wizard's `devices` item. All of them: [settings.md](settings.md#home-devices). |
 | **Check it works** | The startup log lists the device's tools (`list_hue_lights`, `get_lock_state`...); ask "which lights are on?". A device whose library is missing is named in the log. |
@@ -20,7 +20,8 @@ Assistant.
 | Google TV / Android TV (TV, projector, box) | home network | `ANDROID_TV_HOST`, `ANDROID_TV_CLIENT_CERT`, `ANDROID_TV_CLIENT_KEY`; `ANDROID_TV_NAVIGATOR` | `get_tv_state`, `control_tv`; `navigate_tv` |
 | Apple TV, HomePods | home network | `APPLE_DEVICES` | `get_apple_media_state`, `control_apple_media` |
 | Nuki smart lock | Nuki's cloud | `NUKI_API_TOKEN` | `get_lock_state`, `get_lock_activity`, `lock_door`, `unlock_door` |
-| Netatmo cameras, weather station, thermostat | Netatmo's cloud | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN` | `get_home_security_status`, `get_camera_events`, `get_netatmo_measures`, `set_camera_monitoring` |
+| Netatmo cameras, weather station, thermostat | Netatmo's cloud | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN`, `NETATMO_CAMERA_ROOMS` | `get_home_security_status`, `get_camera_events`, `get_netatmo_measures`, `set_camera_monitoring`; `take_camera_snapshot`, `save_camera_event_media` |
+| Cameras with an RTSP stream (most IP cameras) | home network, `video` extra | `RTSP_CAMERAS` | `take_camera_snapshot` |
 | A connected car (Audi so far) | the maker's cloud, unofficial API | `CAR_PROVIDER`, `CAR_VIN`, `CAR_REFRESH_TOKEN`, `CAR_CLIENT_ID`, `CAR_PIN`, `CAR_NAME` | `get_car_state`, `get_car_location`, `lock_car`, `unlock_car`, `start_car_heating`, `stop_car_heating` |
 | PetKit feeder, litter box | PetKit's cloud | `PETKIT_USERNAME`, `PETKIT_PASSWORD`, `PETKIT_REGION` | `get_pet_devices_status`, `feed_pet_now`, `clean_litter_box_now` |
 
@@ -340,8 +341,41 @@ and secret, sign in on the page it opens and accept. It writes three lines to ad
 - `get_camera_events`: who was seen, movement, a camera going offline.
 - `get_netatmo_measures`: the weather station's modules and each room's thermostat.
 - `set_camera_monitoring`: turns a camera's monitoring on or off, always after your yes.
+- `take_camera_snapshot` and `save_camera_event_media`: a picture now, an event's picture
+  or video ([Cameras](#cameras) below).
 
-The agent reads events, not pictures or video.
+Each camera goes by the room it has in the Netatmo app (Netatmo's own name for it is
+often just "Camera"); `NETATMO_CAMERA_ROOMS=Camera=Entrance,Garden cam=Garden` names
+another room, by the camera's name.
+
+## Cameras
+
+`take_camera_snapshot` takes a picture now, to see who or what is there: from each
+Netatmo camera (its live image) and from any camera listed in `RTSP_CAMERAS`. Ask for one
+by its name ("the entrance camera") or for all of them. Each picture is kept in the
+conversation, sent in your chat unless you say not to, and the agent looks at it before
+saying what it shows. `save_camera_event_media` keeps the picture a Netatmo camera took
+of an event, or its video (two minutes at most, copied from the camera's SD card), by the
+event's id from `get_camera_events`.
+
+`RTSP_CAMERAS` lists other cameras on the home network by the address of their RTSP
+stream, login included: `Living room=rtsp://user:password@192.168.1.60:554/stream`,
+several separated by `;` (a `;` or `=` in a password is written `%3B` or `%3D`). The
+address is in the camera's app or manual (many name it RTSP, ONVIF or "local stream";
+some need it turned on and a stream login set first). The agent keeps the stream's first
+whole frame. From elsewhere it reaches the camera through `HOME_PROXY_URL`, like the
+other devices on the home network.
+
+- Reading a stream and copying a video need PyAV: the `video` extra (`EXTRAS=...,video`).
+  Without it the RTSP cameras are off, the log says so, and a Netatmo event's picture
+  still works.
+- The addresses open the cameras (an RTSP one holds its login; a Netatmo live address
+  needs none): they are never shown, logged, or put in a result or an error.
+- What a camera shows is your own data: after it, a web search in the same request waits
+  for your go.
+
+Not run against a real camera from this repository: Netatmo's live image and its videos,
+and RTSP streams, ran against fakes only (the frame and video code against local files).
 
 ## PetKit (feeder and litter box)
 

@@ -311,6 +311,13 @@ class Settings(BaseSettings):
     netatmo_client_id: str | None = None
     netatmo_client_secret: SecretStr | None = None
     netatmo_refresh_token: SecretStr | None = None
+    # Where each Netatmo camera stands, by its name ("Camera=Entrance"), over the room it
+    # has in the Netatmo app: how the user calls it when asking for a picture.
+    netatmo_camera_rooms: CsvList = []
+    # Cameras with an RTSP stream on the home network, for a picture now (the video
+    # extra): "Living room=rtsp://user:password@192.168.1.60:554/stream", several
+    # separated by ";". Secret: the addresses hold the cameras' logins.
+    rtsp_cameras: SecretStr | None = None
     # PetKit feeder and litter box (cloud, unofficial API: the petkit extra), through a
     # second PetKit account the devices are shared with. PETKIT_REGION: a country code
     # PetKit routes to its regional server; HOME_COUNTRY when empty.
@@ -761,6 +768,7 @@ class Settings(BaseSettings):
         "telegram_chat_ids",
         "whisper_languages",
         "subscription_displays",
+        "netatmo_camera_rooms",
         mode="before",
     )
     @classmethod

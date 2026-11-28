@@ -10,6 +10,7 @@ from intelligent_home_agent.tools.calendar import (
     build_calendar_tools,
     build_calendar_write_tools,
 )
+from intelligent_home_agent.tools.cameras import build_camera_tools, parse_rtsp_cameras
 from intelligent_home_agent.tools.code_runner import build_code_tools
 from intelligent_home_agent.tools.contacts import CardDavBirthdays, MergedCalendar
 from intelligent_home_agent.tools.deliveries import Deliveries, build_delivery_tools
@@ -68,6 +69,8 @@ __all__ = [
     "Withings",
     "WithingsAuth",
     "build_delivery_tools",
+    "build_camera_tools",
+    "parse_rtsp_cameras",
     "build_netatmo_tools",
     "build_nuki_tools",
     "build_withings_tools",

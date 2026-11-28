@@ -73,8 +73,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Home Assistant: find devices, read states, call services.
 - Without Home Assistant: Philips Hue, a Devialet speaker, a Google TV / Android TV
-  device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit
-  feeder and litter box, a connected car (an Audi so far, through the myAudi app's
+  device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a picture
+  now from them or any RTSP camera, a PetKit feeder and litter box, a connected car (an Audi so far, through the myAudi app's
   unofficial API); what is still on or unlocked when you leave home, and what is left
   open or unlocked when you leave the car ([docs/home-devices.md](docs/home-devices.md)).
 - Weigh-ins from a Withings scale, said only when you ask ([docs/health.md](docs/health.md)).
@@ -207,7 +207,7 @@ Each feature adds its own rules on top, described on its page:
 | Feature | In short |
 |---|---|
 | [Mail and calendar](docs/mail-calendar.md#what-the-agent-does) | Folders are opened read-only and nothing is marked read. Writing is off until you turn it on; even then no email is ever sent or deleted. |
-| [Home devices](docs/home-devices.md#safety) | A door opens only with proof only you have (an authenticator code, letters of a secret phrase) or your yes. What a lock's log, a camera, a scale report is your data: after reading it a search waits. |
+| [Home devices](docs/home-devices.md#safety) | A door opens only with proof only you have (an authenticator code, letters of a secret phrase) or your yes. What a lock's log, a camera, a scale report is your data: after reading it a search waits. A camera's address, which opens it, never reaches the model, a log or an error. |
 | [File drives](docs/drives.md#what-the-agent-does) | Reading a file taints like an email. No file is ever replaced; a deletion needs your own message and keeps a copy first. A drive can be read-only. |
 | [Web pages and investigations](docs/web.md) | After web content, the agent follows what pages put forward and plain addresses; a page that hides words for an assistant ends free navigation. A photo goes online for a reverse image search only if you sent it, without its metadata, for 15 minutes at an unguessable address. Never to identify a private person. |
 | [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered from an allowlist that can load nothing. Code runs in the provider's sandbox, never on your machine. |
@@ -310,6 +310,8 @@ was **not run against the real service** yet, collected from the feature pages:
 - **The car**: run on one Audi and one account; nothing was run against other models or
   markets, and no other make exists yet. The check on leaving the car (CarPlay and
   Bluetooth automations, the car woken for a fresh report) ran against fakes only.
+- **Cameras**: a picture now and an event's picture or video ran against a fake Netatmo
+  and a fake RTSP camera only.
 - **Not recorded**: runs against real services of the model providers other than
   Anthropic, of the search engines (DuckDuckGo, SearXNG, Brave, Tavily), of an
   OpenAI-compatible image server, of the Home Assistant, Google Home and Alexa recipes,

@@ -75,6 +75,8 @@ def test_each_device_comes_with_its_settings(monkeypatch, tmp_path):
         "get_camera_events",
         "get_netatmo_measures",
         "set_camera_monitoring",
+        "take_camera_snapshot",
+        "save_camera_event_media",
     }
 
 
@@ -135,3 +137,18 @@ def test_a_device_whose_library_is_missing_stays_off_and_says_so(monkeypatch, tm
     assert "get_lock_state" in found
     for extra in ("petkit", "android-tv", "apple"):
         assert f'pip install ".[{extra}]"' in caplog.text
+
+
+RTSP = {"RTSP_CAMERAS": "Living room=rtsp://sam:s3cret@192.168.1.62:554/ch1"}
+
+
+def test_rtsp_cameras_need_the_video_extra_and_a_valid_setting(monkeypatch, tmp_path, caplog):
+    monkeypatch.setattr(home_devices.importlib.util, "find_spec", lambda name: object())
+    assert names(monkeypatch, tmp_path, RTSP) == {"take_camera_snapshot"}
+    monkeypatch.setattr(home_devices.importlib.util, "find_spec", lambda name: None)
+    with caplog.at_level("WARNING"):
+        assert names(monkeypatch, tmp_path, RTSP) == set()
+        assert 'pip install ".[video]"' in caplog.text
+        bad = {"RTSP_CAMERAS": "Living room=http://sam:s3cret@192.168.1.62/"}
+        assert names(monkeypatch, tmp_path, bad) == set()
+    assert "s3cret" not in caplog.text

@@ -285,7 +285,7 @@ wasn't verified against the real service.
 
 | Feature | Gives you | Needs | Page |
 |---|---|---|---|
-| Devices without Home Assistant | Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit feeder and litter box, a connected car (an Audi so far) | each device's address or account; three of them an optional library | [home-devices.md](home-devices.md) |
+| Devices without Home Assistant | Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a picture now from them or any RTSP camera, a PetKit feeder and litter box, a connected car (an Audi so far) | each device's address or account; three of them an optional library | [home-devices.md](home-devices.md) |
 | Leaving home | what is still unlocked, on or playing when you leave, fixed on your yes | a device above or Home Assistant, and a phone automation calling `POST /v1/departure` | [home-devices.md](home-devices.md#leaving-home) |
 | Weigh-ins | "what do I weigh?", the trend; read-only | a Withings scale and a free developer application | [health.md](health.md) |
 

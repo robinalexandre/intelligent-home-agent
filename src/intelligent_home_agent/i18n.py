@@ -153,6 +153,9 @@ class Strings:
     unlatch_door_summary: str
     camera_on_summary: str
     camera_off_summary: str
+    # How the file of a camera's event picture or video is named (tools/cameras.py).
+    camera_event_file: str
+    camera_video_file: str
     pet_feed_summary: str
     pet_clean_summary: str
     # Pet supplies, pushed as notifications (pet_alerts.py).
@@ -437,6 +440,8 @@ LANGUAGES: dict[str, Strings] = {
         car_heating_start_summary="Start the heating of {name} for {minutes} min",
         car_heating_stop_summary="Stop the heating of {name}",
         unlatch_door_summary='Open the door "{name}": unlock it and pull the latch (Nuki)',
+        camera_event_file="event",
+        camera_video_file="video",
         camera_on_summary=(
             "Netatmo: turn on monitoring of the camera {camera}; it detects and records "
             "events again"
@@ -754,6 +759,8 @@ LANGUAGES: dict[str, Strings] = {
         car_heating_start_summary="Allumer le chauffage de {name} pendant {minutes} min",
         car_heating_stop_summary="Arrêter le chauffage de {name}",
         unlatch_door_summary="Ouvrir la porte « {name} » : déverrouiller et tirer le pêne (Nuki)",
+        camera_event_file="événement",
+        camera_video_file="vidéo",
         camera_on_summary=(
             "Netatmo : activer la surveillance de la caméra {camera} ; elle détecte et "
             "enregistre de nouveau les événements"

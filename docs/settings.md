@@ -138,6 +138,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `CAR_PROVIDER`, `CAR_VIN`, `CAR_REFRESH_TOKEN`, `CAR_CLIENT_ID` | unset | A connected car: `audi` (myAudi, through the app's unofficial API) so far; `scripts/audi_login.py` writes them. |
 | `CAR_PIN`, `CAR_NAME` | unset, "the car" | The maker's PIN, which allows locking and the heating (unlocking also needs the unlock proof above); what you call the car. |
 | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN` | unset | Netatmo cameras, weather station, thermostat (`scripts/netatmo_login.py`). |
+| `NETATMO_CAMERA_ROOMS` | unset | Where each Netatmo camera stands, by its name (`Camera=Entrance,Garden cam=Garden`), when not the room it has in the Netatmo app. |
+| `RTSP_CAMERAS` | unset | Other cameras with an RTSP stream on the home network, for a picture now (`video` extra): `Name=rtsp://user:password@192.168.1.60:554/stream`, several separated by `;`. Kept secret: the addresses hold the logins. |
 | `PETKIT_USERNAME`, `PETKIT_PASSWORD`, `PETKIT_REGION` | unset, unset, `HOME_COUNTRY` | PetKit feeder and litter box (`petkit` extra), through a second PetKit account. |
 | `PETKIT_ALERTS` | `true` | With a chat or `NTFY_URL`: a message when supplies run low or the bin is full. |
 | `PETKIT_LITTER_ALERT_PERCENT`, `PETKIT_FOOD_ALERT_PERCENT` | `50`, `45` | The levels under which you are told. |
