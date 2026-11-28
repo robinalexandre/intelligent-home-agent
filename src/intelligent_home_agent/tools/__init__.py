@@ -57,7 +57,22 @@ from intelligent_home_agent.tools.web_pages import (
     trusted_domains,
 )
 from intelligent_home_agent.tools.whatsapp_chats import build_whatsapp_chat_tools
-from intelligent_home_agent.tools.withings import Withings, WithingsAuth, build_withings_tools
+from intelligent_home_agent.tools.withings import (
+    Withings,
+    WithingsAuth,
+    WithingsLogin,
+    build_withings_tools,
+)
+from intelligent_home_agent.tools.withings_health import build_withings_health_tools
+from intelligent_home_agent.tools.workouts import (
+    Waterspeed,
+    WaterspeedAuth,
+    WithingsWorkouts,
+    Workout,
+    Workouts,
+    WorkoutSource,
+    build_workout_tools,
+)
 
 __all__ = [
     "Deliveries",
@@ -67,10 +82,19 @@ __all__ = [
     "UnlockCodes",
     "Withings",
     "WithingsAuth",
+    "WithingsLogin",
+    "Waterspeed",
+    "WaterspeedAuth",
+    "Workout",
+    "Workouts",
+    "WorkoutSource",
+    "WithingsWorkouts",
     "build_delivery_tools",
     "build_netatmo_tools",
     "build_nuki_tools",
     "build_withings_tools",
+    "build_withings_health_tools",
+    "build_workout_tools",
     "CalDavCalendar",
     "CardDavBirthdays",
     "EntityPolicy",

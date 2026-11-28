@@ -77,7 +77,10 @@ Everything is off until you configure it, and the assistant only knows about wha
   feeder and litter box, a connected car (an Audi so far, through the myAudi app's
   unofficial API); what is still on or unlocked when you leave home
   ([docs/home-devices.md](docs/home-devices.md)).
-- Weigh-ins from a Withings scale, said only when you ask ([docs/health.md](docs/health.md)).
+- Health from Withings, said only when you ask: weigh-ins, daily activity, sleep, blood
+  pressure, ECG results and the other measures your devices take; your sport sessions
+  from Health Mate (the phone's workouts included) and Waterspeed, a session in both
+  given once ([docs/health.md](docs/health.md)).
 
 **Mail and calendar** ([docs/mail-calendar.md](docs/mail-calendar.md))
 
@@ -214,6 +217,7 @@ Each feature adds its own rules on top, described on its page:
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
+| [Health and workouts](docs/health.md#privacy) | Read-only. Your own data: after a read no new site opens and a search waits. A login from a phone only comes back through a link the agent just gave, once. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password. After a Find My read no new site opens and a search waits, so a position can't leave. |
 | [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
@@ -307,6 +311,9 @@ was **not run against the real service** yet, collected from the feature pages:
   service.
 - **The TV navigator**: used on one Google TV projector with Claude; other models were
   not tried on a real screen.
+- **Withings and Waterspeed**: the activity, sleep, health measures, workouts and the
+  login link from a phone were not run from this repository; Waterspeed is read through
+  its web app's own function, not a documented API.
 - **The car**: run on one Audi and one account; nothing was run against other models or
   markets, and no other make exists yet.
 - **Not recorded**: runs against real services of the model providers other than

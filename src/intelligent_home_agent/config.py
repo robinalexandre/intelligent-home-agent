@@ -503,10 +503,15 @@ class Settings(BaseSettings):
     morning_briefing_at: str | None = None
     evening_recap_at: str | None = None
 
-    # --- Health: Withings scale (weigh-ins, read-only; docs/health.md) -----------------
+    # --- Health: Withings (weigh-ins, workouts, activity, sleep, read-only; docs/health.md)
+    # With PUBLIC_URL too, withings_login gives a link to connect it again from a phone.
     withings_client_id: str | None = None
     withings_client_secret: SecretStr | None = None
     withings_refresh_token: SecretStr | None = None
+    # Waterspeed sessions for get_workouts, read-only: the user's own Firebase refresh
+    # token (docs/health.md); the web API key is read from the web app when empty.
+    waterspeed_refresh_token: SecretStr | None = None
+    waterspeed_api_key: SecretStr | None = None
 
     # --- Parcels the agent notes when it reads a shipping email (needs MAIL_ACCOUNTS) ---
     deliveries_enabled: bool = True
