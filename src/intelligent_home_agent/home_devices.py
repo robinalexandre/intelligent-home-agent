@@ -29,10 +29,16 @@ from intelligent_home_agent.engine import NoApi
 from intelligent_home_agent.engines import subscription_engine
 from intelligent_home_agent.llm import LLMClient
 from intelligent_home_agent.tools.base import Tool
+from intelligent_home_agent.tools.cameras import build_camera_tools, parse_rtsp_cameras
 from intelligent_home_agent.tools.car import CarAccount, build_car, build_car_tools
 from intelligent_home_agent.tools.devialet import Devialet, build_devialet_tools
 from intelligent_home_agent.tools.hue import Hue, build_hue_tools
-from intelligent_home_agent.tools.netatmo import Netatmo, NetatmoAuth, build_netatmo_tools
+from intelligent_home_agent.tools.netatmo import (
+    Netatmo,
+    NetatmoAuth,
+    build_netatmo_tools,
+    parse_rooms,
+)
 from intelligent_home_agent.tools.nuki import Nuki, build_nuki_tools
 from intelligent_home_agent.tools.unlock_codes import UnlockCodes
 
@@ -219,6 +225,7 @@ def build_home_device_tools(
         tools.extend(build_petkit_tools(petkit, language=language))
         if found is not None:
             found["petkit"] = petkit
+    netatmo = None
     if settings.netatmo_client_id and settings.netatmo_client_secret:
         token = settings.netatmo_refresh_token
         auth = NetatmoAuth(
@@ -228,5 +235,27 @@ def build_home_device_tools(
             token.get_secret_value() if token else None,
             Path(settings.data_dir) / "netatmo.json",
         )
-        tools.extend(build_netatmo_tools(Netatmo(http, auth), settings.timezone, language=language))
+        netatmo = Netatmo(http, auth, parse_rooms(settings.netatmo_camera_rooms))
+        tools.extend(build_netatmo_tools(netatmo, settings.timezone, language=language))
+    tools.extend(
+        build_camera_tools(
+            settings.timezone, netatmo, rtsp_cameras(settings), proxy, language=language
+        )
+    )
     return tools
+
+
+def rtsp_cameras(settings: Settings) -> dict[str, str]:
+    """RTSP_CAMERAS, or none with the reason logged (never the addresses: they hold the
+    cameras' logins)."""
+    raw = settings.rtsp_cameras.get_secret_value() if settings.rtsp_cameras else ""
+    if not raw.strip():
+        return {}
+    try:
+        cameras = parse_rtsp_cameras(raw)
+    except ValueError as exc:
+        log.warning("%s. The RTSP cameras stay off.", exc)
+        return {}
+    if not has_extra("av", "video", "The RTSP cameras"):
+        return {}
+    return cameras

@@ -15,13 +15,17 @@ Guardrails, enforced here whatever the provider:
 - Where the car is parked is the user's own data: after reading it, the request opens no new
   site of its own choosing (ToolContext.account_read).
 - A command is reported done only once the maker confirms the car carried it out.
+- A report older than an hour is flagged as the car's last known state, not its state now
+  (a car out of network, underground, keeps its old report). Waking the car for a fresh
+  one draws on its battery: at most once every WAKE_COOLDOWN.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -35,8 +39,14 @@ from intelligent_home_agent.tools.unlock_codes import CODE_SCHEMA, UnlockCodes
 # What a command came to. Only SUCCEEDED means the car did it.
 SUCCEEDED, PENDING, SENT = "succeeded", "pending", "sent"
 # Capabilities a provider may have, beyond reading the car's state.
-LOCATION, LOCK, UNLOCK, HEATING = "location", "lock", "unlock", "heating"
+LOCATION, LOCK, UNLOCK, HEATING, WAKE = "location", "lock", "unlock", "heating", "wake"
 DEFAULT_HEATING_MINUTES = 30
+# A report older than this is the car's last known state, not necessarily its state now.
+STALE_AFTER = timedelta(hours=1)
+# Each wake-up draws on the car's 12 V battery and counts against the maker's limits.
+WAKE_COOLDOWN = timedelta(minutes=15)
+WAKE_ATTEMPTS = 18
+WAKE_SLEEP_SECONDS = 5
 
 
 @dataclass(frozen=True)
@@ -59,7 +69,8 @@ class Car:
     ``state`` returns what the car last reported, with these keys where it knows them (and
     any other the maker has): ``locked`` (bool), ``open_doors``, ``open_windows`` (names),
     ``range_km``, ``fuel_percent``, ``battery_percent``, ``charging``, ``odometer_km``,
-    ``heating`` (its state), ``online`` (bool), ``captured_at`` (an ISO timestamp).
+    ``heating`` (its state), ``online`` (bool), ``in_use`` (bool: the ignition is on),
+    ``captured_at`` (an ISO timestamp). ``wake`` asks the car to send a fresh report.
     ``location`` returns ``latitude``, ``longitude`` and ``captured_at``, or None when the
     maker has no parked position. A command returns SUCCEEDED only when the maker confirmed
     the car carried it out, PENDING when it has not answered yet, SENT when the maker gives
@@ -94,6 +105,21 @@ class Car:
     async def stop_heating(self) -> str:
         raise NotImplementedError
 
+    async def wake(self) -> None:
+        raise NotImplementedError
+
+
+def captured_at(state: dict[str, Any]) -> datetime | None:
+    """When the car made the report ``state`` returned, None when it doesn't say."""
+    stamp = state.get("captured_at")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return at if at.tzinfo else at.replace(tzinfo=UTC)
+
 
 def providers() -> dict[str, Callable[[httpx.AsyncClient, CarAccount], Car]]:
     """The makes spoken to, by their CAR_PROVIDER name (config.CAR_PROVIDERS lists the
@@ -116,10 +142,14 @@ def build_car_tools(
     timezone: str | None = None,
     *,
     language: str = "en",
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
 ) -> list[Tool]:
     """``name``: how the user calls their car ("the Audi"), empty for "the car"."""
     if car is None:
         return []
+    last_wake: list[datetime] = []
+    wait_seconds = WAKE_ATTEMPTS * WAKE_SLEEP_SECONDS
     s = strings(language)
     tz = ZoneInfo(timezone) if timezone else None
     shown = name or s.car_default_name
@@ -153,11 +183,49 @@ def build_car_tools(
             raise ToolError("minutes must be a number.") from None
         return min(max(wanted, low), high)
 
-    async def get_car_state(_: dict[str, Any], __: ToolContext) -> dict[str, Any]:
+    async def refreshed(state: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+        if last_wake and now() - last_wake[-1] < WAKE_COOLDOWN:
+            wait = WAKE_COOLDOWN - (now() - last_wake[-1])
+            return state, {
+                "refreshed": False,
+                "refresh_note": f"The car was woken less than {WAKE_COOLDOWN.seconds // 60} "
+                f"min ago; try again in {wait.seconds // 60 + 1} min (each wake-up draws on "
+                "its battery).",
+            }
+        last_wake[:] = [now()]
+        try:
+            await car.wake()
+        except ToolError as exc:
+            return state, {"refreshed": False, "refresh_note": f"No wake-up: {exc}"}
+        before = captured_at(state)
+        for _ in range(WAKE_ATTEMPTS):
+            await sleep(WAKE_SLEEP_SECONDS)
+            newer = dict(await car.state())
+            at = captured_at(newer)
+            if at and (before is None or at > before):
+                return newer, {"refreshed": True}
+        return state, {
+            "refreshed": False,
+            "refresh_note": f"The car was asked to report but didn't answer within "
+            f"{wait_seconds} seconds: it is probably out of network (an underground car park, "
+            "no coverage) or in deep sleep. What follows is its last known state.",
+        }
+
+    async def get_car_state(args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
         state = dict(await car.state())
+        extra: dict[str, Any] = {}
+        if args.get("refresh") and car.can(WAKE):
+            state, extra = await refreshed(state)
+        captured = captured_at(state)
+        if captured and now() - captured > STALE_AFTER:
+            extra["report_age_minutes"] = int((now() - captured).total_seconds() // 60)
+            extra["stale_note"] = (
+                "This is the car's last report, not necessarily its state now: the car may "
+                "have no network (an underground car park) or be asleep. Say when it is from."
+            )
         if "captured_at" in state:
             state["captured_at"] = when(state["captured_at"])
-        return {"car": shown, **state}
+        return {"car": shown, **state, **extra}
 
     async def get_car_location(_: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         position = await car.location()
@@ -214,9 +282,22 @@ def build_car_tools(
                 f"The user's car{called} as {car.vendor} last heard from it: locked or not, "
                 "open doors and windows, range, fuel or battery level, mileage, and what else "
                 "the maker reports (service due, lights left on, the heating, whether the car "
-                "is online), with when it last reported."
+                "is online or in use), with when it last reported. A report older than an "
+                "hour comes flagged as the last known state."
+                + (
+                    f" With `refresh`, the car is first asked to send a fresh one (up to "
+                    f"{wait_seconds} s; at most once per {WAKE_COOLDOWN.seconds // 60} min, as "
+                    "it draws on the battery): use it when the user wants the state right now, "
+                    "or when the last report is old and the answer matters."
+                    if car.can(WAKE)
+                    else ""
+                )
             ),
-            input_schema=nothing,
+            input_schema=(
+                {"type": "object", "properties": {"refresh": {"type": "boolean"}}}
+                if car.can(WAKE)
+                else nothing
+            ),
             handler=get_car_state,
         )
     ]

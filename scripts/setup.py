@@ -197,6 +197,7 @@ SECRET_KEYS = {
     "JOBS_GITHUB_TOKEN",
     "HUE_APP_KEY",
     "NUKI_API_TOKEN",
+    "RTSP_CAMERAS",
     "PETKIT_PASSWORD",
     "WATERSPEED_REFRESH_TOKEN",
     "HOSTING_API_TOKEN",
@@ -753,6 +754,7 @@ DEVICES = {
     "car": "a connected car: an Audi through myAudi (the app's unofficial API)",
     "petkit": "a PetKit feeder or litter box (a second PetKit account)",
     "netatmo": "Netatmo cameras, weather station or thermostat",
+    "cameras": "other cameras with an RTSP stream (most IP cameras), for a picture now",
     "android-tv": "a Google TV / Android TV device: a TV, a projector, a box",
     "apple": "an Apple TV, HomePods",
     "devialet": "a Devialet Phantom speaker",
@@ -766,7 +768,10 @@ DEVICE_STEPS = {
     "netatmo": "run python scripts/netatmo_login.py and add the lines it writes to .env",
     "car": (
         "on a computer with a browser, run python scripts/audi_login.py --country "
-        "<your country code> and add the lines it writes to .env (docs/home-devices.md)"
+        "<your country code> and add the lines it writes to .env (docs/home-devices.md); "
+        "to hear what was left open when you leave the car, on a Mac run python "
+        "scripts/build_shortcuts.py ... --car and add the iPhone's CarPlay and Bluetooth "
+        "automations (docs/siri-shortcut.md)"
     ),
     "android-tv": (
         "on the home network, run python scripts/android_tv_pair.py <address>; to let it "
@@ -824,11 +829,30 @@ def ask_devices(p: Prompter, env: dict[str, str]) -> None:
         region = p.ask("  Country code of the PetKit account", env.get("HOME_COUNTRY", ""))
         if region:
             env["PETKIT_REGION"] = region
+    if "cameras" in picked:
+        ask_rtsp_cameras(p, env)
     # The three unofficial libraries are optional parts of the image.
     for name in ("petkit", "android-tv", "apple"):
         if name in picked:
             add_extra(env, name)
     say_steps(p, picked)
+
+
+def ask_rtsp_cameras(p: Prompter, env: dict[str, str]) -> None:
+    """RTSP_CAMERAS, one camera at a time; the addresses hold the logins, so they are
+    typed like a password."""
+    p.say("  Each camera's RTSP address is in its app or manual (RTSP, ONVIF, local stream).")
+    cameras = []
+    while name := p.ask("  Camera name, as you call it (e.g. Living room; empty when done)"):
+        address = p.secret("  Its RTSP address, login included (rtsp://user:password@...)")
+        if address.startswith(("rtsp://", "rtsps://")):
+            cameras.append(f"{name.replace(';', ' ').replace('=', ' ')}={address}")
+        else:
+            p.say("  Not an rtsp:// address: that camera is skipped.")
+    if cameras:
+        env["RTSP_CAMERAS"] = ";".join(cameras)
+        # PyAV reads the streams.
+        add_extra(env, "video")
 
 
 def ask_health(p: Prompter, env: dict[str, str]) -> None:
@@ -1212,6 +1236,7 @@ GROUPS = [
             "PETKIT_USERNAME",
             "PETKIT_PASSWORD",
             "PETKIT_REGION",
+            "RTSP_CAMERAS",
         ],
     ),
     ("Health and workouts (docs/health.md)", ["WATERSPEED_REFRESH_TOKEN"]),

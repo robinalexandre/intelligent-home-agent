@@ -58,7 +58,7 @@ from intelligent_home_agent.conversations import (
     FileStore,
 )
 from intelligent_home_agent.deliver import Delivery, NtfyReports, Outbox, ReportChannel
-from intelligent_home_agent.departure import Departure
+from intelligent_home_agent.departure import CAR_NOTE, CarLeft, Departure
 from intelligent_home_agent.departure import record as record_departure
 from intelligent_home_agent.drive_content import (
     build_drive_content_tools,
@@ -2058,6 +2058,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if settings.departure_check and isinstance(registry, ToolRegistry):
         check = Departure(registry, language=settings.language, tv_name=settings.android_tv_name)
         app.state.departure = check if check.watches_something else None
+    app.state.car_left = None
+    if settings.departure_check and isinstance(registry, ToolRegistry):
+        car_left = CarLeft(
+            registry,
+            Path(settings.data_dir) / "car-left.json",
+            language=settings.language,
+            wait_seconds=settings.car_left_wait_seconds,
+        )
+        app.state.car_left = car_left if car_left.watches_the_car else None
     if (alerts := getattr(registry, "activity_alerts", None)) is not None:
         alert_title = strings(settings.language).activity_alert_title
 
@@ -2086,6 +2095,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             ),
             "push notifications (ntfy)": app.state.ntfy is not None,
             "departure check": app.state.departure is not None,
+            "car check on leaving it": app.state.car_left is not None,
             "activity alerts": alerts is not None,
             "pet supplies alerts": pets is not None,
             "nightly review": job_runner is not None and bool(settings.review_repo),
@@ -2101,6 +2111,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
+        checks = list(CAR_CHECKS)
+        for check in checks:
+            check.cancel()
+        await asyncio.gather(*checks, return_exceptions=True)
         if job_runner is not None:
             await job_runner.aclose()
         if "petkit" in devices:
@@ -2498,6 +2512,87 @@ async def left_home(body: DepartureRequest, request: Request) -> DepartureRespon
         pushed=pushed,
         follow_up=True if report.actions else None,
     )
+
+
+CarLink = Literal["carplay", "bluetooth"]
+# The car checks waiting for the car to report: kept until done, cancelled on shutdown.
+CAR_CHECKS: set[asyncio.Task] = set()
+
+
+async def say_car_left(app: FastAPI, link: str, conversation_id: str) -> None:
+    """Once the car has reported, what was left unlocked or open: in the chat when there is
+    one, the lock waiting there for a tick; else through ntfy, the lock waiting for a yes in
+    ``conversation_id``."""
+    check: CarLeft = app.state.car_left
+    findings = await check.left(link)
+    if not findings:
+        return
+    settings: Settings = app.state.settings
+    store: ConversationStore = app.state.store
+    chat: ChatSession | None = next(iter(app.state.chats.values()), None)
+    conv = chat.conversation() if chat is not None else store.get(conversation_id)
+    option_chars = chat.channel.option_chars if chat is not None else None
+    async with conv.lock:
+        report = check.report(conv, findings)
+        if not report.text:
+            return
+        text = with_waiting(report.text, report.actions, conv, settings.language, option_chars)
+        record_departure(conv, text, CAR_NOTE)
+        conv.ttl_seconds = settings.chat_conversation_ttl_seconds
+        conv.kept = True
+        store.touch(conv)
+        save_conversation(store, settings, conv)
+    if chat is not None:
+        try:
+            await chat.channel.send(text)
+            await chat.after_reply()
+            return
+        except httpx.HTTPError as exc:
+            log.warning("Could not say the car check in the chat: %s", exc)
+    ntfy: Ntfy | None = app.state.ntfy
+    if ntfy is not None:
+        title = strings(settings.language).car_left_title
+        try:
+            await ntfy.send(f"{settings.assistant_name} · {title}", text)
+        except NotifyError as exc:
+            log.warning("car check push failed: %s", exc)
+
+
+def _car_check_done(task: asyncio.Task) -> None:
+    CAR_CHECKS.discard(task)
+    if not task.cancelled() and (exc := task.exception()) is not None:
+        log.error("The car check failed", exc_info=exc)
+
+
+@app.post("/v1/car-left", status_code=202, dependencies=[Depends(require_token)])
+async def car_left(
+    request: Request, link: CarLink | None = None, conversation_id: str = DEFAULT_CONVERSATION
+) -> dict[str, str]:
+    """The phone's CarPlay or Bluetooth "disconnects" automation: in a few minutes, once
+    the car has reported, what was left unlocked or open (departure.CarLeft)."""
+    check: CarLeft | None = request.app.state.car_left
+    if check is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The car check is off")
+    if not request.app.state.chats and request.app.state.ntfy is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "The car check needs a chat channel or NTFY_URL"
+        )
+    if len(conversation_id) > 64:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "conversation_id is too long")
+    task = asyncio.create_task(say_car_left(request.app, link or "", conversation_id))
+    CAR_CHECKS.add(task)
+    task.add_done_callback(_car_check_done)
+    return {"status": "checking"}
+
+
+@app.post("/v1/car-connected", status_code=204, dependencies=[Depends(require_token)])
+async def car_connected(request: Request, link: CarLink | None = None) -> None:
+    """The phone's CarPlay or Bluetooth "connects" automation: the phone is with the car
+    again, so a pending car check stands down."""
+    check: CarLeft | None = request.app.state.car_left
+    if check is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "The car check is off")
+    check.connected(link or "")
 
 
 @app.post("/v1/reset", status_code=204, dependencies=[Depends(require_token)])

@@ -263,7 +263,7 @@ Everything kept is under `Path(settings.data_dir)`: `journal/`, `conversations/`
 `jobs.json`, `progress-durations.json` and `review-done.json` (coding jobs, how long
 they took, the last night reviewed).
 `coder-sessions.json` (what was already told of the coder's sessions).
-`pet-alerts.json`, `icloud-web/` (the iCloud session), `whisper/` (the speech model),
+`pet-alerts.json`, `car-left.json` (the car check's last stop), `icloud-web/` (the iCloud session), `whisper/` (the speech model),
 `claude/` (Claude Code's own files with `ENGINE=subscription`), `drive-trash/` (copies of
 what was deleted from a drive). docs/settings.md lists them for the user: add yours there.
 A feature that keeps a file follows the same pattern: written through a temporary file,

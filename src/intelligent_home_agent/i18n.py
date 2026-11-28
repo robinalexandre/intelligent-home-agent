@@ -162,6 +162,9 @@ class Strings:
     unlatch_door_summary: str
     camera_on_summary: str
     camera_off_summary: str
+    # How the file of a camera's event picture or video is named (tools/cameras.py).
+    camera_event_file: str
+    camera_video_file: str
     pet_feed_summary: str
     pet_clean_summary: str
     # Pet supplies, pushed as notifications (pet_alerts.py).
@@ -213,6 +216,7 @@ class Strings:
     departure_lights_on: str
     departure_and_more: str
     departure_lights_fix: str
+    departure_light_fix: str
     departure_speaker_playing: str
     departure_speaker_fix: str
     departure_tv_on: str
@@ -223,6 +227,16 @@ class Strings:
     departure_homepod_fix: str
     departure_player_playing: str
     departure_player_fix: str
+    # Leaving the car (POST /v1/car-left, departure.CarLeft); car_parts names the doors and
+    # windows the maker reports (unknown names are shown as they come).
+    car_left_title: str
+    car_left_header: str
+    car_left_unreadable: str
+    car_left_silent: str
+    car_left_not_locked: str
+    car_left_open: str
+    car_left_windows: str
+    car_parts: dict[str, str]
 
     # Notes left for the user's coding sessions and scheduled tasks (tools/assistant_notes.py,
     # tools/scheduled_tasks.py): how their writes read before the user's go.
@@ -451,6 +465,8 @@ LANGUAGES: dict[str, Strings] = {
         car_heating_start_summary="Start the heating of {name} for {minutes} min",
         car_heating_stop_summary="Stop the heating of {name}",
         unlatch_door_summary='Open the door "{name}": unlock it and pull the latch (Nuki)',
+        camera_event_file="event",
+        camera_video_file="video",
         camera_on_summary=(
             "Netatmo: turn on monitoring of the camera {camera}; it detects and records "
             "events again"
@@ -523,6 +539,7 @@ LANGUAGES: dict[str, Strings] = {
         departure_lights_on="💡 {count} light(s) on: {names}.",
         departure_and_more=" and {count} more",
         departure_lights_fix="Turn off the lights",
+        departure_light_fix='Turn off "{name}"',
         departure_speaker_playing="🔊 The speaker is still playing.",
         departure_speaker_fix="Put the speaker in standby",
         departure_tv_on="📽️ The {name} is still on{app}.",
@@ -533,6 +550,27 @@ LANGUAGES: dict[str, Strings] = {
         departure_homepod_fix='Pause the HomePod "{name}"',
         departure_player_playing='🔊 "{name}" is still playing.',
         departure_player_fix='Pause "{name}"',
+        car_left_title="Leaving the car",
+        car_left_header="🚗 You left {name}, but:",
+        car_left_unreadable="⚠️ I couldn't read the car.",
+        car_left_silent=(
+            "📡 {name} has sent nothing since you left it (no network?): I don't know "
+            "whether it is locked."
+        ),
+        car_left_not_locked="🔓 {name} is not locked.",
+        car_left_open="🚪 Open: {parts}.",
+        car_left_windows="🪟 Window(s) open: {parts}.",
+        car_parts={
+            "frontLeft": "front left",
+            "frontRight": "front right",
+            "rearLeft": "rear left",
+            "rearRight": "rear right",
+            "trunk": "trunk",
+            "bonnet": "bonnet",
+            "sunRoof": "sunroof",
+            "sunRoofRear": "rear sunroof",
+            "roofCover": "roof cover",
+        },
         hosting_server_summary="{provider}: {what} on the server {server}",
         hosting_project_summary="{provider}: {what} “{project}” on the server {server}",
         hosting_actions={
@@ -761,6 +799,8 @@ LANGUAGES: dict[str, Strings] = {
         car_heating_start_summary="Allumer le chauffage de {name} pendant {minutes} min",
         car_heating_stop_summary="Arrêter le chauffage de {name}",
         unlatch_door_summary="Ouvrir la porte « {name} » : déverrouiller et tirer le pêne (Nuki)",
+        camera_event_file="événement",
+        camera_video_file="vidéo",
         camera_on_summary=(
             "Netatmo : activer la surveillance de la caméra {camera} ; elle détecte et "
             "enregistre de nouveau les événements"
@@ -841,6 +881,7 @@ LANGUAGES: dict[str, Strings] = {
         departure_lights_on="💡 {count} lumière(s) allumée(s) : {names}.",
         departure_and_more=" et {count} autres",
         departure_lights_fix="Éteindre les lumières",
+        departure_light_fix="Éteindre « {name} »",
         departure_speaker_playing="🔊 L'enceinte joue encore.",
         departure_speaker_fix="Mettre l'enceinte en veille",
         departure_tv_on="📽️ Encore en marche : {name}{app}.",
@@ -851,6 +892,27 @@ LANGUAGES: dict[str, Strings] = {
         departure_homepod_fix="Mettre le HomePod « {name} » en pause",
         departure_player_playing="🔊 « {name} » joue encore.",
         departure_player_fix="Mettre « {name} » en pause",
+        car_left_title="En quittant la voiture",
+        car_left_header="🚗 Tu as quitté {name}, mais :",
+        car_left_unreadable="⚠️ Je n'ai pas pu lire la voiture.",
+        car_left_silent=(
+            "📡 {name} n'a rien envoyé depuis que tu l'as quittée (pas de réseau ?) : je ne "
+            "sais pas si elle est verrouillée."
+        ),
+        car_left_not_locked="🔓 {name} n'est pas verrouillée.",
+        car_left_open="🚪 Ouvert : {parts}.",
+        car_left_windows="🪟 Fenêtre(s) ouverte(s) : {parts}.",
+        car_parts={
+            "frontLeft": "avant gauche",
+            "frontRight": "avant droite",
+            "rearLeft": "arrière gauche",
+            "rearRight": "arrière droite",
+            "trunk": "coffre",
+            "bonnet": "capot",
+            "sunRoof": "toit ouvrant",
+            "sunRoofRear": "toit ouvrant arrière",
+            "roofCover": "rideau du toit",
+        },
         hosting_server_summary="{provider} : {what} sur le serveur {server}",
         hosting_project_summary="{provider} : {what} « {project} » sur le serveur {server}",
         hosting_actions={

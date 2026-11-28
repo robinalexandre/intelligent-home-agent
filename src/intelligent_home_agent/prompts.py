@@ -424,7 +424,8 @@ def _daily_help(cfg: PromptConfig) -> str:
     if "get_car_state" in t:
         car = [
             "- The user's car: get_car_state for whether it is locked, what is open, its "
-            "range and what else its maker reports."
+            "range and what else its maker reports. When it says the report is old, say "
+            "when it is from rather than give it as the car's state now."
         ]
         if "get_car_location" in t:
             car.append("get_car_location for where it is parked.")
@@ -450,6 +451,13 @@ def _daily_help(cfg: PromptConfig) -> str:
             "- Netatmo: get_home_security_status for the cameras and who they saw at home, "
             "get_camera_events for what happened, get_netatmo_measures for the weather "
             "station and the thermostat. set_camera_monitoring waits for the user's go."
+        )
+    if "take_camera_snapshot" in t:
+        lines.append(
+            "- To see the home now (is the pet there, someone, a light left on), "
+            "take_camera_snapshot, then look at each picture with read_saved_file before "
+            "saying what it shows; save_camera_event_media keeps what a camera recorded of an "
+            "event. Name a camera as these tools list it."
         )
     if "get_pet_devices_status" in t:
         lines.append(

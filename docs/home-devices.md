@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home. |
+| **What it does** | Drives a few devices directly: Philips Hue lights, a Devialet speaker, a Google TV / Android TV device, an Apple TV and HomePods, a Nuki lock, Netatmo cameras and sensors, a picture now from them or any RTSP camera, a PetKit feeder and litter box, a connected car (an Audi so far); and says what is still on or unlocked when you leave home, and what is left open or unlocked when you leave the car. |
 | **What you need** | Per device: its address on the home network or its cloud account. Three rest on an optional library (`EXTRAS=documents,devices`). No Home Assistant needed. |
 | **Settings** | The table below, per device; the wizard's `devices` item. All of them: [settings.md](settings.md#home-devices). |
 | **Check it works** | The startup log lists the device's tools (`list_hue_lights`, `get_lock_state`...); ask "which lights are on?". A device whose library is missing is named in the log. |
@@ -20,7 +20,8 @@ Assistant.
 | Google TV / Android TV (TV, projector, box) | home network | `ANDROID_TV_HOST`, `ANDROID_TV_CLIENT_CERT`, `ANDROID_TV_CLIENT_KEY`; `ANDROID_TV_NAVIGATOR` | `get_tv_state`, `control_tv`; `navigate_tv` |
 | Apple TV, HomePods | home network | `APPLE_DEVICES` | `get_apple_media_state`, `control_apple_media` |
 | Nuki smart lock | Nuki's cloud | `NUKI_API_TOKEN` | `get_lock_state`, `get_lock_activity`, `lock_door`, `unlock_door` |
-| Netatmo cameras, weather station, thermostat | Netatmo's cloud | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN` | `get_home_security_status`, `get_camera_events`, `get_netatmo_measures`, `set_camera_monitoring` |
+| Netatmo cameras, weather station, thermostat | Netatmo's cloud | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN`, `NETATMO_CAMERA_ROOMS` | `get_home_security_status`, `get_camera_events`, `get_netatmo_measures`, `set_camera_monitoring`; `take_camera_snapshot`, `save_camera_event_media` |
+| Cameras with an RTSP stream (most IP cameras) | home network, `video` extra | `RTSP_CAMERAS` | `take_camera_snapshot` |
 | A connected car (Audi so far) | the maker's cloud, unofficial API | `CAR_PROVIDER`, `CAR_VIN`, `CAR_REFRESH_TOKEN`, `CAR_CLIENT_ID`, `CAR_PIN`, `CAR_NAME` | `get_car_state`, `get_car_location`, `lock_car`, `unlock_car`, `start_car_heating`, `stop_car_heating` |
 | PetKit feeder, litter box | PetKit's cloud | `PETKIT_USERNAME`, `PETKIT_PASSWORD`, `PETKIT_REGION` | `get_pet_devices_status`, `feed_pet_now`, `clean_litter_box_now` |
 
@@ -252,7 +253,12 @@ shows 3 of its letters in the conversation: change it now and then (`--phrase` a
 allow it, acts on it through the maker's cloud. The tools are the same whatever the make:
 
 - `get_car_state`: locked or not, open doors and windows, range, fuel or battery level,
-  mileage, and what else the maker reports, with when the car last reported.
+  mileage, and what else the maker reports, with when the car last reported. A report
+  older than an hour comes flagged as the last known state, so a car with no network (in
+  an underground car park) is not said to be unlocked now. Where the maker can wake the
+  car (Audi can), `refresh` asks it for a fresh report first and waits up to 90 s, at most
+  once every 15 minutes, as each wake-up draws on the car's battery; a car out of network
+  stays silent and its last state is given.
 - `get_car_location`: where it is parked, with a map link. Nothing while it is driven.
 - `lock_car`, `start_car_heating` (10 to 60 minutes on an Audi, 30 by default) and
   `stop_car_heating`: with the maker's PIN (`CAR_PIN`). They wait up to a minute for the
@@ -311,8 +317,8 @@ private API. Two ways to add yours:
 - If your car is in Home Assistant (many makes have an integration there), the agent
   already reaches it through Home Assistant, with the same rules for what acts.
 - Otherwise a make is one module beside `tools/audi.py`: a class that subclasses `Car`
-  (`tools/car.py`), sets `vendor`, says in `can()` which of `location`, `lock`, `unlock`
-  and `heating` this car and account allow, and writes `state()` (with the keys `Car`
+  (`tools/car.py`), sets `vendor`, says in `can()` which of `location`, `lock`, `unlock`,
+  `heating` and `wake` (a fresh report on demand) this car and account allow, and writes `state()` (with the keys `Car`
   documents: `locked`, `open_doors`, `range_km`, `battery_percent`...), and the methods
   it can serve. A command returns `SUCCEEDED` only when the maker confirmed the car did
   it, `PENDING` or `SENT` otherwise. Add it to `providers()` in `tools/car.py`, to the
@@ -335,8 +341,44 @@ and secret, sign in on the page it opens and accept. It writes three lines to ad
 - `get_camera_events`: who was seen, movement, a camera going offline.
 - `get_netatmo_measures`: the weather station's modules and each room's thermostat.
 - `set_camera_monitoring`: turns a camera's monitoring on or off, always after your yes.
+- `take_camera_snapshot` and `save_camera_event_media`: a picture now, an event's picture
+  or video ([Cameras](#cameras) below).
 
-The agent reads events, not pictures or video.
+Each camera goes by the room it has in the Netatmo app (Netatmo's own name for it is
+often just "Camera"); `NETATMO_CAMERA_ROOMS=Camera=Entrance,Garden cam=Garden` names
+another room, by the camera's name.
+
+## Cameras
+
+`take_camera_snapshot` takes a picture now, to see who or what is there: from each
+Netatmo camera (its live image) and from any camera listed in `RTSP_CAMERAS`. Ask for one
+by its name ("the entrance camera") or for all of them. Each picture is kept in the
+conversation, sent in your chat unless you say not to, and the agent looks at it before
+saying what it shows. `save_camera_event_media` keeps the picture a Netatmo camera took
+of an event, or its video (two minutes at most, copied from the camera's SD card), by the
+event's id from `get_camera_events`.
+
+`RTSP_CAMERAS` lists other cameras on the home network by the address of their RTSP
+stream, login included: `Living room=rtsp://user:password@192.168.1.60:554/stream`,
+several separated by `;` (a `;` or `=` in a password is written `%3B` or `%3D`). The
+address is in the camera's app or manual (many name it RTSP, ONVIF or "local stream";
+some need it turned on and a stream login set first). The agent keeps the stream's first
+whole frame. From elsewhere it reaches the camera through `HOME_PROXY_URL`, like the
+other devices on the home network. Many cameras have a privacy mode (often on while
+someone is home) in which they keep streaming flat black frames: such a frame is not
+sent, and the agent says the camera is asleep or covered instead. A dark room still comes
+through, its lights and edges standing out.
+
+- Reading a stream and copying a video need PyAV: the `video` extra (`EXTRAS=...,video`).
+  Without it the RTSP cameras are off, the log says so, and a Netatmo event's picture
+  still works.
+- The addresses open the cameras (an RTSP one holds its login; a Netatmo live address
+  needs none): they are never shown, logged, or put in a result or an error.
+- What a camera shows is your own data: after it, a web search in the same request waits
+  for your go.
+
+Not run against a real camera from this repository: Netatmo's live image and its videos,
+and RTSP streams, ran against fakes only (the frame and video code against local files).
 
 ## PetKit (feeder and litter box)
 
@@ -386,7 +428,9 @@ What is checked:
 
 - directly driven devices: a Nuki lock (not locked; a door left open is said but not
   offered, as the bolt would close on nothing; a lock that can't be read is always said),
-  Hue lights on, the Devialet speaker playing, the Android TV device on, an Apple TV on, a
+  Hue lights on (not those you had the agent turn on in the last 12 hours and not
+  turned off since: left on for the pet, they are on on purpose; a task you left earlier
+  turning them on doesn't count), the Devialet speaker playing, the Android TV device on, an Apple TV on, a
   HomePod playing;
 - Home Assistant, for each kind no direct device covers: lights on (`light`), media
   players playing (`media_player`), locks unlocked (`lock`). A Home Assistant lock is said
@@ -403,7 +447,40 @@ Who calls it is up to you:
 - any geofencing app that can send an HTTP request.
 
 Not done here: noticing by itself that you left (from your phone leaving the Wi-Fi, for
-instance). `DEPARTURE_CHECK=false` turns the endpoint off.
+instance). `DEPARTURE_CHECK=false` turns the endpoint off, and the car check below.
+
+### Leaving the car
+
+With a [car](#car) set up, `POST /v1/car-left` tells the agent your phone just let go of
+the car: CarPlay or the car's Bluetooth disconnected
+([siri-shortcut.md](siri-shortcut.md#leaving-the-car) builds the iPhone automations).
+About three minutes later (`CAR_LEFT_WAIT_SECONDS`, time for the car to report that it is
+parked and locked), the agent reads the car; a report older than the disconnection is
+never trusted, so it wakes the car once for a fresh one. Then, in your chat, or through
+ntfy without one:
+
+```
+🚗 You left the Audi, but:
+🔓 The Audi is not locked.
+
+Waiting for your go ("yes", or "yes except 2"):
+1. Lock the Audi
+```
+
+- unlocked: offered as a lock, which waits for your go like any other write (not offered
+  with a door open, as the lock would close on nothing, nor without `CAR_PIN`);
+- a door, the trunk, the bonnet or a window open: said, since nothing closes them
+  remotely;
+- no report since you left (no network underground): said too.
+
+Nothing is said when the car is locked and shut, still in use (a passenger kept the
+ignition on) or being driven (no parked position). Both links going down for one stop
+give one check. Getting in, the phone drops Bluetooth for a moment as CarPlay takes over:
+`POST /v1/car-connected`, from the matching "connects" automations, says the phone is with
+the car again, and a link still or again up when the wait ends stops the check. Both
+endpoints take `?link=carplay` or `?link=bluetooth`; `/v1/car-left` also takes
+`conversation_id` (`default`), where the lock waits when there is no chat. It answers 202
+at once, or 503 without a car, a chat or `NTFY_URL`.
 
 ## Safety
 
@@ -414,7 +491,8 @@ instance). `DEPARTURE_CHECK=false` turns the endpoint off.
 - Opening a door needs your code or your yes, every time (see Nuki above). Turning a
   camera's monitoring off always needs your yes.
 - Unlocking the car needs your code, every time, and is never left waiting; locking
-  it and its heating wait for your go after a read. Where it is parked is your own
+  it and its heating wait for your go after a read, and the lock offered when you leave
+  the car always waits for it. Where it is parked is your own
   data, kept from the web like the rest.
 - What these accounts report (who came in, what the cameras saw, the pet's day) is your
   own data: after reading it, a web search in the same request waits for your go.

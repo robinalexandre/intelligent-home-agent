@@ -176,3 +176,52 @@ def test_writes_need_a_clean_request():
     assert tool_map["set_hue_lights"].needs_clean_turn
     assert tool_map["activate_hue_scene"].needs_clean_turn
     assert not tool_map["list_hue_lights"].needs_clean_turn
+
+
+@respx.mock
+async def test_lights_the_user_had_turned_on_are_flagged_until_off_or_late(ctx):
+    mock_bridge()
+    respx.put(f"{BASE}/groups/4/action").mock(
+        return_value=httpx.Response(200, json=[{"success": {}}])
+    )
+    now = [1_000_000.0]
+    async with httpx.AsyncClient() as http:
+        hue = Hue(http, BRIDGE, "key1", clock=lambda: now[0])
+        hue_tools = {t.name: t for t in build_hue_tools(hue)}
+
+        async def flagged():
+            result = await hue_tools["list_hue_lights"].handler({}, ctx)
+            return {
+                light["name"]
+                for room in result["rooms"]
+                for light in room["lights"]
+                if light.get("user_asked_on")
+            }
+
+        assert await flagged() == set()
+        await hue_tools["set_hue_lights"].handler({"target": "lounge", "on": True}, ctx)
+        assert await flagged() == {"Lounge", "Lounge 2"}
+        now[0] += 13 * 3600
+        assert await flagged() == set()
+
+        await hue_tools["set_hue_lights"].handler({"target": "lounge", "on": True}, ctx)
+        await hue_tools["set_hue_lights"].handler({"target": "lounge", "on": False}, ctx)
+        assert await flagged() == set()
+
+
+@respx.mock
+async def test_a_task_turning_lights_on_is_not_the_user_asking():
+    from intelligent_home_agent.conversations import Conversation
+    from intelligent_home_agent.tools.base import ToolContext
+
+    mock_bridge()
+    respx.put(f"{BASE}/groups/4/action").mock(
+        return_value=httpx.Response(200, json=[{"success": {}}])
+    )
+    task = ToolContext(Conversation(id="test", turn=1), scheduled=True)
+    async with httpx.AsyncClient() as http:
+        hue_tools = tools(http)
+        await hue_tools["set_hue_lights"].handler({"target": "lounge", "on": True}, task)
+        result = await hue_tools["list_hue_lights"].handler({}, task)
+
+    assert not any(light.get("user_asked_on") for r in result["rooms"] for light in r["lights"])

@@ -138,6 +138,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `CAR_PROVIDER`, `CAR_VIN`, `CAR_REFRESH_TOKEN`, `CAR_CLIENT_ID` | unset | A connected car: `audi` (myAudi, through the app's unofficial API) so far; `scripts/audi_login.py` writes them. |
 | `CAR_PIN`, `CAR_NAME` | unset, "the car" | The maker's PIN, which allows locking and the heating (unlocking also needs the unlock proof above); what you call the car. |
 | `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET`, `NETATMO_REFRESH_TOKEN` | unset | Netatmo cameras, weather station, thermostat (`scripts/netatmo_login.py`). |
+| `NETATMO_CAMERA_ROOMS` | unset | Where each Netatmo camera stands, by its name (`Camera=Entrance,Garden cam=Garden`), when not the room it has in the Netatmo app. |
+| `RTSP_CAMERAS` | unset | Other cameras with an RTSP stream on the home network, for a picture now (`video` extra): `Name=rtsp://user:password@192.168.1.60:554/stream`, several separated by `;`. Kept secret: the addresses hold the logins. |
 | `PETKIT_USERNAME`, `PETKIT_PASSWORD`, `PETKIT_REGION` | unset, unset, `HOME_COUNTRY` | PetKit feeder and litter box (`petkit` extra), through a second PetKit account. |
 | `PETKIT_ALERTS` | `true` | With a chat or `NTFY_URL`: a message when supplies run low or the bin is full. |
 | `PETKIT_LITTER_ALERT_PERCENT`, `PETKIT_FOOD_ALERT_PERCENT` | `50`, `45` | The levels under which you are told. |
@@ -145,7 +147,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `PETKIT_QUIET_START`, `PETKIT_QUIET_END` | `22`, `8` | Hours between which nothing is read or sent. |
 | `HOME_PROXY_URL` | `HA_PROXY_URL` | HTTP proxy to reach devices on the home network from elsewhere. |
 | `HOME_TIMEOUT_SECONDS` | `10` | How long a call to a device may take. |
-| `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave. |
+| `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave; `false` also turns off the car check below. |
+| `CAR_LEFT_WAIT_SECONDS` | `180` | `POST /v1/car-left`: how long to wait for the car to report it is parked before saying what is left open or unlocked. |
 | `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_REFRESH_TOKEN` | unset | Withings, read-only: weigh-ins, workouts, daily activity, sleep, other measures (`scripts/withings_login.py`). With `PUBLIC_URL`, a link to log in again from a phone. |
 | `WATERSPEED_REFRESH_TOKEN`, `WATERSPEED_API_KEY` | unset, read from the web app | Your Waterspeed sessions in `get_workouts`, read-only ([health.md](health.md#waterspeed)). |
 
@@ -231,6 +234,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `turned-down-alerts.json`, `activity-alerts.json`, `pet-alerts.json` | Alerts you turned down or asked for. |
 | `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review. |
 | `car.json`, `withings.json` | The car's and Withings' renewed logins. |
+| `car-left.json` | When you last left the car and which of its links (CarPlay, Bluetooth) are up, so one stop gives one check. |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 
 ### Tasks and alerts

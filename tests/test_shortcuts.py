@@ -31,6 +31,16 @@ def test_leaving_home_tells_the_agent_and_shows_what_it_found():
     plistlib.dumps(shortcuts.workflow(actions, 1, 1), fmt=plistlib.FMT_BINARY)
 
 
+def test_the_car_shortcuts_say_which_link_went_down_or_up():
+    actions = shortcuts.car_link("https://agent.example.com/", "tok", "/v1/car-left", "carplay")
+    request = actions[0]["WFWorkflowActionParameters"]
+    assert request["WFURL"] == (
+        "https://agent.example.com/v1/car-left?link=carplay&conversation_id=siri"
+    )
+    assert request["WFHTTPMethod"] == "POST"
+    plistlib.dumps(shortcuts.workflow(actions, 1, 1), fmt=plistlib.FMT_BINARY)
+
+
 def test_every_language_has_the_same_strings():
     keys = {frozenset(s) for s in shortcuts.STRINGS.values()}
     assert len(keys) == 1

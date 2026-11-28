@@ -32,6 +32,7 @@ from intelligent_home_agent.tools.car import (
     SENT,
     SUCCEEDED,
     UNLOCK,
+    WAKE,
     Car,
     CarAccount,
 )
@@ -192,8 +193,9 @@ class Audi(Car):
         self._sleep = sleep
 
     def can(self, capability: str) -> bool:
-        # Reading where it is parked needs nothing more; every command needs the S-PIN.
-        if capability == LOCATION:
+        # Reading where it is parked and waking it need nothing more; every command needs
+        # the S-PIN.
+        if capability in (LOCATION, WAKE):
             return True
         return capability in (LOCK, UNLOCK, HEATING) and bool(self._spin)
 
@@ -228,6 +230,10 @@ class Audi(Car):
 
     async def stop_heating(self) -> str:
         return await self._command("auxiliaryheating/stop", None, "heater")
+
+    async def wake(self) -> None:
+        """Ask the car for a fresh report. Audi may accept it without the car waking."""
+        await self._request("POST", "vehiclewakeuptrigger", json={})
 
     def _needs_spin(self) -> str:
         if not self._spin:
@@ -366,6 +372,7 @@ def shown_status(data: dict[str, Any]) -> dict[str, Any]:
         "heating": heater.get("climatisationState"),
         "heating_minutes_left": heater.get("remainingClimatisationTime_min"),
         "online": readiness.get("isOnline"),
+        "in_use": readiness.get("isActive"),
         "captured_at": access.get("carCapturedTimestamp") or rng.get("carCapturedTimestamp"),
     }
     services = ((data.get("userCapabilities") or {}).get("capabilitiesStatus") or {}).get("value")

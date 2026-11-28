@@ -25,9 +25,17 @@ HOMES = {
             {
                 "id": "h1",
                 "name": "Home",
-                "rooms": [{"id": "1001", "name": "Living room"}],
+                "rooms": [
+                    {"id": "1001", "name": "Living room"},
+                    {"id": "1002", "name": "Entrance"},
+                ],
                 "modules": [
-                    {"id": "70:ee:50:00:00:01", "type": "NACamera", "name": "Front door"},
+                    {
+                        "id": "70:ee:50:00:00:01",
+                        "type": "NACamera",
+                        "name": "Front door",
+                        "room_id": "1002",
+                    },
                     {"id": "70:ee:50:00:00:02", "type": "NACamera", "name": "Garage"},
                     {"id": "70:ee:50:00:00:03", "type": "NACamera", "name": "Office"},
                     {"id": "70:ee:50:00:00:09", "type": "NAMain", "name": "Station"},
@@ -202,25 +210,34 @@ async def test_events_are_newest_first_with_names_and_no_image_links(tmp_path, c
 
     assert result["events"] == [
         {
+            "id": "e3",
             "at": "2026-11-13T08:30+01:00",
             "type": "person seen",
             "camera": "Front door",
+            "room": "Entrance",
             "person": "Sam",
             "arrival": True,
             "message": "Sam seen",
+            "picture": True,
         },
         {
+            "id": "e2",
             "at": "2026-11-13T08:29+01:00",
             "type": "person seen",
             "camera": "Front door",
+            "room": "Entrance",
             "person": "unknown face",
             "message": "Unknown face seen",
+            "picture": True,
+            "video": True,
         },
         {
+            "id": "e1",
             "at": "2026-11-13T08:28+01:00",
             "type": "movement",
             "camera": "Garage",
             "message": "Motion detected",
+            "picture": True,
         },
     ]
     assert "http" not in json.dumps(result)

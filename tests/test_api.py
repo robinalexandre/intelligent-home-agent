@@ -1,4 +1,6 @@
 import json
+import time
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -896,6 +898,8 @@ def test_home_and_health_tools_come_with_their_settings(monkeypatch, tmp_path):
         "start_car_heating",
         "stop_car_heating",
         "get_home_security_status",
+        "take_camera_snapshot",
+        "save_camera_event_media",
         "get_pet_devices_status",
         "get_tv_state",
         "navigate_tv",
@@ -924,6 +928,8 @@ def test_home_and_health_tools_come_with_their_settings(monkeypatch, tmp_path):
         "get_lock_state",
         "unlock_door",
         "get_home_security_status",
+        "take_camera_snapshot",
+        "save_camera_event_media",
         "get_body_measurements",
         "get_daily_activity",
         "get_sleep",
@@ -1040,6 +1046,73 @@ def test_departure_is_pushed_to_ntfy(make_client, respx_mock):
     assert push.calls[0].request.url.params["title"] == "Nova · Leaving home"
     assert "1. Turn off the lights" in push.calls[0].request.content.decode()
     assert client.post("/v1/departure", json={"push": True}, headers=AUTH).json()["reply"]
+
+
+def car_left_of(tmp_path, locked: bool):
+    from intelligent_home_agent.departure import CarLeft
+    from intelligent_home_agent.tools.base import Tool, ToolRegistry
+
+    async def state(args, ctx):
+        now = datetime.now(UTC).isoformat()
+        return {"car": "the Audi", "locked": locked, "captured_at": now}
+
+    async def lock(args, ctx):
+        return {"result": "succeeded"}
+
+    async def no_wait(_):
+        return None
+
+    schema = {"type": "object"}
+    registry = ToolRegistry(
+        [
+            Tool("get_car_state", "", schema, state),
+            Tool("lock_car", "", schema, lock, needs_clean_turn=True),
+        ]
+    )
+    return CarLeft(registry, tmp_path / "car-left.json", wait_seconds=0, sleep=no_wait)
+
+
+def wait_for_car_checks():
+    for _ in range(200):
+        if not main.CAR_CHECKS:
+            return
+        time.sleep(0.01)
+    raise AssertionError("the car check never ended")
+
+
+def test_car_left_is_off_without_a_car_or_a_way_to_say_it(client, tmp_path):
+    assert client.post("/v1/car-left", headers=AUTH).status_code == 503
+    assert client.post("/v1/car-left").status_code == 401
+    assert client.post("/v1/car-connected", headers=AUTH).status_code == 503
+    client.app.state.car_left = car_left_of(tmp_path, False)
+    # Nowhere to say it a few minutes later: neither a chat nor ntfy.
+    assert client.post("/v1/car-left", headers=AUTH).status_code == 503
+    assert client.post("/v1/car-left?link=wifi", headers=AUTH).status_code == 422
+
+
+def test_car_left_pushes_what_was_left_and_parks_the_lock(make_client, respx_mock, tmp_path):
+    client = make_client(NTFY_URL="https://ntfy.test/topic", ASSISTANT_NAME="Nova")
+    push = respx_mock.post("https://ntfy.test/topic").respond(200)
+    client.app.state.car_left = car_left_of(tmp_path, False)
+    answer = client.post("/v1/car-left?link=carplay&conversation_id=siri", headers=AUTH)
+    assert answer.status_code == 202 and answer.json() == {"status": "checking"}
+    wait_for_car_checks()
+    assert push.calls[0].request.url.params["title"] == "Nova · Leaving the car"
+    text = push.calls[0].request.content.decode()
+    assert text.startswith("🚗 You left the Audi, but:\n🔓 The Audi is not locked.")
+    assert "1. Lock the Audi" in text
+    conv = client.app.state.store.peek("siri")
+    assert [(p.tool, p.shown) for p in conv.proposals] == [("lock_car", True)]
+
+
+def test_car_connected_stops_the_check(make_client, respx_mock, tmp_path):
+    client = make_client(NTFY_URL="https://ntfy.test/topic")
+    push = respx_mock.post("https://ntfy.test/topic").respond(200)
+    client.app.state.car_left = car_left_of(tmp_path, False)
+    assert client.post("/v1/car-connected?link=carplay", headers=AUTH).status_code == 204
+    assert client.post("/v1/car-left?link=bluetooth", headers=AUTH).status_code == 202
+    wait_for_car_checks()
+    assert not push.called
 
 
 def subscription_env(monkeypatch, **env):

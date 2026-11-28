@@ -91,6 +91,7 @@ curation = [
     "kb @ https://github.com/robinalexandre/claude-code-kit/archive/930a4934327deb3a7740259676d411233bf159ff.zip#subdirectory=skills/kb/package",
 ]
 # Animations as MP4 videos (PyAV brings its own FFmpeg, some 40 MB); GIFs without it.
+# Also the cameras' RTSP streams and a Netatmo event's video (tools/cameras.py).
 video = ["av>=11"]
 dev = [
     "cryptography>=42",

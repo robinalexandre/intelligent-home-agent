@@ -311,6 +311,13 @@ class Settings(BaseSettings):
     netatmo_client_id: str | None = None
     netatmo_client_secret: SecretStr | None = None
     netatmo_refresh_token: SecretStr | None = None
+    # Where each Netatmo camera stands, by its name ("Camera=Entrance"), over the room it
+    # has in the Netatmo app: how the user calls it when asking for a picture.
+    netatmo_camera_rooms: CsvList = []
+    # Cameras with an RTSP stream on the home network, for a picture now (the video
+    # extra): "Living room=rtsp://user:password@192.168.1.60:554/stream", several
+    # separated by ";". Secret: the addresses hold the cameras' logins.
+    rtsp_cameras: SecretStr | None = None
     # PetKit feeder and litter box (cloud, unofficial API: the petkit extra), through a
     # second PetKit account the devices are shared with. PETKIT_REGION: a country code
     # PetKit routes to its regional server; HOME_COUNTRY when empty.
@@ -331,6 +338,9 @@ class Settings(BaseSettings):
     # Leaving home (POST /v1/departure, departure.py): what is still unlocked, on or
     # playing among the devices set up, each fix waiting for the user's go.
     departure_check: bool = True
+    # Leaving the car (POST /v1/car-left, the phone's CarPlay or Bluetooth automations):
+    # how long to wait for the car to report its parked state before reading it.
+    car_left_wait_seconds: int = Field(180, ge=0, le=900)
 
     # --- Assistant persona -------------------------------------------------------------
     assistant_name: str = "Assistant"
@@ -766,6 +776,7 @@ class Settings(BaseSettings):
         "telegram_chat_ids",
         "whisper_languages",
         "subscription_displays",
+        "netatmo_camera_rooms",
         mode="before",
     )
     @classmethod

@@ -312,6 +312,18 @@ def test_home_devices_ask_what_the_wizard_can_take_and_say_the_rest(tmp_path):
     assert env == {"EXTRAS": "documents,apple"}
 
 
+def test_rtsp_cameras_are_asked_one_by_one_their_addresses_hidden(tmp_path):
+    rtsp = "rtsp://sam:s3cret@192.168.1.60:554/ch1"
+    answers = essentials(features="devices")
+    # Which devices; two cameras by name (the second one's address is not an RTSP one).
+    answers += ["cameras", "Living room", "Garage", ""]
+    env, output = run_with(tmp_path, answers, ["sk-secret", rtsp, "http://192.168.1.61/"])
+    assert env["RTSP_CAMERAS"] == f"Living room={rtsp}"
+    assert "video" in env["EXTRAS"].split(",")
+    assert "s3cret" not in output and "Not an rtsp:// address" in output
+    assert "RTSP_CAMERAS" in setup.SECRET_KEYS
+
+
 def test_apple_reminders_notes_and_find_my():
     printed = []
     read, queue = scripted(["sam@example.com", "", "n"])
