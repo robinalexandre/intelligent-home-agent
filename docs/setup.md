@@ -326,6 +326,12 @@ wasn't verified against the real service.
 | Tasks | "remind me tomorrow at ten", "every Monday tell me...", the briefing by itself every morning | a chat channel or `NTFY_URL` (step 5) | [tasks.md](tasks.md) |
 | Notes for your coding sessions | reminders and handoff notes in a repository, pull requests waiting for you, your repositories read | a GitHub token, a notes repository | [tasks.md](tasks.md#the-notes-repository) |
 
+### Guides app
+
+| Feature | Gives you | Needs | Page |
+|---|---|---|---|
+| Guides app | workouts, recipes and step-by-step guides followed on the phone with timers, a workout history, a food journal estimated from photos; off by default | step 4 over HTTPS (Tailscale is the best fit); a model that reads pictures for the journal | [guides.md](guides.md) |
+
 ### Chat channels
 
 | Feature | Gives you | Needs | Page |

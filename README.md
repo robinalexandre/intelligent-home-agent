@@ -114,6 +114,15 @@ Everything is off until you configure it, and the assistant only knows about wha
 - GitHub: pull requests waiting for you, your repositories read, notes left for your
   coding sessions.
 
+**Guides app** ([docs/guides.md](docs/guides.md))
+
+- A web app on your phone's home screen, at a private address the agent serves: the
+  workout programmes, recipes and step-by-step guides it writes, followed with timers
+  (several kitchen timers at once, a workout player with rests and spoken cues); the
+  sessions you log there, read back to make the next programme progress; a food journal
+  (a photo, a few words) whose meals it estimates against your own targets; the notes for
+  your coding sessions, if you want them there.
+
 **Connectors and hosting**
 
 - Any service with an MCP server (a bank, an accounting tool, a cloud provider), read
@@ -150,8 +159,9 @@ The agent reads text written by other people (emails, web pages, documents) and 
 code (`tools/base.py`), not only in the prompt, and hold whatever the model is told.
 
 - **Authentication.** Every endpoint needs the bearer token, compared in constant time,
-  except `/health`, a picture's short-lived link (below) and the coder's permission
-  endpoint, which takes the coder's own token. The API's description (`/docs`, `/redoc`,
+  except `/health`, a picture's short-lived link (below), the guides app (its own secret
+  in its address, which opens nothing else) and the coder's permission endpoint, which
+  takes the coder's own token. The API's description (`/docs`, `/redoc`,
   `/openapi.json`) is not served unless `API_DOCS=true`.
 - **What the agent sees of the home.** Only Home Assistant entities in
   `HA_EXPOSED_DOMAINS`, never a denylisted one. A service can only target entities of its
@@ -211,6 +221,7 @@ Each feature adds its own rules on top, described on its page:
 | [File drives](docs/drives.md#what-the-agent-does) | Reading a file taints like an email. No file is ever replaced; a deletion needs your own message and keeps a copy first. A drive can be read-only. |
 | [Web pages and investigations](docs/web.md) | After web content, the agent follows what pages put forward and plain addresses; a page that hides words for an assistant ends free navigation. A photo goes online for a reverse image search only if you sent it, without its metadata, for 15 minutes at an unguessable address. Never to identify a private person. |
 | [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered from an allowlist that can load nothing. Code runs in the provider's sandbox, never on your machine. |
+| [Guides app](docs/guides.md#address-and-who-can-open-it) | Off by default. Only its secret address opens it (404 otherwise, never in the log); its pages load nothing from outside. Its writes wait for your go after a read of others' content. A meal's photo loses its metadata and goes, with your words, to the model provider for its estimate. Your coding sessions' notes appear there only if you turn it on. |
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
@@ -303,6 +314,8 @@ was **not run against the real service** yet, collected from the feature pages:
   servers were not tried live.
 - **Apple Reminders, Notes, Find My**: not tried against a real iCloud account from this
   repository.
+- **Guides app**: not opened on a phone from this repository (a headless Chrome against a
+  test server only); the food journal's estimates ran against a fake model only.
 - **Measured wind**: the airport-report (METAR) reader is new and has not met the real
   service.
 - **The TV navigator**: used on one Google TV projector with Claude; other models were

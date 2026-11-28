@@ -33,6 +33,8 @@ from intelligent_home_agent.activity_alerts import (
     build_activity_alert_tools,
 )
 from intelligent_home_agent.agent import REPEATING_TAG, TASK_TAG, Agent
+from intelligent_home_agent.assistant_notes_app import NotesApp
+from intelligent_home_agent.assistant_notes_app import router as notes_app_router
 from intelligent_home_agent.chat import ChatChannel
 from intelligent_home_agent.chat_session import (
     PLAN_TAG,
@@ -65,6 +67,9 @@ from intelligent_home_agent.drive_content import (
 )
 from intelligent_home_agent.engine import NoApi, SubscriptionFirst
 from intelligent_home_agent.engines import check_subscription, subscription_engine
+from intelligent_home_agent.guides import GuideStore, hide_token_in_access_log
+from intelligent_home_agent.guides import app_url as guides_url
+from intelligent_home_agent.guides import router as guides_router
 from intelligent_home_agent.ha_client import HomeAssistantClient
 from intelligent_home_agent.home_devices import (
     build_home_device_tools,
@@ -82,6 +87,8 @@ from intelligent_home_agent.jobs import Backend, Job, JobRunner, JobStore
 from intelligent_home_agent.jobs_claude_code import ClaudeCodeBackend
 from intelligent_home_agent.journal import Journal
 from intelligent_home_agent.llm import ANTHROPIC, LLMClient, LLMError, build_llm_client
+from intelligent_home_agent.meals import MealStore, meal_estimator
+from intelligent_home_agent.meals import router as meals_router
 from intelligent_home_agent.notify import NotifyError, Ntfy
 from intelligent_home_agent.pet_alerts import PetAlerts
 from intelligent_home_agent.progress import Tracker
@@ -131,10 +138,12 @@ from intelligent_home_agent.tools import (
     build_find_my_tools,
     build_general_tools,
     build_github_tools,
+    build_guide_tools,
     build_home_assistant_tools,
     build_knowledge_tools,
     build_live_sources,
     build_live_wind_tools,
+    build_meal_tools,
     build_memory_tools,
     build_note_tools,
     build_osint_tools,
@@ -558,6 +567,7 @@ def build_registry(
     if settings.investigations_enabled:
         investigator = Investigator(http, nominatim_url=settings.nominatim_url)
         registry.extend(build_osint_tools(investigator, settings.public_url))
+    add_guides(registry, settings, http, llm)
     # Coding jobs (docs/jobs.md): the runner is built here for its tools; lifespan gives
     # it where its reports go and starts following the sessions still open.
     registry.llm = llm
@@ -998,6 +1008,61 @@ def add_notes(
         repos = Repositories(http, token, repo, crypt=crypt)
         registry.extend(build_repository_tools(repos))
         registry.extend(build_vulnerability_tools(Vulnerabilities(http, repos)))
+
+
+def add_guides(
+    registry: ToolRegistry, settings: Settings, http: httpx.AsyncClient, llm: LLMClient
+) -> None:
+    """The guides app (docs/guides.md): its stores hang on the registry, where its pages
+    (guides.py, meals.py, assistant_notes_app.py) find them; none of it when it is off."""
+    registry.guides = registry.meals = registry.notes_app = None
+    if not settings.guides_enabled:
+        return
+    folder = Path(settings.data_dir) / "guides"
+    token = settings.guides_token.get_secret_value() if settings.guides_token else None
+    guides = GuideStore(folder, token, settings.timezone)
+    registry.guides = guides
+    address = settings.guides_url or settings.public_url
+    registry.extend(build_guide_tools(guides, address, settings.language))
+    if settings.meals_enabled:
+        targets = {
+            name: (band[0], band[1])
+            for name, band in (
+                ("protein_g", settings.meals_protein_target_g),
+                ("kcal", settings.meals_kcal_target),
+            )
+            if len(band) >= 2
+        }
+        registry.meals = MealStore(folder / "meals", targets)
+        if settings.meals_auto_estimate and llm is not None:
+            model = settings.meals_estimate_model or settings.llm_model
+            registry.meals.estimator = meal_estimator(
+                llm,
+                model,
+                subscription_engine(settings, model),
+                language=settings.language,
+                goal=settings.meals_goal,
+            )
+        registry.extend(
+            build_meal_tools(
+                registry.meals,
+                lambda: guides_url(address, guides.token()) + "#/meals",
+                settings.timezone,
+                settings.language,
+                settings.meals_goal,
+            )
+        )
+    if settings.guides_notes_enabled:
+        repo = notes_repo(settings, http) if settings.notes_write else None
+        unreadable = settings.notes_repo in _crypt_repos(settings) and (
+            build_crypt(settings, settings.notes_repo) is None
+        )
+        if repo is None or unreadable:
+            log.warning("GUIDES_NOTES_ENABLED needs GITHUB_TOKEN, NOTES_REPO and NOTES_WRITE")
+        else:
+            registry.notes_app = NotesApp(
+                repo, settings.assistant_reminders_path, settings.handoffs_path, settings.timezone
+            )
 
 
 def notes_repo(settings: Settings, http: httpx.AsyncClient) -> NotesRepo | None:
@@ -1912,6 +1977,7 @@ def log_setup(settings: Settings, tools: set[str], running: dict[str, bool]) -> 
         "GitHub": settings.github_token is not None,
         "iCloud apps": built("get_reminders", settings.icloud_apple_id),
         "home devices": devices,
+        "guides app": built("save_guide", settings.guides_enabled),
         **running,
     }
     log.info("on: %s", ", ".join(name for name, on in parts.items() if on))
@@ -2054,6 +2120,12 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
+# The guides app (docs/guides.md): its pages answer 404 unless it is on and the token of
+# their address is right; the access log never shows that token.
+app.include_router(guides_router)
+app.include_router(meals_router)
+app.include_router(notes_app_router)
+hide_token_in_access_log()
 _bearer = HTTPBearer(auto_error=False)
 
 

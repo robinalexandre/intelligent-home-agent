@@ -556,6 +556,35 @@ class Settings(BaseSettings):
     generation_max_images: int = Field(6, ge=0)
     generation_max_videos: int = Field(2, ge=0)
 
+    # --- The guides app: workouts, recipes, a food journal on the phone (docs/guides.md)
+    # A web app the agent serves at <GUIDES_URL>/guides/<token>/: the guides it writes,
+    # followed with their timers, and the sessions logged there.
+    guides_enabled: bool = False
+    # The agent's address as the user's phone opens it (https://agent.example.com, or the
+    # tailnet's https://home-agent.<tailnet>.ts.net), for the links it sends. Empty:
+    # PUBLIC_URL; neither: the links are paths only.
+    guides_url: str | None = None
+    # The secret in the app's address (24+ letters, digits, - or _). Empty: one is made
+    # once and kept in DATA_DIR/guides/token. Changing it closes the old address.
+    guides_token: SecretStr | None = None
+    # The food journal in the app: meals noted with a photo or a few words.
+    meals_enabled: bool = False
+    # Daily targets, low and high, as JSON lists: protein in grams ([100, 125]) and
+    # energy in kcal ([2000, 2400]). Empty: no target, the day's totals only.
+    meals_protein_target_g: list[int] = []
+    meals_kcal_target: list[int] = []
+    # The user's goal in their words ("build muscle", "eat more vegetables"), told to the
+    # model that estimates the meals. Empty: none.
+    meals_goal: str = ""
+    # Each meal noted or changed in the app is estimated at once by one model call (on the
+    # Claude subscription first when it is set up). Off: only when asked in a chat.
+    meals_auto_estimate: bool = True
+    # The model for that estimate; it must read pictures. Empty: LLM_MODEL.
+    meals_estimate_model: str = ""
+    # The reminders and handoff notes of NOTES_REPO in the app too, to see, change, close
+    # and add from the phone. Needs NOTES_WRITE; the app's token then opens them too.
+    guides_notes_enabled: bool = False
+
     # --- What the agent keeps on disk --------------------------------------------------
     # Where the agent keeps what must survive a restart (the journal, a connector's rotated
     # login); a volume in Docker.

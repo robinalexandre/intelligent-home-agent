@@ -3,6 +3,14 @@ from intelligent_home_agent.prompts import PromptConfig, build_system_prompt
 
 ALL_TOOLS = {
     "start_job",
+    "save_guide",
+    "list_guides",
+    "get_guide",
+    "get_guide_history",
+    "add_workout_session",
+    "add_meal",
+    "get_meals",
+    "estimate_meal",
     "ask_job",
     "list_jobs",
     "stop_job",
