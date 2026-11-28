@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **What it does** | A real Chrome next to the agent: you log into a site in it from a link, the agent then opens pages, clicks and downloads there. Optionally, pages as seen from another country through a VPN subscription. |
-| **What you need** | Docker, some 700 MB of memory, and a way to reach the browser's page: Caddy or Traefik on your own domain (behind a login page), or Tailscale. A VPN subscription for the other-country part. |
-| **Settings** | `BROWSER_PUBLIC_URL`, `BROWSER_GATE`, `BROWSER_DOMAIN`, the `AUTH_` settings, `VPN_SERVICE_PROVIDER`; the wizard's `browser` item. All of them: [settings.md](settings.md#remote-browser). |
-| **Check it works** | `browser_open` is in the startup log's tools (the log says why not otherwise); ask it to open a page that needs JavaScript, then to log you into a site. |
-| **Verified** | Run against the real service: the agent's code, behind Traefik on the host network. Not run: the Compose files of this page, none of which was started ([below](#if-it-doesnt-start)). |
+| **What it does** | A real Chrome next to the agent: you log into a site in it from a link, the agent then opens pages, clicks and downloads there. Optionally, pages as seen from another country through a VPN subscription, and sites that refuse a server reached through the VPN or an exit node at your home. |
+| **What you need** | Docker, some 700 MB of memory, and a way to reach the browser's page: Caddy or Traefik on your own domain (behind a login page), or Tailscale. A VPN subscription for the other-country part; a Linux machine at home on your tailnet for the home exit. |
+| **Settings** | `BROWSER_PUBLIC_URL`, `BROWSER_GATE`, `BROWSER_DOMAIN`, the `AUTH_` settings, `VPN_SERVICE_PROVIDER`, `BROWSER_VPN_SITES`, `BROWSER_HOME_SITES`; the wizard's `browser` item. All of them: [settings.md](settings.md#remote-browser). |
+| **Check it works** | `browser_open` is in the startup log's tools (the log says why not otherwise); ask it to open a page that needs JavaScript, then to log you into a site. `scripts/update.sh` ends by checking Chrome answers the agent (`scripts/browser-check.sh`). |
+| **Verified** | Run against the real service, in the codebase this comes from: the agent's code behind Traefik, Google Chrome stable, the VPN sites, the exit node at home (kernel-mode Tailscale, a Raspberry Pi), the phone helper on an iPhone. Here: the page scripts and the phone helper in a real Chrome, the shell scripts with stand-ins, `docker compose config` on the files. Not run: these Compose files started ([below](#if-it-doesnt-start)), Squid on its configuration, the arm64 Chromium image. |
 
 Optional, Docker only. A real Chrome runs next to the agent. You log into a site in it from
 a link (your password never goes through the agent), the session stays in Chrome's profile,
@@ -23,10 +23,11 @@ Chrome ──►  browser-proxy (refuses private addresses)  ──►  websites
 ```
 
 **None of the Compose files of this page could be started while they were written**: no
-Docker was available. The agent's code ran behind Traefik on the host network; the
-Compose files were then reshaped into this repository's `compose/` overlays (a gate container, Caddy, a tailnet-only variant, a VPN
-provider as a setting) and only checked as valid YAML. Expect to adjust something on first
-start, and see "If it doesn't start" at the end.
+Docker daemon was available. The agent's code ran behind Traefik on the host network; the
+Compose files were then reshaped into this repository's `compose/` overlays (a gate
+container, Caddy, a tailnet-only variant, a VPN provider as a setting, the exit node at
+home as an overlay) and only checked by `docker compose config`. Expect to adjust
+something on first start, and see "If it doesn't start" at the end.
 
 ## What the agent does with it
 
@@ -39,9 +40,89 @@ start, and see "If it doesn't start" at the end.
   banks and administrations).
 - `browser_click` (with `download` to keep the file) and `browser_type` act inside your
   accounts. Each comes back to the model with a capture of the screen, to check what
-  happened.
+  happened; a long page with its capture comes in parts, like any long result
+  (`read_result_part`).
+- The snapshot numbers a dialog's and the page's main area's elements first, the side
+  bars' last, and says how many it left unnumbered. An element keeps its number while the
+  page lives, so ticking a box renumbers nothing. A bare icon is named by its label, its
+  title or its icon, and by its row (`download icon in row «July 2026 6.00 €»`).
+- `browser_click` with `row` (text the row shows) and `text` (part of the control's name,
+  e.g. `download`) clicks a button or link inside that row, never its check box: for lists
+  whose rows hold only icons, like a bank's invoices.
+- A tab already open on the site (you passed a robot check or moved through the site in
+  the browser's page) is taken as it is at the request's first `browser_open`, without
+  reloading: nothing goes out, and clicks and typing act on it. `reload: true` loads the
+  address asked instead.
+- An address a page was shown at (a store page the site redirected to, whose address holds
+  a number) opens again even when an earlier reply repeated that number: the site chose
+  it, so opening it again tells the site nothing new. Any other address that repeats it is
+  still refused.
+- A page that is a robot check (DataDome's, Cloudflare's or hCaptcha's frame) comes back
+  with `robot_check`: the agent never solves it, it sends the login link so you pass it,
+  then opens the page again. DataDome's device check (its `interstitial` frame, which reads
+  the browser for a few seconds and lets the page load by itself) is waited for, up to 30
+  seconds. A page saying the site blocked the browser ("Access is temporarily
+  restricted") comes back with `blocked`: nothing to pass, the agent stops acting on the
+  site and tells you; the block lifts by itself after a while.
 - `browser_screenshot` keeps a PNG of the page the request opened (a product and its
   price, a confirmation), which can then be attached to a draft.
+
+## How the agent drives Chrome
+
+A bot check weighs what the browser shows. Chrome here is a real, visible browser driven
+over its debugging port, not launched by an automation flag, so `navigator.webdriver` is
+false (`--disable-blink-features=AutomationControlled` keeps it so). Its time zone
+(`TIMEZONE`) and language (`--lang`, from `LANGUAGE`) are yours; its user agent is
+Chrome's own on Linux, and its platform, client hints and screen agree with it. The agent
+gives the shared window no emulation.
+
+- **Patchright**, Playwright with its automation leaks patched (the `browser` extra): it
+  never sends `Runtime.enable` to the pages (which checks detect through the console and
+  error stacks; stock Playwright sends it to every tab, the ones you browse by hand
+  included), and its own scripts, the snapshot included, run in a world of their own the
+  page's scripts can't see.
+- **A hand's pace.** The mouse reaches an element in a few strokes with pauses and presses
+  for a moment, off the exact centre; text is typed key by key at an uneven pace after a
+  click in the field (stock Playwright jumps to the centre, clicks in the same
+  millisecond and sets a field's text without a key event).
+- **Google Chrome stable** (`lscr.io/linuxserver/chrome`), not Chromium: its client hints
+  say `Google Chrome`, like most real visitors'. Google builds it for amd64 only: on an
+  arm64 machine (a Raspberry Pi, an Apple silicon Mac, an Ampere VPS) set
+  `BROWSER_IMAGE=lscr.io/linuxserver/chromium:d759a0f5-ls56` (the wizard does), which
+  works the same, with a brand that stands out more.
+- **The profile** lives in `/config/chrome-profile` (Chrome 136 and later refuse the
+  debugging port on their default folder, hence `--user-data-dir`). At the first start
+  `compose/browser/profile.sh` copies the profile found in Chrome's or Chromium's default
+  folder there (an earlier Chromium install keeps its sessions: both images lock cookies
+  and passwords with the same key), leaves that folder as it was, replaces the start
+  command the other image left in the volume, and clears a lock a removed container left.
+- **Chrome comes back by itself** within seconds when its window is closed from the login
+  page or its process dies (`RESTART_APP`), and the container is unhealthy while its
+  control port doesn't answer (`docker inspect` shows the processes found).
+- What remains visible: a software renderer in WebGL (no GPU in the container), the PDF
+  viewer off (the policy), a Linux desktop user agent on a phone-sized screen when you look
+  from a phone. `scripts/browser-signals.sh` connects as the agent does and prints the
+  signals a check weighs, each with what it means; with a detection page as argument
+  (`https://bot.sannysoft.com/`, `https://www.browserscan.net/bot-detection`), it opens it
+  in a tab of its own and leaves the tab open for you to read from the browser's page.
+
+## From a phone
+
+The page the link opens is Selkies' own, with a helper added at the container's start
+(`compose/browser/viewer.sh` puts `compose/browser/viewer/agent-mobile.js` first in it):
+
+- On an iPhone or iPad, the picture is drawn on a canvas rather than played in a
+  `<video>`, which iOS (an in-app browser above all) won't start without a tap: a black
+  screen with a play button. A stream still waiting starts on the first tap anyway. There
+  is no sound, and the stream stays on WebSocket: WebRTC plays the picture with its sound,
+  which iOS blocks.
+- "⌨︎ Type / paste", at the top, opens a native field (in English, or French when the
+  phone is): paste, type, or let the phone fill a login or password from its keychain
+  ("Hide" makes it a password field). Tap the site's field in the picture first, then
+  "Send": the text is typed there as keystrokes, never through the remote clipboard, and
+  the field empties at once. Nothing typed there is stored or logged by the page. Tab,
+  Enter and Backspace have their buttons, and A− / A+ zoom the site itself, as the page
+  can't be pinched.
 
 ## Guards
 
@@ -199,16 +280,118 @@ to that file's `environment`. Country names are gluetun's for that provider (`Sp
 whose servers gluetun can choose by country works here, not a single fixed server
 (`custom`).
 
+## Sites that refuse this server, through the VPN (optional)
+
+Some shops refuse data-center addresses outright, then show a robot check that never
+passes. With the VPN above, list them in `BROWSER_VPN_SITES` (comma-separated, each with
+its subdomains) with `BROWSER_VPN_COUNTRY`, and they go through the VPN from the
+**shared** window, the one with your sessions (the wizard asks for both):
+
+```
+Chrome (shared window) ──► browser-proxy :3128 ──► vpn (gluetun, BROWSER_VPN_COUNTRY) ──► the listed sites
+                                             └──► other sites, directly
+```
+
+- `browser-proxy` decides by destination: the listed sites go to gluetun and never out
+  directly. `browser-proxy-sites`, a one-shot container, writes the list at each start
+  (`compose/browser/proxy-sites.sh`); the agent reads the same setting to know when to
+  bring the tunnel up. Squid reads the list as it starts, so `browser-proxy` carries the
+  same variable and `docker compose up -d` recreates it whenever the list changes.
+- `request_login` on such a site brings the tunnel up first and keeps it 30 minutes: you
+  open the link, pass the robot check and log in, as anywhere else; the check's cookie
+  stays in the profile with your session. `browser_open`, `browser_click` and
+  `browser_type` keep it 10 minutes after each use, and the page says where it was seen
+  from (`seen_from`).
+- A `country` equal to `BROWSER_VPN_COUNTRY` opens the site in the shared window all the
+  same; while the tunnel is held for such a site, a window abroad in another country
+  waits, and the other way round.
+- The domains a bot check vendor serves its check from (`BROWSER_BOT_CHECK_SITES`,
+  DataDome's by default) go out the same way, added to each list that isn't empty: a check
+  seen from another address than its site blocks the visitor.
+
+## Sites that refuse the VPN too: an exit node at home (optional)
+
+Some checks know the VPN providers' addresses as well. The sites in `BROWSER_HOME_SITES`
+go out through your own home connection instead, from the shared window, with a home
+address: an exit node on your tailnet, a Linux machine at home.
+
+```
+Chrome (shared window) ──► browser-proxy ──► browser-home-proxy ──► browser-home (Tailscale, kernel mode) ──► your exit node at home ──► site
+```
+
+1. At home, on a Linux machine that stays on (a Raspberry Pi, a NAS, a mini PC): install
+   Tailscale, run `sudo tailscale set --advertise-exit-node`, and approve it as an exit
+   node in the admin console (Machines, its menu, Edit route settings). Note its
+   Tailscale address (`100.x.y.z`).
+2. In the admin console, Settings, Keys: a reusable auth key for the browser's own node.
+3. In `.env`, then `docker compose up -d --build`:
+   ```bash
+   COMPOSE_FILE=...:compose/browser.yml:compose/vpn.yml:compose/browser-home.yml   # vpn.yml optional
+   BROWSER_HOME_SITES=shop.example
+   BROWSER_HOME_TS_AUTHKEY=tskey-auth-...
+   BROWSER_HOME_EXIT_NODE=100.64.0.9      # its address, not its name
+   ```
+
+How it holds together:
+
+- `browser-home` is a Tailscale node of its own (`agent-browser-home`), in kernel mode,
+  its state in the `browser_home_state` volume, sending its traffic through
+  `BROWSER_HOME_EXIT_NODE`. Beside it, in its network, `browser-home-proxy` (tinyproxy,
+  `compose/browser/home-proxy/`) listens on the internal `browser_home` network only,
+  shared with `browser-proxy` and the agent (never on the tailnet, never published), and
+  its connections leave from the node's Tailscale address only: with Tailscale off, they
+  fail rather than go out from this machine.
+- Why kernel mode and a Linux exit node: through userspace Tailscale (its own TCP stack
+  opens the connections) or an exit node that opens them again (an Apple TV, a Mac, an
+  Android phone), a DataDome check still asked for a captcha; with Linux's TCP stack on
+  both ends, which forwards the packets, the page came straight up.
+- `browser-proxy` sends the listed sites there and never directly nor through the VPN,
+  even for a site in both lists; with the exit node off, Squid shows its own error page.
+- Without `BROWSER_HOME_EXIT_NODE`, or without `BROWSER_HOME_TS_AUTHKEY` before the node
+  first logged in, `browser-home` stays idle and says why in its log (`docker compose logs
+  browser-home`); the rest runs as before and the listed sites don't open. An exit node
+  given by name is refused the same way: Tailscale can't resolve a name as it starts and
+  would restart in a loop.
+- Nothing to bring up: before `request_login`, `browser_open`, a click or typing on such
+  a site, the agent asks a page (`ipinfo.io`) through `browser-home`'s proxy. When it
+  answers, the page says where it was seen from (`seen_from`); when it doesn't, the agent
+  tells you plainly (the service isn't running, or the exit node is off or offline). A
+  check that passed holds a minute.
+- Once a bot check has flagged the profile's cookies for a site, it may ban that browser
+  whatever the address: clear the site's cookies in the browser's page, then log in again.
+
+## After an update
+
+`scripts/update.sh` ends, when the stack has the browser, with `scripts/browser-check.sh`:
+it asks Chrome's version from the agent's container through the relay, as the agent does,
+waiting up to 3 minutes, and fails the update when Chrome doesn't answer, printing the
+services' state, the browser's health log and the last lines of the browser, its relay and
+its proxy. Whether it answers or not, it also prints Chrome's restarts (the image's
+watchdog, the profile script) of the last two days, and with `compose/browser-home.yml`
+the exit nodes `browser-home` sees (the one in use is marked) and where the home sites come
+out.
+
 ## If it doesn't start
 
 - `docker compose config` first: it shows the merged file. The agent must be on the
   `browser` network at `10.89.42.20` and still on `default`. If your Compose version
   refuses to merge the agent's `networks` between files, write them out in one overlay.
-- "Pool overlaps": the range `10.89.42.0/24` is taken on your machine. Change it in
-  `compose/browser.yml`, `compose/vpn.yml` and the two `compose/browser/squid*.conf`.
+- "Pool overlaps": the range `10.89.42.0/24` (or `10.89.44.0/24`, the home exit's) is
+  taken on your machine. Change it in `compose/browser.yml`, `compose/vpn.yml`,
+  `compose/browser-home.yml`, `compose/browser/squid.conf`, `squid-home.conf` and
+  `home-proxy/start.sh`.
 - The agent says "The remote browser is not running": `docker compose logs browser
-  browser-cdp`. The Chrome image and playwright are pinned together (`pyproject.toml`
-  says why); a newer image may need a newer playwright.
+  browser-cdp`, and `docker inspect` on the browser for its health log. The Chrome image
+  and patchright are pinned together (`pyproject.toml` says why); a newer image may need a
+  newer patchright. "no matching manifest" on an arm64 machine: set `BROWSER_IMAGE` to
+  the Chromium image (above).
+- Squid doesn't start after adding `compose/vpn.yml` or `compose/browser-home.yml`: its
+  configuration includes `/etc/squid/routes/vpn.conf` and `home.conf`, which the overlays
+  mount in place of `compose/browser/squid-none.conf`; `docker compose config` shows which
+  file each target gets. An empty list of sites only makes Squid warn at start.
+- The exit node at home doesn't answer: `docker compose logs browser-home
+  browser-home-proxy`, then on the machine at home `tailscale status` (it must offer an exit
+  node, approved in the admin console).
 - The login page loops or answers 401/403: the gate must see the original `Host` and
   `X-Forwarded-Proto: https` (`docker compose logs browser-auth browser-gate`), and the
   three names must fit `AUTH_COOKIE_DOMAIN`.

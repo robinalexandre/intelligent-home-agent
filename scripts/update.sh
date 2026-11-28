@@ -4,7 +4,9 @@
 # its files (coder/, agents/) since the commit it was last built from, or its compose
 # settings. Recreating the coder ends every Claude Code session running in it (the Remote
 # Control ones included), so an update of something else must not touch it. Without the
-# coder it is `git pull && docker compose up -d --build`.
+# coder it is `git pull && docker compose up -d --build`. Once the stack is up, a remote
+# browser (compose/browser.yml) must answer the agent (scripts/browser-check.sh): an update
+# that leaves it unreachable fails, saying why.
 #   scripts/update.sh                      pull, the stack, the coder only when it changed
 #   UPDATE_CODER=always scripts/update.sh  the coder too, whatever changed
 #   UPDATE_PULL=no scripts/update.sh       rebuild what is checked out, without pulling
@@ -23,10 +25,18 @@ if [ "${UPDATE_PULL:-yes}" != no ] && [ "${UPDATE_PULLED:-}" != yes ]; then
 fi
 
 services=$($compose config --services)
+
+check_browser() {
+  if printf '%s\n' "$services" | grep -qx browser; then
+    sh scripts/browser-check.sh
+  fi
+}
+
 head=$(git rev-parse HEAD 2>/dev/null || true)
 if ! printf '%s\n' "$services" | grep -qx coder || [ -z "$head" ]; then
   # No coder in this stack (or no git history to compare with): nothing to keep running.
   $compose up -d --build
+  check_browser
   exit 0
 fi
 hash=$($compose config --hash coder | awk '{print $2}')
@@ -51,3 +61,4 @@ else
   # shellcheck disable=SC2086  # one service per word
   $compose up -d --build $(printf '%s\n' "$services" | grep -vx coder)
 fi
+check_browser

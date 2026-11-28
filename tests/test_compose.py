@@ -25,6 +25,7 @@ NEEDS = {
         "compose/browser-login.yml",
     ],
     "compose/vpn.yml": ["compose/browser.yml"],
+    "compose/browser-home.yml": ["compose/browser.yml"],
 }
 # Everything the wizard can put together at once, per way of reaching the agent.
 TOGETHER = [
@@ -36,9 +37,19 @@ TOGETHER = [
     "compose/coder.yml",
 ]
 FULL = {
-    "tailscale": ["compose/tailscale.yml", "compose/browser.yml", "compose/vpn.yml"],
+    "tailscale": [
+        "compose/tailscale.yml",
+        "compose/browser.yml",
+        "compose/vpn.yml",
+        "compose/browser-home.yml",
+    ],
     "cloudflare": ["compose/cloudflared.yml", "compose/tailscale.yml"],
-    "caddy": ["compose/caddy.yml", "compose/browser-caddy.yml", "compose/vpn.yml"],
+    "caddy": [
+        "compose/caddy.yml",
+        "compose/browser-caddy.yml",
+        "compose/vpn.yml",
+        "compose/browser-home.yml",
+    ],
     "traefik": ["compose/traefik.yml", "compose/browser-traefik.yml", "compose/vpn.yml"],
 }
 VARIABLE = re.compile(r"\$\{[A-Z0-9_]+(?::?[-?+][^}]*)?\}")

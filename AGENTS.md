@@ -99,12 +99,14 @@ scripts/                 build_shortcuts.py (Siri Shortcuts, macOS), mcp_login.p
                          mcp_bridge.py (a stdio MCP server on the user's own computer,
                          served over the tailnet; mcp_bridge_mac.sh keeps it running),
                          browser-auth.sh (the remote browser's login page),
-                         drive-renew.sh (a drive's login renewed), and one login
-                         or pairing script per device that needs it
+                         browser-check.sh and browser-signals.sh (whether Chrome answers,
+                         what a bot check sees), drive-renew.sh (a drive's login renewed),
+                         and one login or pairing script per device that needs it
 compose/                 one Compose file per optional container or way to reach the
                          agent, picked by COMPOSE_FILE (COMPOSE_ORDER in scripts/setup.py
                          is their order); browser*.yml, vpn.yml and browser/ are the
-                         remote browser (tools/browser.py, tools/vpn.py, docs/browser.md)
+                         remote browser (tools/browser.py, tools/vpn.py,
+                         tools/home_exit.py, browser_signals.py, docs/browser.md)
 coder/                   the coder container (its own image, compose/coder.yml): Claude
                          Code for the coding jobs; agents/coder.md holds its house rules,
                          environments/coder.yaml the Managed Agents sandbox

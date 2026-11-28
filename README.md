@@ -145,6 +145,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Sites behind your login, in a real Chrome next to the agent: you log in yourself from a
   link, it then opens pages, clicks and downloads (a statement, an invoice).
+- Sites that refuse a server reached through your VPN or an exit node at your home, with
+  your session and robot check kept; Chrome driven as a hand does, never solving a check.
 
 **Coding jobs and nightly review**, for people who code
 
@@ -246,7 +248,7 @@ Each feature adds its own rules on top, described on its page:
 | [Investments](docs/investments.md#what-the-agent-may-and-may-not-do) | Read-only in code: only an allow-list of reads reaches the broker. The PIN only goes to its login; the session is kept encrypted. The transactions taint like an email. |
 | [Grocery drive](docs/groceries.md#what-the-agent-may-and-may-not-do) | Never an order or a payment. Every change to the cart waits for your yes, shown whole. Requests keep the shop's pace and stop at its first block. The bridge on your computer answers its tailnet address and one token only. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password; the login from the chat takes it on a one-time page of its own, never in the chat. After a Find My read no new site opens and a search waits, so a position can't leave. |
-| [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
+| [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. The sites you list for the VPN or your home exit never go out directly; the home exit's proxy listens on an internal network only. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
 | [Coding jobs](docs/jobs.md#guardrails), [nightly review](docs/review.md) | The coder has none of the agent's secrets and can touch only what its GitHub token can. What its sessions say is data, and only your own message is passed to one. A task starts a job only once you allowed it on those repositories, and never for what it read. The review hands a day of your conversations to the coder, and only to a private repository. |
 | [Claude subscription](docs/subscription.md#what-claude-code-may-do-here) | Claude Code is used as the model only: its own tools are off, the agent's tools and rules apply. |
@@ -328,7 +330,9 @@ was **not run against the real service** yet, collected from the feature pages:
   only in this repository.
 - **WhatsApp**: this version ran only against a fake WAHA; `compose/waha.yml` was not started.
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
-  tailnet gates) was started; they were checked as valid YAML only.
+  tailnet gates, the exit node at home) was started here, nor Squid on its configuration;
+  they were checked by `docker compose config` only. The arm64 Chromium fallback was never
+  run with this setup.
 - **PDF layout in Docker**: the image now installs Pango and the Inter and emoji fonts for
   WeasyPrint; renders ran on a test machine, the rebuilt image was not run yet.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.

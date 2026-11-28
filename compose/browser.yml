@@ -15,9 +15,12 @@
 # - Chrome's page (what you see and click) is served by browser-gate, which asks the login
 #   page first (BROWSER_GATE=login, the default: without compose/browser-login.yml running
 #   it serves nothing).
+# - Sites listed in BROWSER_VPN_SITES or BROWSER_HOME_SITES leave through the VPN
+#   (compose/vpn.yml) or the exit node at home (compose/browser-home.yml) from the shared
+#   window too, never directly (browser-proxy-sites writes the lists browser-proxy reads).
 # The fixed addresses below (10.89.42.x) also appear in compose/browser/squid.conf,
-# compose/browser/squid-vpn.conf and compose/vpn.yml: change them everywhere if that range
-# is taken on your machine.
+# compose/vpn.yml and compose/browser-home.yml: change them everywhere if that range is
+# taken on your machine.
 services:
   agent:
     environment:
@@ -30,46 +33,120 @@ services:
       browser:
         ipv4_address: 10.89.42.20
 
+  # Google Chrome stable, not Chromium, whose build fewer real visitors run and which says
+  # so in its client hints. Google builds Chrome for Linux on amd64 only: on an arm64
+  # machine (a Raspberry Pi, an Apple silicon Mac, an Ampere VPS) set
+  # BROWSER_IMAGE=lscr.io/linuxserver/chromium:d759a0f5-ls56 (the wizard does), which runs
+  # the same way with your profile.
   browser:
-    image: lscr.io/linuxserver/chromium:d759a0f5-ls56
+    image: ${BROWSER_IMAGE:-lscr.io/linuxserver/chrome:158.0.8127.88-1-ls142}
     shm_size: 1gb
     security_opt: [seccomp=unconfined]
     environment:
       PUID: "1000"
       PGID: "1000"
+      # Your own time zone and language, as a visitor from your home has them: the sites
+      # compare them with the address they see.
       TZ: ${TIMEZONE:-Etc/UTC}
-      # All traffic, localhost included, goes through the filtering proxy.
+      # All traffic, localhost included, goes through the filtering proxy. Chrome is driven
+      # over its debugging port, not launched by an automation flag, so it never says it is
+      # (navigator.webdriver); AutomationControlled keeps it so. Chrome refuses that port
+      # on its default profile folder, hence a profile of its own (compose/browser/profile.sh).
       CHROME_CLI: >-
+        --user-data-dir=/config/chrome-profile
         --remote-debugging-port=9222 --proxy-server=http://10.89.42.30:3128
         --proxy-bypass-list=<-loopback>
         --force-webrtc-ip-handling-policy=disable_non_proxied_udp --start-maximized
+        --lang=${LANGUAGE:-en} --disable-blink-features=AutomationControlled
         about:blank
       # Fit a phone: the remote screen takes the window's size in CSS pixels.
       SELKIES_USE_CSS_SCALING: "true"
+      # A login needs no sound, and WebRTC plays the picture with its sound, which iOS
+      # won't start without a tap: the WebSocket stream only, without audio.
+      SELKIES_AUDIO_ENABLED: "false|locked"
+      SELKIES_MODE: websockets
+      SELKIES_ENABLE_DUAL_MODE: "false"
+      # The browser comes back by itself, within seconds, when its window is closed from
+      # the login link or its process dies: the image's watchdog starts it again whenever
+      # its autostart ends (otherwise the container stays up without it, and the agent
+      # without a browser).
+      RESTART_APP: "true"
     volumes:
       # The profile holds your sessions on the sites you logged into.
       - browser_profile:/config
       - browser_downloads:/downloads
+      # Before the browser starts: its profile folder, kept across Chrome and Chromium.
+      - ./compose/browser/profile.sh:/custom-cont-init.d/05-profile:ro
       - ./compose/browser/init-downloads.sh:/custom-cont-init.d/10-downloads:ro
-      # PDFs are downloaded, not shown: the agent can then keep the file itself.
-      - ./compose/browser/chromium-policies.json:/etc/chromium/policies/managed/home-agent.json:ro
+      # The phone helper: a stream that starts by itself on iOS, and a native field whose
+      # text is typed into the site (docs/browser.md).
+      - ./compose/browser/viewer.sh:/custom-cont-init.d/20-viewer:ro
+      - ./compose/browser/viewer/agent-mobile.js:/opt/agent/agent-mobile.js:ro
+      # PDFs are downloaded, not shown: the agent can then keep the file itself. Where
+      # Google Chrome reads its managed policies, and where Chromium does.
+      - ./compose/browser/chrome-policies.json:/etc/opt/chrome/policies/managed/agent.json:ro
+      - ./compose/browser/chrome-policies.json:/etc/chromium/policies/managed/agent.json:ro
     networks:
       browser:
         ipv4_address: 10.89.42.10
       browser_page:
+    # Chrome's control port, the agent's way in: a browser that didn't start, or that
+    # ignored a flag, shows as unhealthy, with the browser processes found in the check's
+    # log (docker inspect). scripts/update.sh waits for the agent to reach it
+    # (scripts/browser-check.sh).
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - curl -sf http://127.0.0.1:9222/json/version || { pgrep -a chrom | head -3; exit 1; }
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
     restart: unless-stopped
 
   # Chrome's only way to websites: refuses private destinations when it connects, so
   # neither DNS rebinding, a redirect nor a page's own requests reach your networks.
   browser-proxy:
     image: ubuntu/squid:6.6-24.04_edge
+    environment:
+      # Squid reads the lists once, as it starts, and ignores these variables: they are here
+      # so that a change of a list changes this service too, and `up` recreates it.
+      BROWSER_VPN_SITES: ${BROWSER_VPN_SITES:-}
+      BROWSER_HOME_SITES: ${BROWSER_HOME_SITES:-}
+      BROWSER_BOT_CHECK_SITES: ${BROWSER_BOT_CHECK_SITES-captcha-delivery.com,datadome.co}
     volumes:
       - ./compose/browser/squid.conf:/etc/squid/squid.conf:ro
+      - browser_proxy_sites:/etc/squid/sites:ro
+      # No VPN and no exit node at home: compose/vpn.yml and compose/browser-home.yml put
+      # theirs in place of these.
+      - ./compose/browser/squid-none.conf:/etc/squid/routes/vpn.conf:ro
+      - ./compose/browser/squid-none.conf:/etc/squid/routes/home.conf:ro
+    depends_on:
+      browser-proxy-sites:
+        condition: service_completed_successfully
     networks:
       browser:
         ipv4_address: 10.89.42.30
       browser_egress:
     restart: unless-stopped
+
+  # Writes the sites the shared window reaches through the VPN (BROWSER_VPN_SITES) and
+  # through the exit node at home (BROWSER_HOME_SITES) as the lists the filtering proxy
+  # reads, before it starts: Squid's image has no shell of its own to do it. Runs once at
+  # each start, then exits. BROWSER_BOT_CHECK_SITES: the domains bot check vendors serve
+  # their check from, sent out with the sites they guard (compose/browser/proxy-sites.sh).
+  browser-proxy-sites:
+    image: busybox:1.37
+    environment:
+      BROWSER_VPN_SITES: ${BROWSER_VPN_SITES:-}
+      BROWSER_HOME_SITES: ${BROWSER_HOME_SITES:-}
+      BROWSER_BOT_CHECK_SITES: ${BROWSER_BOT_CHECK_SITES-captcha-delivery.com,datadome.co}
+    command: ["sh", "/opt/agent/proxy-sites.sh"]
+    volumes:
+      - ./compose/browser/proxy-sites.sh:/opt/agent/proxy-sites.sh:ro
+      - browser_proxy_sites:/sites
+    network_mode: none
+    restart: "no"
 
   # Relays Chrome's control port, which only listens on localhost, to the agent: bound to
   # the internal network's address, and only the agent's address may connect.
@@ -103,3 +180,4 @@ networks:
 volumes:
   browser_profile:
   browser_downloads:
+  browser_proxy_sites:

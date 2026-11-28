@@ -314,6 +314,12 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`, `WIREGUARD_PRESHARED_KEY`, `OPENVPN_USER`, `OPENVPN_PASSWORD` *(Compose)* | unset | The credentials your VPN provider uses. |
 | `VPN_CONTROL_KEY` | unset | A key for the VPN container's control server. Without it `browser_open` takes no country. |
 | `VPN_CONTROL_URL`, `BROWSER_ABROAD_PROXY` | set by `compose/vpn.yml` | That control server, and the proxy port that leaves through the VPN. |
+| `BROWSER_IMAGE` *(Compose)* | Google Chrome stable | The browser's image. Chrome is built for amd64 only: on arm64, `lscr.io/linuxserver/chromium:d759a0f5-ls56` (the wizard sets it). |
+| `BROWSER_VPN_SITES`, `BROWSER_VPN_COUNTRY` | unset | Sites that refuse this machine's address, reached through the VPN from the shared window (your sessions kept), and the country the tunnel comes out in for them (gluetun's name). |
+| `BROWSER_HOME_SITES` | unset | Sites that refuse the VPN's address too, sent out through the exit node at home (`compose/browser-home.yml`). |
+| `BROWSER_HOME_TS_AUTHKEY`, `BROWSER_HOME_EXIT_NODE` *(Compose)* | unset | `compose/browser-home.yml`: the browser-home node's Tailscale auth key, and the exit node's Tailscale address (100.x.y.z). Without them it stays idle. |
+| `BROWSER_HOME_PROXY` | set by `compose/browser-home.yml` | browser-home's proxy, which the agent asks whether the exit node answers. |
+| `BROWSER_BOT_CHECK_SITES` *(Compose)* | `captcha-delivery.com,datadome.co` | The domains bot check vendors serve their check from, sent out with the sites of either list. |
 
 ### Coding jobs and nightly review
 

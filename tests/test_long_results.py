@@ -3,7 +3,13 @@ from conftest import FakeLLM, text_response, tool_response
 from intelligent_home_agent.agent import Agent
 from intelligent_home_agent.conversations import Conversation
 from intelligent_home_agent.prompts import PromptConfig
-from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError, ToolRegistry
+from intelligent_home_agent.tools.base import (
+    Tool,
+    ToolContext,
+    ToolError,
+    ToolRegistry,
+    WithImage,
+)
 from intelligent_home_agent.tools.long_results import (
     MAX_KEPT,
     PART_CHARS,
@@ -112,3 +118,31 @@ async def test_a_part_that_does_not_exist_is_refused_and_old_results_are_dropped
             assert message in str(exc)
         else:
             raise AssertionError(args)
+
+
+async def test_a_long_page_with_its_capture_is_kept_apart_too():
+    # A click's snapshot comes with a capture of the screen: its long list of elements
+    # used to be cut where the first part ended, the rest lost.
+    elements = [{"id": str(n), "text": f"Invoice {n}"} for n in range(1, 500)]
+
+    async def click(_args, _ctx):
+        return WithImage({"elements": elements}, b"\xff\xd8\xff capture")
+
+    registry = ToolRegistry(
+        [Tool("browser_click", "", {"type": "object"}, click, reads_pages=True)]
+    )
+    registry.extend(build_long_result_tools())
+    fake = FakeLLM(
+        [
+            tool_response(("t1", "browser_click", {})),
+            tool_response(("t2", "read_result_part", {"id": "r1", "part": 2})),
+            text_response("Clicked."),
+        ]
+    )
+    await make_agent(fake, registry).ask(Conversation(id="c"), "Download the invoice")
+
+    image, first = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert image["type"] == "image"
+    assert "part 1 of 2" in first["text"] and "read_result_part with id r1" in first["text"]
+    rest = fake.requests[2]["messages"][-1]["content"][0]["content"]
+    assert "Invoice 499" in rest and "part 2 of 2" in rest

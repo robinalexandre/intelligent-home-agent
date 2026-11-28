@@ -445,6 +445,18 @@ class Settings(BaseSettings):
     browser_abroad_proxy: str | None = None
     vpn_control_url: str = "http://vpn:8000"
     vpn_control_key: SecretStr | None = None
+    # Sites that refuse the server's address (a shop blocking data centers): the filtering
+    # proxy hands their pages to the VPN from the shared window too (compose/browser.yml
+    # gives it the same list), coming out in BROWSER_VPN_COUNTRY (gluetun's English name),
+    # so the user's login and robot check there are kept for the agent's visits. Each
+    # with its subdomains. Empty: none.
+    browser_vpn_sites: CsvList = []
+    browser_vpn_country: str | None = None
+    # Sites that refuse even the VPN's address: the filtering proxy hands their pages to
+    # an exit node at the user's home, on their tailnet (compose/browser-home.yml), whose
+    # proxy the agent asks whether the exit node answers (set by that file). Empty: none.
+    browser_home_sites: CsvList = []
+    browser_home_proxy: str | None = None
 
     # --- Calendar (CalDAV) -------------------------------------------------------------
     caldav_url: str | None = None
@@ -819,6 +831,8 @@ class Settings(BaseSettings):
         "live_wind_sources",
         "activity_alerts",
         "web_trusted_domains",
+        "browser_vpn_sites",
+        "browser_home_sites",
         "whatsapp_readable_chats",
         "telegram_chat_ids",
         "whisper_languages",

@@ -193,6 +193,7 @@ from intelligent_home_agent.tools.groceries import (
     build_grocery_tools,
     grocery_account,
 )
+from intelligent_home_agent.tools.home_exit import HomeExit
 from intelligent_home_agent.tools.hosting import build_hosting_provider, build_hosting_tools
 from intelligent_home_agent.tools.illustrations import build_illustration_tools
 from intelligent_home_agent.tools.investments import (
@@ -835,7 +836,7 @@ def build_browser(
         log.error("The remote browser needs BROWSER_PUBLIC_URL, the address of its page")
         return None
     if not browser_available():
-        log.error('BROWSER_CDP_HOST needs the playwright package: pip install ".[browser]"')
+        log.error('BROWSER_CDP_HOST needs the patchright package: pip install ".[browser]"')
         return None
     key = settings.vpn_control_key
     return RemoteBrowser(
@@ -848,6 +849,10 @@ def build_browser(
         vpn=Vpn(http, settings.vpn_control_url, key.get_secret_value()) if key else None,
         abroad_proxy=settings.browser_abroad_proxy or "",
         paces=paces or (),
+        vpn_sites=settings.browser_vpn_sites,
+        vpn_country=settings.browser_vpn_country or "",
+        home=HomeExit(settings.browser_home_proxy) if settings.browser_home_proxy else None,
+        home_sites=settings.browser_home_sites,
     )
 
 
