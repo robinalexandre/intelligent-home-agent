@@ -5,8 +5,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from intelligent_home_agent.conversations import Conversation
 from intelligent_home_agent.icloud_web import RENEW, ICloudWeb
-from intelligent_home_agent.tools import ToolError, build_reminder_tools
+from intelligent_home_agent.tools import ToolContext, ToolError, ToolRegistry, build_reminder_tools
 from intelligent_home_agent.tools.reminders import (
     DAILY,
     MONTHLY,
@@ -362,12 +363,37 @@ async def test_a_reminder_after_reading_them_waits_for_the_users_go_then_is_writ
     conv = ctx.conversation
     await registry.run("get_reminders", {}, ctx)
     ctx.tainted = True  # set by the agent's loop once the batch that read has run
-    args = {"title": "Call Jo", "due": "2026-11-03 09:00"}
+    args = {"title": "Call the plumber", "due": "2026-11-03 09:00"}
 
     parked = await registry.run("create_reminder", args, ctx)
 
     assert parked["status"] == "waiting_for_the_user" and not hasattr(source, "created")
-    assert 'Create the reminder "Call Jo"' in with_waiting("Here.", ctx.actions, conv)
+    assert 'Create the reminder "Call the plumber"' in with_waiting("Here.", ctx.actions, conv)
     conv.turn += 1
     await registry.run("run_proposals", {}, ToolContext(conversation=conv))
     assert source.created == datetime(2026, 11, 3, 9, 0, tzinfo=ROME)
+
+
+async def test_a_reminder_already_there_is_not_proposed_again():
+    reminders = FakeReminders(REMINDERS)
+    registry = ToolRegistry(build_reminder_tools(reminders, "Europe/Rome"))
+    ctx = ToolContext(Conversation(id="t", turn=1), tainted=True, scheduled=True)
+
+    same = await registry.run("create_reminder", {"title": "call JO"}, ctx)
+    new = await registry.run("create_reminder", {"title": "Call the plumber"}, ctx)
+
+    assert same["status"] == "already_a_reminder" and same["reminder"]["id"] == "r4"
+    assert new["status"] == "waiting_for_the_user"
+    assert [a["type"] for a in ctx.actions] == ["proposal"]
+
+
+async def test_a_reminder_already_ticked_is_not_proposed_again():
+    registry = ToolRegistry(build_reminder_tools(FakeReminders(REMINDERS), "Europe/Rome"))
+    ctx = ToolContext(Conversation(id="t", turn=1), tainted=True, scheduled=True)
+
+    ticked = await registry.run("complete_reminder", {"id": "r9"}, ctx)
+    still_open = await registry.run("complete_reminder", {"id": "r1"}, ctx)
+
+    assert ticked["status"] == "already_done"
+    assert still_open["status"] == "waiting_for_the_user"
+    assert len(ctx.actions) == 1

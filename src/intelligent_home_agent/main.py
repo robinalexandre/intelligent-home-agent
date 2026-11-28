@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
-from intelligent_home_agent import __version__, curation
+from intelligent_home_agent import __version__, curation, speech
 from intelligent_home_agent.activities import CATALOG
 from intelligent_home_agent.activity_alerts import (
     ActivityAlerts,
@@ -100,6 +100,7 @@ from intelligent_home_agent.progress import Tracker
 from intelligent_home_agent.prompts import PromptConfig
 from intelligent_home_agent.review import NightlyReview, lessons, review_note, reviewed_day
 from intelligent_home_agent.shared_links import LINKS
+from intelligent_home_agent.speech import Speaker
 from intelligent_home_agent.tasks import (
     TaskReports,
     TaskRunner,
@@ -905,6 +906,7 @@ def prompt_config(settings: Settings) -> PromptConfig:
         spot_example=spots[0].name if spots else None,
         user_name=settings.user_name,
         browser_abroad=bool(settings.vpn_control_key and settings.browser_abroad_proxy),
+        own_repo=settings.review_repo,
     )
 
 
@@ -1906,6 +1908,21 @@ def build_transcriber(settings: Settings) -> Transcriber | None:
     )
 
 
+def build_speaker(settings: Settings, http: httpx.AsyncClient) -> Speaker | None:
+    """Spoken answers to voice messages, when a text-to-speech provider is set up."""
+    if not settings.tts_enabled or settings.tts_api_key is None:
+        return None
+    return speech.build_speaker(
+        settings.tts_provider,
+        http,
+        api_key=settings.tts_api_key.get_secret_value(),
+        voice=settings.tts_voice.strip(),
+        model=settings.tts_model.strip(),
+        language=settings.language,
+        max_chars=settings.tts_max_chars,
+    )
+
+
 @dataclass
 class Channels:
     """The chat channels that are set up, and the loops that keep them listening."""
@@ -1924,6 +1941,9 @@ def build_channels(settings: Settings, http: httpx.AsyncClient) -> Channels:
     transcribe = transcriber.transcribe if transcriber else None
     if transcriber:
         built.loops.append(transcriber.warm_up())
+    if settings.tts_enabled and not transcriber:
+        log_error_once("TTS_PROVIDER answers voice messages: it needs WHISPER_MODEL to hear them")
+    speaker = build_speaker(settings, http) if transcriber else None
     if settings.whatsapp_enabled:
         whatsapp = WhatsAppChannel(
             Waha(http, *settings.chat_waha),
@@ -1933,6 +1953,7 @@ def build_channels(settings: Settings, http: httpx.AsyncClient) -> Channels:
             poll_seconds=settings.whatsapp_poll_seconds,
             transcribe=transcribe,
             own_number=settings.whatsapp_own_number,
+            speaker=speaker,
         )
         built.channels.append(whatsapp)
         built.loops += whatsapp.tasks()
@@ -1941,7 +1962,11 @@ def build_channels(settings: Settings, http: httpx.AsyncClient) -> Channels:
             http, settings.telegram_bot_token.get_secret_value(), settings.telegram_api_url
         )
         bot = TelegramBot(
-            api, settings.telegram_chat_ids, language=settings.language, transcribe=transcribe
+            api,
+            settings.telegram_chat_ids,
+            language=settings.language,
+            transcribe=transcribe,
+            speaker=speaker,
         )
         built.loops.append(bot.run())
         for channel in bot.channels.values():

@@ -17,16 +17,26 @@ What a channel promises:
   and says whose it was: "own" for one of the agent's, "other" for anything else. Others'
   words may be in there, so the session makes writes wait for the user's go.
 - Sending fails with ``httpx.HTTPError``; hints (typing, marks) never raise.
+
+With a text-to-speech provider (``speech.py``), a voice message the user sends is
+answered by a voice note: the agent puts what is to be heard between ``<voice>`` tags and
+leaves outside them what reads better (a list, a link, figures to copy), which follows in
+writing (``send_answer``). A forwarded voice message is someone else's words and is
+answered in writing.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Awaitable, Callable, Coroutine
 from contextlib import AbstractAsyncContextManager
 from typing import Any, Protocol
 
+import httpx
+
 from intelligent_home_agent.conversations import Attachment
+from intelligent_home_agent.speech import Speaker
 
 log = logging.getLogger(__name__)
 
@@ -83,6 +93,11 @@ class ChatChannel(Protocol):
 
     async def send_file(self, file: Attachment) -> None: ...
 
+    async def send_voice(self, audio: bytes, reply_to: str | None = None) -> str | None:
+        """A voice note (Ogg Opus), for a spoken answer to a voice message (``send_answer``);
+        raises ``httpx.HTTPError`` when it can't go, and the answer is then written."""
+        ...
+
     async def send_choices(
         self, question: str, options: list[str], multiple: bool = True
     ) -> str | None:
@@ -112,11 +127,73 @@ def quote_note(whose: str, shown: str) -> str:
     return f"[The user replies to {who}, quoted as data: «{shown[:MAX_QUOTE_CHARS]}»]\n\n"
 
 
+# A thanks or a feeling put on a message that asked nothing: there is nothing to answer.
+THANKS_EMOJIS = frozenset(
+    {"🙏", "❤️", "❤", "😍", "🥰", "😊", "😘", "🤩", "👏", "💪", "🎉", "🔥", "😂", "🤣", "💯"}
+)
+
+
+def only_thanks(emoji: str, shown: str) -> bool:
+    """A reaction that needs no answer: a thanks on a message that asked nothing."""
+    return emoji in THANKS_EMOJIS and "?" not in shown
+
+
 def reaction_note(emoji: str, shown: str) -> str:
     return (
         f"[The user reacts {emoji} to your own earlier message, quoted as data: "
         f"«{shown[:MAX_QUOTE_CHARS]}»]\n\n{emoji}"
     )
+
+
+# Added to a voice message's text when the answer can go back as a voice note.
+SPOKEN_NOTE = (
+    "[Your answer goes back as a voice message. Put what is to be heard between <voice> "
+    "and </voice>: plain spoken sentences, two or three, at most {max_chars} characters, "
+    "no formatting, emoji, link or list, times and figures as they are said. Anything that "
+    "reads better than it sounds (a list, a link, a choice's options, figures or a code to "
+    "copy, a command) goes after </voice>, in writing, and the voice only points to it. "
+    "Nothing to say aloud: no voice tags.]"
+)
+_VOICE = re.compile(r"<voice>(.*?)</voice>", re.DOTALL | re.IGNORECASE)
+_VOICE_TAG = re.compile(r"</?voice>", re.IGNORECASE)
+
+
+def split_spoken(answer: str) -> tuple[str, str]:
+    """The part of an answer to be heard, and the part to be read, without the tags."""
+    found = _VOICE.search(answer)
+    if not found:
+        return "", _VOICE_TAG.sub("", answer).strip()
+    written = answer[: found.start()] + answer[found.end() :]
+    return found[1].strip(), _VOICE_TAG.sub("", written).strip()
+
+
+async def send_answer(
+    channel: Any,
+    speaker: Speaker | None,
+    answer: str,
+    reply_to: str | None,
+    aloud: bool,
+) -> None:
+    """The answer to a message: with ``aloud``, its spoken part as a voice note
+    (``channel.send_voice``) and the rest in writing; in writing alone when no voice note
+    can be had, whatever the reason."""
+    spoken, written = split_spoken(answer)
+    audio = None
+    if aloud and spoken and speaker is not None:
+        try:
+            audio = await speaker.speak(spoken)
+        except Exception:
+            log.exception("Could not make the voice note")
+    if audio is not None:
+        try:
+            await channel.send_voice(audio, reply_to)
+        except httpx.HTTPError as exc:
+            log.warning("Could not send the voice note, answered in writing: %s", exc)
+        else:
+            if written:
+                await channel.send(written)
+            return
+    await channel.send(_VOICE_TAG.sub("", answer).strip(), reply_to=reply_to)
 
 
 def forwarded_note(what: str, said: str) -> str:

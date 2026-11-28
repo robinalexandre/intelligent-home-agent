@@ -68,13 +68,71 @@ async def test_after_private_data_only_calendar_places_go_out(tool, ctx):
 
     with pytest.raises(ToolError, match="calendar event"):
         await tool.handler({"destination": "text copied from an email"}, ctx)
-    ctx.calendar_places.add("1 Example Street")
     with pytest.raises(ToolError, match="calendar event"):
-        await tool.handler(
-            {"destination": "1 Example Street", "latitude": 12.34, "longitude": 5}, ctx
-        )
+        await tool.handler({"latitude": 12.34, "longitude": 5}, ctx)
     result = await tool.handler({"latitude": 48.8584, "longitude": 2.2945}, ctx)
     assert result["drive_minutes"] == 19
+
+
+@respx.mock
+async def test_after_private_data_a_calendar_address_on_one_line_still_goes_out(tool, ctx):
+    geocoder = respx.get(NOMINATIM_URL).respond(json=FOUND)
+    respx.get(ROUTE_URL).respond(json=ROUTE)
+    ctx.tainted = True
+    ctx.calendar_places = {"Jo's place\n1 Example Street\nSpringfield"}
+
+    result = await tool.handler(
+        {
+            "destination": "jo's place, 1 Example  Street, Springfield",
+            "arrive_by": "2026-10-15T09:00",
+        },
+        ctx,
+    )
+
+    assert result["leave_by"] == "2026-10-15T08:31+02:00"
+    # The calendar's own words go out, not the model's.
+    assert geocoder.calls[0].request.url.params["q"] == "Jo's place, 1 Example Street, Springfield"
+
+
+@respx.mock
+async def test_after_private_data_only_the_calendars_own_coordinates_go_out(tool, ctx):
+    own = f"{OSRM_URL}/route/v1/driving/2.3376,48.8606;2.294512,48.858377"
+    route = respx.get(own).respond(json=ROUTE)
+    ctx.tainted = True
+    ctx.calendar_places = {"48.858377,2.294512"}
+
+    await tool.handler({"latitude": 48.8584, "longitude": 2.2945}, ctx)
+    await tool.handler({"latitude": 48.85837699, "longitude": 2.29451299}, ctx)
+
+    assert {str(call.request.url) for call in route.calls} == {f"{own}?overview=false"}
+
+
+@respx.mock
+async def test_after_private_data_wrong_coordinates_fall_back_to_the_calendar_address(tool, ctx):
+    geocoder = respx.get(NOMINATIM_URL).respond(json=FOUND)
+    respx.get(ROUTE_URL).respond(json=ROUTE)
+    ctx.tainted = True
+    ctx.calendar_places = {"1 Example Street, Springfield"}
+
+    result = await tool.handler(
+        {"destination": "1 Example Street, Springfield", "latitude": 12.34, "longitude": 5}, ctx
+    )
+
+    assert result["drive_minutes"] == 19
+    assert geocoder.calls[0].request.url.params["q"] == "1 Example Street, Springfield"
+
+
+async def test_a_refused_destination_names_the_calendar_places_that_work(tool, ctx):
+    ctx.tainted = True
+    ctx.calendar_places = {"Town hall, Springfield", "47.2,-1.6"}
+
+    with pytest.raises(ToolError) as refused:
+        await tool.handler({"destination": "Springfield town hall"}, ctx)
+
+    message = str(refused.value)
+    assert "Town hall, Springfield" in message
+    assert "47.2" not in message
+    assert "ask again" not in message
 
 
 def test_no_home_means_no_tool():

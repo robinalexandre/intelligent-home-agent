@@ -11,7 +11,6 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
-from intelligent_home_agent.tools.calendar import place_key
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OSRM_URL = "https://router.project-osrm.org"
@@ -86,6 +85,51 @@ class Router:
         return routes[0]["duration"], routes[0]["distance"]
 
 
+def _same_text(text: str) -> str:
+    parts = (" ".join(p.split()) for p in re.split(r"[\n,;]+", text))
+    return ", ".join(p for p in parts if p).casefold()
+
+
+def _coordinates(key: str) -> tuple[float, float] | None:
+    try:
+        latitude, longitude = (float(n) for n in key.split(","))
+    except ValueError:
+        return None
+    return latitude, longitude
+
+
+def _named(destination: str, places: set[str]) -> str:
+    wanted = _same_text(destination)
+    if not wanted:
+        return ""
+    return next((p for p in sorted(places) if _same_text(p) == wanted), "")
+
+
+def calendar_place(
+    destination: str, coordinates: tuple[Any, Any] | None, places: set[str]
+) -> tuple[str, tuple[float, float] | None]:
+    """The calendar's own place the model meant, matched loosely (an address put on one
+    line, coordinates rounded), so that only the calendar's words and numbers go out."""
+    if coordinates is not None:
+        try:
+            wanted = (round(float(coordinates[0]), 4), round(float(coordinates[1]), 4))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("latitude and longitude must be numbers.") from exc
+        for key in places:
+            point = _coordinates(key)
+            if point and (round(point[0], 4), round(point[1], 4)) == wanted:
+                return _named(destination, places), point
+    if named := _named(destination, places):
+        return named, None
+    addresses = sorted(p for p in places if _coordinates(p) is None)
+    raise ToolError(
+        "In this request, travel time only works for the place of a calendar event, "
+        "as get_calendar_events gave it"
+        + (f": {' | '.join(addresses)}." if addresses else " (none read yet).")
+        + " Use one of them, or leave the travel time out."
+    )
+
+
 def build_travel_tools(
     router: Router,
     *,
@@ -102,15 +146,16 @@ def build_travel_tools(
         has_coordinates = args.get("latitude") is not None and args.get("longitude") is not None
         if ctx.tainted:
             # The destination leaves the server: after reading third-party content, only
-            # places that came from the user's own calendar may go out.
-            sent = (
-                place_key(args["latitude"], args["longitude"]) if has_coordinates else destination
+            # places that came from the user's own calendar may go out, as the calendar
+            # wrote them.
+            destination, coordinates = calendar_place(
+                destination,
+                (args["latitude"], args["longitude"]) if has_coordinates else None,
+                ctx.calendar_places,
             )
-            if sent not in ctx.calendar_places:
-                raise ToolError(
-                    "In this request, travel time only works for the place of a calendar "
-                    "event. Tell the user to ask again in a separate request."
-                )
+            has_coordinates = coordinates is not None
+            if coordinates is not None:
+                args = {**args, "latitude": coordinates[0], "longitude": coordinates[1]}
         destination = destination[:MAX_DESTINATION_LENGTH]
         if has_coordinates:
             place = {

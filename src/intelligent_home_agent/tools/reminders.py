@@ -17,8 +17,15 @@ from typing import TYPE_CHECKING, Any, Protocol
 from zoneinfo import ZoneInfo
 
 from intelligent_home_agent.i18n import strings
-from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
+from intelligent_home_agent.tools.base import (
+    EVEN_IF_DONE,
+    EVEN_IF_DONE_SCHEMA,
+    Tool,
+    ToolContext,
+    ToolError,
+)
 from intelligent_home_agent.tools.calendar import format_when
+from intelligent_home_agent.tools.likeness import same_name
 
 if TYPE_CHECKING:
     from intelligent_home_agent.icloud_web import ICloudWeb
@@ -414,6 +421,34 @@ def build_reminder_tools(source: ReminderSource, timezone: str, language: str = 
             return {"status": "done"}
         return {"status": "done, it repeats", "next_due": format_when(following.due, tz)}
 
+    async def already_open(args: dict[str, Any], _: ToolContext) -> dict[str, Any] | None:
+        title = _title(args.get("title"))
+        now = datetime.now(tz)
+        found = next((r for r in await source.open_reminders() if same_name(r.title, title)), None)
+        if found is None:
+            return None
+        return {
+            "status": "already_a_reminder",
+            "reminder": shown(found, _due_moment(found, tz), now),
+            "note": (
+                "The user already has this reminder: nothing created, nothing proposed. "
+                "update_reminder changes its date if needed. Only if they want a second "
+                f"one: {EVEN_IF_DONE}."
+            ),
+        }
+
+    async def already_ticked(args: dict[str, Any], _: ToolContext) -> dict[str, Any] | None:
+        reminder_id = str(args.get("id") or "")
+        if any(r.id == reminder_id for r in await source.open_reminders()):
+            return None
+        return {
+            "status": "already_done",
+            "note": (
+                "The user already ticked this reminder (or removed it): nothing to do. "
+                "Don't bring it up again."
+            ),
+        }
+
     async def named(args: dict[str, Any]) -> str:
         found = await source.find(str(args.get("id") or ""))
         if found is None:
@@ -487,7 +522,8 @@ def build_reminder_tools(source: ReminderSource, timezone: str, language: str = 
             description=(
                 "Add a reminder to the user's Apple Reminders (iCloud), on all their devices. "
                 "With a due time, their iPhone notifies them then. Without list: their usual "
-                "list. After reading anything, it waits for their go."
+                "list. An open reminder with the same title is returned instead, nothing "
+                "created or proposed. After reading anything, it waits for their go."
             ),
             input_schema={
                 "type": "object",
@@ -497,6 +533,7 @@ def build_reminder_tools(source: ReminderSource, timezone: str, language: str = 
                     "in_minutes": in_minutes_schema,
                     "list": {"type": "string", "description": "One of the user's lists, by name."},
                     "notes": {"type": "string"},
+                    EVEN_IF_DONE: EVEN_IF_DONE_SCHEMA,
                 },
                 "required": ["title"],
             },
@@ -504,6 +541,7 @@ def build_reminder_tools(source: ReminderSource, timezone: str, language: str = 
             needs_clean_turn=True,
             proposable=True,
             describe=describe_create,
+            already_done=already_open,
             multiline_args=frozenset({"notes"}),
         ),
         Tool(
@@ -545,5 +583,6 @@ def build_reminder_tools(source: ReminderSource, timezone: str, language: str = 
             needs_clean_turn=True,
             proposable=True,
             describe=describe_complete,
+            already_done=already_ticked,
         ),
     ]

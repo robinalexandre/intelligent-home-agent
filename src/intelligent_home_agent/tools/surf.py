@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -18,6 +19,8 @@ from intelligent_home_agent.tools.weather import (
     spots_now,
     window_end,
 )
+
+log = logging.getLogger(__name__)
 
 GLASSY_KNOTS = 6
 MAX_CROSS_SHORE_KNOTS = 12
@@ -141,6 +144,10 @@ def summarize_surf_day(
     }
 
 
+# What odd data from a forecast service raises while a spot's report is built.
+_BAD_DATA = (KeyError, IndexError, TypeError, ValueError, AttributeError, ZeroDivisionError)
+
+
 async def surf_report(
     meteo: OpenMeteo, spots: list[SurfSpot], *, days: int, model: str
 ) -> list[dict[str, Any]]:
@@ -168,19 +175,25 @@ async def surf_report(
     marine = marine if isinstance(marine, list) else [marine]
     weather = weather if isinstance(weather, list) else [weather]
     now = meteo.now_hour()
-    return [
-        {
-            "name": spot.name,
-            "facing": spot.facing,
-            "days": [
-                summarize_surf_day(
-                    spot, sea["hourly"], air["hourly"], sunrise, air["daily"]["sunset"][i], now
-                )
-                for i, sunrise in enumerate(air["daily"]["sunrise"])
-            ],
-        }
-        for spot, sea, air in zip(spots, marine, weather, strict=True)
-    ]
+
+    def report(spot: SurfSpot, sea: dict[str, Any], air: dict[str, Any]) -> dict[str, Any]:
+        """One spot whose data doesn't hold together says so: the others still answer."""
+        try:
+            return {
+                "name": spot.name,
+                "facing": spot.facing,
+                "days": [
+                    summarize_surf_day(
+                        spot, sea["hourly"], air["hourly"], sunrise, air["daily"]["sunset"][i], now
+                    )
+                    for i, sunrise in enumerate(air["daily"]["sunrise"])
+                ],
+            }
+        except _BAD_DATA:
+            log.warning("surf report for %s: no usable data", spot.name, exc_info=True)
+            return {"name": spot.name, "error": "No usable forecast for this spot now."}
+
+    return [report(*row) for row in zip(spots, marine, weather, strict=True)]
 
 
 def build_surf_tools(meteo: OpenMeteo, spots: list[SurfSpot], *, model: str) -> list[Tool]:

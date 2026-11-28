@@ -136,7 +136,11 @@ Per feature, only when it is on:
 - Weather and outdoor forecasts: coordinates of home and of your spots go to Open-Meteo;
   a spot's coordinates to the sources of measured wind you chose.
 - Travel time: the destination goes to OpenStreetMap's Nominatim and OSRM. Once a request
-  has read private data, only a place taken from the calendar in that request is accepted.
+  has read private data, only a place taken from the calendar in that request is accepted,
+  and what goes out is the calendar's own text or coordinates (matched however the model
+  wrote them: on one line, rounded).
+- Voice replies: the spoken part of an answer to your voice message goes to the
+  text-to-speech provider (`TTS_PROVIDER`), never your voice message itself.
 - Web search: only the query, in a separate model request; with a search engine
   (DuckDuckGo, SearXNG, Brave, Tavily), the query goes to that engine and its results to
   your model.

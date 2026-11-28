@@ -4,9 +4,9 @@
 |---|---|
 | **What it does** | A written conversation with the assistant in WhatsApp or Telegram: questions, files, voice messages, one-tap approvals; its briefings, tasks and alerts arrive there. |
 | **What you need** | Telegram: a bot you create with @BotFather, nothing else. WhatsApp: a WAHA gateway you run (`compose/waha.yml`), an unofficial client that WhatsApp's terms don't allow. |
-| **Settings** | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_IDS`; `WAHA_API_KEY`, `WHATSAPP_CHAT_ID`; `WHISPER_MODEL` for voice messages; the wizard's question on how you talk to it. All of them: [below](#settings). |
+| **Settings** | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_IDS`; `WAHA_API_KEY`, `WHATSAPP_CHAT_ID`; `WHISPER_MODEL` for voice messages, `TTS_PROVIDER`, `TTS_API_KEY`, `TTS_VOICE` to answer them aloud; the wizard's question on how you talk to it. All of them: [below](#settings). |
 | **Check it works** | Write "hello" in the chat; the agent answers within a few seconds. The startup log says why a channel is off. |
-| **Verified** | Run against the real service: WhatsApp, in an earlier form of this code (WAHA, `GOWS` engine). Not run: this version of the WhatsApp code (a simulated WAHA only), `compose/waha.yml`, and Telegram, written from the Bot API's documentation ([below](#not-run-against-telegram)). |
+| **Verified** | Run against the real service: WhatsApp, in an earlier form of this code (WAHA, `GOWS` engine). Not run: this version of the WhatsApp code (a simulated WAHA only), `compose/waha.yml`, Telegram, written from the Bot API's documentation ([below](#not-run-against-telegram)), and the voice replies in this repository (a simulated ElevenLabs only). |
 
 Talk to the assistant in writing from a messaging app: ask it things, send it files and
 voice messages, approve what it proposes with a tap, and get its briefings and the tasks
@@ -47,6 +47,7 @@ the settings.
   answers, with `CHAT_VOTE_GRACE_SECONDS` (5 s) to change your mind before the agent
   acts on it.
 - **A reaction** on one of the agent's messages answers it: 👍 is a yes to what it asked.
+  A thanks (🙏, ❤️, 👏...) on a message that asked nothing gets no answer.
 - **Files** you send (PDF, images, text, Word, Excel, PowerPoint, OpenDocument) are read
   with their caption. A file is content written by others, like an email: no home
   control or web search in that reply, and writes wait for your go. Files the agent
@@ -57,7 +58,8 @@ the settings.
   folder) and the `voice` extra is installed (`EXTRAS=documents,voice` in `.env` with
   Docker, then rebuild; `pip install ".[voice]"` without). Only the first five minutes
   are transcribed. Without it, a voice message gets a line asking you to write instead.
-  A forwarded voice message is someone else's words: data, never a request.
+  A forwarded voice message is someone else's words: data, never a request. With a
+  voice set up, yours are answered by a voice note ([below](#voice-replies)).
 - **The conversation** is kept for `CHAT_CONVERSATION_TTL_SECONDS` (12 h) and across
   restarts, with its files and what waits. Emails and pages read in a turn are not kept.
   Each channel has its own conversation (`chat-whatsapp`, `chat-telegram`;
@@ -98,7 +100,9 @@ Two ways to link it:
   notify. Any number that can receive WhatsApp's code will do. Use it as a person would
   for a few days before linking it. Set `AGENT_WAHA_SESSION` to the session linked to
   that number: the agent then answers only what comes from `WHATSAPP_CHAT_ID`, your
-  number; votes and reactions from anyone else who writes to it are ignored.
+  number; votes and reactions from anyone else who writes to it are ignored. Its
+  messages carry no marker there: its account already tells them from yours, and a
+  message of its own you quote after a restart is looked up in WAHA to see whose it is.
 
 ### Setup
 
@@ -222,7 +226,7 @@ before anything else looks at it.
 | `WAHA_URL`, `WAHA_API_KEY`, `WAHA_SESSION` | unset, unset, `default` | The WAHA gateway linked to your number (`compose/waha.yml` sets the URL). |
 | `WHATSAPP_CHAT_ID` | unset | Your number as `<digits>@c.us`: the one chat the agent talks in. WhatsApp is on with this and WAHA. |
 | `AGENT_WAHA_SESSION`, `AGENT_WAHA_URL`, `AGENT_WAHA_API_KEY` | unset | A session linked to a number of the agent's own; URL and key default to `WAHA_*`. |
-| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with. |
+| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with, in your own chat (none on its own number). |
 | `WHATSAPP_POLL_SECONDS` | `5` | How often the chat is read. |
 | `WHATSAPP_READABLE_CHATS` | empty | Groups and communities the agent may sum up on request. |
 | `TELEGRAM_BOT_TOKEN` | unset | The bot's token from @BotFather. |
@@ -230,6 +234,70 @@ before anything else looks at it.
 | `TELEGRAM_API_URL` | `https://api.telegram.org` | Another Bot API server. |
 | `CHAT_VOTE_GRACE_SECONDS` | `5` | How long a one-tap answer can still be changed. |
 | `WHISPER_MODEL`, `WHISPER_LANGUAGES` | empty, `LANGUAGE` | Voice messages transcribed on this machine (`voice` extra); the languages you speak in them. |
+| `TTS_PROVIDER`, `TTS_API_KEY`, `TTS_VOICE` | unset | Voice messages answered by a voice note ([below](#voice-replies)): `elevenlabs`, its API key, a voice id. |
+| `TTS_MODEL` | `eleven_flash_v2_5` | The speech model; `eleven_multilingual_v2` sounds more natural. |
+| `TTS_MAX_CHARS` | `400` | A spoken part longer than this, once prepared, is written instead. |
+
+## Voice replies
+
+With a text-to-speech provider set up, a voice message you send (on WhatsApp or
+Telegram) is answered by a voice note: the agent says a short spoken part aloud, and
+what reads better than it sounds (a list, a link, a choice, figures or a code to copy)
+follows in writing. Typed and forwarded messages are still answered in writing. It needs
+the voice messages to be heard first (`WHISPER_MODEL`, above).
+
+Before the text is spoken, it loses its formatting, emojis, links and list marks; in
+English and French, units and amounts are written out as said ("12 km/h" is "12
+kilometres per hour"), and in French times and dates too ("18h30" is "18 heures 30",
+"22/08" "22 août"). Other languages keep their symbols, which voices mostly read well.
+
+Speech is a nicety. Without a provider, when it or the chat fails, or once the month's
+quota is used up, the whole answer comes in writing, without an error; after a quota
+refusal no voice note is asked for six hours. A spoken part longer than
+`TTS_MAX_CHARS` (400) is written instead, sparing the quota. The log shows the
+characters each voice note cost.
+
+**What leaves the house:** the spoken part of the answer goes to the provider, nothing
+else (not your voice message, not the written part). The key is never logged.
+
+### ElevenLabs
+
+```
+TTS_PROVIDER=elevenlabs
+TTS_API_KEY=<a key with the Text to Speech permission>
+TTS_VOICE=<a voice id>
+```
+
+1. Make an account at elevenlabs.io; the free plan gives about 10,000 characters a month,
+   a few dozen short answers. Under Developers → API keys, create a key with the Text to
+   Speech permission (and Voices read, to list voices) and put it in `TTS_API_KEY`.
+2. Pick a voice. ElevenLabs' premade voices can be used on every plan, but they are
+   English voices: in another language they keep an English accent. List them with
+   `curl -H "xi-api-key: $TTS_API_KEY" "https://api.elevenlabs.io/v2/voices?category=premade"`
+   and put a `voice_id` in `TTS_VOICE`. On the free plan the Voice Library's voices
+   can't be used through the API, even saved to My Voices; a voice of your own made
+   with Voice Design can (the free plan has three custom voice slots).
+3. For a voice that sounds native in your language, make one with Voice Design:
+   1. On elevenlabs.io, Voices → My Voices → Add a new voice → Voice Design.
+   2. Describe the voice, its language and variant first, then who it is. For instance:
+      "Native Spanish, from Madrid, neutral accent, no English accent. Female, 30–35.
+      Perfect audio quality. Persona: a warm personal assistant. Calm, friendly,
+      confident. Natural timbre, relaxed everyday pace, short clear sentences." Write
+      the preview text in that language.
+   3. Listen to the previews, generate again until one sounds right, and save it. Each
+      generation spends credits for its preview text: keep it short.
+   4. In My Voices, the voice's menu (three dots) → Copy voice ID, and put it in
+      `TTS_VOICE`.
+4. The model is `TTS_MODEL`, `eleven_flash_v2_5` when empty: multilingual, and half the
+   credits per character of `eleven_multilingual_v2`, whose voice is more natural and
+   which Voice Design's voices are made for.
+5. Restart the agent. Send a voice message: the answer comes as a voice note.
+
+On WhatsApp the voice note goes through WAHA's `sendVoice`, on Telegram through the Bot
+API's `sendVoice`. Tested against simulated ElevenLabs, WAHA and Telegram only.
+
+Another provider is a class with `speak` and `max_chars` in `speech.py`, built by
+`build_speaker` and named in `PROVIDERS` and `TTS_PROVIDER`.
 
 ## Adding another app
 

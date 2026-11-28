@@ -66,7 +66,8 @@ Everything is off until you configure it, and the assistant only knows about wha
   Google Home and Alexa routines, ntfy push, a scheduler, your own client over HTTP
   ([docs/integrations.md](docs/integrations.md)).
 - A chat in WhatsApp (through a WAHA gateway you run) or Telegram (a bot of your own):
-  write, send files and voice messages, approve what it proposes with a tap
+  write, send files and voice messages, approve what it proposes with a tap; with a
+  text-to-speech key (ElevenLabs), your voice messages are answered by a voice note
   ([docs/chat.md](docs/chat.md)).
 
 **Home devices**
@@ -87,7 +88,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Mailboxes (IMAP), calendars (CalDAV), contacts' birthdays (CardDAV), with any provider
   that offers them: read-only by default; when you allow it, email drafts, flags, filing,
-  and new events. It never sends or deletes an email.
+  and new events. It never sends or deletes an email, and checks what you already
+  answered, drafted or put in your calendar before proposing it.
 - When to leave for an appointment (OpenStreetMap), parcels noted from shipping emails.
 
 **Files and documents**
@@ -192,7 +194,13 @@ code (`tools/base.py`), not only in the prompt, and hold whatever the model is t
 
   It runs only when your next message agrees, in a request that has read nothing else.
   Nothing read in between can change what it does; what was never listed can't run; it is
-  forgotten with the conversation. In a chat the list is a choice you tick.
+  forgotten with the conversation. In a chat the list is a choice you tick. A bare "yes"
+  runs only what the reply just before listed; older ones need their numbers.
+- **Nothing you already did.** Before a write runs or is listed, what you already did is
+  looked at: an appointment already in any of your calendars, an email already sent or
+  drafted, an open or ticked reminder, a file already in the folder under another name, a
+  parcel already noted. Found, nothing is written or proposed; what was found is your own
+  data read back, so the request counts as tainted from then on.
 - **Some actions always wait**, even in a clean request: a connector's write, a
   deployment, opening a door without proof, turning a camera's monitoring off, a plan of
   several steps. Home Assistant actions on `HA_SENSITIVE_DOMAINS` (locks, alarms, covers)
@@ -230,7 +238,7 @@ Each feature adds its own rules on top, described on its page:
 | [File drives](docs/drives.md#what-the-agent-does) | Reading a file taints like an email. No file is ever replaced; a deletion needs your own message and keeps a copy first. A drive can be read-only. |
 | [Web pages and investigations](docs/web.md) | After web content, the agent follows what pages put forward and plain addresses; a page that hides words for an assistant ends free navigation. A photo goes online for a reverse image search only if you sent it, without its metadata, for 15 minutes at an unguessable address. Never to identify a private person. |
 | [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered with nothing to load but the conversation's own images, re-encoded. Code runs in the provider's sandbox, never on your machine. |
-| [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
+| [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. With voice replies, the spoken part of an answer goes to the text-to-speech provider. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
 | [Health and workouts](docs/health.md#privacy) | Read-only. Your own data: after a read no new site opens and a search waits. A login from a phone only comes back through a link the agent just gave, once. |
@@ -316,6 +324,8 @@ The test suite covers the code without the network, against simulated services. 
 was **not run against the real service** yet, collected from the feature pages:
 
 - **Telegram**: written from the Bot API's documentation, tested against a fake only.
+- **Voice replies** (ElevenLabs, WAHA's and Telegram's `sendVoice`): tested against fakes
+  only in this repository.
 - **WhatsApp**: this version ran only against a fake WAHA; `compose/waha.yml` was not started.
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
   tailnet gates) was started; they were checked as valid YAML only.

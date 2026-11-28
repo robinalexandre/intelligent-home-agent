@@ -360,8 +360,7 @@ async def test_only_the_users_own_message_writes_to_a_session():
             ToolContext(conversation=Conversation(id="t", turn=1), scheduled=True),
         )
         assert task["status"] == "waiting_for_the_user" and not sent.called
-        for proposal in conv.proposals:
-            proposal.shown = True
+        conv.mark_shown([p.number for p in conv.proposals])
         conv.turn += 1
         await registry.run("run_proposals", {}, ToolContext(conversation=conv))
         assert sent.call_count == 1

@@ -126,7 +126,7 @@ async def test_merges_accounts_newest_first_and_reports_failures(ctx):
         ],
         "Europe/Paris",
     )
-    tool, _, read = tools
+    tool, _, read, _ = tools
 
     result = await tool.handler({"hours": 24}, ctx)
 
@@ -163,7 +163,7 @@ class OneMessage:
 
 
 async def test_an_emails_documents_are_kept_but_not_its_logos(ctx):
-    *_, read = build_email_tools([OneMessage()], "Europe/Paris")  # type: ignore[list-item]
+    *_, read, _ = build_email_tools([OneMessage()], "Europe/Paris")  # type: ignore[list-item]
     result = await read.handler({"account": "Work", "id": "7"}, ctx)
 
     assert result["kept_files"] == ["F1.pdf"]
@@ -537,7 +537,7 @@ async def test_sent_emails_are_searched_and_read_but_never_filed_or_flagged(ctx)
     server.folders["Sent Messages"] = "\\Sent \\HasNoChildren"
     server.boxes["Sent Messages"] = {"40": to_max("Kettle", "The warranty covers 300.", "<b@x>")}
     box = mailbox("Home", server)
-    recent, search, read = build_email_tools([box], "Europe/Paris")
+    recent, search, read, _ = build_email_tools([box], "Europe/Paris")
 
     both = await search.handler({"text": "warranty"}, ctx)
     only_sent = await search.handler({"text": "warranty", "sent": True}, ctx)
@@ -913,7 +913,7 @@ async def test_emails_are_found_by_sender_in_every_folder_and_can_be_read(ctx):
     server = plain(inbox={"12": dated("<a@x>", "Order")})
     server.boxes["Café Orders"]["20"] = from_kim("Bookshop", "The warranty of the kettle.", "<b@x>")
     server.boxes["Deleted Messages"]["30"] = from_kim("Photos", "The photos.", "<c@x>")
-    _, search, read = build_email_tools([mailbox("Home", server)], "Europe/Paris")
+    _, search, read, _ = build_email_tools([mailbox("Home", server)], "Europe/Paris")
 
     found = await search.handler({"from": "kim.lee@example.com", "days": 730}, ctx)
     by_text = await search.handler({"text": "warranty"}, ctx)
@@ -1287,3 +1287,140 @@ async def test_a_saved_draft_is_noted_under_the_reply_by_the_code(ctx):
     ]
     french = with_waiting("Fait.", ctx.actions, ctx.conversation, "fr")
     assert "Brouillon enregistré : max@example.com, « Papers », pièces jointes : " in french
+
+
+LANDLORD = "Example Lettings <contact@lettings.example.com>"
+
+
+class MailboxWithHistory:
+    """A received email, what the user sent since (or before) and their drafts."""
+
+    name = "Home"
+    address = "sam@example.com"
+
+    def __init__(self, sent=(), drafts=()):
+        self._sent = list(sent)
+        self._drafts = list(drafts)
+        self.saved: list[bytes] = []
+        self.searches = []
+
+    async def message(self, uid):
+        return {
+            "from": LANDLORD,
+            "subject": "Move-out inspection",
+            "date": "Thu, 12 Nov 2026 09:00:00 +0100",
+            "text": "Please confirm a date.",
+        }
+
+    async def search(self, terms, since, count, received=True, sent=True):
+        self.searches.append((terms, since, received, sent))
+        return [m for m in self._sent if m.received >= since and terms["to"] in m.recipients]
+
+    async def drafts(self):
+        return self._drafts
+
+    async def save_draft(self, message):
+        self.saved.append(message)
+
+
+def sent_mail(subject, when, to="contact@lettings.example.com"):
+    return MailSummary(
+        "Home",
+        "sam@example.com",
+        subject,
+        when,
+        False,
+        "Tuesday 10am?",
+        "40@Sent",
+        "Sent",
+        recipients=to,
+        sent=True,
+    )
+
+
+async def test_an_answer_already_sent_is_found(ctx):
+    answer = sent_mail("Re: Move-out inspection", datetime(2026, 11, 13, 8, 0, tzinfo=UTC))
+    box = MailboxWithHistory(sent=[answer])
+    *_, check = build_email_tools([box], "Europe/Paris")  # type: ignore[list-item]
+
+    result = await check.handler({"account": "home", "id": "12"}, ctx)
+
+    assert check.name == "check_email_answered" and check.taints
+    assert result["answered"] is True
+    assert result["sent_since"] == [
+        {
+            "to": "contact@lettings.example.com",
+            "subject": "Re: Move-out inspection",
+            "date": "2026-11-13T09:00+01:00",
+            "id": "40@Sent",
+            "snippet": "Tuesday 10am?",
+        }
+    ]
+    terms, since, received, sent = box.searches[0]
+    assert terms == {"to": "contact@lettings.example.com"}
+    assert since == datetime(2026, 11, 12, 8, 0, tzinfo=UTC)
+    assert (received, sent) == (False, True)
+
+
+async def test_an_email_sent_before_it_came_is_no_answer_but_a_draft_is_shown(ctx):
+    before = sent_mail("Move-out", datetime(2026, 11, 12, 7, 0, tzinfo=UTC))
+    waiting = {"id": "5", "to": LANDLORD, "subject": "Re: Move-out inspection"}
+    other = {"id": "6", "to": "jo@example.com", "subject": "Quote"}
+    box = MailboxWithHistory(sent=[before], drafts=[waiting, other])
+    *_, check = build_email_tools([box], "Europe/Paris")  # type: ignore[list-item]
+
+    result = await check.handler({"account": "Home", "id": "12"}, ctx)
+
+    assert result["answered"] is False and result["sent_since"] == []
+    assert result["drafts"] == [waiting]
+
+
+def draft_registry(box):
+    return ToolRegistry(build_draft_tools([box]))  # type: ignore[list-item]
+
+
+SIGNED_QUOTE = {
+    "to": ["quotes@energy.example.com"],
+    "subject": "Signed quote",
+    "body": "Hello,\n\nHere is the signed quote.\n\nSam",
+}
+
+
+async def test_a_draft_for_an_email_already_sent_is_not_saved(ctx):
+    # A supplier waited for the signed quote, which the user had already sent back.
+    sent = sent_mail(
+        "RE: Signed quote", datetime.now(UTC) - timedelta(days=2), "quotes@energy.example.com"
+    )
+    box = MailboxWithHistory(sent=[sent])
+
+    result = await draft_registry(box).run("save_email_draft", SIGNED_QUOTE, ctx)
+
+    assert result["status"] == "already_sent"
+    assert result["sent"]["subject"] == "RE: Signed quote"
+    assert box.saved == [] and ctx.actions == []
+    assert ctx.private_read
+
+
+async def test_a_draft_already_waiting_is_not_saved_twice(ctx):
+    waiting = {"id": "9", "to": "Energy <QUOTES@energy.example.com>", "subject": "Signed quote"}
+    box = MailboxWithHistory(drafts=[waiting])
+
+    result = await draft_registry(box).run("save_email_draft", SIGNED_QUOTE, ctx)
+
+    assert result["status"] == "draft_already_there"
+    assert result["draft"]["id"] == "9" and box.saved == []
+
+
+async def test_a_new_draft_is_saved_as_before(ctx):
+    other = sent_mail(
+        "October invoice", datetime.now(UTC) - timedelta(days=1), "quotes@energy.example.com"
+    )
+    elsewhere = {"id": "9", "to": "jo@example.com", "subject": "Signed quote"}
+    box = MailboxWithHistory(sent=[other], drafts=[elsewhere])
+    registry = draft_registry(box)
+
+    result = await registry.run("save_email_draft", SIGNED_QUOTE, ctx)
+    again = await registry.run("save_email_draft", {**SIGNED_QUOTE, "even_if_done": True}, ctx)
+
+    assert result["saved_in"] == "Home drafts" and again["saved_in"] == "Home drafts"
+    assert len(box.saved) == 2

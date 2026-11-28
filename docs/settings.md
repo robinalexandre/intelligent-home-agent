@@ -112,11 +112,13 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WAHA_DASHBOARD_PASSWORD`, `WAHA_DASHBOARD_USERNAME`, `WAHA_ENGINE`, `WAHA_PORT` *(Compose)* | required, `admin`, `GOWS`, `3000` | The WAHA container: its dashboard's login, its engine, its port on this machine's loopback. |
 | `WHATSAPP_CHAT_ID` | unset | Your number as `<digits>@c.us`: the one chat the agent talks in. WhatsApp is on with this and WAHA. |
 | `AGENT_WAHA_SESSION`, `AGENT_WAHA_URL`, `AGENT_WAHA_API_KEY` | unset | A session linked to a number of the agent's own; URL and key default to `WAHA_*`. |
-| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with. |
+| `WHATSAPP_MARKER` | `🤖` | What the agent's WhatsApp messages start with, in your own chat (none on its own number). |
 | `WHATSAPP_POLL_SECONDS` | `5` | How often the chat is read. |
 | `WHATSAPP_READABLE_CHATS` | empty | Groups and communities the agent may sum up on request. |
 | `CHAT_VOTE_GRACE_SECONDS` | `5` | How long a one-tap answer in a chat can still be changed. |
 | `WHISPER_MODEL`, `WHISPER_LANGUAGES` | empty, `LANGUAGE` | Voice messages sent in a chat, transcribed on this machine (`voice` extra); the languages you speak in them. |
+| `TTS_PROVIDER`, `TTS_API_KEY`, `TTS_VOICE` | unset | Your voice messages answered by a voice note: `elevenlabs`, its key, a voice id ([chat.md](chat.md#voice-replies)). |
+| `TTS_MODEL`, `TTS_MAX_CHARS` | the provider's (`eleven_flash_v2_5`), `400` | The speech model; a longer spoken part is written instead. |
 | `BRIEF_SECTIONS` | all | What the briefing and the recap cover, any of `calendar,travel,mail,pull_requests,reminders,weather,activities`. A section without its source is skipped. |
 | `WEATHER_DETAIL` | `short` | `off`, `short` (one sentence) or `detailed`. |
 

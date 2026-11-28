@@ -39,9 +39,20 @@ def build_proposal_tools(
     async def run_proposals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         conv = ctx.conversation
         wanted = _numbers(args)
-        chosen = [
-            p for p in conv.open_proposals() if p.shown and (wanted is None or p.number in wanted)
-        ]
+        shown = [p for p in conv.open_proposals() if p.shown]
+        if wanted is None:
+            # A bare "yes" answers the reply just before it, never everything still
+            # waiting: a yes to something else once started jobs listed days earlier.
+            if any(p.shown_turn >= conv.turn for p in shown):
+                raise ToolError("The user has not answered yet: ask them and wait for their reply.")
+            chosen = [p for p in shown if p.shown_turn == conv.turn - 1]
+            if not chosen and shown:
+                raise ToolError(
+                    "Your last reply listed nothing to approve: their yes is not a go for "
+                    "older actions. Ask which numbers they mean (show_waiting_proposals)."
+                )
+        else:
+            chosen = [p for p in shown if p.number in wanted]
         if not chosen:
             raise ToolError("Nothing is waiting with these numbers (it may have expired).")
         if any(p.created_turn >= conv.turn for p in chosen):
@@ -68,8 +79,18 @@ def build_proposal_tools(
     async def drop_proposals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         wanted = _numbers(args)
         conv = ctx.conversation
-        dropped = [p.number for p in conv.open_proposals() if wanted is None or p.number in wanted]
+        dropped = [
+            p.number
+            for p in conv.open_proposals()
+            if (wanted is None or p.number in wanted)
+            # A task is never the user's no: it only takes back what it parked itself.
+            and not (ctx.scheduled and p.created_turn != conv.turn)
+        ]
         conv.proposals = [p for p in conv.proposals if p.number not in dropped]
+        # Taken back in the request that parked it: it must not be listed under the reply.
+        ctx.actions[:] = [
+            a for a in ctx.actions if not (a.get("type") == "proposal" and a["number"] in dropped)
+        ]
         return {"dropped": dropped}
 
     async def show_waiting_proposals(_args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
@@ -141,8 +162,10 @@ def build_proposal_tools(
             name="run_proposals",
             description=(
                 "Do the actions waiting for the user's go (listed, numbered, under your "
-                "earlier reply), exactly as listed, when the user's message agrees: all of "
-                "them, or the numbers they chose. Don't read anything before: do it first."
+                "earlier reply), exactly as listed, when the user's message agrees: the "
+                "numbers they chose, or, left out, those listed under your reply just before. "
+                "A yes to something else (a question, an item of a list) is not a go for "
+                "them. Don't read anything before: do it first."
             ),
             input_schema={"type": "object", "properties": {"numbers": numbers}},
             handler=run_proposals,
@@ -204,7 +227,11 @@ def build_proposal_tools(
         ),
         Tool(
             name="drop_proposals",
-            description="Forget actions waiting for the user's go, when they say no.",
+            description=(
+                "Forget actions waiting for the user's go, when they say no, or one you "
+                "parked in this request and no longer want: it is then not listed under your "
+                "reply. A scheduled task only takes back what it parked itself."
+            ),
             input_schema={"type": "object", "properties": {"numbers": numbers}},
             handler=drop_proposals,
         ),

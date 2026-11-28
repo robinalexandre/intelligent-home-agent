@@ -115,6 +115,10 @@ REVIEW_AT=05:30
 
 The startup log says `nightly review: on you/your-private-copy, after 05:30`.
 
+The agent is told this repository too: when you report something wrong in how it works
+(a false alert, a wrong reply, a tool that keeps failing), it offers a coding job there
+instead of a reminder.
+
 | Setting | Default | What it does |
 |---|---|---|
 | `REVIEW_REPO` | unset | Your own private copy of this repository, `owner/repo`. Unset: no review. |

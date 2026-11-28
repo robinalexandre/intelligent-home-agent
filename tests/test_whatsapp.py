@@ -657,6 +657,50 @@ async def test_with_its_own_number_the_agent_answers_what_the_user_sends_it():
 
     assert replies.asked == ["And tomorrow?"]
     assert json.loads(send.calls[0].request.content)["chatId"] == CHAT
+    # Its account already tells its messages from the user's: no marker.
+    assert json.loads(send.calls[0].request.content)["text"] == "re: And tomorrow?"
+
+
+@respx.mock
+async def test_with_its_own_number_a_quote_is_looked_up_to_see_whose_it_is():
+    """A quoted message it no longer remembers sending (sent before a restart) is the
+    agent's when its account sent it; unknown, it is the user's, the stricter case."""
+    respx.get(MESSAGES).mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                message("m1", 101, "Yes", fromMe=False, replyTo={"id": "old1", "body": "Tue?"}),
+                message("m2", 102, "That", fromMe=False, replyTo={"id": "old2", "body": "Quote"}),
+                message("m3", 103, "And?", fromMe=False, replyTo={"id": "gone", "body": "?"}),
+            ],
+        )
+    )
+    respx.get(f"{MESSAGES}/old1").mock(
+        return_value=httpx.Response(200, json={"id": "true_x_old1", "fromMe": True})
+    )
+    respx.get(f"{MESSAGES}/old2").mock(
+        return_value=httpx.Response(200, json={"id": "false_x_old2", "fromMe": False})
+    )
+    respx.get(f"{MESSAGES}/gone").mock(return_value=httpx.Response(404))
+    respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
+    hints_accepted()
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        waha = Waha(http, WAHA_URL, "key", "me")
+        chat = WhatsAppChat(waha, CHAT, replies, clock=lambda: 100, own_number=True)
+        await chat.poll_once()
+
+    assert replies.quoted == ["own", "other", "other"]
+
+
+async def test_with_its_own_number_choices_have_no_marker():
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, Replies(), own_number=True)
+    await chat.send_choices("Which ones?", ["1. x"])
+    assert waha.sent[0] == ("Which ones?", None)
+    in_own_chat = WhatsAppChat(waha, CHAT, Replies())
+    await in_own_chat.send_choices("Which ones?", ["1. x"])
+    assert waha.sent[1] == ("🤖 Which ones?", None)
 
 
 async def test_with_its_own_number_only_the_users_votes_and_reactions_count():
@@ -766,3 +810,88 @@ async def test_pictures_and_videos_show_as_media_else_go_as_documents():
 
     assert json.loads(video.calls[0].request.content)["convert"] is True
     assert image.call_count == 1 and document.call_count == 2
+
+
+async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
+    got: list = []
+
+    async def answer(text, files=None, quoted=""):
+        got.append(text)
+        chat._listening = False  # stop listening after this batch
+        return "Of course."
+
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, answer, vote_retry_seconds=0)
+    await chat.send("The lights are off.")
+    await chat.send("Shall I lock the door?")
+    waha._events += [
+        reaction("🙏", f"true_{CHAT}_OUT1"),
+        reaction("🙏", f"true_{CHAT}_OUT2"),
+    ]
+    await chat.listen_votes()
+
+    assert len(got) == 1 and "Shall I lock the door?" in got[0]
+
+
+class Voice:
+    """A text-to-speech provider that always has a voice note."""
+
+    max_chars = 400
+
+    async def speak(self, text):
+        return b"OggS-reply"
+
+
+async def heard(_audio):
+    return "What is the weather tomorrow?"
+
+
+@respx.mock
+async def test_a_voice_message_is_answered_by_a_voice_note_then_in_writing():
+    text = voice_message_waiting()
+    voice_note = respx.post(f"{WAHA_URL}/api/sendVoice").mock(
+        return_value=httpx.Response(201, json={"id": "true_x_v1"})
+    )
+
+    async def answer(asked, files=None, quoted=""):
+        got.append(asked)
+        return "<voice>Sunny, 18 degrees.</voice>\n- example.com/forecast"
+
+    got: list[str] = []
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(
+            Waha(http, WAHA_URL, "key", "me"),
+            CHAT,
+            answer,
+            clock=lambda: 100,
+            transcribe=heard,
+            speaker=Voice(),
+        )
+        await chat.poll_once()
+
+    assert "goes back as a voice message" in got[0]
+    body = json.loads(voice_note.calls[0].request.content)
+    assert base64.b64decode(body["file"]["data"]) == b"OggS-reply"
+    assert body["convert"] is False and body["chatId"] == CHAT
+    assert json.loads(text.calls[0].request.content)["text"] == "🤖 - example.com/forecast"
+
+
+@respx.mock
+async def test_a_forwarded_voice_message_is_answered_in_writing():
+    forwarded = {"Message": {"audioMessage": {"PTT": True, "contextInfo": {"isForwarded": True}}}}
+    text = voice_message_waiting(_data=forwarded)
+    voice_note = respx.post(f"{WAHA_URL}/api/sendVoice")
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(
+            Waha(http, WAHA_URL, "key", "me"),
+            CHAT,
+            replies,
+            clock=lambda: 100,
+            transcribe=heard,
+            speaker=Voice(),
+        )
+        await chat.poll_once()
+
+    assert "goes back as a voice message" not in replies.asked[0]
+    assert not voice_note.called and text.called

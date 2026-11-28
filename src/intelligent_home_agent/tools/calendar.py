@@ -2,7 +2,8 @@
 
 New events go to the calendar named in the settings, else to the one the server gives as
 default (``schedule-default-calendar-URL``, RFC 6638), else to the first that takes
-events. Adding one is a write: after reading an email it waits for the user's go.
+events. Adding one is a write: after reading an email it waits for the user's go. An
+event the user already put in any of their calendars is neither added nor proposed again.
 """
 
 from __future__ import annotations
@@ -21,9 +22,18 @@ from caldav.elements.base import BaseElement
 from caldav.elements.cdav import ns
 
 from intelligent_home_agent.i18n import strings
-from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
+from intelligent_home_agent.tools.base import (
+    EVEN_IF_DONE,
+    EVEN_IF_DONE_SCHEMA,
+    Tool,
+    ToolContext,
+    ToolError,
+)
+from intelligent_home_agent.tools.likeness import alike, plain
 
 MAX_EVENTS = 50
+# Two timed events of the same day starting this close are the same appointment.
+SAME_EVENT_MINUTES = 30
 # Apple Calendar stores the picked place as e.g. "geo:48.8584,2.2945" in this property.
 _APPLE_GEO_RE = re.compile(r"geo:(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
 
@@ -140,11 +150,31 @@ class CalDavCalendar:
     def _fetch(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         if self._calendars is None:
             self._calendars = self._load_calendars()
+        return self._search(self._calendars, start, end)
+
+    def _search(
+        self, calendars: list[tuple[Any, str]], start: datetime, end: datetime
+    ) -> list[CalendarEvent]:
         events = []
-        for cal, name in self._calendars:
+        for cal, name in calendars:
             for item in cal.search(event=True, start=start, end=end, expand=True):
                 events.append(event_from_component(item.component, name))
         return events
+
+    def _fetch_everywhere(self, start: datetime, end: datetime) -> list[CalendarEvent]:
+        client = caldav.DAVClient(
+            url=self._url, username=self._username, password=self._password, timeout=15
+        )
+        calendars = [(c, c.get_display_name() or "") for c in client.principal().calendars()]
+        return self._search(calendars, start, end)
+
+    async def events_everywhere(self, start: datetime, end: datetime) -> list[CalendarEvent]:
+        """The events of every calendar of the account, the ones CALDAV_CALENDARS leaves
+        out too: where the user may already have put an appointment."""
+        try:
+            return await asyncio.to_thread(self._fetch_everywhere, start, end)
+        except Exception as exc:
+            raise ToolError(f"Calendar unavailable: {type(exc).__name__}") from exc
 
     async def events(self, start: datetime, end: datetime) -> list[CalendarEvent]:
         try:
@@ -236,6 +266,30 @@ def _when(value: Any, tz: ZoneInfo, all_day: bool) -> datetime | date:
     return moment if moment.tzinfo else moment.replace(tzinfo=tz)
 
 
+def same_event(
+    event: CalendarEvent,
+    title: str,
+    start: datetime | date,
+    location: str | None,
+    tz: ZoneInfo,
+) -> bool:
+    """Whether an event already in the calendar is the one about to be added: the same
+    day, and a start within SAME_EVENT_MINUTES, a title naming the same thing or the same
+    place."""
+    if _sort_key(event, tz).date() != _day(start, tz):
+        return False
+    if isinstance(event.start, datetime) and isinstance(start, datetime):
+        if abs(event.start - start) <= timedelta(minutes=SAME_EVENT_MINUTES):
+            return True
+    if location and event.location and plain(location) == plain(event.location):
+        return True
+    return alike(title, event.title)
+
+
+def _day(value: datetime | date, tz: ZoneInfo) -> date:
+    return value.astimezone(tz).date() if isinstance(value, datetime) else value
+
+
 def build_calendar_write_tools(
     calendar: CalDavCalendar, timezone: str, language: str = "en"
 ) -> list[Tool]:
@@ -262,6 +316,32 @@ def build_calendar_write_tools(
         name = await calendar.add_event(ical)
         return {"added_to": name, "title": title, "start": format_when(start, tz)}
 
+    async def already_there(args: dict[str, Any], _: ToolContext) -> dict[str, Any] | None:
+        title = " ".join(str(args.get("title") or "").split())
+        start, _end = event_times(args)
+        first = datetime.combine(_day(start, tz), time.min, tz)
+        events = await calendar.events_everywhere(first, first + timedelta(days=1))
+        found = next(
+            (e for e in events if same_event(e, title, start, args.get("location"), tz)), None
+        )
+        if found is None:
+            return None
+        return {
+            "status": "already_in_calendar",
+            "event": {
+                "title": found.title,
+                "start": format_when(found.start, tz),
+                "end": format_when(found.end, tz),
+                "location": found.location,
+                "calendar": found.calendar,
+            },
+            "note": (
+                "The user already has this in their calendar: nothing added, nothing "
+                "proposed. Don't offer it; at most say in one line it is already there. "
+                f"Only if they still want another one: {EVEN_IF_DONE}."
+            ),
+        }
+
     async def describe(args: dict[str, Any]) -> str:
         start, end = event_times(args)
         where = s.calendar_where.format(location=args["location"]) if args.get("location") else ""
@@ -279,8 +359,11 @@ def build_calendar_write_tools(
             name="create_calendar_event",
             description=(
                 "Add an event to the user's default calendar (it says which one). "
-                "Without end: one hour, or one day when all_day. After reading an email or "
-                "an invitation, it waits for the user's go."
+                "Without end: one hour, or one day when all_day. It first looks in all their "
+                "calendars: an event already there that day at about that time, or with a "
+                "like title or the same place, is returned instead (already_in_calendar), "
+                "nothing added or proposed. After reading an email or an invitation, it "
+                "waits for the user's go."
             ),
             input_schema={
                 "type": "object",
@@ -291,6 +374,7 @@ def build_calendar_write_tools(
                     "all_day": {"type": "boolean"},
                     "location": {"type": "string"},
                     "notes": {"type": "string"},
+                    EVEN_IF_DONE: EVEN_IF_DONE_SCHEMA,
                 },
                 "required": ["title", "start"],
             },
@@ -298,6 +382,7 @@ def build_calendar_write_tools(
             needs_clean_turn=True,
             proposable=True,
             describe=describe,
+            already_done=already_there,
         )
     ]
 

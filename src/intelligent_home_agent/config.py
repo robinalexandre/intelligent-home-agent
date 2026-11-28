@@ -759,6 +759,20 @@ class Settings(BaseSettings):
     # Languages the user speaks in them; the likeliest is picked for each message. Empty:
     # LANGUAGE alone.
     whisper_languages: CsvList = []
+    # A voice message is answered by a voice note, spoken by a text-to-speech provider
+    # (docs/chat.md, "Voice replies"); what reads better follows in writing. Off without
+    # all three of provider, key and voice. elevenlabs: TTS_VOICE is a voice id (a premade
+    # one, or one you made with Voice Design in your language); TTS_MODEL empty is
+    # eleven_flash_v2_5. A spoken part longer than TTS_MAX_CHARS goes in writing instead.
+    tts_provider: Literal["", "elevenlabs"] = ""
+    tts_api_key: SecretStr | None = None
+    tts_voice: str = ""
+    tts_model: str = ""
+    tts_max_chars: int = Field(400, ge=50)
+
+    @property
+    def tts_enabled(self) -> bool:
+        return bool(self.tts_provider and self.tts_api_key and self.tts_voice.strip())
 
     @property
     def whatsapp_own_number(self) -> bool:

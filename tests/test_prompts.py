@@ -20,6 +20,7 @@ ALL_TOOLS = {
     "create_calendar_event",
     "search_emails",
     "read_email",
+    "check_email_answered",
     "save_email_draft",
     "flag_email",
     "move_email",
@@ -482,3 +483,78 @@ def test_groceries_wait_for_the_go_and_stop_at_a_block():
     assert "each waits for the user's go" in text and "Never an order or a payment" in text
     assert "don't try again, nor in the remote browser" in text
     assert "grocery_search" not in prompt(tools={"get_weather"})
+
+
+def chat_and_spoken(tools=ALL_TOOLS, **kwargs):
+    cfg = PromptConfig(assistant_name="Nova", language="en", timezone="UTC", tools=set(tools))
+    flat = [
+        " ".join(build_system_prompt(cfg, display=d, **kwargs).split()) for d in ("chat", "voice")
+    ]
+    return flat[0], flat[1]
+
+
+def test_the_chat_answers_before_asking_a_refining_detail_and_links_what_it_recommends():
+    chat, spoken = chat_and_spoken()
+    assert "a detail that only refines it (a size, a budget, a model) is no reason" in chat
+    assert "Never ask again what the user already answered" in chat
+    assert "When you recommend things to buy, give each one's link" in chat
+    assert "give each one's link" not in spoken
+
+
+def test_what_the_user_already_did_is_looked_at_with_the_tools_there_are():
+    text = " ".join(prompt().split())
+    assert "check they haven't done it already: the calendar for an appointment" in text
+    assert "check_email_answered (sent emails and drafts)" in text
+    assert "list_deliveries for a parcel" in text
+    only_reminders = " ".join(prompt(tools={"get_reminders", "create_reminder"}).split())
+    assert "check they haven't done it already: get_reminders for a reminder." in only_reminders
+    assert "haven't done it already" not in prompt(tools={"get_weather"})
+
+
+def test_a_bug_in_the_agent_itself_is_a_coding_job_on_its_own_repository():
+    text = " ".join(prompt(own_repo="sam/intelligent-home-agent").split())
+    assert "never say you can't fix it" in text
+    assert "a coding job on your own repository, sam/intelligent-home-agent." in text
+    assert "offer the job with propose_action on start_job" in text
+    assert "a coding job on your own repository." in " ".join(prompt().split())
+    assert "your own repository" not in prompt(tools=ALL_TOOLS - {"start_job"})
+
+
+def test_a_quick_calculation_goes_through_run_code_without_the_working():
+    text = " ".join(prompt().split())
+    assert "a quick question too (an average speed, a time saved" in text
+    assert "give the result and the assumption it rests on, not the working" in text
+
+
+def test_the_chat_asks_every_missing_answer_at_once_and_a_pick_starts_the_job():
+    chat, spoken = chat_and_spoken()
+    assert "When several answers are missing before you can act" in chat
+    assert "ask everything in writing together, never one question after another." in chat
+    assert "several answers are missing" not in spoken
+    assert "picking one of the ways you just offered for it" in chat
+    assert "is their go: start the job, no poll." in chat
+
+
+def test_the_codes_english_notes_never_switch_the_reply_s_language():
+    for display in ("chat", "voice", "notification"):
+        cfg = PromptConfig("Nova", "fr", "UTC", tools=set(ALL_TOOLS))
+        text = " ".join(build_system_prompt(cfg, display=display).split())
+        assert "Answer in French" in text
+        assert "never a reason to answer in another language" in text
+    chat, spoken = chat_and_spoken()
+    assert "Your reply is sent as it is: never a word about how you chose it" in chat
+    assert "Never tell the user to check what one of your tools can read" in chat
+    assert "how you chose it" not in spoken
+
+
+def test_a_web_answer_resting_on_a_rule_links_its_page_in_the_chat():
+    chat, spoken = chat_and_spoken()
+    assert "a venue's FAQ, terms of sale, an office's conditions), end with the link" in chat
+    assert "a venue's FAQ" not in spoken
+
+
+def test_a_chat_reply_stays_short_before_a_go_and_after_a_meal_or_a_session():
+    chat, spoken = chat_and_spoken()
+    assert "the list under your reply shows it whole, so no list of what it will build" in chat
+    assert "no list of tips, figures or caveats they didn't ask for" in chat
+    assert "shows it whole" not in spoken
