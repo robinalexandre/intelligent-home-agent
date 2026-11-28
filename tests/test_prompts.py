@@ -404,3 +404,20 @@ def test_the_car_is_named_by_what_it_can_do():
     assert "lock_car" not in reads and "unlock_car" not in reads and "heating" not in reads
     car = {"get_car_state", "get_car_location", "lock_car", "unlock_car", "start_car_heating"}
     assert "The user's car" not in prompt(tools=ALL_TOOLS - car)
+
+
+def chat_and_spoken(tools=ALL_TOOLS, **kwargs):
+    cfg = PromptConfig(assistant_name="Nova", language="en", timezone="UTC", tools=set(tools))
+    flat = [
+        " ".join(build_system_prompt(cfg, display=d, **kwargs).split())
+        for d in ("chat", "voice")
+    ]
+    return flat[0], flat[1]
+
+
+def test_the_chat_answers_before_asking_a_refining_detail_and_links_what_it_recommends():
+    chat, spoken = chat_and_spoken()
+    assert "a detail that only refines it (a size, a budget, a model) is no reason" in chat
+    assert "Never ask again what the user already answered" in chat
+    assert "When you recommend things to buy, give each one's link" in chat
+    assert "give each one's link" not in spoken

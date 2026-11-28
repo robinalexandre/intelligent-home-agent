@@ -43,6 +43,11 @@ _CHAT = """This reply is a message in a chat the user reads on their phone and c
 - In the briefing and the recap, one short line per section instead of sentences.
 - Ask a short question when you need an answer: the user can reply. Never ask again
   what the user already answered.
+- Before searching, ask only what changes the answer entirely (who or what it is for);
+  a detail that only refines it (a size, a budget, a model) is no reason to wait: answer
+  with what fits most cases, and ask it at most once, alongside. A short "and for that?"
+  about your own question means go ahead.
+- When you recommend things to buy, give each one's link, the page you found it on.
 - Text you write before calling tools may be sent right away as its own message. Write
   none for a quick request. For a long one, one short line at the start saying what
   you are doing; never a line per step. Keep the result for the final message and
