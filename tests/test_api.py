@@ -301,6 +301,12 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "get_investments_history",
         "get_investments_transactions",
         "open_data",
+        "grocery_search",
+        "grocery_cart",
+        "grocery_add_to_cart",
+        "grocery_set_quantity",
+        "grocery_store",
+        "grocery_choose_store",
     }
     assert registry.jobs == []
     # What it keeps works out of the box, in local files: memory, how-tos, alerts turned

@@ -373,6 +373,33 @@ def test_public_open_data(tmp_path):
     assert set(setup.OPEN_DATA) == set(setup.OPEN_DATA_COUNTRIES) == set(OPEN_DATA_SOURCES)
 
 
+def test_a_grocery_drive(tmp_path, monkeypatch):
+    # The shop, the bridge's address; its token is typed hidden.
+    answers = essentials(features="groceries") + ["", "http://100.64.0.2:8931/mcp"]
+    env, output = run_with(tmp_path, answers, ["sk-secret", "t" * 64])
+    assert env["GROCERY_PROVIDER"] == "leclerc_drive"
+    assert env["GROCERY_MCP_URL"] == "http://100.64.0.2:8931/mcp"
+    assert env["GROCERY_MCP_TOKEN"] == "t" * 64 and "t" * 64 not in output
+    assert "GROCERY_MCP_TOKEN" in setup.SECRET_KEYS
+    assert "sh scripts/mcp_bridge_mac.sh grocery --env LECLERC_CHROME_PORT=9333" in output
+    # Reached on this machine only: the way to the tailnet is said.
+    assert "HOME_PROXY_URL" in output
+
+    from intelligent_home_agent.config import Settings
+    from intelligent_home_agent.tools.groceries import providers
+
+    for name in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=tmp_path / ".env").grocery_provider == "leclerc_drive"
+    assert set(setup.GROCERIES) == set(setup.GROCERY_SERVERS) == set(providers())
+
+    # No address yet: nothing is set, so the agent still starts.
+    read, _ = scripted(["", ""])
+    env = {}
+    setup.ask_groceries(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert env == {}
+
+
 def test_investments_at_a_broker(tmp_path, monkeypatch):
     # The broker, the session kept; the login and the PIN are typed hidden.
     answers = essentials(features="investments") + ["", ""]

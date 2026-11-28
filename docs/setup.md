@@ -346,6 +346,7 @@ wasn't verified against the real service.
 | Feature | Gives you | Needs | Page |
 |---|---|---|---|
 | Investments | positions, gains, cash, history and transactions at your broker; read-only | an account at Trade Republic, the `trade-republic` extra, your phone for each login | [investments.md](investments.md) |
+| Grocery drive | products searched and the cart filled, each change on your yes; you check out | Leclerc Drive, a computer of yours on your tailnet that runs its MCP server | [groceries.md](groceries.md) |
 
 ### Apple apps
 

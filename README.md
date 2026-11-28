@@ -127,6 +127,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Your investments at a broker (Trade Republic so far), read-only: positions, gains,
   cash, the value's history and the transactions ([docs/investments.md](docs/investments.md)).
+- A grocery drive (Leclerc Drive so far): products searched and the cart filled through
+  your own computer, each change on your yes; you check out ([docs/groceries.md](docs/groceries.md)).
 
 **Apple apps** ([docs/apple.md](docs/apple.md))
 
@@ -223,6 +225,7 @@ Each feature adds its own rules on top, described on its page:
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
 | [Public open data](docs/open-data.md#what-the-agent-may-and-may-not-do) | Only tools the server flags read-only. Its answers count as web content; an argument repeating what the request holds is refused, and after private content a call waits for your go. |
 | [Investments](docs/investments.md#what-the-agent-may-and-may-not-do) | Read-only in code: only an allow-list of reads reaches the broker. The PIN only goes to its login; the session is kept encrypted. The transactions taint like an email. |
+| [Grocery drive](docs/groceries.md#what-the-agent-may-and-may-not-do) | Never an order or a payment. Every change to the cart waits for your yes, shown whole. Requests keep the shop's pace and stop at its first block. The bridge on your computer answers its tailnet address and one token only. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password. After a Find My read no new site opens and a search waits, so a position can't leave. |
 | [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
@@ -308,6 +311,9 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
 - **Public open data**: data.gouv.fr's MCP server was used for real before this
   repository; here it ran against a simulated server only.
+- **Grocery drive**: Leclerc Drive through a Mac was used for real before this
+  repository; here the tools, the bridge and `scripts/mcp_bridge_mac.sh` ran against fakes
+  only (the LaunchAgent was written, never loaded on a Mac).
 - **Investments**: in this repository Trade Republic ran against a fake pytr only; the
   authenticator-code login and `INVESTMENTS_WAF=awswaf` were never run for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several

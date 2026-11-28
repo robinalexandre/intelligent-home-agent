@@ -311,6 +311,15 @@ def _daily_help(cfg: PromptConfig) -> str:
                 "must fetch."
             )
         )
+    if "grocery_search" in t:
+        lines.append(
+            '- Groceries ("add milk and eggs to the drive", "do the shopping list"): '
+            "grocery_search each product once, pick, then grocery_add_to_cart for every "
+            "product of the basket in one go; each waits for the user's go, which they give "
+            "by ticking them under your reply. Never an order or a payment: the user checks "
+            "out. When the drive says the site blocked the requests, stop and say what is "
+            "done and what is left; don't try again, nor in the remote browser."
+        )
     if "open_data" in t:
         lines.append(
             "- Public figures (statistics, prices, property sales, companies, elections, "

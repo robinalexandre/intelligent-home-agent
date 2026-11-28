@@ -20,6 +20,7 @@ Two kinds of settings share `.env`:
   [files and documents](#files-and-documents), [the web](#the-web),
   [memory and knowledge](#memory-and-knowledge), [tasks and alerts](#tasks-and-alerts),
   [connectors and hosting](#connectors-and-hosting), [investments](#investments),
+  [grocery drive](#grocery-drive),
   [Apple apps](#apple-apps),
   [remote browser](#remote-browser), [coding jobs and nightly review](#coding-jobs-and-nightly-review),
   [outdoor](#outdoor)
@@ -270,6 +271,15 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `INVESTMENTS_LOGIN`, `INVESTMENTS_PIN` | unset | The login's identifier (Trade Republic: the phone number) and PIN. |
 | `INVESTMENTS_SESSION_KEY` | unset | A Fernet key keeping the session across restarts, encrypted in `DATA_DIR/investments.session`. |
 | `INVESTMENTS_WAF` | `off` | Trade Republic only: `awswaf` when its login answers HTTP 405. |
+
+### Grocery drive
+
+[groceries.md](groceries.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `GROCERY_PROVIDER` | unset | The shop whose cart the agent fills for you: `leclerc_drive`. |
+| `GROCERY_MCP_URL`, `GROCERY_MCP_TOKEN` | unset | Its MCP server on your computer (`scripts/mcp_bridge.py`), reached through `HOME_PROXY_URL` or `HA_PROXY_URL`, and the bridge's token. |
 
 ### Apple apps
 

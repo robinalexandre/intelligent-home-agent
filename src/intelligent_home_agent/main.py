@@ -173,6 +173,11 @@ from intelligent_home_agent.tools.generation import (
     build_generation_tools,
 )
 from intelligent_home_agent.tools.github import API_URL
+from intelligent_home_agent.tools.groceries import (
+    build_grocery_drive,
+    build_grocery_tools,
+    grocery_account,
+)
 from intelligent_home_agent.tools.hosting import build_hosting_provider, build_hosting_tools
 from intelligent_home_agent.tools.illustrations import build_illustration_tools
 from intelligent_home_agent.tools.investments import (
@@ -196,6 +201,7 @@ from intelligent_home_agent.tools.pdf_pages import build_pdf_page_tools
 from intelligent_home_agent.tools.proposals import build_proposal_tools
 from intelligent_home_agent.tools.repos import Repositories, build_repository_tools
 from intelligent_home_agent.tools.scheduled_tasks import build_task_tools
+from intelligent_home_agent.tools.site_pace import SitePace
 from intelligent_home_agent.tools.vpn import Vpn
 from intelligent_home_agent.tools.vulnerabilities import (
     Vulnerabilities,
@@ -559,8 +565,12 @@ def build_registry(
     if settings.web_pages_enabled:
         trusted = trusted_domains(settings.home_country, settings.web_trusted_domains)
         registry.extend(build_web_page_tools(WebPages(trusted), language=settings.language))
-    browser = build_browser(settings, http)
+    grocery = build_grocery_drive(settings.grocery_provider, http, grocery_account(settings))
+    browser = build_browser(settings, http, paces=[grocery.pace] if grocery else [])
     registry.extend(build_browser_tools(browser))
+    registry.extend(
+        build_grocery_tools(grocery, browser=browser is not None, language=settings.language)
+    )
     if browser is not None and browser.vpn is not None:
         # gluetun connects as it starts: the VPN is stopped whenever nothing browses abroad.
         registry.jobs.append(browser.keep_vpn_off)
@@ -729,9 +739,12 @@ def add_drives(
             )
 
 
-def build_browser(settings: Settings, http: httpx.AsyncClient) -> RemoteBrowser | None:
+def build_browser(
+    settings: Settings, http: httpx.AsyncClient, *, paces: list[SitePace] | None = None
+) -> RemoteBrowser | None:
     """The remote Chrome the user logs into (docs/browser.md), with its VPN exit when
-    compose/vpn.yml is there."""
+    compose/vpn.yml is there. ``paces``: sites whose requests keep a pace shared with
+    other tools (a grocery drive)."""
     if not settings.browser_cdp_host:
         return None
     if not settings.browser_public_url:
@@ -750,6 +763,7 @@ def build_browser(settings: Settings, http: httpx.AsyncClient) -> RemoteBrowser 
         trusted_domains(settings.home_country, settings.web_trusted_domains),
         vpn=Vpn(http, settings.vpn_control_url, key.get_secret_value()) if key else None,
         abroad_proxy=settings.browser_abroad_proxy or "",
+        paces=paces or (),
     )
 
 
@@ -1913,6 +1927,7 @@ def log_setup(settings: Settings, tools: set[str], running: dict[str, bool]) -> 
         "web pages": built("open_web_page", settings.web_pages_enabled),
         "investigations": built("domain_lookup", settings.investigations_enabled),
         "open data": built("open_data", settings.open_data_sources),
+        "grocery drive": built("grocery_search", settings.grocery_provider),
         "remote browser": built("browser_open", settings.browser_cdp_host),
         f"memory ({settings.memory_store})": built("remember", settings.memory_store != "off"),
         f"journal ({settings.journal_keep_days} days)": settings.journal_keep_days > 0,

@@ -541,6 +541,15 @@ class Settings(BaseSettings):
     investments_session_key: SecretStr | None = None
     investments_waf: Literal["off", "awswaf"] = "off"
 
+    # --- A grocery drive: the cart filled for you to check out (docs/groceries.md) ----
+    # GROCERY_PROVIDER names the shop: "leclerc_drive" (France) is the only one so far,
+    # reached through an MCP server on your own computer (scripts/mcp_bridge.py): its
+    # address on the tailnet and the bridge's token. HOME_PROXY_URL (or HA_PROXY_URL) is
+    # the way there.
+    grocery_provider: Literal["", "leclerc_drive"] = ""
+    grocery_mcp_url: str | None = None
+    grocery_mcp_token: SecretStr | None = None
+
     # --- Documents, PDFs and pictures (docs/documents.md) ------------------------------
     # The files of the conversation listed and opened, PDFs written, forms filled, pages
     # copied, drawings rendered. Nothing leaves the machine. What needs the "documents"
@@ -956,6 +965,15 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"INVESTMENTS_PROVIDER={self.investments_provider} needs INVESTMENTS_LOGIN "
                 "and INVESTMENTS_PIN"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _grocery_is_usable(self) -> "Settings":
+        if self.grocery_provider and not (self.grocery_mcp_url and self.grocery_mcp_token):
+            raise ValueError(
+                f"GROCERY_PROVIDER={self.grocery_provider} needs GROCERY_MCP_URL and "
+                "GROCERY_MCP_TOKEN"
             )
         return self
 

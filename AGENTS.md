@@ -94,6 +94,8 @@ scripts/setup.py         the wizard: interactive .env writer (stdlib only). A sh
                          ask_features); run on an existing .env it adds to it
 scripts/                 build_shortcuts.py (Siri Shortcuts, macOS), mcp_login.py (a
                          connector's browser login), jobs_setup.py (Managed Agents),
+                         mcp_bridge.py (a stdio MCP server on the user's own computer,
+                         served over the tailnet; mcp_bridge_mac.sh keeps it running),
                          browser-auth.sh (the remote browser's login page), and one login
                          or pairing script per device that needs it
 compose/                 one Compose file per optional container or way to reach the

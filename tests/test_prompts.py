@@ -45,6 +45,12 @@ ALL_TOOLS = {
     "get_investments_history",
     "get_investments_transactions",
     "open_data",
+    "grocery_search",
+    "grocery_cart",
+    "grocery_add_to_cart",
+    "grocery_set_quantity",
+    "grocery_store",
+    "grocery_choose_store",
     "deploy_server_project",
     "schedule_task",
     "list_scheduled_tasks",
@@ -434,3 +440,10 @@ def test_open_data_is_mentioned_only_with_its_tool():
     assert "open-data platform open_data reads" in text
     assert "open data answers" in text
     assert "open_data reads" not in prompt(tools={"get_weather"})
+
+
+def test_groceries_wait_for_the_go_and_stop_at_a_block():
+    text = " ".join(prompt().split())
+    assert "each waits for the user's go" in text and "Never an order or a payment" in text
+    assert "don't try again, nor in the remote browser" in text
+    assert "grocery_search" not in prompt(tools={"get_weather"})

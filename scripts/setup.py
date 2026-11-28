@@ -203,6 +203,7 @@ SECRET_KEYS = {
     "INVESTMENTS_LOGIN",
     "INVESTMENTS_PIN",
     "INVESTMENTS_SESSION_KEY",
+    "GROCERY_MCP_TOKEN",
     "LLM_API_KEY",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "HA_TOKEN",
@@ -876,6 +877,41 @@ def ask_open_data(p: Prompter, env: dict[str, str]) -> None:
         env["OPEN_DATA_SOURCES"] = ",".join(picked)
 
 
+# config.py's GROCERY_PROVIDER names; tools/groceries.py's providers() (a test keeps them
+# in step), with the stdio MCP server each runs on the user's computer.
+GROCERIES = {"leclerc_drive": "Leclerc Drive (France), through mcp-leclerc-drive on your computer"}
+GROCERY_SERVERS = {
+    "leclerc_drive": (
+        "--env LECLERC_CHROME_PORT=9333 --env LECLERC_MAX_RETRIES=0 -- "
+        "npx -y mcp-leclerc-drive@0.3.0"
+    )
+}
+
+
+def ask_groceries(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# A grocery drive: the cart filled for you to check out (docs/groceries.md)")
+    p.say("  The shop is reached from a computer of yours on your tailnet, which runs its")
+    p.say("  MCP server. Every change to the cart waits for your yes.")
+    provider = p.pick("  Shop", GROCERIES, "leclerc_drive")
+    p.say("  On that computer (a Mac), from this repository, first run:")
+    p.say(f"    sh scripts/mcp_bridge_mac.sh grocery {GROCERY_SERVERS[provider]}")
+    p.say("  It prints the address and where the token is (another computer: the page).")
+    url = p.ask("  The address it printed, e.g. http://100.64.0.2:8931/mcp (empty: later)")
+    token = (
+        p.secret("  The token, from ~/.config/intelligent-home-agent/grocery-token") if url else ""
+    )
+    if not (url and token):
+        p.say("  Not both: add GROCERY_PROVIDER, GROCERY_MCP_URL and GROCERY_MCP_TOKEN to .env")
+        p.say("  once the bridge runs.")
+        return
+    env["GROCERY_PROVIDER"] = provider
+    env["GROCERY_MCP_URL"] = url
+    env["GROCERY_MCP_TOKEN"] = token
+    if "compose/tailscale.yml" not in env.get("_COMPOSE", "") + env.get("COMPOSE_FILE", ""):
+        p.say("  The agent reaches it through the tailnet: with Tailscale (step 4), or set")
+        p.say("  HOME_PROXY_URL to a proxy that reaches it.")
+
+
 # config.py's INVESTMENTS_PROVIDER names; tools/investments.py's providers() (a test keeps
 # them in step).
 INVESTMENTS = {
@@ -1297,6 +1333,10 @@ GROUPS = [
         ],
     ),
     (
+        "A grocery drive (docs/groceries.md)",
+        ["GROCERY_PROVIDER", "GROCERY_MCP_URL", "GROCERY_MCP_TOKEN"],
+    ),
+    (
         "Apple Reminders, Notes and Find My (docs/apple.md)",
         ["ICLOUD_APPLE_ID", "ICLOUD_NOTES", "ICLOUD_FIND_MY"],
     ),
@@ -1419,6 +1459,7 @@ FEATURES = {
     "briefing": "the briefing and the recap: what they cover, sending them every day",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
     "investments": "your investments at a broker (Trade Republic), read-only",
+    "groceries": "a grocery drive (Leclerc Drive): the cart filled for you to check out",
     "apple": "Apple Reminders, Notes and Find My, through your iCloud account",
     "browser": "a remote browser, for sites behind your login",
     "jobs": "coding jobs on your GitHub repositories, and the nightly review",
@@ -1486,6 +1527,7 @@ def ask_features(
         "briefing": briefing,
         "hosting": lambda: ask_hosting(p, env),
         "investments": lambda: ask_investments(p, env),
+        "groceries": lambda: ask_groceries(p, env),
         "apple": lambda: ask_apple(p, env),
         "browser": lambda: ask_browser(p, env, access),
         "jobs": lambda: ask_jobs(p, env),

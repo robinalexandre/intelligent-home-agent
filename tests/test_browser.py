@@ -1043,3 +1043,24 @@ async def test_a_window_left_unused_closes_and_the_watch_stops_a_vpn_nobody_uses
 async def test_no_country_without_a_vpn(browser):
     schema = tools(browser)["browser_open"].input_schema
     assert "country" not in schema["properties"]
+
+
+async def test_a_paced_site_keeps_its_pace_stops_at_a_403_and_a_login_lifts_the_block(browser, ctx):
+    from intelligent_home_agent.tools.site_pace import SitePace
+
+    pace = SitePace("shop.example", "The Shop", gap=(0.0, 0.0))
+    browser.paces = (pace,)
+    browser.fake.response.status = 403
+    with pytest.raises(ToolError, match="The Shop's bot protection blocked"):
+        await tools(browser)["browser_open"].handler({"url": "https://www.shop.example/"}, ctx)
+    with pytest.raises(ToolError, match="blocked the last request"):
+        pace.check()
+
+    # Another site is not held back by it.
+    browser.fake.response.status = 200
+    await tools(browser)["browser_open"].handler({"url": "https://other.example/"}, ctx)
+
+    # The user passes the site's check through the login link: the block is lifted.
+    fresh = ToolContext(conversation=ctx.conversation)
+    await tools(browser)["request_login"].handler({"url": "https://www.shop.example/"}, fresh)
+    pace.check()

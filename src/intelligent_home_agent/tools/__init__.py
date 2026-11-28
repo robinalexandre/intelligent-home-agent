@@ -156,6 +156,12 @@ from intelligent_home_agent.tools.car import (  # noqa: E402
     build_car,
     build_car_tools,
 )
+from intelligent_home_agent.tools.groceries import (  # noqa: E402
+    GroceryAccount,
+    GroceryDrive,
+    build_grocery_drive,
+    build_grocery_tools,
+)
 from intelligent_home_agent.tools.hosting import (  # noqa: E402
     HostingApi,
     build_hosting_provider,
@@ -203,6 +209,10 @@ __all__ += [
     "OpenData",
     "build_open_data_tools",
     "open_data_sources",
+    "GroceryAccount",
+    "GroceryDrive",
+    "build_grocery_drive",
+    "build_grocery_tools",
 ]
 
 from intelligent_home_agent.tools.jobs import build_job_tools  # noqa: E402
