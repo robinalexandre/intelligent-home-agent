@@ -298,7 +298,8 @@ was **not run against the real service** yet, collected from the feature pages:
   tailnet gates) was started; they were checked as valid YAML only.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several
-  drives at once and copies between drives ran against a simulated rclone.
+  drives at once, copies between drives and `scripts/drive-renew.sh` (a login renewed in
+  one command) ran against a simulated rclone.
 - **Mail and calendar**: written against iCloud and Gmail; Fastmail, Nextcloud and other
   servers were not tried live.
 - **Apple Reminders, Notes, Find My**: not tried against a real iCloud account from this

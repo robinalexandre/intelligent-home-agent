@@ -206,8 +206,7 @@ when the service revokes it: you changed your password, removed rclone's access,
 it unused for months (Box: 60 days, OneDrive: about 90). Then renew it:
 
 ```bash
-docker compose run --rm -it --entrypoint rclone drive config reconnect gdrive:
-docker compose restart drive
+scripts/drive-renew.sh gdrive     # rclone config reconnect in the sidecar, restart, check
 ```
 
 Google Drive: rclone's shared app is rate-limited, so its documentation recommends
@@ -235,12 +234,26 @@ Choose `n`, the name from `DRIVES` (`icloud`), the type `iclouddrive`, then your
 and password. A code arrives on your Apple devices: type it. Quit, then
 `docker compose restart drive`.
 
-Every 30 days (the agent says when the login was refused):
+Every 30 days (the agent says when the login was refused), in a terminal of yours on the
+server (not through an agent: the code is asked on the keyboard):
 
 ```bash
-docker compose run --rm -it --entrypoint rclone drive config reconnect icloud:
-docker compose restart drive
+scripts/drive-renew.sh icloud
 ```
+
+It logs `icloud:` in again inside the sidecar, restarts it and checks the login. If you
+keep the same remote in rclone on your own computer, renew it there and send it in one go:
+
+```bash
+scripts/drive-renew.sh icloud user@server -i ~/.ssh/<key>
+```
+
+That logs in with your computer's rclone, then replaces only the `[icloud]` section of the
+server's config through the SSH pipe (the login never lands in a file on the server; the
+other remotes stay), checks it there, puts the old one back if the server refuses it, and
+restarts the sidecar. `DRIVE_RENEW_DIR` is the agent's folder on the server (default
+`intelligent-home-agent` in the SSH user's home); `SKIP_RECONNECT=1` sends a login you
+just renewed by hand. Only tested against a simulated rclone and SSH, not the real service.
 
 ### Password or key
 
