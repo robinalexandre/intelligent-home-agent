@@ -307,8 +307,7 @@ async def test_unlock_is_refused_not_parked_after_reading_others_content(api, tm
             "Start the heating of the Audi for 20 min",
         ]
         # The user's yes, in a later message that read nothing, runs them.
-        for proposal in ctx.conversation.proposals:
-            proposal.shown = True
+        ctx.conversation.mark_shown([p.number for p in ctx.conversation.proposals])
         ctx.conversation.turn += 1
         await registry.run("run_proposals", {}, ToolContext(conversation=ctx.conversation))
     assert lock.call_count == 1 and heat.call_count == 1 and not unlock.called

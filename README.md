@@ -174,7 +174,8 @@ code (`tools/base.py`), not only in the prompt, and hold whatever the model is t
 
   It runs only when your next message agrees, in a request that has read nothing else.
   Nothing read in between can change what it does; what was never listed can't run; it is
-  forgotten with the conversation. In a chat the list is a choice you tick.
+  forgotten with the conversation. In a chat the list is a choice you tick. A bare "yes"
+  runs only what the reply just before listed; older ones need their numbers.
 - **Nothing you already did.** Before a write runs or is listed, what you already did is
   looked at: an appointment already in any of your calendars, an email already sent or
   drafted, an open or ticked reminder, a file already in the folder under another name, a

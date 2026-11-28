@@ -357,3 +357,28 @@ async def test_a_scheduled_task_never_drops_what_waits_from_another_request(ctx)
     assert result == {"dropped": [2]}
     assert [p.number for p in ctx.conversation.proposals] == [1]
     assert task.actions == []
+
+
+async def test_a_bare_yes_runs_only_what_the_reply_just_before_listed(ctx):
+    # A "yes" to an item of a shopping list ran every action still waiting, coding jobs
+    # listed days earlier among them.
+    done: list[dict] = []
+    registry = registry_with_a_write(done)
+    conv = ctx.conversation
+    ctx.tainted = True
+    await registry.run("save", {"to_folder": "Old"}, ctx)
+    with_waiting("", ctx.actions, conv)
+    conv.turn += 2  # the user moved on: another request, then their "yes" to something else
+
+    with pytest.raises(ToolError, match="listed nothing to approve"):
+        await registry.run("run_proposals", {}, ToolContext(conversation=conv))
+
+    later = ToolContext(conversation=conv, tainted=True)
+    await registry.run("save", {"to_folder": "New"}, later)
+    with_waiting("", later.actions, conv)
+    conv.turn += 1
+    result = await registry.run("run_proposals", {}, ToolContext(conversation=conv))
+
+    assert done == [{"to_folder": "New"}] and [d["number"] for d in result["done"]] == [2]
+    await registry.run("run_proposals", {"numbers": [1]}, ToolContext(conversation=conv))
+    assert done[-1] == {"to_folder": "Old"}
