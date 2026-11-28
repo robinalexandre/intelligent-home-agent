@@ -9,6 +9,7 @@ from intelligent_home_agent.agent import AgentReply
 from intelligent_home_agent.config import get_settings
 from intelligent_home_agent.conversations import Attachment
 from intelligent_home_agent.llm import LLMError
+from intelligent_home_agent.tools.documents import can_write_pdfs
 
 NTFY_URL = "https://ntfy.example.com/some-random-topic"
 
@@ -322,7 +323,8 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "bring_back_alert",
     }
     # Documents need no account: on with what the documents extra brings.
-    assert {"list_saved_files", "read_saved_file", "create_pdf", "fill_pdf"} <= names
+    assert {"list_saved_files", "read_saved_file", "fill_pdf"} <= names
+    assert ("create_pdf" in names) == can_write_pdfs()  # WeasyPrint finds Pango
     assert {"read_pdf_layout", "copy_pdf_pages", "draw_image", "make_animation"} <= names
     # The core's own tools are always there: what waits for a go, and long results.
     assert {"run_proposals", "propose_action", "drop_proposals", "read_result_part"} <= names
@@ -346,7 +348,8 @@ def test_documents_pictures_and_the_sandbox_follow_their_settings(monkeypatch):
     assert {"find_exercise_photos", "save_exercise_photos", "generate_image", "run_code"} <= names
     assert "generate_video" not in names  # that server makes no video
     described = {d["name"]: d["description"] for d in registry.definitions()}
-    assert "US Letter paper" in described["create_pdf"]  # PAPER_SIZE=auto, from the country
+    if can_write_pdfs():
+        assert "US Letter paper" in described["create_pdf"]  # PAPER_SIZE=auto, from the country
 
     # The sandbox is Anthropic's: with another provider, or an SDK without files, no tool.
     assert "run_code" not in main.build_registry(settings, ha=None, http=None, llm=None).names()
