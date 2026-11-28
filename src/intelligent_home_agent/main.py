@@ -379,9 +379,12 @@ def build_registry(
         if settings.icloud_notes:
             registry.extend(build_note_tools(ICloudNotes(icloud), settings.timezone))
         if settings.icloud_find_my:
+            find_my = FindMy(icloud, settings.icloud_find_my_keep_alive_minutes * 60)
             registry.extend(
-                build_find_my_tools(FindMy(icloud), settings.timezone, home, settings.language)
+                build_find_my_tools(find_my, settings.timezone, home, settings.language)
             )
+            if settings.icloud_find_my_keep_alive_minutes > 0:
+                registry.jobs.append(find_my.keep_alive)
         # The login redone from the chat: its page must be reached over HTTPS.
         if (settings.public_url or "").startswith("https://"):
             registry.icloud_login = ICloudLogin(icloud, settings.public_url)

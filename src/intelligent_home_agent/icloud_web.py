@@ -60,9 +60,9 @@ def renew(chat: bool) -> str:
 def find_my_renew(chat: bool) -> str:
     how = CHAT_LOGIN + LOGIN if chat else LOGIN
     return (
-        "Find My asks for a fresh iCloud login, which the agent can't give it alone (it keeps "
-        f"no password): locating and ringing devices fail until the user logs in again {how}. "
-        "Reminders and Notes still work."
+        "Find My asks for the Apple ID password again, as Apple does on icloud.com some time "
+        "after each login; the agent keeps no password, so locating and ringing devices fail "
+        f"until the user logs in again {how}. Offer that login. Reminders and Notes still work."
     )
 
 
@@ -72,6 +72,10 @@ FIND_MY_RENEW = find_my_renew(chat=False)
 
 class LoginNeeded(Exception):
     pass
+
+
+class LoginExpired(ToolError):
+    """Apple wants a login the agent can't do alone: the message says how the user does it."""
 
 
 def available() -> bool:
@@ -120,6 +124,7 @@ class ICloudWeb:
         self._opener = opener
         self._api: Any = None
         self._lock = threading.Lock()
+        self._on_login: list[Callable[[], None]] = []
         # Set once the chat can redo the login (ICloudLogin): the errors then say how.
         self.chat_login = False
 
@@ -135,6 +140,12 @@ class ICloudWeb:
         """Serve the next calls from a session just logged in, without a restart."""
         with self._lock:
             self._api = api
+        for callback in self._on_login:
+            callback()
+
+    def on_login(self, callback: Callable[[], None]) -> None:
+        """Call back after each login adopted (Find My's keep-alive starts again on it)."""
+        self._on_login.append(callback)
 
     def _service(self) -> Any:
         if self._api is None:
@@ -144,7 +155,7 @@ class ICloudWeb:
             self._api = api
         return self._api
 
-    def _call(self, fn: Callable[[Any], T]) -> T:
+    def _call(self, fn: Callable[[Any], T], find_my: bool) -> T:
         from pyicloud.exceptions import (
             PyiCloud2FARequiredException,
             PyiCloud2SARequiredException,
@@ -161,24 +172,37 @@ class ICloudWeb:
         )
         with self._lock:
             try:
-                return fn(self._service())
-            except PyiCloudAuthRequiredException as exc:
-                # Find My's own 450: the session still serves the other apps.
-                log.warning("Find My wants a fresh login: %s", exc)
-                raise ToolError(find_my_renew(self.chat_login)) from exc
+                api = self._service()
             except expired as exc:
                 log.warning("iCloud login refused: %s", type(exc).__name__)
+                raise LoginExpired(renew(self.chat_login)) from exc
+            try:
+                return fn(api)
+            except PyiCloudAuthRequiredException as exc:
+                # Find My's own 450, which pyicloud could not clear with the saved session
+                # token: the session still serves the other apps.
+                log.warning("Find My wants a fresh login: %s", exc)
+                raise LoginExpired(find_my_renew(self.chat_login)) from exc
+            except expired as exc:
+                if find_my:
+                    # On Find My's 450, pyicloud logs in again with the saved session token
+                    # (accountLogin), and when Apple refuses that one (421) falls back to the
+                    # password, which the agent doesn't have: the account session is intact.
+                    log.warning("Find My could not log in again by itself: %s", type(exc).__name__)
+                    raise LoginExpired(find_my_renew(self.chat_login)) from exc
+                log.warning("iCloud login refused: %s", type(exc).__name__)
                 self._api = None
-                raise ToolError(renew(self.chat_login)) from exc
+                raise LoginExpired(renew(self.chat_login)) from exc
             except ToolError:
                 raise
             except PyiCloudException as exc:
                 log.warning("iCloud call failed: %s", exc)
                 raise ToolError(f"iCloud unavailable: {type(exc).__name__}") from exc
 
-    async def run(self, fn: Callable[[Any], T]) -> T:
-        """Run fn(pyicloud service) in a worker thread, one call at a time."""
-        return await asyncio.to_thread(self._call, fn)
+    async def run(self, fn: Callable[[Any], T], find_my: bool = False) -> T:
+        """Run fn(pyicloud service) in a worker thread, one call at a time. A Find My call
+        (find_my) that Apple refuses asks for Find My's own login and keeps the session."""
+        return await asyncio.to_thread(self._call, fn, find_my)
 
 
 class ICloudLogin:

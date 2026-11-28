@@ -306,7 +306,7 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Mail and calendar**: written against iCloud and Gmail; Fastmail, Nextcloud and other
   servers were not tried live.
 - **Apple Reminders, Notes, Find My**: not tried against a real iCloud account from this
-  repository, the login from the chat included.
+  repository, the login from the chat and Find My's keep-alive included.
 - **Measured wind**: the airport-report (METAR) reader is new and has not met the real
   service.
 - **The TV navigator**: used on one Google TV projector with Claude; other models were

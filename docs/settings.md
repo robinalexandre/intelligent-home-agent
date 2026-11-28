@@ -266,6 +266,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `ICLOUD_APPLE_ID` | unset | Apple Reminders, Notes and Find My, after a login by hand (`icloud` extra). |
 | `ICLOUD_REMINDER_LISTS`, `ICLOUD_REMINDERS_DEFAULT_LIST` | all, the busiest | The Reminders lists the agent sees, and where a new reminder goes. |
 | `ICLOUD_NOTES`, `ICLOUD_FIND_MY` | `true` | `false` leaves Notes or Find My out. |
+| `ICLOUD_FIND_MY_KEEP_ALIVE_MINUTES` | `5` | A light Find My request (no locating) every N minutes keeps its credential in use ([apple.md](apple.md#why-find-my-lapses-first)); `0` for none. |
 
 ### Remote browser
 

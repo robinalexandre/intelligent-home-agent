@@ -5,15 +5,24 @@ A fresh position needs the devices to answer: Find My is asked to locate them al
 answers that came in a few seconds later are read. Where people are is the user's own
 data, not public web: after it, the request opens no new site of its own choosing, so no
 address can carry it out (ToolContext.account_read).
+
+Find My holds a credential of its own on the iCloud session (the X-APPLE-WEBAUTH-FMIP
+cookie), which Apple lets go well before the session itself and renews only against the
+Apple ID password (docs/apple.md). The agent keeps no password, so it keeps that
+credential in use instead: keep_alive asks Find My for the device list, without locating,
+every few minutes, and stops as soon as Find My wants the login, until the next one.
 """
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import math
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar
 from zoneinfo import ZoneInfo
 
 from intelligent_home_agent.i18n import strings
@@ -22,8 +31,12 @@ from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
 if TYPE_CHECKING:
     from intelligent_home_agent.icloud_web import ICloudWeb
 
+log = logging.getLogger(__name__)
+T = TypeVar("T")
+
 LOCATE_WAIT_SECONDS = 6
 AT_HOME_METERS = 150
+KEEP_ALIVE_SECONDS = 5 * 60
 _STATUSES = {"200": "online", "201": "offline", "203": "offline", "204": "unregistered"}
 _CHARGING = {"Charging": "charging", "Charged": "charged", "NotCharging": "not charging"}
 
@@ -103,9 +116,46 @@ def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
 
 
 class FindMy:
-    def __init__(self, icloud: ICloudWeb) -> None:
+    def __init__(
+        self,
+        icloud: ICloudWeb,
+        keep_alive_seconds: float = KEEP_ALIVE_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
         self._icloud = icloud
+        self._every = keep_alive_seconds
+        self._clock = clock
+        self._sleep = sleep
         self._last: dict[str, Device] = {}
+        # When Find My last answered; None once it wants the login, until the next one.
+        self._answered_at: float | None = clock()
+        icloud.on_login(self._logged_in)
+
+    @property
+    def login_needed(self) -> bool:
+        return self._answered_at is None
+
+    def _logged_in(self) -> None:
+        self._answered_at = self._clock()
+
+    async def _run(self, fn: Callable[[Any], T]) -> T:
+        # Imported here: icloud_web imports the tools package, which imports this module.
+        from intelligent_home_agent.icloud_web import LoginExpired
+
+        try:
+            result = await self._icloud.run(fn, find_my=True)
+        except LoginExpired:
+            if self._answered_at is not None:
+                minutes = round((self._clock() - self._answered_at) / 60)
+                log.warning(
+                    "Find My wants the login again, %d min after its last answer or the start",
+                    minutes,
+                )
+            self._answered_at = None
+            raise
+        self._answered_at = self._clock()
+        return result
 
     async def devices(self) -> list[Device]:
         def locate(api: Any) -> list[Device]:
@@ -116,7 +166,7 @@ class FindMy:
             members = _members(manager)
             return [device_from(dict(d.data), bool(d.sound_available), members) for d in manager]
 
-        found = await self._icloud.run(locate)
+        found = await self._run(locate)
         self._last = {d.id: d for d in found}
         return found
 
@@ -132,7 +182,26 @@ class FindMy:
                     return device_from(dict(item.data), True, _members(manager))
             raise ToolError(f"No device {device_id}: find_my_devices gives the ids.")
 
-        return await self._icloud.run(ring)
+        return await self._run(ring)
+
+    async def ping(self) -> bool:
+        """One keep-alive request: the device list as Find My last knew it, which asks the
+        devices nothing. False when skipped (Find My is waiting for the login) or refused."""
+        if self.login_needed:
+            return False
+        try:
+            await self._run(lambda api: api.devices.refresh(locate=False))
+        except ToolError as exc:
+            log.warning("Find My keep-alive failed: %s", exc)
+            return False
+        return True
+
+    async def keep_alive(self) -> None:
+        """Keep Find My's credential in use, a light request every few minutes, as long as
+        Apple takes it; quiet after a refusal until the user logs in again."""
+        while True:
+            await self._sleep(self._every)
+            await self.ping()
 
 
 def build_find_my_tools(
