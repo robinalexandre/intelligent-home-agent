@@ -115,6 +115,7 @@ _PRIVATE_SOURCES = {
     "list_deliveries": "the parcels noted from emails",
     "list_jobs": "the coding jobs' reports",
     "list_coder_sessions": "the coder's sessions",
+    "get_investments_transactions": "the investments account",
     "read_drive_file": "files of a drive",
     "read_saved_file": "kept files",
     "read_pdf_layout": "kept files",
@@ -460,6 +461,18 @@ def _daily_help(cfg: PromptConfig) -> str:
             "over 7 and 30 days. Never bring them up unasked, nor in the briefing or the "
             "recap. When the user asks, give a few rounded figures and the trend, never the "
             "whole list."
+        )
+    if "get_investments_portfolio" in t:
+        lines.append(
+            "- Investments, read-only: get_investments_portfolio (positions, unrealized "
+            "gains, cash, total), get_investments_history (the gain and the value over a "
+            'period) and get_investments_transactions ("my investments", "how much did I '
+            'make on Apple", "this month", "my last buys"). Give a few rounded figures '
+            "and the trend, never the whole list; never bring them up unasked, nor in the "
+            "briefing. You can never buy, sell, move money or change anything there: say so "
+            "if asked. When a tool says the connection must be redone, tell the user in one "
+            "sentence and offer to start it; investments_login then has them confirm in "
+            "their broker's app."
         )
     if "note_delivery" in t:
         lines.append(

@@ -520,6 +520,19 @@ class Settings(BaseSettings):
     hosting_provider: Literal["", "hostinger", "hetzner"] = ""
     hosting_api_token: SecretStr | None = None
 
+    # --- Investments at a broker, read-only (docs/investments.md) ----------------------
+    # INVESTMENTS_PROVIDER names the broker: "trade_republic" (through pytr, the
+    # "trade-republic" extra) is the only one so far. The login's identifier (Trade
+    # Republic: the phone number, +49...) and PIN only go to the broker's login.
+    # INVESTMENTS_SESSION_KEY (a Fernet key) keeps the session across restarts, encrypted
+    # in DATA_DIR/investments.session; empty: in memory only. INVESTMENTS_WAF=awswaf
+    # (Trade Republic only) solves its firewall's challenge when the login gets HTTP 405.
+    investments_provider: Literal["", "trade_republic"] = ""
+    investments_login: SecretStr | None = None
+    investments_pin: SecretStr | None = None
+    investments_session_key: SecretStr | None = None
+    investments_waf: Literal["off", "awswaf"] = "off"
+
     # --- Documents, PDFs and pictures (docs/documents.md) ------------------------------
     # The files of the conversation listed and opened, PDFs written, forms filled, pages
     # copied, drawings rendered. Nothing leaves the machine. What needs the "documents"
@@ -914,6 +927,19 @@ class Settings(BaseSettings):
     @property
     def car_enabled(self) -> bool:
         return bool(self.car_provider and self.car_vin and self.car_refresh_token)
+
+    @property
+    def investments_enabled(self) -> bool:
+        return bool(self.investments_provider and self.investments_login and self.investments_pin)
+
+    @model_validator(mode="after")
+    def _investments_are_usable(self) -> "Settings":
+        if self.investments_provider and not (self.investments_login and self.investments_pin):
+            raise ValueError(
+                f"INVESTMENTS_PROVIDER={self.investments_provider} needs INVESTMENTS_LOGIN "
+                "and INVESTMENTS_PIN"
+            )
+        return self
 
     @model_validator(mode="after")
     def _hosting_is_usable(self) -> "Settings":

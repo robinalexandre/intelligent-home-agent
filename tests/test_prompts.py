@@ -40,6 +40,10 @@ ALL_TOOLS = {
     "list_server_projects",
     "get_server_project_logs",
     "restart_server",
+    "investments_login",
+    "get_investments_portfolio",
+    "get_investments_history",
+    "get_investments_transactions",
     "deploy_server_project",
     "schedule_task",
     "list_scheduled_tasks",
@@ -415,3 +419,10 @@ def test_the_car_is_named_by_what_it_can_do():
     assert "lock_car" not in reads and "unlock_car" not in reads and "heating" not in reads
     car = {"get_car_state", "get_car_location", "lock_car", "unlock_car", "start_car_heating"}
     assert "The user's car" not in prompt(tools=ALL_TOOLS - car)
+
+
+def test_investments_are_read_only_and_mentioned_only_with_their_tools():
+    text = " ".join(prompt().split())
+    assert "You can never buy, sell, move money or change anything there" in text
+    assert "the investments account" in text  # its transactions hold what others wrote
+    assert "get_investments_portfolio" not in prompt(tools={"get_weather"})

@@ -353,6 +353,34 @@ def test_servers_at_a_hosting_provider():
     assert set(setup.HOSTING) == set(PROVIDERS)
 
 
+def test_investments_at_a_broker(tmp_path, monkeypatch):
+    # The broker, the session kept; the login and the PIN are typed hidden.
+    answers = essentials(features="investments") + ["", ""]
+    env, output = run_with(tmp_path, answers, ["sk-secret", "+491701234567", "0000"])
+    assert env["INVESTMENTS_PROVIDER"] == "trade_republic"
+    assert env["INVESTMENTS_LOGIN"] == "+491701234567" and env["INVESTMENTS_PIN"] == "0000"
+    assert "trade-republic" in env["EXTRAS"].split(",")
+    assert "+491701234567" not in output and "connect Trade Republic" in output
+    assert {"INVESTMENTS_LOGIN", "INVESTMENTS_PIN", "INVESTMENTS_SESSION_KEY"} <= setup.SECRET_KEYS
+
+    from cryptography.fernet import Fernet
+
+    from intelligent_home_agent.config import Settings
+    from intelligent_home_agent.tools.investments import providers
+
+    Fernet(env["INVESTMENTS_SESSION_KEY"].encode())  # a key the session store takes
+    for name in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=tmp_path / ".env").investments_enabled
+    assert set(setup.INVESTMENTS) == set(providers())
+
+    # No PIN: a provider alone would keep the agent from starting, so nothing is set.
+    read, _ = scripted([""])
+    env = {}
+    setup.ask_investments(setup.Prompter(read, scripted(["+491701234567", ""])[0], print), env)
+    assert env == {}
+
+
 def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_otherwise():
     printed = []
 

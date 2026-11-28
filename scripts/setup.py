@@ -18,6 +18,7 @@ and reading your chat's id from Telegram with the bot token you typed.
 from __future__ import annotations
 
 import argparse
+import base64
 import getpass
 import json
 import os
@@ -199,6 +200,9 @@ SECRET_KEYS = {
     "NUKI_API_TOKEN",
     "PETKIT_PASSWORD",
     "HOSTING_API_TOKEN",
+    "INVESTMENTS_LOGIN",
+    "INVESTMENTS_PIN",
+    "INVESTMENTS_SESSION_KEY",
     "LLM_API_KEY",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "HA_TOKEN",
@@ -858,6 +862,33 @@ def ask_hosting(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Another provider with an MCP server: MCP_SERVERS (docs/connectors.md).")
 
 
+# config.py's INVESTMENTS_PROVIDER names; tools/investments.py's providers() (a test keeps
+# them in step).
+INVESTMENTS = {
+    "trade_republic": "Trade Republic, through its app's unofficial web API (pytr)",
+}
+
+
+def ask_investments(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Your investments at a broker, read-only (docs/investments.md)")
+    p.say("  Unofficial API: it may change without notice; read the broker's terms first.")
+    provider = p.pick("  Broker", INVESTMENTS, "trade_republic")
+    login = p.secret("  The account's login (Trade Republic: its phone number, +49...)")
+    pin = p.secret("  Its PIN") if login else ""
+    if not (login and pin):
+        p.say("  Not both: add INVESTMENTS_PROVIDER, INVESTMENTS_LOGIN and INVESTMENTS_PIN")
+        p.say("  to .env later.")
+        return
+    env["INVESTMENTS_PROVIDER"] = provider
+    env["INVESTMENTS_LOGIN"] = login
+    env["INVESTMENTS_PIN"] = pin
+    if p.yes("  Keep the session across restarts (encrypted on the data volume)?", True):
+        # A Fernet key: 32 random bytes, URL-safe base64.
+        env["INVESTMENTS_SESSION_KEY"] = base64.urlsafe_b64encode(os.urandom(32)).decode()
+    add_extra(env, "trade-republic")
+    p.say('  Once the agent runs, say "connect Trade Republic" and confirm in its app.')
+
+
 MEMORY = {
     "local": "files on this machine (the agent's data folder); nothing to set up",
     "github": "files in a GitHub repository of yours, readable and editable from anywhere",
@@ -1242,6 +1273,15 @@ GROUPS = [
     ),
     ("Servers at a hosting provider (docs/hosting.md)", ["HOSTING_PROVIDER", "HOSTING_API_TOKEN"]),
     (
+        "Investments, read-only (docs/investments.md)",
+        [
+            "INVESTMENTS_PROVIDER",
+            "INVESTMENTS_LOGIN",
+            "INVESTMENTS_PIN",
+            "INVESTMENTS_SESSION_KEY",
+        ],
+    ),
+    (
         "Apple Reminders, Notes and Find My (docs/apple.md)",
         ["ICLOUD_APPLE_ID", "ICLOUD_NOTES", "ICLOUD_FIND_MY"],
     ),
@@ -1362,6 +1402,7 @@ FEATURES = {
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
     "briefing": "the briefing and the recap: what they cover, sending them every day",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
+    "investments": "your investments at a broker (Trade Republic), read-only",
     "apple": "Apple Reminders, Notes and Find My, through your iCloud account",
     "browser": "a remote browser, for sites behind your login",
     "jobs": "coding jobs on your GitHub repositories, and the nightly review",
@@ -1427,6 +1468,7 @@ def ask_features(
         "github": lambda: ask_github(p, env),
         "briefing": briefing,
         "hosting": lambda: ask_hosting(p, env),
+        "investments": lambda: ask_investments(p, env),
         "apple": lambda: ask_apple(p, env),
         "browser": lambda: ask_browser(p, env, access),
         "jobs": lambda: ask_jobs(p, env),

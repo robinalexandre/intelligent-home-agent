@@ -263,7 +263,7 @@ they took, the last night reviewed).
 `coder-sessions.json` (what was already told of the coder's sessions).
 `pet-alerts.json`, `icloud-web/` (the iCloud session), `whisper/` (the speech model),
 `claude/` (Claude Code's own files with `ENGINE=subscription`), `drive-trash/` (copies of
-what was deleted from a drive). docs/settings.md lists them for the user: add yours there.
+what was deleted from a drive), `investments.session` (the broker's session, encrypted). docs/settings.md lists them for the user: add yours there.
 A feature that keeps a file follows the same pattern: written through a temporary file,
 mode 600, named by the code and never by what a client or a model sent. What must reach
 every request's prompt (as the memory does) is added to `main.Kept.prompt_text`, which is

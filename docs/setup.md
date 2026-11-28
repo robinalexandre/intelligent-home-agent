@@ -340,6 +340,12 @@ wasn't verified against the real service.
 | Connectors | any service with an MCP server (a bank, an accounting tool, a cloud provider): read freely, changed only on your yes | the server's address and a login | [connectors.md](connectors.md) |
 | Your servers | state, metrics, backups, Docker projects; a restart or a snapshot on your yes | an API token at Hostinger or Hetzner Cloud (others: a connector) | [hosting.md](hosting.md) |
 
+### Money and shopping
+
+| Feature | Gives you | Needs | Page |
+|---|---|---|---|
+| Investments | positions, gains, cash, history and transactions at your broker; read-only | an account at Trade Republic, the `trade-republic` extra, your phone for each login | [investments.md](investments.md) |
+
 ### Apple apps
 
 | Feature | Gives you | Needs | Page |

@@ -161,6 +161,12 @@ from intelligent_home_agent.tools.hosting import (  # noqa: E402
     build_hosting_provider,
     build_hosting_tools,
 )
+from intelligent_home_agent.tools.investments import (  # noqa: E402
+    Brokerage,
+    BrokerageAccount,
+    build_brokerage,
+    build_investment_tools,
+)
 from intelligent_home_agent.tools.repos import Repositories, build_repository_tools  # noqa: E402
 from intelligent_home_agent.tools.scheduled_tasks import build_task_tools  # noqa: E402
 from intelligent_home_agent.tools.vulnerabilities import (  # noqa: E402
@@ -185,6 +191,10 @@ __all__ += [
     "build_car_tools",
     "build_hosting_provider",
     "build_hosting_tools",
+    "Brokerage",
+    "BrokerageAccount",
+    "build_brokerage",
+    "build_investment_tools",
 ]
 
 from intelligent_home_agent.tools.jobs import build_job_tools  # noqa: E402

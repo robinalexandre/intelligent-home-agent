@@ -65,6 +65,11 @@ devices = [
     "pyatv==0.18.0",
     "srptools==1.0.1",
 ]
+# Investments at Trade Republic, read-only (docs/investments.md), through its private web
+# API (unofficial; tools/trade_republic.py keeps it read-only): pinned, as Trade Republic
+# changes that API without notice and each release follows. 0.4.10 is the release
+# reviewed, its login and firewall (awswaf) code included.
+trade-republic = ["pytr==0.4.10"]
 # Apple Reminders, Notes and Find My through icloud.com's private API (docs/apple.md):
 # pinned, as Apple changes that API without notice and each release follows.
 icloud = ["pyicloud==2026.10.1"]
@@ -103,6 +108,8 @@ dev = [
     "androidtvremote2==0.3.3",
     "pyatv==0.18.0",
     "srptools==1.0.1",
+    # The trade-republic extra, so its tests run.
+    "pytr==0.4.10",
     # The documents extra, so its tests run.
     "fpdf2>=2.8.4",
     "pdfminer.six>=20250506",

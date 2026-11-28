@@ -175,6 +175,11 @@ from intelligent_home_agent.tools.generation import (
 from intelligent_home_agent.tools.github import API_URL
 from intelligent_home_agent.tools.hosting import build_hosting_provider, build_hosting_tools
 from intelligent_home_agent.tools.illustrations import build_illustration_tools
+from intelligent_home_agent.tools.investments import (
+    account_of,
+    build_brokerage,
+    build_investment_tools,
+)
 from intelligent_home_agent.tools.jobs import build_job_tools
 from intelligent_home_agent.tools.long_results import build_long_result_tools
 from intelligent_home_agent.tools.mcp_client import (
@@ -371,6 +376,9 @@ def build_registry(
             Path(settings.data_dir) / "withings.json",
         )
         registry.extend(build_withings_tools(Withings(http, auth), settings.timezone))
+    if settings.investments_enabled:
+        broker = build_brokerage(settings.investments_provider, account_of(settings))
+        registry.extend(build_investment_tools(broker, settings.timezone))
     registry.extend(build_weather_tools(meteo, home=home_today, language=settings.language))
     registry.extend(build_wind_tools(meteo, settings.wind_spots, model=settings.wind_model))
     registry.extend(build_surf_tools(meteo, settings.surf_spots, model=settings.wind_model))
@@ -1911,6 +1919,7 @@ def log_setup(settings: Settings, tools: set[str], running: dict[str, bool]) -> 
         "knowledge base": bool(settings.kb_url and settings.kb_token),
         "GitHub": settings.github_token is not None,
         "iCloud apps": built("get_reminders", settings.icloud_apple_id),
+        "investments": built("get_investments_portfolio", settings.investments_enabled),
         "home devices": devices,
         **running,
     }

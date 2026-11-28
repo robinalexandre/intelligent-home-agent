@@ -296,6 +296,10 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "browser_click",
         "browser_type",
         "browser_screenshot",
+        "investments_login",
+        "get_investments_portfolio",
+        "get_investments_history",
+        "get_investments_transactions",
     }
     assert registry.jobs == []
     # What it keeps works out of the box, in local files: memory, how-tos, alerts turned
