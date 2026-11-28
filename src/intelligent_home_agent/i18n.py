@@ -250,6 +250,12 @@ class Strings:
     task_label: str
     task_update_label: str
     task_delete_summary: str
+    task_allow_jobs_summary: str
+    task_forbid_jobs_summary: str
+    task_all_repos: str
+    task_job_started: str
+    security_bump_title: str
+    security_bump_summary: str
     # The titles of the briefing and the recap when they run by themselves (tasks.py).
     morning_briefing_title: str
     evening_recap_title: str
@@ -275,6 +281,9 @@ class Strings:
     job_done_head: str
     job_failed_head: str
     job_stopped_head: str
+    job_reply_head: str
+    job_unfinished_head: str
+    job_silent_head: str
     job_gone: str
     job_call_refused: str
     job_evaluation: str
@@ -456,6 +465,18 @@ LANGUAGES: dict[str, Strings] = {
         task_label="Scheduled task",
         task_update_label="Change the scheduled task",
         task_delete_summary="Delete the scheduled task {label} for good",
+        task_allow_jobs_summary=(
+            "Allow the task {label} to start coding jobs by itself on: {repos} ({limit} per "
+            "run at most, for what its own request asks)"
+        ),
+        task_forbid_jobs_summary="Take back from the task {label} the right to start jobs",
+        task_all_repos="all your repositories",
+        task_job_started='🛠️ Job {job} started by the task: "{title}" on {repo}',
+        security_bump_title="Security: {packages}",
+        security_bump_summary=(
+            "Start the security upgrade of {repo}'s dependencies (to the fixed versions "
+            "OSV.dev gives)"
+        ),
         morning_briefing_title="Morning briefing",
         evening_recap_title="Evening recap",
         lock_door_summary='Lock the door "{name}" (Nuki)',
@@ -604,6 +625,9 @@ LANGUAGES: dict[str, Strings] = {
         job_done_head='✅ Job {id} "{title}" is done',
         job_failed_head='❌ Job {id} "{title}" failed',
         job_stopped_head='⏹️ Job {id} "{title}" stopped',
+        job_reply_head='💬 Job {id} "{title}"',
+        job_unfinished_head='⚠️ Job {id} "{title}" stopped without finishing',
+        job_silent_head='⚠️ Job {id} "{title}" stopped without a word',
         job_gone="⚠️ The runner no longer knows this session: job closed. Start it again if needed.",
         job_call_refused="⛔ Call to {tool} refused: nobody watches the run.",
         job_evaluation="Evaluation: {result}. {explanation}",
@@ -790,6 +814,18 @@ LANGUAGES: dict[str, Strings] = {
         task_label="Tâche planifiée",
         task_update_label="Modifier la tâche planifiée",
         task_delete_summary="Supprimer pour de bon la tâche planifiée {label}",
+        task_allow_jobs_summary=(
+            "Autoriser la tâche {label} à lancer elle-même des jobs de code sur : {repos} "
+            "({limit} par exécution au plus, pour ce que sa demande prévoit)"
+        ),
+        task_forbid_jobs_summary="Retirer à la tâche {label} le droit de lancer des jobs",
+        task_all_repos="tous tes dépôts",
+        task_job_started="🛠️ Job {job} lancé par la tâche : « {title} » sur {repo}",
+        security_bump_title="Sécurité : {packages}",
+        security_bump_summary=(
+            "Lancer la montée de sécurité des dépendances de {repo} (versions corrigées "
+            "données par OSV.dev)"
+        ),
         morning_briefing_title="Briefing du matin",
         evening_recap_title="Récap du soir",
         lock_door_summary="Verrouiller la porte « {name} » (Nuki)",
@@ -946,6 +982,9 @@ LANGUAGES: dict[str, Strings] = {
         job_done_head="✅ Job {id} « {title} » terminé",
         job_failed_head="❌ Job {id} « {title} » en échec",
         job_stopped_head="⏹️ Job {id} « {title} » arrêté",
+        job_reply_head="💬 Job {id} « {title} »",
+        job_unfinished_head="⚠️ Job {id} « {title} » s'est arrêté sans finir",
+        job_silent_head="⚠️ Job {id} « {title} » s'est arrêté sans rien dire",
         job_gone="⚠️ Le runner ne connaît plus cette session : job fermé. Relance-le si besoin.",
         job_call_refused="⛔ Appel {tool} refusé : personne ne surveille.",
         job_evaluation="Évaluation : {result}. {explanation}",

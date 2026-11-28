@@ -41,8 +41,20 @@ agent would be one more class with the methods of `jobs.Backend`.
 - **Reports leave the way the agent's own reports do** ([tasks](tasks.md)): in your chat
   when one is set up ([chat.md](chat.md)), where you answer them in the same
   conversation, else as an ntfy push. They are also kept for a client to fetch
-  (`GET /v1/tasks/reports`). While a job you just asked for runs, a short line says where
-  it stands about each quarter of its expected time.
+  (`GET /v1/tasks/reports`).
+- Nothing comes in between: while a job runs you hear nothing of its steps, only its
+  estimate when it starts, then its report when it ends (done, failed, stopped) or when it
+  waits for your answer. `JOBS_PROGRESS_UPDATES=true` adds a ⏳ line about each quarter of
+  its expected time, with what the coder last said.
+- A stop is told apart by what the coder said, and its line says so: ✅ done for the final
+  report (its last words hold the pull request; for a job without a repository, what it
+  said), 🛠️ waits for your answer only when they end with a question, 💬 for the answer to
+  your follow-up. A turn that ends with nothing said, or with neither a report nor a
+  question ("I'll wait for the CI"), is not reported: the coder is sent back to work, twice
+  at most, then the stop is reported as it is (⚠️). With `claude_code` the coder's session
+  lives only while a turn runs, so it is also kept from waiting in the background: a Bash
+  command asked for in the background is refused with the reason, and the wakeup, monitor
+  and cron tools are off; it waits in the foreground, in a command with a time limit.
 - You answer through the agent, from any client: `ask_job` queues your message in the
   session, the coder takes it into account and its reply comes back the same way.
   `list_jobs` says where each job stands, with its last report; `stop_job` interrupts a
@@ -89,6 +101,27 @@ your own sessions.
   test to [`coder/Dockerfile`](../coder/Dockerfile).
 - Claude Code's transcripts live on the `coder_work` volume, so a session resumes after a
   restart; a turn cut by a restart is reported as such.
+- **The coder cleans up after itself** (`coder/cleanup.py`): the server's disk is shared
+  with everything else on it. A job the agent closes (done, failed, stopped), or one idle
+  for `CODER_IDLE_HOURS` (48), goes whole: its git worktrees (`git worktree remove`, then
+  `git worktree prune`), its clone with its local branches, its temporary folders; a
+  follow-up to it is refused, start a new job. When it holds work found nowhere else
+  (commits on no remote, uncommitted changes), or another session still works there, only
+  its dependencies, builds and tool caches (`node_modules`, `dist`, `.venv`, `.next`...),
+  its pushed worktrees and its `tmp` folders go. The clones of `/work/repos` keep their
+  code and local work, and lose those artifacts once no session worked in them for
+  `CODER_IDLE_HOURS`; their extra worktrees and local branches untouched for
+  `CODER_RETENTION_DAYS` (7) go too, once every commit of theirs is on a remote (never the
+  default or the checked-out branch, never a worktree with changes or a lock). A session
+  counts as at work while it wrote within `CODER_IDLE_HOURS` or its process is alive (a
+  Remote Control session left open), and nothing it works in is touched. The coder's files
+  in `/tmp` untouched for as long go, Claude Code's own excepted. A folder git tracks a
+  file in is never removed. The package caches (npm, pnpm, pip, uv, Playwright's
+  browsers...) are emptied, largest first, once together they outgrow
+  `CODER_CACHE_MAX_GB` (5), never while a job runs. It sweeps every hour and touches
+  nothing outside the coder's container and volume (no `docker prune`).
+  `coder_disk_usage` gives the agent the detail of what the coder holds on the disk.
+  Tested against git repositories made in a temporary folder, not on a real server.
 
 ### Managed Agents (`managed`)
 
@@ -110,7 +143,8 @@ the report), and the Console shows every session live.
 - Only your own message, in a request that read nothing else, starts a job or writes to
   one. From a request that read an email, a page or a repository, `start_job` and
   `ask_job` wait for your go like the other writes; a scheduled task can only propose
-  one. So nothing the agent reads can start code running on your repositories.
+  one, unless you allowed it to start jobs ([below](#tasks-allowed-to-start-jobs)). So
+  nothing the agent reads can start code running on your repositories.
 - What the coder may touch is bounded by the GitHub token. The house rules keep it on a
   branch of its own, never the default branch.
 - The coder's reports are others' content for the agent: they come into a conversation
@@ -119,6 +153,69 @@ the report), and the Console shows every session live.
   Anthropic (Claude Code on your plan, or the Managed Agents session), and what the coder
   writes goes to GitHub. Nothing else the agent knows is handed to a job, except by the
   [nightly review](review.md), which says so.
+
+## Tasks allowed to start jobs
+
+A [scheduled task](tasks.md) may start jobs by itself, without your go at each run, once
+you allowed it. The permission is a line of the task's front matter:
+
+```markdown
+---
+title: Security watch
+on: 2026-11-16 09:00
+every: day
+jobs: own
+---
+
+Run check_dependencies on my active repositories.
+```
+
+`jobs:` names the repositories it may start jobs on, `owner/name` separated by commas
+(`jobs: me/app, me/site`), or `own` for every repository of yours that
+`list_repositories` gives (`GITHUB_REPOSITORIES=true`). Without the line, a task's jobs
+wait for your go as before.
+
+To allow a task, either:
+
+- ask in the chat, in your own words ("allow the Security watch task to start jobs on
+  all my repositories"). The agent calls `allow_task_jobs`, which always waits for your
+  go, showing the task and the repositories; nothing is written before. It is refused in
+  a task, or once the request read an email, a page or a file, so nothing read can ever
+  ask for it. "Take back the Security watch's right to start jobs" removes the line the
+  same way;
+- or add the line yourself in the task's file (in `DATA_DIR/tasks`, or the tasks folder
+  of your notes repository).
+
+`schedule_task` and `update_scheduled_task` never write that line.
+
+What the code then checks, at every call (`JobGrant` in `tools/base.py`):
+
+- the repository is one the line names (for `own`, one `list_repositories` gives);
+- `start_job` runs only while the run has read nothing yet, so its request comes from
+  the task's own text, never from an email, a page or a file. A repeating task starts
+  each run with its last report, written from what earlier runs read: give it
+  `fresh: yes` for its free-form jobs to run, or they wait for your go. A tool whose job
+  the code writes itself from data (`start_security_bump`, from OSV.dev's answer) runs
+  even after reads, the model giving only the repository;
+- a run under a plan you approved, or one that quotes a message, gets no grant;
+- at most 3 jobs per run (`MAX_TASK_JOBS`); past that, the task says what is left;
+- the task's message ends with a line per job started, written by the code ("🛠️ Job
+  ab12 started by the task: …"), so a run that started one is never silent, and a
+  digest (the briefing) repeats it for the tasks it gathers. Each job reports when it
+  ends, as usual.
+
+**Security upgrades.** With `GITHUB_REPOSITORIES=true` and the jobs on,
+`start_security_bump` turns what `check_dependencies` found in one of your repositories
+into one job: every critical, high or malicious flaw with a fixed version is upgraded to
+the lowest version OSV.dev gives as fixing all of a package's flaws, in one pull request
+with CI. The code writes the job's request itself, from the lockfile's package names and
+versions and OSV.dev's ids only (never a flaw's summary, which anyone can write), and
+leaves out the flaws an open pull request or job of that repository already names. The
+coder merges it only where the repository's own rules already say a pull request gets
+merged once its CI passes, and never on a major version change. A flaw without a known
+fix, or one seen only on the web, is reported as before, never a job. A security watch
+task with `jobs: own` then fixes what it finds by itself; anywhere else the upgrade waits
+for your go like any job. Tested against simulated GitHub, OSV.dev and coder only.
 
 ## Setup
 
@@ -165,8 +262,10 @@ push channel is set. By hand:
 | `JOBS_GITHUB_TOKEN` | unset | The coder's GitHub token: its scope is what a job can touch. |
 | `JOBS_GIT_NAME`, `JOBS_GIT_EMAIL` | unset | The identity of the coder's commits. |
 | `JOBS_MODEL_SIMPLE`, `JOBS_MODEL_NORMAL`, `JOBS_MODEL_COMPLEX` | Claude Sonnet, Opus, the strongest | `claude_code`: the coder's model by complexity. |
+| `JOBS_PROGRESS_UPDATES` | `false` | A ⏳ line about each quarter of a job's expected time; off, only its stops. |
 | `CODER_MAX_BUDGET_USD` | `15` | `claude_code`: runaway guard per turn. |
-| `CODER_RC_NAME`, `CODER_SYNC_REPOS` | `Home agent code`, `false` | Remote Control, below. |
+| `CODER_RC_NAME`, `CODER_SYNC_REPOS`, `CODER_JOBS_REMOTE_CONTROL` | `Home agent code`, `false`, `true` | Remote Control, below. |
+| `CODER_IDLE_HOURS`, `CODER_CACHE_MAX_GB`, `CODER_RETENTION_DAYS` | `48`, `5`, `7` | `claude_code`: the coder's disk cleanup, above. |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: the news of the coder's sessions, below; `false` keeps the tools only. |
 | `CODER_RELAY_MODEL` | Claude Sonnet | `claude_code`: the model of the short turn that passes your answer to a session. |
 | `JOBS_AGENT_ID`, `JOBS_ENVIRONMENT_ID`, `JOBS_VAULT_ID` | unset | `managed`: written by `scripts/jobs_setup.py`. |
@@ -194,6 +293,27 @@ It runs `claude auth login` (open the link, sign in, paste the code), then Remot
 once in the terminal to answer its first questions; stop it with Ctrl-C once it shows its
 link, and the coder keeps it running (`/work/remote-control.log`). The login expires:
 Claude Code warns days before, and the same script logs in again.
+
+**The jobs in the Claude app too** (`CODER_JOBS_REMOTE_CONTROL`, on by default; `false`
+turns it off). A job runs through the Agent SDK, not through the Remote Control server, so
+on its own it never shows in the app. Once Remote Control is turned on, each turn first
+asks its own Claude Code session to open Remote Control (the SDK's `remote_control`
+control request, what `/remote-control` does in a terminal), under the name
+`<ASSISTANT_NAME> · <title>`; the next turns reattach to the same remote session (a fresh
+one if that fails), and the coder's `GET /jobs/{id}/events` gives its link as
+`remote_url`. The session is live in the app while a turn runs: you see the coder work,
+and what you type there reaches it as your own message. Between turns it stays listed but
+idle; follow-ups still go through the agent.
+
+- It needs Remote Control's full login: the setup-token can't open it, so a job shown this
+  way runs on that login instead (`CLAUDE_CODE_OAUTH_TOKEN` is emptied for it). Without
+  the login, or when the request fails (logged as a warning), the job runs as before, on
+  the setup-token, out of the app. When the login expires, jobs fall back the same way
+  until it is renewed.
+- The Python SDK has no method for this request yet; the coder sends it through the SDK's
+  internal control channel, which is why `claude-agent-sdk` is pinned in
+  `coder/Dockerfile`. Check it still works after raising that pin. Never run against the
+  real service from this repository's tests: they use a stand-in for the SDK.
 
 **Permission prompts.** A PermissionRequest hook (`coder/permission_hook.py`, set by
 `coder/setup.py` in the coder's Claude settings) posts each prompt of those sessions to

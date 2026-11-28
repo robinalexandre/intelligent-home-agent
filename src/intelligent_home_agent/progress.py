@@ -3,8 +3,10 @@
 Something long (a long analysis, a job handed to another program) goes on after the chat
 answered. Each one gets an estimate from how long the last ones of its kind took (its
 default until there are some), said when it starts; then, about each quarter of that
-time, the chat hears in one line where every running one stands. What the user did not
-just ask for (a scheduled run) is not tracked: nobody is waiting for it.
+time, the chat hears in one line where every running one stands. A silent one (a coding
+job, unless JOBS_PROGRESS_UPDATES is on) is timed for its estimate but left out of those
+lines. What the user did not just ask for (a scheduled run) is not tracked: nobody is
+waiting for it.
 
 A feature that starts such work takes the chat's ``Tracker`` (``ChatSession.tracker``):
 ``run = tracker.begin(kind, label, default_seconds)``, then ``run.end()``.
@@ -39,6 +41,8 @@ class Run:
     estimate: float
     # How far it got, in a few words (the searches made, the step it is on).
     detail: Callable[[], str] | None = None
+    # Timed for the next estimates, never told in the lines.
+    silent: bool = False
     started: float | None = None
     quarters: int = 0
     done: bool = False
@@ -97,8 +101,9 @@ class Tracker:
         detail: Callable[[], str] | None = None,
         *,
         waiting: bool = False,
+        silent: bool = False,
     ) -> Run:
-        run = Run(kind, label, self.estimate(kind, default_seconds), detail, _tracker=self)
+        run = Run(kind, label, self.estimate(kind, default_seconds), detail, silent, _tracker=self)
         if not waiting:
             run.go()
         self._runs.append(run)
@@ -121,6 +126,8 @@ class Tracker:
         """Where every running sub-task stands, in one line."""
         parts = []
         for run in self._runs:
+            if run.silent:
+                continue
             if run.started is None:
                 state = self._texts.progress_waiting
             else:
@@ -143,7 +150,7 @@ class Tracker:
         (past it, each half of it more)."""
         crossed = []
         for run in self._runs:
-            if run.started is None:
+            if run.started is None or run.silent:
                 continue
             elapsed = self.now() - run.started
             ratio = elapsed / run.estimate

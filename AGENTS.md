@@ -163,6 +163,8 @@ of the tools used stay in memory.
 | `vet` | `(args, ctx)`, sync or async: raises `ToolError` for what could never run, before it is parked. |
 | `multiline_args` | Argument names that may hold line breaks (shown as ⏎, needs `describe`). |
 | `clean_runs_in_tasks` | In a repeating task's run, refused with a note that later runs start clean. |
+| `starts_job` | Starts a coding job on `args["repo"]`: a task whose `jobs:` line covers it (`ctx.job_grant`, `JobGrant`) runs it without the user's go, while the run read nothing, a few per run. |
+| `writes_from_data` | With `starts_job`: the code writes the job's request from data it reads itself (the model gives only the repository), so the grant still covers it after reads. |
 
 Parking: `ToolRegistry.run` stores a `Proposal` (tool, exact arguments, summary) in the
 conversation and adds a `{"type": "proposal", "number", "summary"}` action; the tool
@@ -177,7 +179,7 @@ with `park(tool, args, ctx)`.
 `proposal`, `written`, `share_file`, `question`), the taint state above, `leaks` and
 `keep_in(text, "query" | "address")` for text that leaves, `offered_urls`, `named_hosts`
 and `free_site()` for browsing tools, `scheduled`, `repeating`, `quoted`, `approved_plan`,
-`approving`, `answerable`, `calendar_places`, and `cleanups` (awaited when the request
+`approving`, `answerable`, `calendar_places`, `job_grant`, and `cleanups` (awaited when the request
 ends).
 
 A handler returns JSON-able data or a string; an `Attachment` (the model reads the file);

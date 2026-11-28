@@ -65,9 +65,9 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
             "model": job.model,
             "console": runner.console_url(job),
             "note": (
-                "Started. It works on its own; the user gets news on the way and its report "
-                "when it stops, with the pull request's address. Tell them the job number "
-                "and how long it should take."
+                "Started. It works on its own; the user hears from it only when it ends or "
+                "needs them (a question, a decision), with the pull request's address. Tell "
+                "them the job number and how long it should take."
             ),
         }
         if minutes := runner.estimate_minutes(job):
@@ -155,6 +155,7 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
             proposable=True,
             needs_clean_turn=True,
             needs_user_request=True,
+            starts_job=True,
             describe=describe_start,
             multiline_args=MULTILINE,
         ),
@@ -183,8 +184,10 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
         Tool(
             name="list_jobs",
             description=(
-                "The jobs handed to the coding subagent, newest first: status (running, idle "
-                "and waiting for the user, done, failed, stopped), pull request, last report."
+                "The jobs handed to the coding subagent, newest first: status (running; idle: "
+                "stopped and open to a follow-up, stopped_on says whether it asked the user "
+                "something, answered them or reported its work; done, failed, stopped), pull "
+                "request, last report."
             ),
             input_schema={"type": "object", "properties": {}},
             handler=list_jobs,

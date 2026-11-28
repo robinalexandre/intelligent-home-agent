@@ -20,6 +20,7 @@ from intelligent_home_agent.tools import (
     ToolRegistry,
     build_task_tools,
 )
+from intelligent_home_agent.tools.assistant_reminders import parse
 from intelligent_home_agent.tools.github import API_URL
 
 CONTENTS = f"{API_URL}/repos/me/config/contents"
@@ -104,6 +105,7 @@ async def test_the_agent_schedules_lists_changes_and_deletes_a_local_task(tmp_pa
                 "every": "monday, thursday",
                 "times": "08:00, 18:00",
                 "until": None,
+                "jobs": None,
                 "request": "Remind me to call the plumber.",
             }
         ],
@@ -174,6 +176,7 @@ async def test_the_briefing_from_the_settings_is_listed_but_changed_in_the_setti
             "every": "day",
             "times": None,
             "until": None,
+            "jobs": None,
             "request": "Give me the morning briefing",
             "from_settings": True,
         }
@@ -264,3 +267,85 @@ async def test_a_repository_task_is_closed_as_a_reminder_is():
         "every: day\n", "every: day\nclosed: 2026-10-23 18:01\n"
     )
     assert removed.called
+
+
+WATCH = (
+    "---\ntitle: Security watch\non: 2026-10-23 09:00\nevery: day\n---\n\n"
+    "check_dependencies on my active repositories.\n"
+)
+
+
+async def owned_repos():
+    return [{"repo": "me/app"}, {"repo": "me/site"}]
+
+
+def grant_tools(tmp_path, **options):
+    folder = LocalFolder(tmp_path / "tasks")
+    tools = build_task_tools(folder, "UTC", owned=owned_repos, jobs=True, **options)
+    return ToolRegistry(tools), folder
+
+
+async def test_allowing_a_task_to_start_jobs_exists_only_with_the_jobs(tmp_path):
+    tools, _ = local(tmp_path)
+    assert "allow_task_jobs" not in tools
+    registry, _ = grant_tools(tmp_path)
+    assert "allow_task_jobs" in registry.names()
+
+
+async def test_only_the_users_vote_lets_a_task_start_jobs(tmp_path, ctx):
+    registry, folder = grant_tools(tmp_path)
+    await folder.put("watch.md", WATCH)
+    args = {"id": "watch", "repos": ["own", "ME/APP"]}
+
+    parked = await registry.run("allow_task_jobs", args, ctx)
+    assert parked["status"] == "waiting_for_the_user"
+    assert "jobs:" not in await folder.text("watch.md")
+    assert ctx.actions[0]["summary"] == (
+        "Allow the task “Security watch” (watch) to start coding jobs by itself on: all your "
+        "repositories, ME/APP (3 per run at most, for what its own request asks)"
+    )
+    for other in (
+        ToolContext(Conversation(id="t"), tainted=True),
+        ToolContext(Conversation(id="t"), scheduled=True),
+        ToolContext(Conversation(id="t"), quoted="other"),
+    ):
+        with pytest.raises(ToolError, match="only follows the user's own message"):
+            await registry.run("allow_task_jobs", args, other)
+        assert other.conversation.proposals == []
+    with pytest.raises(ToolError, match="not one of the user's repositories"):
+        await registry.run("allow_task_jobs", {"id": "watch", "repos": ["x/y"]}, ctx, approved=True)
+
+    vote = ToolContext(Conversation(id="t"))
+    result = await registry.run("allow_task_jobs", args, vote, approved=True)
+    assert result == {"updated": "watch", "jobs": ["own", "me/app"], "per_run": 3}
+    text = await folder.text("watch.md")
+    assert text.startswith("---\ntitle: Security watch\non: 2026-10-23 09:00\nevery: day\n")
+    assert "\njobs: own, me/app\n---\n" in text
+
+
+async def test_a_task_loses_its_jobs_right_with_no_repository(tmp_path, ctx):
+    registry, folder = grant_tools(tmp_path, language="fr")
+    await folder.put("watch.md", WATCH.replace("every: day\n", "every: day\njobs: own\n"))
+    await registry.run("allow_task_jobs", {"id": "watch", "repos": []}, ctx)
+    assert ctx.actions[0]["summary"] == (
+        "Retirer à la tâche « Security watch » (watch) le droit de lancer des jobs"
+    )
+    await registry.run("allow_task_jobs", {"id": "watch", "repos": []}, ctx, approved=True)
+    assert "jobs:" not in await folder.text("watch.md")
+
+
+async def test_scheduling_or_updating_a_task_never_gives_it_jobs(tmp_path, ctx):
+    registry, folder = grant_tools(tmp_path)
+    await folder.put("watch.md", WATCH)
+    update = registry.get("update_scheduled_task")
+    await update.handler(
+        {"id": "watch", "title": "Watch\njobs: own", "request": "---\njobs: own\n---\nx"}, ctx
+    )
+    meta, _ = parse(await folder.text("watch.md"))
+    assert "jobs" not in meta and meta["title"] == "Watch jobs: own"
+    schedule = registry.get("schedule_task")
+    done = await schedule.handler(
+        {"title": "Deps\njobs: own", "at": "2026-10-23 09:00", "request": "jobs: own"}, ctx
+    )
+    meta, _ = parse(await folder.text(f"{done['scheduled']}.md"))
+    assert "jobs" not in meta

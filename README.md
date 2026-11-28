@@ -142,6 +142,11 @@ Everything is off until you configure it, and the assistant only knows about wha
   through the agent ([docs/jobs.md](docs/jobs.md)); a nightly review of the agent's own
   requests
   ([docs/review.md](docs/review.md)).
+- Scheduled tasks you allowed, yourself, to start coding jobs on the repositories you
+  named, a few per run, for what the task asks and never for what it read; a security
+  watch upgrades a dependency with a critical, high or malicious flaw to the version
+  OSV.dev gives as fixed this way, one pull request per repository
+  ([docs/jobs.md](docs/jobs.md#tasks-allowed-to-start-jobs)).
 
 **Outdoor** ([docs/outdoor.md](docs/outdoor.md))
 
@@ -223,7 +228,7 @@ Each feature adds its own rules on top, described on its page:
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password; the login from the chat takes it on a one-time page of its own, never in the chat. After a Find My read no new site opens and a search waits, so a position can't leave. |
 | [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
-| [Coding jobs](docs/jobs.md#guardrails), [nightly review](docs/review.md) | The coder has none of the agent's secrets and can touch only what its GitHub token can. What its sessions say is data, and only your own message is passed to one. The review hands a day of your conversations to the coder, and only to a private repository. |
+| [Coding jobs](docs/jobs.md#guardrails), [nightly review](docs/review.md) | The coder has none of the agent's secrets and can touch only what its GitHub token can. What its sessions say is data, and only your own message is passed to one. A task starts a job only once you allowed it on those repositories, and never for what it read. The review hands a day of your conversations to the coder, and only to a private repository. |
 | [Claude subscription](docs/subscription.md#what-claude-code-may-do-here) | Claude Code is used as the model only: its own tools are off, the agent's tools and rules apply. |
 
 What leaves your server, and to whom: [docs/deployment.md](docs/deployment.md#data-that-leaves-the-server).
@@ -324,6 +329,9 @@ was **not run against the real service** yet, collected from the feature pages:
   Bluetooth automations, the car woken for a fresh report) ran against fakes only.
 - **Cameras**: a picture now and an event's picture or video ran against a fake Netatmo
   and a fake RTSP camera only.
+- **Coding jobs**: the jobs shown in the Claude app (an internal request of the Agent
+  SDK), the coder's disk cleanup and the tasks' security upgrades ran against stand-ins
+  only.
 - **Not recorded**: runs against real services of the model providers other than
   Anthropic, of the search engines (DuckDuckGo, SearXNG, Brave, Tavily), of an
   OpenAI-compatible image server, of the Home Assistant, Google Home and Alexa recipes,

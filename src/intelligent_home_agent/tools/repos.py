@@ -102,6 +102,18 @@ class Repositories:
             "truncated": len(text) > MAX_FILE_CHARS,
         }
 
+    async def open_pulls(self, repo: str) -> list[dict[str, str]]:
+        """The repository's open pull requests: address, title and description."""
+        pulls = await self._get(f"/repos/{repo}/pulls", {"state": "open", "per_page": 100})
+        return [
+            {
+                "url": p.get("html_url") or "",
+                "title": p.get("title") or "",
+                "body": p.get("body") or "",
+            }
+            for p in pulls
+        ]
+
     async def tree(self, repo: str) -> list[str]:
         """Every file path of the default branch."""
         data = await self._get(f"/repos/{repo}/git/trees/HEAD", {"recursive": "1"})

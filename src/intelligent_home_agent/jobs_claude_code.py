@@ -80,6 +80,9 @@ class ClaudeCodeBackend:
     async def interrupt(self, session: str) -> None:
         await self._call("POST", f"/jobs/{session}/interrupt")
 
+    async def cleanup(self, session: str) -> None:
+        await self._call("POST", f"/jobs/{session}/cleanup")
+
     async def follow(self, session: str) -> AsyncIterator[Event]:
         """Polls the coder for new events; the coder keeps them all, numbered, so a fresh
         connection replays from the first one."""

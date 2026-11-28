@@ -363,6 +363,15 @@ def with_field(text: str, key: str, value: str) -> str:
     return "---\n" + "\n".join(head) + text[end:]
 
 
+def without_field(text: str, key: str) -> str:
+    """``text`` without ``key`` in its front matter."""
+    if not text.startswith("---\n") or "\n---" not in text[3:]:
+        return text
+    end = text.index("\n---", 3)
+    head = [line for line in text[4:end].splitlines() if not line.startswith(f"{key}:")]
+    return "---\n" + "\n".join(head) + text[end:]
+
+
 def with_body(text: str, body: str) -> str:
     """``text`` with ``body`` in place of what follows its front matter."""
     if not text.startswith("---\n") or "\n---" not in text[3:]:

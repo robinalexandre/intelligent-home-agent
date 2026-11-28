@@ -23,7 +23,7 @@ from intelligent_home_agent.llm import LLMClient
 from intelligent_home_agent.office import is_iwork, iwork_preview, office_text
 from intelligent_home_agent.prompts import PromptConfig, build_system_prompt
 from intelligent_home_agent.tools import ToolContext, ToolError, ToolRegistry
-from intelligent_home_agent.tools.base import WithImage, bare_name
+from intelligent_home_agent.tools.base import JobGrant, WithImage, bare_name
 from intelligent_home_agent.tools.long_results import PART_CHARS, LongResult, first_part, keep_long
 
 log = logging.getLogger(__name__)
@@ -149,6 +149,7 @@ class Agent:
         quoted: bool | str = False,
         approved_plan: str = "",
         answerable: bool = True,
+        job_grant: JobGrant | None = None,
     ) -> AgentReply:
         """Run one user turn to completion and return the reply.
 
@@ -171,6 +172,8 @@ class Agent:
         reads only web pages.
         ``answerable``: False when the user can't answer this reply (a scheduler's briefing
         in a conversation of its own): what would wait for their go is refused instead.
+        ``job_grant``: the scheduled task running may start coding jobs by itself (its
+        ``jobs:`` line); it records the ones started.
         """
         conv.turn += 1
         turn = Turn(display, text, scheduled, quoted, [f.filename for f in files or []])
@@ -208,6 +211,7 @@ class Agent:
             repeating=text.startswith(TASK_TAG) and f"\n\n{REPEATING_TAG}" in text,
             answerable=answerable,
         )
+        ctx.job_grant = job_grant if scheduled else None
         ctx.name_hosts(own)
         # The agent's earlier words and results must not leave in what it writes now; what
         # the user's own words spell out may.
