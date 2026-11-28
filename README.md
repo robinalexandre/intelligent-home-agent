@@ -210,7 +210,7 @@ Each feature adds its own rules on top, described on its page:
 | [Home devices](docs/home-devices.md#safety) | A door opens only with proof only you have (an authenticator code, letters of a secret phrase) or your yes. What a lock's log, a camera, a scale report is your data: after reading it a search waits. |
 | [File drives](docs/drives.md#what-the-agent-does) | Reading a file taints like an email. No file is ever replaced; a deletion needs your own message and keeps a copy first. A drive can be read-only. |
 | [Web pages and investigations](docs/web.md) | After web content, the agent follows what pages put forward and plain addresses; a page that hides words for an assistant ends free navigation. A photo goes online for a reverse image search only if you sent it, without its metadata, for 15 minutes at an unguessable address. Never to identify a private person. |
-| [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered from an allowlist that can load nothing. Code runs in the provider's sandbox, never on your machine. |
+| [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered with nothing to load but the conversation's own images, re-encoded. Code runs in the provider's sandbox, never on your machine. |
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
@@ -296,6 +296,8 @@ was **not run against the real service** yet, collected from the feature pages:
 - **WhatsApp**: this version ran only against a fake WAHA; `compose/waha.yml` was not started.
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
   tailnet gates) was started; they were checked as valid YAML only.
+- **PDF layout in Docker**: the image now installs Pango and the Inter and emoji fonts for
+  WeasyPrint; renders ran on a test machine, the rebuilt image was not run yet.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several
   drives at once, copies between drives and `scripts/drive-renew.sh` (a login renewed in

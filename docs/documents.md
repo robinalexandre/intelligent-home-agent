@@ -6,7 +6,7 @@
 | **What you need** | Nothing with Docker (the `documents` extra is in the image). A Google or OpenAI key for generated pictures; Anthropic's API for the code sandbox. |
 | **Settings** | `DOCUMENTS_ENABLED`, `PAPER_SIZE`, `PDF_FONT_DIR`, `GENERATION_*`, `CODE_EXECUTION_ENABLED`; the wizard's `documents` item. All of them: [settings.md](settings.md#files-and-documents). |
 | **Check it works** | `create_pdf` is in the startup log's tools; ask "write me a one-line test letter as a PDF" and download it from the reply's `files`. |
-| **Verified** | Not run against the real service yet, an OpenAI-compatible image server (`GENERATION_OPENAI_BASE_URL`) included: the test suite only, against simulated services. |
+| **Verified** | The PDFs the agent writes are real WeasyPrint renders in the test suite (Pango on the test machine); the Docker image with Pango and the new fonts was not built yet. The image and video models, an OpenAI-compatible image server (`GENERATION_OPENAI_BASE_URL`) included, were not run against the real service: the test suite only, against simulated services. |
 
 The agent can make files and hand them to you: a letter as a PDF, a form filled in, a few
 pages taken out of a long PDF, a diagram, a short animation. With a key of your own it can
@@ -35,26 +35,40 @@ The Docker image has everything for the first five rows: the `documents` extra a
 DejaVu fonts. Without Docker:
 
 ```bash
-pip install ".[documents]"          # fpdf2, pdfminer.six, resvg-py
+pip install ".[documents]"          # WeasyPrint, fpdf2, pdfminer.six, resvg-py
 pip install ".[documents,video]"    # also MP4 animations (PyAV, some 40 MB)
 ```
 
-Without the extra the agent starts as usual and those tools are simply not there
-(listing, opening and copying pages need nothing more than the agent itself).
+WeasyPrint, which lays out the PDFs, needs Pango on the machine (`libpango-1.0-0
+libpangoft2-1.0-0` on Debian and Ubuntu, `brew install pango` on a Mac; see
+[its install notes](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html)).
+Without the extra, or without Pango, the agent starts as usual and those tools are simply
+not there (the log says why for `create_pdf`; listing, opening and copying pages need
+nothing more than the agent itself).
 Without `video`, animations are GIFs. To change what the image holds:
 
 ```bash
 docker compose build --build-arg EXTRAS=documents,video      # MP4 animations
-docker compose build --build-arg EXTRAS= --build-arg FONT_PACKAGES=   # none of it
+docker compose build --build-arg EXTRAS= --build-arg FONT_PACKAGES= \
+  --build-arg PDF_PACKAGES=                                  # none of it
 ```
 
 `DOCUMENTS_ENABLED=false` turns the local tools off whatever is installed.
 
 ## PDFs the agent writes
 
-"Write a letter to my landlord about the leak, as a PDF." The model writes simple HTML
-(headings, paragraphs, lists, tables, images already in the conversation) and the server
-lays it out. Nothing else gets through: no link, style or address can load anything.
+"Write a letter to my landlord about the leak, as a PDF." The model writes HTML and CSS
+and the server lays it out with [WeasyPrint](https://weasyprint.org), the way a browser
+prints a page: flexbox, grid, tables, inline SVG charts, `@page` margins, headers and
+footers. A house style (`tools/document.css`: a sans-serif font, a title block, page
+numbers, tables with hairlines, callouts, badges, key-figure tiles, a letter's blocks)
+applies first, and the document's own CSS wins over it. The model is asked to look at the
+result and write it again when something is off.
+
+Nothing loads but the images already in the conversation, re-encoded first: no web
+address, no file of the server, no web font, no `data:` address. What the document asked
+for and did not get is named back to the model (`not_shown`). A document is at most 60
+pages.
 
 - **Paper**: `PAPER_SIZE` is `a4`, `letter` or `auto`. `auto` picks US Letter when
   `HOME_COUNTRY` is a country where it is the usual paper (the United States, Canada,
@@ -64,15 +78,16 @@ lays it out. Nothing else gets through: no link, style or address can load anyth
   there: where the sender and the recipient go, how the date and the amounts are
   written, the usual closing. Ask for another convention in your request when you need
   one ("in German, for a German office").
-- **Fonts**: DejaVu Sans, which covers Latin with accents, Greek, Cyrillic and currency
-  signs. For another script, put a `Regular` and a `Bold` file of one family (`.ttf` or
-  `.otf`, e.g. `NotoSansArabic-Regular.ttf` and `NotoSansArabic-Bold.ttf`) in a folder and
-  set `PDF_FONT_DIR` to it; in Docker, mount the folder. Drawings use the same fonts.
-  With no font at all (a Python install on a machine without that folder), PDFs fall
-  back to Helvetica, characters outside Latin-1 become `?`, and a drawing's text is not
-  drawn: install DejaVu (`fonts-dejavu-core` on Debian and Ubuntu) or set `PDF_FONT_DIR`.
-  Right-to-left and complex scripts are not shaped by the PDF writer: check the
-  result.
+- **Fonts**: the PDFs the agent writes use Inter, then DejaVu Sans, then whatever the
+  machine's fonts have for a character (Pango picks them; the image adds Noto Color Emoji),
+  and Pango shapes right-to-left and complex scripts. For another family, put a `Regular`
+  and a `Bold` file of it (`.ttf` or `.otf`, e.g. `NotoSansArabic-Regular.ttf` and
+  `NotoSansArabic-Bold.ttf`) in a folder and set `PDF_FONT_DIR` to it; in Docker, mount
+  the folder. Filled forms and drawings use the same folder (DejaVu Sans by default):
+  with no font there at all, a form falls back to Helvetica (characters outside Latin-1
+  become `?`) and a drawing's text is not drawn, so install DejaVu (`fonts-dejavu-core`
+  on Debian and Ubuntu) or set `PDF_FONT_DIR`. Form filling does not shape
+  right-to-left or complex scripts: check the result.
 - The agent does not write an invoice or a receipt in a vendor's place.
 
 ## PDF forms
@@ -142,6 +157,7 @@ by someone else taints the request like reading it.
 
 - Reading a kept file or a form taints the request, like an email: nothing acts on the
   home or leaves it afterwards without your go.
-- The PDF and SVG renderers load nothing: no address, no path on the server.
+- The PDF and SVG renderers load nothing: no address, no path on the server (the PDF
+  writer gets the conversation's images, re-encoded, and the fonts of `PDF_FONT_DIR`).
 - Originals are never changed; a filled form or a copy is a new file.
 - It never signs for you, and never writes a vendor's invoice or receipt.

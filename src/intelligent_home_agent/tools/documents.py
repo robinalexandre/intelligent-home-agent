@@ -1,23 +1,29 @@
-"""Documents the agent writes itself: a PDF from simple HTML, with the kept images it names,
+"""Documents the agent writes itself: a PDF from HTML and CSS, with the kept images it names,
 handed to the user and kept in the conversation so another tool can attach it. Also the two
 tools that list and open the conversation's files.
 
-Writing a PDF needs the ``documents`` extra (fpdf2); without it only the file tools are
-there. The paper size and the fonts are settings, so nothing here assumes
-a country: the letter's layout and its date format are the model's, told the language and
-the country in the tool's description.
+Writing a PDF needs the ``documents`` extra (WeasyPrint, which needs Pango on the machine);
+without it only the file tools are there. WeasyPrint lays the HTML out as a browser prints
+it, under a house stylesheet (document.css) the document's own CSS overrides. The paper size
+and the fonts are settings, so nothing here assumes a country: the letter's layout and its
+date format are the model's, told the language and the country in the tool's description.
+
+fill_pdf (pdf_forms.py) still writes with fpdf2, from the font files found here.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import asyncio
+import logging
+import re
+from dataclasses import dataclass, field
+from functools import cache
 from html import escape
-from html.parser import HTMLParser
 from importlib.util import find_spec
 from io import BytesIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Any
+from urllib.parse import quote, unquote
 
 from intelligent_home_agent.conversations import Attachment
 from intelligent_home_agent.i18n import strings
@@ -26,24 +32,20 @@ from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
 if TYPE_CHECKING:
     from fpdf import FPDF
 
+log = logging.getLogger(__name__)
+
 MAX_HTML_CHARS = 60_000
+MAX_PAGES = 60
 # The Creator of every PDF render_pdf writes, so a receipt can't be one of them.
 WRITTEN_HERE = "intelligent-home-agent"
-ALLOWED_TAGS = frozenset(
-    {"h1", "h2", "h3", "p", "b", "strong", "i", "em", "u", "br", "hr",
-     "ul", "ol", "li", "table", "thead", "tbody", "tr", "th", "td"}
-)  # fmt: skip
-VOID_TAGS = frozenset({"br", "hr", "img"})
-CELL_TAGS = frozenset({"td", "th"})
-EMPHASIS = {"strong": "b", "em": "i", "b": "b", "i": "i", "u": "u"}
-# fpdf lays a table cell out from plain text, or text wholly in one emphasis: inside one,
-# these break the line and everything else is dropped.
-CELL_BREAKS = frozenset({"br", "p", "li", "h1", "h2", "h3", "hr"})
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 MAX_IMAGES = 40
-MARGIN_MM = 20
-# Room left under an image for a heading on the same page, in points.
-HEADING_ROOM_PT = 125
+# Relative addresses in the HTML resolve under this one, which only names kept images; the
+# fonts of PDF_FONT_DIR are served under the other. The renderer never reaches the network
+# or any other file of the server.
+KEPT = "https://kept.invalid/"
+FONTS = "https://fonts.invalid/"
+STYLE = Path(__file__).with_name("document.css")
 # DejaVu covers Latin with accents, Greek, Cyrillic, currency signs and most symbols; the
 # Docker image installs it (fonts-dejavu-core). PDF_FONT_DIR names another folder.
 FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
@@ -52,6 +54,7 @@ FONT_SUFFIXES = (".ttf", ".otf")
 # Paper sizes in millimetres. "auto" picks Letter where it is the usual paper.
 PAPER_SIZES = {"a4": (210.0, 297.0), "letter": (215.9, 279.4)}
 PAPER_NAMES = {"a4": "A4", "letter": "US Letter"}
+PAPER_CSS = {"a4": "A4", "letter": "letter"}
 LETTER_COUNTRIES = frozenset(
     {"us", "usa", "united states", "ca", "canada", "mx", "mexico", "ph", "philippines",
      "co", "colombia", "cl", "chile", "ve", "venezuela", "cr", "costa rica", "gt",
@@ -67,33 +70,17 @@ def paper_for(setting: str, country: str | None = None) -> str:
     return "letter" if (country or "").strip().casefold() in LETTER_COUNTRIES else "a4"
 
 
-@dataclass(frozen=True)
-class Page:
-    """A paper size and what fits between its margins, in points as fpdf reads an
-    <img>'s width."""
-
-    paper: str = "a4"
-
-    @property
-    def size_mm(self) -> tuple[float, float]:
-        return PAPER_SIZES[self.paper]
-
-    @property
-    def width_pt(self) -> int:
-        return _points(self.size_mm[0] - 2 * MARGIN_MM)
-
-    @property
-    def max_image_height_pt(self) -> int:
-        return _points(self.size_mm[1] - 2 * MARGIN_MM) - HEADING_ROOM_PT
-
-
-def _points(mm: float) -> int:
-    """Millimetres in points, rounded down to a multiple of 5."""
-    return int(mm * 72 / 25.4) // 5 * 5
-
-
+@cache
 def can_write_pdfs() -> bool:
-    return all(find_spec(module) for module in ("fpdf", "PIL", "pypdf"))
+    """WeasyPrint is installed and finds Pango (its import fails without it)."""
+    if not all(find_spec(module) for module in ("weasyprint", "PIL", "pypdf")):
+        return False
+    try:
+        import weasyprint  # noqa: F401
+    except OSError as exc:
+        log.warning("create_pdf is off: WeasyPrint can't load Pango (%s)", exc)
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -143,7 +130,7 @@ def find_fonts(font_dir: Path = FONT_DIR) -> Fonts | None:
 
 
 def add_fonts(pdf: FPDF, font_dir: Path = FONT_DIR) -> str:
-    """The font family to write with: the folder's when it has one, else Helvetica
+    """The font family fpdf writes with: the folder's when it has one, else Helvetica
     (Latin-1 only)."""
     fonts = find_fonts(font_dir)
     if fonts is None:
@@ -175,207 +162,143 @@ def written_here(file: Attachment) -> bool:
     return metadata.get("/Creator") == WRITTEN_HERE
 
 
+@dataclass
+class Rendered:
+    data: bytes
+    pages: int
+    # What the document asked to load and did not get: an address, a file, a missing image.
+    missing: list[str] = field(default_factory=list)
+
+
 def render_pdf(
     title: str,
     html: str,
-    font_dir: Path = FONT_DIR,
     images: dict[str, Attachment] | None = None,
-    page: Page | None = None,
+    *,
+    paper: str = "a4",
+    language: str = "en",
+    font_dir: Path | None = None,
 ) -> bytes:
-    """The PDF of html; an <img src="name"> shows the kept image of that name, and nothing
-    else: no address or server path ever reaches the renderer."""
-    page = page or Page()
-    with TemporaryDirectory() as tmp:
-        placed = _place_images(images or {}, Path(tmp), page)
-        return _render(title, html, font_dir, placed, page)
+    return render_document(
+        title, html, images, paper=paper, language=language, font_dir=font_dir
+    ).data
 
 
-def _render(title: str, html: str, font_dir: Path, placed: dict[str, _Placed], page: Page) -> bytes:
-    from fpdf import FPDF
+def render_document(
+    title: str,
+    html: str,
+    images: dict[str, Attachment] | None = None,
+    *,
+    paper: str = "a4",
+    language: str = "en",
+    font_dir: Path | None = None,
+) -> Rendered:
+    """The PDF of html laid out with the house style under its own CSS. An <img src="name">
+    or a CSS url(name) shows the kept image of that name, and nothing else loads: no
+    address, file or web font ever reaches the renderer. ``font_dir`` (PDF_FONT_DIR) puts
+    that folder's family first."""
+    from weasyprint import CSS, HTML
+    from weasyprint.text.fonts import FontConfiguration
 
-    pdf = FPDF(unit="mm", format=page.size_mm)
-    pdf.set_creator(WRITTEN_HERE)
-    pdf.set_margins(MARGIN_MM, MARGIN_MM, MARGIN_MM)
-    pdf.set_auto_page_break(auto=True, margin=MARGIN_MM)
-    pdf.set_title(title)
-    family = add_fonts(pdf, font_dir)
-    html = printable(html, family)
-    pdf.add_page()
-    pdf.set_font(family, size=11)
+    fonts = find_fonts(font_dir) if font_dir else None
+    fetcher = _kept_only(_encoded(images or {}), fonts)
+    sheets = [f"@page {{ size: {PAPER_CSS.get(paper, 'A4')}; }}", STYLE.read_text("utf-8")]
+    if fonts is not None:
+        sheets.append(_font_faces(fonts))
+    # @font-face rules load (through the fetcher) only with a font configuration.
+    font_config = FontConfiguration()
     try:
-        clean = sanitize(html, placed)
-        allowed = {p.path for p in placed.values()}
-        pdf.write_html(clean, font_family=family, image_map=lambda src: _only(src, allowed))
-    except NotImplementedError as exc:  # fpdf names what it can't lay out, e.g. <b> in a <td>
-        raise ToolError(f"The PDF could not be laid out ({exc}): simplify its HTML.") from exc
+        document = HTML(
+            string=_page(title, html, language), base_url=KEPT, url_fetcher=fetcher
+        ).render(
+            stylesheets=[
+                CSS(string=sheet, url_fetcher=fetcher, font_config=font_config) for sheet in sheets
+            ],
+            presentational_hints=True,  # <img width="240">, <td align="right">
+            font_config=font_config,
+        )
     except Exception as exc:
+        log.warning("create_pdf: the layout failed: %r", exc)
         raise ToolError("The PDF could not be laid out: simplify its HTML.") from exc
-    return bytes(pdf.output())
+    if len(document.pages) > MAX_PAGES:
+        raise ToolError(f"The PDF runs to {len(document.pages)} pages: keep it shorter.")
+    document.metadata.title = title
+    document.metadata.generator = WRITTEN_HERE
+    return Rendered(bytes(document.write_pdf()), len(document.pages), sorted(fetcher.refused))
 
 
-def _only(src: str, allowed: set[str]) -> str:
-    if src not in allowed:
-        raise ValueError("only kept images can be shown")
-    return src
+def _page(title: str, html: str, language: str) -> str:
+    if re.search(r"<html[\s>]", html[:4000], re.IGNORECASE):
+        return html
+    return (
+        f'<!DOCTYPE html><html lang="{escape(language)}"><head><meta charset="utf-8">'
+        f"<title>{escape(title)}</title></head><body>{html}</body></html>"
+    )
 
 
-class _Placed:
-    """A kept image copied as PNG or JPEG into the render's own folder, with its width."""
+def _font_faces(fonts: Fonts) -> str:
+    """The folder's family as @font-face rules, first in the house font stack."""
+    faces = [
+        (fonts.regular, "normal", "normal"),
+        (fonts.bold, "bold", "normal"),
+        (fonts.italic, "normal", "italic"),
+        (fonts.bold_italic, "bold", "italic"),
+    ]
+    rules = "".join(
+        f'@font-face {{ font-family: "{fonts.family}"; font-weight: {weight}; '
+        f'font-style: {style}; src: url("{FONTS}{quote(path.name)}"); }}'
+        for path, weight, style in faces
+    )
+    return f'{rules} html {{ font-family: "{fonts.family}", "Inter", "DejaVu Sans", sans-serif; }}'
 
-    def __init__(self, path: str, width_pt: int) -> None:
-        self.path = path
-        self.width_pt = width_pt
 
-
-def _place_images(
-    images: dict[str, Attachment], folder: Path, page: Page | None = None
-) -> dict[str, _Placed]:
+def _encoded(images: dict[str, Attachment]) -> dict[str, tuple[bytes, str]]:
+    """Each kept image re-encoded as a plain PNG or JPEG of ours, so the renderer never
+    decodes a file someone else wrote; one that can't be read is left out."""
     from PIL import Image, UnidentifiedImageError
 
-    page = page or Page()
-    placed: dict[str, _Placed] = {}
-    for index, (name, file) in enumerate(images.items()):
+    encoded: dict[str, tuple[bytes, str]] = {}
+    for name, file in images.items():
         try:
             with Image.open(BytesIO(file.data)) as image:
                 image.seek(0)  # an animation shows its first frame
-                width, height = image.size
-                # Re-encoded here, so the renderer only ever opens a plain image of ours.
                 jpeg = file.mimetype == "image/jpeg"
-                frame = image.convert("RGB" if jpeg else "RGBA")
-                path = folder / f"{index}.{'jpg' if jpeg else 'png'}"
-                frame.save(path)
+                out = BytesIO()
+                image.convert("RGB" if jpeg else "RGBA").save(out, "JPEG" if jpeg else "PNG")
         except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
             continue
-        fit = min(width, page.width_pt, page.max_image_height_pt * width / max(height, 1))
-        placed[name] = _Placed(str(path), max(1, round(fit)))
-    return placed
+        encoded[name] = (out.getvalue(), "image/jpeg" if jpeg else "image/png")
+    return encoded
 
 
-class _Allowlist(HTMLParser):
-    """Rebuilds the HTML from allowed tags without any attribute, text escaped; an <img>
-    only for a kept image, pointing at its copy in the render's folder. A table cell keeps
-    only what fpdf can lay out in one: its text, its line breaks, its images, and an
-    emphasis only when it covers the whole cell."""
+def _kept_only(images: dict[str, tuple[bytes, str]], fonts: Fonts | None):
+    from weasyprint.urls import URLFetcher, URLFetcherResponse
 
-    def __init__(self, images: dict[str, _Placed]) -> None:
-        super().__init__(convert_charrefs=True)
-        self.out: list[str] = []
-        self.images = images
-        self.tables = 0
-        self.cell: _Cell | None = None
+    font_files = (
+        {}
+        if fonts is None
+        else {p.name: p for p in (fonts.regular, fonts.bold, fonts.italic, fonts.bold_italic)}
+    )
 
-    def handle_starttag(self, tag: str, attrs: Any) -> None:
-        if self.cell is not None and tag not in CELL_TAGS and tag not in {"tr", "table"}:
-            if tag == "img":
-                self.cell.image(self._image(dict(attrs)))
-            else:
-                self.cell.start(tag)
-            return
-        if tag in CELL_TAGS and self.tables:
-            self._close_cell()
-            self.cell = _Cell(tag)
-            return
-        if tag == "img":
-            self.out.append(self._image(dict(attrs)))
-        elif tag in ALLOWED_TAGS:
-            self._close_cell()
-            self.out.append(f"<{tag}>")
-            self.tables += tag == "table"
+    class KeptOnly(URLFetcher):
+        """Serves the kept images by name and the fonts of PDF_FONT_DIR, nothing else:
+        no protocol is allowed, so even the parent class could open nothing."""
 
-    def handle_startendtag(self, tag: str, attrs: Any) -> None:
-        self.handle_starttag(tag, attrs)
+        def __init__(self) -> None:
+            super().__init__(allowed_protocols=())
+            self.refused: set[str] = set()
 
-    def _image(self, attrs: dict[str, str | None]) -> str:
-        image = self.images.get((attrs.get("src") or "").strip())
-        if image is None:
-            return ""
-        if self.tables:  # a table's cell fits the image to its own width
-            return f'<img src="{image.path}">'
-        width = image.width_pt
-        asked = (attrs.get("width") or "").strip().removesuffix("px")
-        if asked.isdigit() and int(asked) > 0:
-            width = min(int(asked), width)
-        return f'<img src="{image.path}" width="{width}">'
+        def fetch(self, url: str, headers: Any = None) -> URLFetcherResponse:
+            if url.startswith(FONTS) and (path := font_files.get(unquote(url[len(FONTS) :]))):
+                return URLFetcherResponse(url, path.read_bytes(), {"Content-Type": "font/ttf"})
+            name = unquote(url.removeprefix(KEPT)) if url.startswith(KEPT) else None
+            if name is None or name not in images:
+                self.refused.add(name or url)
+                raise ValueError("only kept images can be shown")
+            data, mimetype = images[name]
+            return URLFetcherResponse(url, data, {"Content-Type": mimetype})
 
-    def handle_endtag(self, tag: str) -> None:
-        if self.cell is not None and tag not in CELL_TAGS and tag not in {"tr", "table"}:
-            self.cell.end(tag)
-            return
-        if tag in CELL_TAGS and self.cell is not None:
-            self._close_cell()
-            return
-        if tag in ALLOWED_TAGS and tag not in VOID_TAGS:
-            self._close_cell()
-            self.out.append(f"</{tag}>")
-            if tag == "table" and self.tables:
-                self.tables -= 1
-
-    def handle_data(self, data: str) -> None:
-        if self.cell is not None:
-            self.cell.text(data)
-        else:
-            self.out.append(escape(data, quote=False))
-
-    def close(self) -> None:
-        super().close()
-        self._close_cell()
-
-    def _close_cell(self) -> None:
-        if self.cell is not None:
-            self.out.append(self.cell.html())
-            self.cell = None
-
-
-class _Cell:
-    """One table cell's content, flattened to what fpdf lays out."""
-
-    def __init__(self, tag: str) -> None:
-        self.tag = tag
-        self.parts: list[str] = []
-        self.styles: list[str] = []
-        self.styled: set[tuple[str, ...]] = set()
-
-    def start(self, tag: str) -> None:
-        if tag in EMPHASIS:
-            self.styles.append(EMPHASIS[tag])
-        elif tag in CELL_BREAKS:
-            self._break()
-
-    def end(self, tag: str) -> None:
-        if tag in EMPHASIS and EMPHASIS[tag] in self.styles:
-            del self.styles[len(self.styles) - 1 - self.styles[::-1].index(EMPHASIS[tag])]
-        elif tag in CELL_BREAKS:
-            self._break()
-
-    def _break(self) -> None:
-        if self.parts and not self.parts[-1].endswith("\n"):
-            self.parts.append("\n")
-
-    def text(self, data: str) -> None:
-        if data.strip():
-            self.styled.add(tuple(dict.fromkeys(self.styles)))
-        self.parts.append(escape(" ".join(data.split("\n")), quote=False))
-
-    def image(self, html: str) -> None:
-        self.parts.append(html)
-
-    def html(self) -> str:
-        lines = [" ".join(line.split()) for line in "".join(self.parts).split("\n")]
-        body = "\n".join(line for line in lines if line)
-        if len(self.styled) == 1 and "<img" not in body:
-            (styles,) = self.styled
-            body = "".join(f"<{s}>" for s in styles) + body
-            body += "".join(f"</{s}>" for s in reversed(styles))
-        return f"<{self.tag}>{body}</{self.tag}>"
-
-
-def sanitize(html: str, images: dict[str, _Placed] | None = None) -> str:
-    """Only layout tags reach the renderer, and images of ours: no link, style or address
-    can load anything."""
-    parser = _Allowlist(images or {})
-    parser.feed(html)
-    parser.close()
-    return "".join(parser.out)
+    return KeptOnly()
 
 
 def build_document_tools(
@@ -386,9 +309,10 @@ def build_document_tools(
     country: str | None = None,
 ) -> list[Tool]:
     """list_saved_files and read_saved_file always; create_pdf when the documents extra
-    is installed. ``paper`` is "a4" or "letter" (see paper_for)."""
+    is installed and WeasyPrint finds Pango. ``paper`` is "a4" or "letter" (see
+    paper_for); a ``font_dir`` other than the default puts its family first."""
     s = strings(language)
-    page = Page(paper)
+    custom_fonts = font_dir if font_dir != FONT_DIR else None
 
     async def create_pdf(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         title = str(args.get("title") or "").strip() or s.document_title
@@ -405,10 +329,27 @@ def build_document_tools(
         }
         if len(images) > MAX_IMAGES:  # only those the HTML names
             images = {n: f for n, f in images.items() if n in html}
-        data = render_pdf(title, html, font_dir, images, page)
-        file = ctx.conversation.keep_file(Attachment(name, "application/pdf", data, "agent"))
+        rendered = await asyncio.to_thread(
+            render_document,
+            title,
+            html,
+            images,
+            paper=paper,
+            language=language,
+            font_dir=custom_fonts,
+        )
+        file = ctx.conversation.keep_file(
+            Attachment(name, "application/pdf", rendered.data, "agent")
+        )
         ctx.actions.append({"type": "share_file", "name": file.filename})
-        return {"created": file.filename, "size_kb": round(len(data) / 1024)}
+        result: dict[str, Any] = {
+            "created": file.filename,
+            "pages": rendered.pages,
+            "size_kb": round(len(rendered.data) / 1024),
+        }
+        if rendered.missing:
+            result["not_shown"] = rendered.missing
+        return result
 
     async def list_saved_files(_args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         # Names of files that came from elsewhere were written by others: treat like an email.
@@ -467,16 +408,24 @@ def build_document_tools(
         Tool(
             name="create_pdf",
             description=(
-                "Write a PDF (letter, certificate, quote, summary, program...) from simple "
-                "HTML: h1-h3, p, b, i, u, br, ul/ol/li, table/tr/th/td, hr, and "
-                '<img src="file name" width="240"> for a kept image (one you drew, one the '
-                f"user sent, a downloaded one; width in points, the page is {page.width_pt} "
-                f"wide on {PAPER_NAMES[page.paper]} paper; in a table, the image fills its "
-                "cell). A table cell holds plain text with <br> line breaks; bold or italic "
-                "there only over the whole cell, else it is dropped. Write the document in "
-                f"the language it is for ({s.name} unless asked otherwise) and lay a letter "
-                f"out the way it is done {where}: where the sender, the recipient, the "
-                "place and the date go, how dates, addresses, numbers and amounts are "
+                f"Write a well-designed PDF on {PAPER_NAMES[paper]} paper (letter, "
+                "certificate, quote, report, summary, program...) from HTML and CSS, laid "
+                "out like a browser prints it: flexbox, grid, tables, inline <svg> for "
+                'charts, <style> and style="" all work, and @page sets margins, headers and '
+                "footers. A house style applies by default (a sans-serif font, page numbers "
+                "from page 2, the first <h1> in the footer) and its classes are ready to "
+                'use: class="kicker" (small label above the title), "subtitle", "meta", '
+                '"lead"; "callout" with "ok", "warn" or "bad"; "badge" (same colours); '
+                '"kpis" holding "kpi" blocks, each a "value" and a "label"; "columns", '
+                '"card"; on a table "plain", on a cell "num", on a row "total"; "letter" '
+                'wrapping "from", "to", "date", "subject" and "signature" blocks, which you '
+                'place with your own CSS where the custom wants them; "muted", "small", '
+                '"right", "center", "keep", "page-break". Images: <img src="file name"> '
+                "for a kept image (one you drew, one the user sent, a downloaded one); "
+                "nothing else loads, no web address, web font or file. Write the document "
+                f"in the language it is for ({s.name} unless asked otherwise) and lay a "
+                f"letter out the way it is done {where}: where the sender, the recipient, "
+                "the place and the date go, how dates, addresses, numbers and amounts are "
                 "written, the usual opening and closing. The user receives the PDF, and it "
                 "is kept by its file name for the tools that attach files. Never an invoice "
                 "or a receipt standing for a vendor's: only the vendor issues those."
@@ -485,7 +434,10 @@ def build_document_tools(
                 "type": "object",
                 "properties": {
                     "title": {"type": "string"},
-                    "html": {"type": "string"},
+                    "html": {
+                        "type": "string",
+                        "description": "The body's HTML, or a whole document with its <head>.",
+                    },
                     "file_name": {"type": "string", "description": "e.g. statement.pdf"},
                 },
                 "required": ["title", "html"],

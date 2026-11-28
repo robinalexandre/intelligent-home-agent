@@ -1,0 +1,187 @@
+/* The house style of the PDFs the agent writes. Passed as a user stylesheet: the
+   document's own <style> and style="" win over every rule here. */
+
+:root {
+  --ink: #1c2230;
+  --muted: #5d6676;
+  --line: #e2e5ea;
+  --soft: #f5f6f8;
+  --accent: #2552c4;
+  --accent-soft: #eaf0fc;
+  --ok: #1d7a46;
+  --ok-soft: #e8f5ed;
+  --warn: #a35a00;
+  --warn-soft: #fdf3e4;
+  --bad: #b42323;
+  --bad-soft: #fbeaea;
+}
+
+@page {
+  /* The paper size (PAPER_SIZE) comes in a sheet of its own, before this one. */
+  margin: 20mm 18mm 22mm 18mm;
+  @bottom-left {
+    content: string(doctitle);
+    font: 7.5pt "Inter", "DejaVu Sans", sans-serif;
+    color: #8a93a3;
+  }
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 7.5pt "Inter", "DejaVu Sans", sans-serif;
+    color: #8a93a3;
+  }
+}
+@page :first {
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+html {
+  /* No emoji font here: Pango would take digits from it, as keycap bases. Emoji still
+     show through fontconfig's fallback. */
+  font-family: "Inter", "DejaVu Sans", sans-serif;
+  font-size: 10pt;
+  line-height: 1.5;
+  color: var(--ink);
+  hyphens: auto;
+}
+body { margin: 0; }
+
+h1, h2, h3, h4 { line-height: 1.2; break-after: avoid; color: var(--ink); }
+h1 {
+  string-set: doctitle content();
+  font-size: 22pt;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 4mm;
+}
+h2 {
+  font-size: 13pt;
+  font-weight: 600;
+  margin: 8mm 0 2.5mm;
+  padding-bottom: 1.5mm;
+  border-bottom: 0.75pt solid var(--line);
+}
+h3 { font-size: 10.5pt; font-weight: 600; margin: 5mm 0 1.5mm; }
+h4 {
+  font-size: 8pt;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 4mm 0 1mm;
+}
+p { margin: 0 0 2.5mm; orphans: 3; widows: 3; }
+ul, ol { margin: 0 0 3mm; padding-left: 5mm; }
+li { margin-bottom: 1mm; }
+li::marker { color: var(--accent); }
+a { color: var(--accent); text-decoration: none; }
+strong, b { font-weight: 600; }
+hr { border: 0; border-top: 0.75pt solid var(--line); margin: 5mm 0; }
+blockquote {
+  margin: 3mm 0;
+  padding: 1mm 0 1mm 4mm;
+  border-left: 2pt solid var(--line);
+  color: var(--muted);
+}
+img { max-width: 100%; max-height: 230mm; }
+figure { margin: 4mm 0; break-inside: avoid; }
+figcaption { font-size: 8.5pt; color: var(--muted); margin-top: 1.5mm; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; }
+
+/* Tables: a header on a soft band, hairlines between rows, figures aligned. */
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9pt; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  background: var(--soft);
+  padding: 2mm 2.5mm;
+  border-bottom: 0.75pt solid var(--line);
+}
+td { padding: 2mm 2.5mm; border-bottom: 0.5pt solid var(--line); vertical-align: top; }
+td.num, th.num, .num { text-align: right; white-space: nowrap; }
+tr.total td { font-weight: 600; border-top: 1pt solid var(--ink); border-bottom: 0; }
+table.plain th, table.plain td { background: none; border: 0; padding: 1mm 3mm 1mm 0; }
+table.plain th { text-transform: none; letter-spacing: 0; font-size: 9pt; }
+
+/* A document's opening: a small label, the title, a line under it. */
+.kicker {
+  font-size: 8pt;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 1.5mm;
+}
+.subtitle { font-size: 12pt; color: var(--muted); margin: -2mm 0 4mm; }
+.meta { font-size: 8.5pt; color: var(--muted); margin-bottom: 6mm; }
+.lead { font-size: 11.5pt; line-height: 1.45; margin-bottom: 4mm; }
+
+/* Callouts and badges. */
+.callout {
+  padding: 3mm 4mm;
+  border-radius: 2mm;
+  margin: 3mm 0 4mm;
+  break-inside: avoid;
+  background: var(--accent-soft);
+  border-left: 2.5pt solid var(--accent);
+}
+.callout.ok { background: var(--ok-soft); border-left-color: var(--ok); }
+.callout.warn { background: var(--warn-soft); border-left-color: var(--warn); }
+.callout.bad { background: var(--bad-soft); border-left-color: var(--bad); }
+.callout > :last-child { margin-bottom: 0; }
+.badge {
+  display: inline-block;
+  padding: 0.3mm 2mm;
+  border-radius: 3mm;
+  font-size: 8pt;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.badge.ok { background: var(--ok-soft); color: var(--ok); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+
+/* Key figures in a row, and side-by-side columns. */
+.kpis { display: flex; gap: 3mm; margin: 3mm 0 5mm; }
+.kpi {
+  flex: 1;
+  background: var(--soft);
+  border-radius: 2mm;
+  padding: 3mm 4mm;
+}
+.kpi .value { font-size: 16pt; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; }
+.kpi .label { font-size: 8pt; color: var(--muted); margin-top: 1mm; }
+.columns { display: flex; gap: 6mm; }
+.columns > * { flex: 1; }
+.card {
+  border: 0.75pt solid var(--line);
+  border-radius: 2mm;
+  padding: 3mm 4mm;
+  margin-bottom: 3mm;
+  break-inside: avoid;
+}
+
+/* A letter's blocks, in the order they are written. Where each one sits (the recipient
+   in an envelope's window, the date on the right) differs by country: the document's own
+   CSS places them. */
+.letter { font-size: 10.5pt; }
+.letter .from { margin-bottom: 8mm; line-height: 1.4; }
+.letter .to { margin-bottom: 10mm; line-height: 1.4; }
+.letter .date { margin-bottom: 8mm; }
+.letter .subject { font-weight: 600; margin-bottom: 6mm; }
+.letter .signature { margin-top: 10mm; }
+.letter p { text-align: justify; }
+
+.muted { color: var(--muted); }
+.small { font-size: 8.5pt; }
+.right { text-align: right; }
+.center { text-align: center; }
+.keep { break-inside: avoid; }
+.page-break { break-before: page; }
