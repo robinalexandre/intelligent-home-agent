@@ -42,7 +42,9 @@ to the agent. Several drives can be set up at once; each has a short name the ag
 - **It never replaces a file.** When a name is taken, the copy gets a number
   (`Quote_2.pdf`). rclone itself would overwrite in place, so the agent checks the name
   in the destination's listing right before each write. A folder is always copied or moved
-  into a new folder, as rclone would overwrite files already at the destination.
+  into a new folder, as rclone would overwrite files already at the destination. A kept
+  file saved again where the same file (same name, same bytes) already is is left as it
+  is: no `_2` copy to delete afterwards.
 - **It deletes only on your own message**, one file or one folder at a time (a folder
   with files only when you asked for its contents too). Before deleting it copies the file
   or the folder to its data volume (`DATA_DIR/drive-trash`, 30 days by default), and can
