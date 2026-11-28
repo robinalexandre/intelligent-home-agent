@@ -140,6 +140,10 @@ extend-immutable-calls = ["fastapi.Depends"]
 "tests/*" = ["S105", "S106"]
 # Runs the installed git-crypt, when there is one, to check the codec against it.
 "tests/test_config_crypt.py" = ["S105", "S106", "S603", "S607"]
+# Run the guides app's page scripts with node, when it is installed.
+"tests/test_guides.py" = ["S105", "S106", "S603"]
+"tests/test_meals.py" = ["S105", "S106", "S603"]
+"tests/test_workout_history.py" = ["S105", "S106", "S603"]
 # Runs scripts/update.sh on git repositories made in tmp, with a stand-in for docker.
 "tests/test_update_script.py" = ["S105", "S106", "S603", "S607"]
 # The coder container runs fixed commands (git, gh, claude) and calls the agent's fixed URL.
