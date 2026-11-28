@@ -96,6 +96,9 @@ class ToolContext:
         # sites it names, a search answer's sources). Written by others before anything of
         # this request reached them, so opening one can't carry its data out.
         self.offered_urls: set[str] = set()
+        # What public open-data sources answered in this request: their ids and names may
+        # go back to them in the next calls (tools/open_data.py).
+        self.open_data_answers: list[str] = []
         self._hosts_decided: frozenset[str] | None = None
         # A page read in this request looked hostile (hidden text or comments speaking to
         # an assistant): no free navigation and no acting on sites until the user writes.

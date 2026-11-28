@@ -99,6 +99,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Search with any model, public pages and documents read from site to site,
   investigations of a photo, a link or a site from public registries.
+- A country's public open data through its official MCP server (France's data.gouv.fr
+  so far), read-only, off by default ([docs/open-data.md](docs/open-data.md)).
 
 **Memory and knowledge**
 
@@ -219,6 +221,7 @@ Each feature adds its own rules on top, described on its page:
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
+| [Public open data](docs/open-data.md#what-the-agent-may-and-may-not-do) | Only tools the server flags read-only. Its answers count as web content; an argument repeating what the request holds is refused, and after private content a call waits for your go. |
 | [Investments](docs/investments.md#what-the-agent-may-and-may-not-do) | Read-only in code: only an allow-list of reads reaches the broker. The PIN only goes to its login; the session is kept encrypted. The transactions taint like an email. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password. After a Find My read no new site opens and a search waits, so a position can't leave. |
 | [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
@@ -303,6 +306,8 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
   tailnet gates) was started; they were checked as valid YAML only.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
+- **Public open data**: data.gouv.fr's MCP server was used for real before this
+  repository; here it ran against a simulated server only.
 - **Investments**: in this repository Trade Republic ran against a fake pytr only; the
   authenticator-code login and `INVESTMENTS_WAF=awswaf` were never run for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several

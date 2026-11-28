@@ -300,6 +300,7 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "get_investments_portfolio",
         "get_investments_history",
         "get_investments_transactions",
+        "open_data",
     }
     assert registry.jobs == []
     # What it keeps works out of the box, in local files: memory, how-tos, alerts turned

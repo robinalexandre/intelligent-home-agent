@@ -202,6 +202,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WEB_TRUSTED_DOMAINS` | empty | Sites added to your country's public services, the only ones opened after private content. |
 | `INVESTIGATIONS_ENABLED` | `false` | The investigation tools. |
 | `PUBLIC_URL` | unset | The agent's own public address, for reverse image search. |
+| `OPEN_DATA_SOURCES` | empty | Public open-data platforms read through their official MCP server: `data.gouv.fr` ([open-data.md](open-data.md)). |
 
 ### Memory and knowledge
 

@@ -44,6 +44,7 @@ ALL_TOOLS = {
     "get_investments_portfolio",
     "get_investments_history",
     "get_investments_transactions",
+    "open_data",
     "deploy_server_project",
     "schedule_task",
     "list_scheduled_tasks",
@@ -426,3 +427,10 @@ def test_investments_are_read_only_and_mentioned_only_with_their_tools():
     assert "You can never buy, sell, move money or change anything there" in text
     assert "the investments account" in text  # its transactions hold what others wrote
     assert "get_investments_portfolio" not in prompt(tools={"get_weather"})
+
+
+def test_open_data_is_mentioned_only_with_its_tool():
+    text = " ".join(prompt().split())
+    assert "open-data platform open_data reads" in text
+    assert "open data answers" in text
+    assert "open_data reads" not in prompt(tools={"get_weather"})

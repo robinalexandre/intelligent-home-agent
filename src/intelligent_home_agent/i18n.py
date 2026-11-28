@@ -239,6 +239,8 @@ class Strings:
     hosting_deploy_summary: str
     hosting_deploy_warning: str
     hosting_risky: dict[str, str]
+    # A question to a public open-data source (tools/open_data.py), waiting for the go.
+    open_data_summary: str
     # Coding jobs (docs/jobs.md): how their writes read before the user's go, the line the
     # code writes above a coder's report, and the few words a runner adds to the coder's.
     job_on_repo: str
@@ -530,6 +532,7 @@ LANGUAGES: dict[str, Strings] = {
             "docker_socket": "the Docker socket",
             "host_folder": "a folder of the host mounted",
         },
+        open_data_summary="Ask {source}: {tool} {arguments}, then go on",
         job_on_repo=" on {repo}",
         job_start_summary='Start the job "{title}"{where}: {request}',
         job_ask_summary="Tell job {job}: {message}",
@@ -833,6 +836,7 @@ LANGUAGES: dict[str, Strings] = {
             "docker_socket": "socket Docker",
             "host_folder": "dossier de l'hôte monté",
         },
+        open_data_summary="Interroger {source} : {tool} {arguments}, puis reprendre",
         job_on_repo=" sur {repo}",
         job_start_summary="Lancer le job « {title} »{where} : {request}",
         job_ask_summary="Dire au job {job} : {message}",

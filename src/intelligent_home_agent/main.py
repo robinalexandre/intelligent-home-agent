@@ -190,6 +190,7 @@ from intelligent_home_agent.tools.mcp_client import (
     TokenSource,
 )
 from intelligent_home_agent.tools.memory import folder_name
+from intelligent_home_agent.tools.open_data import build_open_data_tools, open_data_sources
 from intelligent_home_agent.tools.pdf_forms import build_pdf_form_tools
 from intelligent_home_agent.tools.pdf_pages import build_pdf_page_tools
 from intelligent_home_agent.tools.proposals import build_proposal_tools
@@ -563,6 +564,9 @@ def build_registry(
     if browser is not None and browser.vpn is not None:
         # gluetun connects as it starts: the VPN is stopped whenever nothing browses abroad.
         registry.jobs.append(browser.keep_vpn_off)
+    if settings.open_data_sources:
+        sources = open_data_sources(http, settings.open_data_sources)
+        registry.extend(build_open_data_tools(sources, language=settings.language))
     if settings.investigations_enabled:
         investigator = Investigator(http, nominatim_url=settings.nominatim_url)
         registry.extend(build_osint_tools(investigator, settings.public_url))
@@ -1908,6 +1912,7 @@ def log_setup(settings: Settings, tools: set[str], running: dict[str, bool]) -> 
         ),
         "web pages": built("open_web_page", settings.web_pages_enabled),
         "investigations": built("domain_lookup", settings.investigations_enabled),
+        "open data": built("open_data", settings.open_data_sources),
         "remote browser": built("browser_open", settings.browser_cdp_host),
         f"memory ({settings.memory_store})": built("remember", settings.memory_store != "off"),
         f"journal ({settings.journal_keep_days} days)": settings.journal_keep_days > 0,

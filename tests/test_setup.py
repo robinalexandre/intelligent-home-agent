@@ -353,6 +353,26 @@ def test_servers_at_a_hosting_provider():
     assert set(setup.HOSTING) == set(PROVIDERS)
 
 
+def test_public_open_data(tmp_path):
+    env, output = run_with(tmp_path, essentials(features="open_data") + ["1"], ["sk-secret"])
+    assert env["OPEN_DATA_SOURCES"] == "data.gouv.fr"
+    assert "docs/open-data.md" in output
+
+    # At home in France it is offered by default; elsewhere nothing is picked unasked.
+    read, _ = scripted([""])
+    env = {"HOME_COUNTRY": "fr"}
+    setup.ask_open_data(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert env["OPEN_DATA_SOURCES"] == "data.gouv.fr"
+    read, _ = scripted([""])
+    env = {"HOME_COUNTRY": "JP"}
+    setup.ask_open_data(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert "OPEN_DATA_SOURCES" not in env
+
+    from intelligent_home_agent.config import OPEN_DATA_SOURCES
+
+    assert set(setup.OPEN_DATA) == set(setup.OPEN_DATA_COUNTRIES) == set(OPEN_DATA_SOURCES)
+
+
 def test_investments_at_a_broker(tmp_path, monkeypatch):
     # The broker, the session kept; the login and the PIN are typed hidden.
     answers = essentials(features="investments") + ["", ""]
@@ -459,7 +479,8 @@ def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
     # Every feature of the menu has a page that docs/setup.md links.
     guide = (ROOT / "docs" / "setup.md").read_text()
     pages = {"devices": "home-devices", "calendar": "mail-calendar", "mail": "mail-calendar",
-             "github": "tasks", "briefing": "tasks", "apple": "apple"}  # fmt: skip
+             "github": "tasks", "briefing": "tasks", "apple": "apple",
+             "open_data": "open-data"}  # fmt: skip
     for feature in setup.FEATURES:
         assert f"({pages.get(feature, feature)}.md" in guide, feature
 

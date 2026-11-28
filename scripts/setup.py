@@ -862,6 +862,20 @@ def ask_hosting(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Another provider with an MCP server: MCP_SERVERS (docs/connectors.md).")
 
 
+# config.OPEN_DATA_SOURCES, each with the country it covers (a test keeps them in step).
+OPEN_DATA = {"data.gouv.fr": "France's public data: statistics, prices, property sales, companies"}
+OPEN_DATA_COUNTRIES = {"data.gouv.fr": "FR"}
+
+
+def ask_open_data(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Public open data, from a country's official platform (docs/open-data.md)")
+    p.say("  Read-only, through the platform's public MCP server: no key, no account.")
+    country = env.get("HOME_COUNTRY", "").upper()
+    default = [name for name, code in OPEN_DATA_COUNTRIES.items() if code == country]
+    if picked := p.choose("Which sources", OPEN_DATA, default):
+        env["OPEN_DATA_SOURCES"] = ",".join(picked)
+
+
 # config.py's INVESTMENTS_PROVIDER names; tools/investments.py's providers() (a test keeps
 # them in step).
 INVESTMENTS = {
@@ -1253,6 +1267,7 @@ GROUPS = [
             "WEB_PAGES_ENABLED",
             "INVESTIGATIONS_ENABLED",
             "PUBLIC_URL",
+            "OPEN_DATA_SOURCES",
         ],
     ),
     (
@@ -1397,6 +1412,7 @@ FEATURES = {
     "drives": "file drives: Google Drive, iCloud Drive, OneDrive, Dropbox, a NAS...",
     "documents": "PDFs it writes: the paper size; generated pictures; a code sandbox",
     "web": "web search engine, web pages, investigations (search and pages are on anyway)",
+    "open_data": "a country's public open data (France: data.gouv.fr), read-only",
     "memory": "where its memory is kept (default: files on this machine) or none",
     "knowledge": "a knowledge base: your Markdown notes in a GitHub repository",
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
@@ -1463,6 +1479,7 @@ def ask_features(
         "drives": lambda: ask_drives(p, env),
         "documents": lambda: ask_documents(p, env),
         "web": lambda: ask_web(p, env, docker=docker),
+        "open_data": lambda: ask_open_data(p, env),
         "memory": lambda: ask_memory(p, env),
         "knowledge": lambda: ask_knowledge(p, env),
         "github": lambda: ask_github(p, env),

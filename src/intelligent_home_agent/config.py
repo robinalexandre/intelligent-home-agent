@@ -29,6 +29,9 @@ CsvList = Annotated[list[str], NoDecode]
 # Where measured wind can come from (tools/live_wind.py), each with its own coverage.
 LIVE_WIND_SOURCES = ("openwindmap", "metar", "meteofrance")
 
+# Public open-data platforms with an official MCP server (tools/open_data.py, SOURCES).
+OPEN_DATA_SOURCES = ("data.gouv.fr",)
+
 # Sections the morning briefing and the evening recap can include.
 BRIEF_SECTIONS = (
     "calendar",
@@ -412,6 +415,11 @@ class Settings(BaseSettings):
     # it put a photo the user sent online for a few minutes, for a reverse image search.
     public_url: str | None = None
 
+    # --- Public open data (docs/open-data.md) -------------------------------------------
+    # Open-data platforms read through their official, public, read-only MCP server (no
+    # key), comma-separated: data.gouv.fr (France). Empty (the default): none.
+    open_data_sources: CsvList = []
+
     # --- Remote browser the user logs into (compose/browser.yml, docs/browser.md) ------
     # Chrome's control port, on an internal network only (the browser-cdp relay); set by
     # compose/browser.yml. Empty: no remote browser tools.
@@ -771,6 +779,7 @@ class Settings(BaseSettings):
         "telegram_chat_ids",
         "whisper_languages",
         "subscription_displays",
+        "open_data_sources",
         mode="before",
     )
     @classmethod
@@ -794,6 +803,15 @@ class Settings(BaseSettings):
         unknown = [v for v in value if v not in LIVE_WIND_SOURCES]
         if unknown:
             raise ValueError(f"unknown sources {unknown}; known: {', '.join(LIVE_WIND_SOURCES)}")
+        return value
+
+    @field_validator("open_data_sources")
+    @classmethod
+    def _known_open_data(cls, value: list[str]) -> list[str]:
+        value = [v.lower() for v in value]
+        unknown = [v for v in value if v not in OPEN_DATA_SOURCES]
+        if unknown:
+            raise ValueError(f"unknown sources {unknown}; known: {', '.join(OPEN_DATA_SOURCES)}")
         return value
 
     @field_validator("outdoor_activities", "activity_alerts")

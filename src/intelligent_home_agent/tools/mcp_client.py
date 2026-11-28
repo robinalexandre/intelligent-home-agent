@@ -1,5 +1,6 @@
 """A small MCP client over streamable HTTP, for the remote MCP servers the user connects
-(tools/connectors.py), so each of their tools goes through the tool registry and its rules.
+(tools/connectors.py) and the public ones the agent reads (tools/open_data.py), so each of
+their tools goes through the tool registry and its rules.
 
 Three ways to log in, by what the server offers: a fixed token, OAuth client credentials,
 or an OAuth refresh token obtained once with scripts/mcp_login.py.
@@ -23,6 +24,10 @@ PROTOCOL_VERSION = "2025-06-18"
 
 class TokenSource(Protocol):
     async def access_token(self, *, force: bool = False) -> str: ...
+
+
+class Unavailable(ToolError):
+    """The server can't be reached or fails on its side, as opposed to refusing a call."""
 
 
 class NoAuth:
@@ -126,22 +131,36 @@ class OAuthToken:
 def _message(resp: httpx.Response, request_id: int, label: str) -> dict[str, Any]:
     """A JSON-RPC reply, sent either as plain JSON or as server-sent events."""
     if "text/event-stream" not in resp.headers.get("content-type", ""):
-        return resp.json()
+        try:
+            return resp.json()
+        except ValueError as exc:
+            raise Unavailable(f"{label} sent an unreadable answer.") from exc
     for line in resp.text.splitlines():
         if line.startswith("data:"):
             message = json.loads(line[5:].strip())
             if message.get("id") == request_id:
                 return message
-    raise ToolError(f"{label} sent no answer.")
+    raise Unavailable(f"{label} sent no answer.")
 
 
 class MCPClient:
-    def __init__(self, http: httpx.AsyncClient, auth: TokenSource, url: str, label: str) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        auth: TokenSource,
+        url: str,
+        label: str,
+        *,
+        timeout: float = 60,
+    ) -> None:
         self._http = http
         self._auth = auth
         self._url = url
         self.label = label
+        self._timeout = timeout
         self._session_id: str | None = None
+        # A stateless server sends no session id: it is opened once all the same.
+        self._opened = False
         self._next_id = 0
         self._lock = asyncio.Lock()
 
@@ -155,9 +174,14 @@ class MCPClient:
         if self._session_id:
             headers["Mcp-Session-Id"] = self._session_id
         try:
-            return await self._http.post(self._url, json=payload, headers=headers, timeout=60)
+            resp = await self._http.post(
+                self._url, json=payload, headers=headers, timeout=self._timeout
+            )
         except httpx.HTTPError as exc:
-            raise ToolError(f"{self.label} unavailable: {type(exc).__name__}") from exc
+            raise Unavailable(f"{self.label} unavailable: {type(exc).__name__}") from exc
+        if resp.status_code >= 500:
+            raise Unavailable(f"{self.label} unavailable: HTTP {resp.status_code}")
+        return resp
 
     def _new_id(self) -> int:
         self._next_id += 1
@@ -165,6 +189,7 @@ class MCPClient:
 
     async def _open_session(self) -> None:
         self._session_id = None
+        self._opened = False
         request_id = self._new_id()
         resp = await self._post(
             {
@@ -179,14 +204,15 @@ class MCPClient:
             }
         )
         if resp.is_error:
-            raise ToolError(f"{self.label} refused the connection: HTTP {resp.status_code}")
+            raise Unavailable(f"{self.label} refused the connection: HTTP {resp.status_code}")
         _message(resp, request_id, self.label)
         self._session_id = resp.headers.get("mcp-session-id")
         await self._post({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        self._opened = True
 
     async def _request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         async with self._lock:
-            if self._session_id is None:
+            if not self._opened:
                 await self._open_session()
             for attempt in range(2):
                 request_id = self._new_id()

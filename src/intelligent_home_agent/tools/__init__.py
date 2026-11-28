@@ -167,6 +167,11 @@ from intelligent_home_agent.tools.investments import (  # noqa: E402
     build_brokerage,
     build_investment_tools,
 )
+from intelligent_home_agent.tools.open_data import (  # noqa: E402
+    OpenData,
+    build_open_data_tools,
+    open_data_sources,
+)
 from intelligent_home_agent.tools.repos import Repositories, build_repository_tools  # noqa: E402
 from intelligent_home_agent.tools.scheduled_tasks import build_task_tools  # noqa: E402
 from intelligent_home_agent.tools.vulnerabilities import (  # noqa: E402
@@ -195,6 +200,9 @@ __all__ += [
     "BrokerageAccount",
     "build_brokerage",
     "build_investment_tools",
+    "OpenData",
+    "build_open_data_tools",
+    "open_data_sources",
 ]
 
 from intelligent_home_agent.tools.jobs import build_job_tools  # noqa: E402

@@ -311,6 +311,7 @@ wasn't verified against the real service.
 | Web search | answers from the web, on by default | nothing: Claude's own tool with Anthropic, DuckDuckGo with the others; or your SearXNG (`compose/searxng.yml`), a Brave or Tavily key | [web.md](web.md#search) |
 | Web pages | public pages and documents read; on by default | nothing | [web.md](web.md#reading-pages) |
 | Investigations | a photo's metadata, a domain's age, archives, places; off by default | `INVESTIGATIONS_ENABLED=true`; a public address for reverse image search | [web.md](web.md#investigations) |
+| Public open data | a country's public figures (France: statistics, prices, property sales, companies) from its official platform; off by default | `OPEN_DATA_SOURCES=data.gouv.fr`, no key | [open-data.md](open-data.md) |
 
 ### Memory and knowledge
 
