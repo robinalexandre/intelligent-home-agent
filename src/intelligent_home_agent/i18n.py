@@ -204,6 +204,7 @@ class Strings:
     departure_lights_on: str
     departure_and_more: str
     departure_lights_fix: str
+    departure_light_fix: str
     departure_speaker_playing: str
     departure_speaker_fix: str
     departure_tv_on: str
@@ -498,6 +499,7 @@ LANGUAGES: dict[str, Strings] = {
         departure_lights_on="💡 {count} light(s) on: {names}.",
         departure_and_more=" and {count} more",
         departure_lights_fix="Turn off the lights",
+        departure_light_fix='Turn off "{name}"',
         departure_speaker_playing="🔊 The speaker is still playing.",
         departure_speaker_fix="Put the speaker in standby",
         departure_tv_on="📽️ The {name} is still on{app}.",
@@ -801,6 +803,7 @@ LANGUAGES: dict[str, Strings] = {
         departure_lights_on="💡 {count} lumière(s) allumée(s) : {names}.",
         departure_and_more=" et {count} autres",
         departure_lights_fix="Éteindre les lumières",
+        departure_light_fix="Éteindre « {name} »",
         departure_speaker_playing="🔊 L'enceinte joue encore.",
         departure_speaker_fix="Mettre l'enceinte en veille",
         departure_tv_on="📽️ Encore en marche : {name}{app}.",

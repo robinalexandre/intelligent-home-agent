@@ -10,6 +10,7 @@ class Home:
     def __init__(self):
         self.lock = {"name": "Front door", "device": "smart_lock", "state": "locked"}
         self.lights = {"Living room": False, "Kitchen": False}
+        self.asked_on = set()
         self.playing = "paused"
         self.tv_on = False
         self.apple = []
@@ -46,7 +47,17 @@ class Home:
                 "list_hue_lights",
                 lambda a: {
                     "rooms": [
-                        {"room": n, "lights": [{"name": n, "on": on, "reachable": True}]}
+                        {
+                            "room": n,
+                            "lights": [
+                                {
+                                    "name": n,
+                                    "on": on,
+                                    "reachable": True,
+                                    **({"user_asked_on": True} if n in self.asked_on else {}),
+                                }
+                            ],
+                        }
                         for n, on in self.lights.items()
                     ]
                 },
@@ -111,6 +122,26 @@ async def test_what_is_left_is_said_and_each_fix_waits_for_a_go():
     assert [a["number"] for a in report.actions] == [1, 2, 3, 4]
     # Nothing ran: only reads so far.
     assert not {name for name, _ in home.calls} & {"lock_door", "set_hue_lights", "control_tv"}
+
+
+async def test_lights_the_user_had_turned_on_are_not_offered():
+    home, conv = Home(), Conversation(id="c")
+    home.lights["Living room"] = True
+    home.asked_on = {"Living room"}
+    report = await Departure(home.registry()).check(conv)
+    assert report.text == "" and conv.proposals == []
+
+
+async def test_the_other_lights_are_turned_off_one_by_one():
+    home, conv = Home(), Conversation(id="c")
+    home.lights = {"Living room": True, "Kitchen": True, "Hall": True}
+    home.asked_on = {"Living room"}
+    report = await Departure(home.registry()).check(conv)
+    assert report.text.split("\n") == ["🏠 You left, but:", "💡 2 light(s) on: Kitchen, Hall."]
+    assert waiting(conv) == [
+        ("set_hue_lights", {"target": "Kitchen", "on": False}, 'Turn off "Kitchen"'),
+        ("set_hue_lights", {"target": "Hall", "on": False}, 'Turn off "Hall"'),
+    ]
 
 
 async def test_the_words_follow_the_language():

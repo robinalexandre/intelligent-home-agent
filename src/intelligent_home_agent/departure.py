@@ -14,7 +14,8 @@ the same conversation. Nothing is locked or turned off without it.
 
 A lock whose door is open is said but not offered: the bolt would close on nothing. A
 Home Assistant lock is said but not offered either: locks are a sensitive domain there,
-confirmed by the user in their own words.
+confirmed by the user in their own words. A Hue light the user had the agent turn on
+lately is left out: it is on on purpose (tools/hue.py).
 
 Not covered: noticing a departure without a client's call (the phone leaving the home
 Wi-Fi) would need a router or presence tool, which the agent does not have.
@@ -82,7 +83,7 @@ class Departure:
         findings = await self.findings()
         if not any(f.fix or f.urgent for f in findings):
             return Report()
-        text = "\n".join([s.departure_header, *(f.line for f in findings)])
+        text = "\n".join([s.departure_header, *(f.line for f in findings if f.line)])
         fixes = [f for f in findings if f.fix]
         if not fixes:
             text += "\n" + s.departure_no_fix
@@ -150,16 +151,34 @@ class Departure:
         if not self._has("list_hue_lights"):
             return []
         on: dict[str, None] = {}
+        kept = False
         for room in (await self._run("list_hue_lights", {})).get("rooms", []):
             for light in room.get("lights", []):
-                if light.get("on") and light.get("reachable", True):
+                if not (light.get("on") and light.get("reachable", True)):
+                    continue
+                # One the user just had turned on (for the pet while they're out) is on on
+                # purpose: neither listed nor turned off with the others.
+                if light.get("user_asked_on"):
+                    kept = True
+                else:
                     on[str(light.get("name"))] = None
         if not on:
             return []
         s = self._s
         line = s.departure_lights_on.format(count=len(on), names=self._names(list(on)))
-        fix = {"target": "all", "on": False}
-        return [Finding(line, s.departure_lights_fix, "set_hue_lights", fix)]
+        if not kept:
+            fix = {"target": "all", "on": False}
+            return [Finding(line, s.departure_lights_fix, "set_hue_lights", fix)]
+        # "All" would turn off the kept ones too: one fix per light, under the one line.
+        return [
+            Finding(
+                line if i == 0 else "",
+                s.departure_light_fix.format(name=name),
+                "set_hue_lights",
+                {"target": name, "on": False},
+            )
+            for i, name in enumerate(on)
+        ]
 
     async def _speaker(self) -> list[Finding]:
         if not self._has("get_speaker_state"):

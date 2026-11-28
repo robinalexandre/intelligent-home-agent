@@ -386,7 +386,9 @@ What is checked:
 
 - directly driven devices: a Nuki lock (not locked; a door left open is said but not
   offered, as the bolt would close on nothing; a lock that can't be read is always said),
-  Hue lights on, the Devialet speaker playing, the Android TV device on, an Apple TV on, a
+  Hue lights on (not those you had the agent turn on in the last 12 hours and not
+  turned off since: left on for the pet, they are on on purpose; a task you left earlier
+  turning them on doesn't count), the Devialet speaker playing, the Android TV device on, an Apple TV on, a
   HomePod playing;
 - Home Assistant, for each kind no direct device covers: lights on (`light`), media
   players playing (`media_player`), locks unlocked (`lock`). A Home Assistant lock is said

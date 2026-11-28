@@ -7,11 +7,17 @@ comes from pressing the bridge's link button once.
 Rooms, lights and scenes are found by name, accents and case aside, so the model passes
 what the user said ("lounge", "the bedroom") and the code picks the target: it never sends
 a raw id the bridge did not list.
+
+A light the user had the agent turn on stays flagged ``user_asked_on`` for a while (until
+turned off): it is on on purpose, so leaving home doesn't offer to turn it off
+(departure.py). Only the user's own request counts, not a task they left earlier.
 """
 
 from __future__ import annotations
 
+import time
 import unicodedata
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -22,6 +28,8 @@ ALL_LIGHTS = "0"
 _ALL_NAMES = {"all", "tout", "toutes", "maison", "partout", "home", "everywhere"}
 MIN_KELVIN = 2000
 MAX_KELVIN = 6500
+# A light the user had the agent turn on stays theirs this long, unless turned off before.
+ASKED_ON_HOURS = 12
 COLORS = {
     "red": "#ff0000",
     "orange": "#ff8000",
@@ -68,9 +76,31 @@ def rgb_to_xy(hex_color: str) -> list[float]:
 
 
 class Hue:
-    def __init__(self, http: httpx.AsyncClient, bridge_url: str, app_key: str) -> None:
+    def __init__(
+        self,
+        http: httpx.AsyncClient,
+        bridge_url: str,
+        app_key: str,
+        *,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         self._http = http
         self._base = f"{bridge_url.rstrip('/')}/api/{app_key}"
+        self._clock = clock
+        # The lights turned on in the user's own requests, by bridge id, with the time.
+        self._asked_on: dict[str, float] = {}
+
+    def note_asked(self, keys: list[str], on: bool) -> None:
+        for key in keys:
+            if on:
+                self._asked_on[key] = self._clock()
+            else:
+                self._asked_on.pop(key, None)
+
+    def asked_on(self, key: str) -> bool:
+        """Whether the user had this light turned on, in the last ASKED_ON_HOURS."""
+        at = self._asked_on.get(key)
+        return at is not None and self._clock() - at < ASKED_ON_HOURS * 3600
 
     async def get(self, path: str) -> dict[str, Any]:
         return await self._send("GET", path)
@@ -131,7 +161,7 @@ def build_hue_tools(hue: Hue) -> list[Tool]:
         for key, group in groups.items():
             if group.get("type") not in ("Room", "Zone"):
                 continue
-            members = [lights[i] for i in group.get("lights", []) if i in lights]
+            members = [(i, lights[i]) for i in group.get("lights", []) if i in lights]
             rooms.append(
                 {
                     "room": group["name"],
@@ -143,8 +173,9 @@ def build_hue_tools(hue: Hue) -> list[Tool]:
                             "brightness_pct": _pct(light["state"].get("bri")),
                             "reachable": light["state"].get("reachable", True),
                             "color": "xy" in light["state"],
+                            **({"user_asked_on": True} if hue.asked_on(i) else {}),
                         }
-                        for light in members
+                        for i, light in members
                     ],
                     "scenes": sorted({s["name"] for s in scenes.values() if s.get("group") == key}),
                 }
@@ -176,7 +207,13 @@ def build_hue_tools(hue: Hue) -> list[Tool]:
             return {"on": False}
         return state
 
-    async def set_lights(args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
+    def remember(keys: list[str], state: dict[str, Any], ctx: ToolContext) -> None:
+        # Only the user's own request: a task they left earlier turning lights on is not
+        # them wanting the lights on when they leave.
+        if state.get("on") is False or (state.get("on") and ctx.user_waits):
+            hue.note_asked(keys, bool(state.get("on")))
+
+    async def set_lights(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         state = state_from(args)
         groups, lights, _scenes = await snapshot()
         target = args["target"]
@@ -184,9 +221,12 @@ def build_hue_tools(hue: Hue) -> list[Tool]:
         if light and not any(_normalize(g["name"]) == _normalize(target) for g in groups.values()):
             key, name = light
             await hue.put(f"lights/{key}/state", state)
+            remember([key], state, ctx)
             return {"status": "done", "light": name, "state": state}
         key, name = find_room(groups, target)
         await hue.put(f"groups/{key}/action", state)
+        members = list(lights) if key == ALL_LIGHTS else groups[key].get("lights", [])
+        remember([str(m) for m in members], state, ctx)
         return {"status": "done", "room": name, "state": state}
 
     async def activate_scene(args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
@@ -213,7 +253,9 @@ def build_hue_tools(hue: Hue) -> list[Tool]:
             name="list_hue_lights",
             description=(
                 "The Philips Hue lights by room: which are on, their brightness, whether they "
-                "do colour, and each room's scenes. Use it to find the names to control."
+                "do colour, and each room's scenes. Use it to find the names to control. "
+                "user_asked_on: the user had you turn that light on lately, so it is on on "
+                "purpose."
             ),
             input_schema={"type": "object", "properties": {}},
             handler=list_lights,
