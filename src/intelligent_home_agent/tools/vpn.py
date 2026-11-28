@@ -63,7 +63,9 @@ def country_name(value: str) -> str:
     return value
 
 
-def _same_country(asked: str, seen: str) -> bool:
+def same_country(asked: str, seen: str) -> bool:
+    """Whether two names mean the same country (accents, case and spaces aside)."""
+
     def norm(text: str) -> str:
         text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
         return re.sub(r"[^a-z]", "", text.lower())
@@ -110,7 +112,7 @@ class Vpn:
         while time.monotonic() < deadline:
             response = await self._call("GET", "/v1/publicip/ip")
             seen = response.json() if response.is_success else {}
-            if seen.get("public_ip") and _same_country(country, seen.get("country") or ""):
+            if seen.get("public_ip") and same_country(country, seen.get("country") or ""):
                 return Exit(
                     country=seen["country"],
                     city=seen.get("city") or "",

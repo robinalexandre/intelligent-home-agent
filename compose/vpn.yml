@@ -7,6 +7,8 @@
 # for yours: mullvad, protonvpn, nordvpn, surfshark, "private internet access", ivpn,
 # windscribe, airvpn, expressvpn... its wiki lists them and what each one wants), the
 # credentials that provider uses (below), and VPN_CONTROL_KEY (openssl rand -hex 32).
+# Optional: BROWSER_VPN_SITES and BROWSER_VPN_COUNTRY, sites that refuse the server's
+# address, reached through the VPN in that country from the shared window too.
 services:
   agent:
     environment:
@@ -18,16 +20,21 @@ services:
         ipv4_address: 10.89.42.20
       vpn:
 
-  # Its "abroad" port, which leaves through the VPN only (compose/browser/squid-vpn.conf).
+  # Its "abroad" port, which leaves through the VPN only, and the sites of
+  # BROWSER_VPN_SITES (compose/browser/squid-vpn.conf, in place of squid-none.conf).
   browser-proxy:
     volumes:
-      - ./compose/browser/squid-vpn.conf:/etc/squid/squid.conf:ro
+      - ./compose/browser/squid-vpn.conf:/etc/squid/routes/vpn.conf:ro
     networks:
       browser:
         ipv4_address: 10.89.42.30
       browser_egress:
       vpn:
-    depends_on: [vpn]
+    # In the long form, as compose/browser.yml gives browser-proxy's (Compose can't merge
+    # the two forms).
+    depends_on:
+      vpn:
+        condition: service_started
 
   vpn:
     image: qmcgaw/gluetun:v3.41.3

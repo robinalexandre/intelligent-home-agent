@@ -353,7 +353,10 @@ def test_servers_at_a_hosting_provider():
     assert set(setup.HOSTING) == set(PROVIDERS)
 
 
-def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_otherwise():
+def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_otherwise(
+    monkeypatch,
+):
+    monkeypatch.setattr(setup, "arm64", lambda: False)
     printed = []
 
     def ask(access, answers, env):
@@ -364,7 +367,7 @@ def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_
 
     env = {"AGENT_DOMAIN": "agent.example.com", "EXTRAS": "documents,icloud"}
     setup.add_file(env, "traefik")
-    files = ask("traefik", ["", "", "", "y", "mullvad"], env)
+    files = ask("traefik", ["", "", "", "y", "mullvad", "", "n"], env)
     assert files == [
         "compose/traefik.yml",
         "compose/browser.yml",
@@ -393,7 +396,7 @@ def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_
     assert env["COMPOSE_FILE"] == "docker-compose.yml:" + ":".join(files)
 
     env = {"TS_HOSTNAME": "home-agent"}
-    assert ask("tailscale", ["tail1234.ts.net", ""], env) == ["compose/browser.yml"]
+    assert ask("tailscale", ["tail1234.ts.net", "", ""], env) == ["compose/browser.yml"]
     env.pop("_COMPOSE")
     assert env == {
         "TS_HOSTNAME": "home-agent",
@@ -403,6 +406,70 @@ def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_
         "BROWSER_PUBLIC_URL": "https://home-agent.tail1234.ts.net:8443",
     }
     assert (ROOT / "compose/tailscale-serve-browser.json").is_file()
+
+
+def browser_answers(answers, secrets_typed=(), arm=False):
+    """ask_browser on the tailnet, with the answers that follow the tailnet's name."""
+    read, queue = scripted(["tail1234.ts.net", *answers])
+    read_secret, secret_queue = scripted(list(secrets_typed))
+    printed = []
+    env = {"TS_HOSTNAME": "home-agent"}
+    original = setup.arm64
+    setup.arm64 = lambda: arm
+    try:
+        setup.ask_browser(setup.Prompter(read, read_secret, printed.append), env, "tailscale")
+    finally:
+        setup.arm64 = original
+    assert queue == [] and secret_queue == []
+    return env, "\n".join(printed)
+
+
+def test_sites_that_refuse_the_server_go_through_the_vpn_in_the_country_given():
+    env, _ = browser_answers(["y", "mullvad", "grocer.example, shop.example", "Portugal", ""])
+
+    assert env["BROWSER_VPN_SITES"] == "grocer.example, shop.example"
+    assert env["BROWSER_VPN_COUNTRY"] == "Portugal"
+    assert setup.compose_files(env) == ["compose/browser.yml", "compose/vpn.yml"]
+    # None given: neither setting.
+    env, _ = browser_answers(["y", "mullvad", "", ""])
+    assert "BROWSER_VPN_SITES" not in env and "BROWSER_VPN_COUNTRY" not in env
+
+
+def test_sites_that_refuse_the_vpn_go_out_through_the_exit_node_at_home():
+    env, output = browser_answers(
+        ["n", "y", "grocer.example", "100.64.0.9"], secrets_typed=["tskey-auth-example"]
+    )
+
+    assert env["BROWSER_HOME_SITES"] == "grocer.example"
+    assert env["BROWSER_HOME_EXIT_NODE"] == "100.64.0.9"
+    assert env["BROWSER_HOME_TS_AUTHKEY"] == "tskey-auth-example"
+    assert "BROWSER_HOME_TS_AUTHKEY" in setup.SECRET_KEYS
+    assert "tskey-auth-example" not in output
+    assert setup.compose_files(env) == ["compose/browser.yml", "compose/browser-home.yml"]
+    # After the VPN, in COMPOSE_FILE's order: both change the filtering proxy.
+    order = setup.COMPOSE_ORDER
+    assert order.index("browser") < order.index("vpn") < order.index("browser-home")
+    assert (ROOT / "compose/browser-home.yml").is_file()
+    setup.finish_compose(env)
+    assert set(env) <= {k for _, keys in setup.GROUPS for k in keys}
+
+
+def test_an_exit_node_given_by_name_is_not_written():
+    env, output = browser_answers(["n", "y", "grocer.example", "home-pi"], secrets_typed=[""])
+
+    assert "BROWSER_HOME_EXIT_NODE" not in env and "BROWSER_HOME_TS_AUTHKEY" not in env
+    assert "100.x.y.z" in output
+
+
+def test_an_arm64_machine_gets_chromium():
+    env, output = browser_answers(["n", "n"], arm=True)
+    assert env["BROWSER_IMAGE"] == setup.CHROMIUM_IMAGE
+    assert "Chromium" in output
+    # Both images read the same profile and policies (compose/browser.yml).
+    assert setup.CHROMIUM_IMAGE.startswith("lscr.io/linuxserver/chromium:")
+    assert setup.CHROMIUM_IMAGE in (ROOT / "compose/browser.yml").read_text()
+    env, _ = browser_answers(["n", "n"])
+    assert "BROWSER_IMAGE" not in env
 
 
 def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
@@ -508,11 +575,11 @@ def test_features_are_added_to_an_existing_env_without_touching_the_rest(tmp_pat
         "MAIL_ACCOUNTS=\n"
     )
     path.write_text(before)
-    # Add; Docker; the features; a mailbox; the hosting provider; the browser's three names
-    # and no VPN.
+    # Add; Docker; the features; a mailbox; the hosting provider; the browser's three names,
+    # no VPN and no exit node at home.
     answers = ["", "", "mail, hosting, browser"]
     answers += ["other", "Work", "mail.example.com", "sam", "n", "n"]
-    answers += ["hetzner", "", "", "", "n"]
+    answers += ["hetzner", "", "", "", "n", "n"]
     read, queue = scripted(answers)
     read_secret, secret_queue = scripted(["mail-pass", "api-secret"])
     printed = []

@@ -436,7 +436,10 @@ class Agent:
             elif isinstance(result, WithImage):
                 text = _json(result.data)
                 ctx.leaks.add(text)
-                content = [_image(result.mimetype, result.image), _text(text[:PART_CHARS])]
+                if len(text) > PART_CHARS:
+                    # A click's long page with its capture comes in parts too, not cut.
+                    text = self._kept_apart(name, text, ctx)
+                content = [_image(result.mimetype, result.image), _text(text)]
             else:
                 content = result if isinstance(result, str) else _json(result)
                 ctx.leaks.add(content)

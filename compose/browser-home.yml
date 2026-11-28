@@ -1,0 +1,82 @@
+# Your home connection, for the remote browser (after compose/browser.yml, and
+# compose/vpn.yml if you use it, in COMPOSE_FILE; see docs/browser.md): the sites that
+# refuse the server's address and the VPN's too (BROWSER_HOME_SITES) go out through an
+# exit node on your own tailnet, a Linux machine on your home connection (a Raspberry Pi,
+# a NAS, a mini PC with `tailscale set --advertise-exit-node`).
+#
+# browser-home is Tailscale in kernel mode, a node of its own in your tailnet, going out
+# through that exit node. In kernel mode, with an exit node that forwards packets (Linux),
+# a page's connection runs from this machine to the site in one piece: a bot check saw
+# a visitor at home there, where userspace Tailscale's own TCP stack, or an exit node that
+# opens the connections again (an Apple TV), got a captcha. Its proxy (browser-home-proxy)
+# listens on the internal browser_home network only, for the filtering proxy (and the
+# agent, which checks the exit node answers); nothing is published.
+# Needs in .env: BROWSER_HOME_TS_AUTHKEY (a reusable auth key, admin console > Settings >
+# Keys), BROWSER_HOME_EXIT_NODE (the exit node's Tailscale address, 100.x.y.z) and
+# BROWSER_HOME_SITES. Without the first two it stays idle (compose/browser/home.sh), and
+# those sites fail rather than go out from this machine.
+services:
+  agent:
+    environment:
+      # browser-home's proxy, which the agent asks whether the exit node at home answers.
+      BROWSER_HOME_PROXY: http://10.89.44.40:1055
+    networks:
+      default:
+      browser:
+        ipv4_address: 10.89.42.20
+      browser_home:
+        ipv4_address: 10.89.44.20
+
+  # Hands BROWSER_HOME_SITES to browser-home-proxy (compose/browser/squid-home.conf, in
+  # place of squid-none.conf).
+  browser-proxy:
+    volumes:
+      - ./compose/browser/squid-home.conf:/etc/squid/routes/home.conf:ro
+    networks:
+      browser:
+        ipv4_address: 10.89.42.30
+      browser_egress:
+      browser_home:
+        ipv4_address: 10.89.44.30
+
+  browser-home:
+    image: tailscale/tailscale:stable
+    hostname: agent-browser-home
+    entrypoint: ["/bin/sh", "/opt/agent/home.sh"]
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    environment:
+      TS_AUTHKEY: ${BROWSER_HOME_TS_AUTHKEY:-}
+      BROWSER_HOME_EXIT_NODE: ${BROWSER_HOME_EXIT_NODE:-}
+      TS_HOSTNAME: agent-browser-home
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+    volumes:
+      - browser_home_state:/var/lib/tailscale
+      - ./compose/browser/home.sh:/opt/agent/home.sh:ro
+    networks:
+      browser_home:
+        ipv4_address: 10.89.44.40
+      browser_home_egress:
+    restart: unless-stopped
+
+  # The proxy of the home connection, in browser-home's network (10.89.44.40:1055): its
+  # connections leave from the node's Tailscale address only, so with Tailscale off they
+  # fail instead of going out from this machine (compose/browser/home-proxy/start.sh).
+  browser-home-proxy:
+    build: ./compose/browser/home-proxy
+    network_mode: service:browser-home
+    depends_on: [browser-home]
+    restart: unless-stopped
+
+networks:
+  # Between the filtering proxy, the agent and browser-home only: Chrome isn't on it.
+  browser_home:
+    internal: true
+    ipam:
+      config:
+        - subnet: 10.89.44.0/24
+  browser_home_egress:
+
+volumes:
+  browser_home_state:

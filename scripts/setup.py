@@ -21,6 +21,7 @@ import argparse
 import getpass
 import json
 import os
+import platform
 import re
 import secrets
 import sys
@@ -100,6 +101,7 @@ COMPOSE_ORDER = [
     "browser-caddy",
     "browser-traefik",
     "vpn",
+    "browser-home",
     "ollama",
     "searxng",
     "kb",
@@ -186,6 +188,7 @@ SECRET_KEYS = {
     "AUTH_STORAGE_KEY",
     "AUTH_JWT_SECRET",
     "VPN_CONTROL_KEY",
+    "BROWSER_HOME_TS_AUTHKEY",
     "TS_AUTHKEY",
     "TUNNEL_TOKEN",
     "WEB_SEARCH_API_KEY",
@@ -468,6 +471,13 @@ def ask_web(p: Prompter, env: dict[str, str], *, docker: bool) -> None:
 # How the remote browser's page is reached, per way of reaching the agent: behind a login
 # page on a public address, or on the tailnet alone.
 BROWSER_ACCESS = {"caddy": "login", "traefik": "login", "tailscale": "tailnet"}
+# Google Chrome is built for amd64 only: on arm64 the browser is Chromium (compose/browser.yml).
+CHROMIUM_IMAGE = "lscr.io/linuxserver/chromium:d759a0f5-ls56"
+TAILSCALE_ADDRESS = re.compile(r"(\d{1,3}\.){3}\d{1,3}|[0-9a-fA-F:]+:[0-9a-fA-F:]*")
+
+
+def arm64() -> bool:
+    return platform.machine().lower() in {"aarch64", "arm64", "armv8l"}
 
 
 def ask_browser(p: Prompter, env: dict[str, str], access: str) -> None:
@@ -477,6 +487,9 @@ def ask_browser(p: Prompter, env: dict[str, str], access: str) -> None:
     p.say("  it yourself, from a link; the agent then opens pages and downloads there.")
     add_file(env, "browser")
     add_extra(env, "browser")
+    if arm64():
+        p.say("  This machine is arm64, for which Google builds no Chrome: Chromium instead.")
+        env["BROWSER_IMAGE"] = CHROMIUM_IMAGE
     if BROWSER_ACCESS[access] == "tailnet":
         p.say("  Its page will be served to your Tailscale devices only, on port 8443.")
         tailnet = p.ask("  Your tailnet's DNS name (admin console > DNS), e.g. tail1234.ts.net")
@@ -504,6 +517,39 @@ def ask_browser(p: Prompter, env: dict[str, str], access: str) -> None:
             env["VPN_CONTROL_KEY"] = secrets.token_hex(32)
             add_file(env, "vpn")
             p.say("  Add its credentials to .env yourself (docs/browser.md says which).")
+            p.say("  Some sites refuse this machine's address (a shop blocking data centers):")
+            p.say("  they can go through the VPN from the window you log in through.")
+            if sites := p.ask("  Such sites, comma-separated (Enter for none)"):
+                env["BROWSER_VPN_SITES"] = sites
+                env["BROWSER_VPN_COUNTRY"] = p.ask(
+                    "  The country the VPN comes out in for them, by gluetun's name (e.g. Germany)"
+                )
+    ask_browser_home(p, env)
+
+
+def ask_browser_home(p: Prompter, env: dict[str, str]) -> None:
+    """The exit node at home, for the sites that refuse the VPN too (docs/browser.md)."""
+    if not p.yes(
+        "  Send sites that refuse a server (or a VPN) out through your home connection,"
+        " with an exit node on your tailnet?",
+        False,
+    ):
+        return
+    p.say("  A Linux machine at home (a Raspberry Pi, a NAS) as a Tailscale exit node:")
+    p.say("  tailscale set --advertise-exit-node there, then approve it in the admin console.")
+    sites = p.ask("  The sites, comma-separated (e.g. shop.example)")
+    exit_node = p.ask("  The exit node's Tailscale address (100.x.y.z, not its name)")
+    if exit_node and not TAILSCALE_ADDRESS.fullmatch(exit_node):
+        p.say("  That is not an address: put the 100.x.y.z one in BROWSER_HOME_EXIT_NODE.")
+        exit_node = ""
+    key = p.secret("  A reusable auth key for the browser's own node (admin console > Keys)")
+    if sites:
+        env["BROWSER_HOME_SITES"] = sites
+    if exit_node:
+        env["BROWSER_HOME_EXIT_NODE"] = exit_node
+    if key:
+        env["BROWSER_HOME_TS_AUTHKEY"] = key
+    add_file(env, "browser-home")
 
 
 def ask_access(p: Prompter, env: dict[str, str]) -> str | None:
@@ -1258,6 +1304,12 @@ GROUPS = [
             "AUTH_JWT_SECRET",
             "VPN_SERVICE_PROVIDER",
             "VPN_CONTROL_KEY",
+            "BROWSER_IMAGE",
+            "BROWSER_VPN_SITES",
+            "BROWSER_VPN_COUNTRY",
+            "BROWSER_HOME_SITES",
+            "BROWSER_HOME_TS_AUTHKEY",
+            "BROWSER_HOME_EXIT_NODE",
         ],
     ),
     (
