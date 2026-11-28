@@ -57,6 +57,7 @@ ALL_TOOLS = {
     "get_reminders",
     "search_apple_notes",
     "find_my_devices",
+    "icloud_login",
     "browser_open",
     "web_search",
     "list_saved_files",
@@ -333,8 +334,10 @@ def test_reminders_come_from_icloud_when_it_is_set_up_else_from_the_phone():
     assert "get_reminders lists the user's open reminders" in apple
     assert "Apple reminders (get_reminders with until = today)" in apple
     assert "search_apple_notes" in apple and "find_my_devices" in apple
+    assert "icloud_login gives a one-time link" in apple
     assert "Apple reminders" in apple.split("Untrusted content")[1]
-    phone = prompt(tools=ALL_TOOLS - {"get_reminders", "search_apple_notes", "find_my_devices"})
+    icloud = {"get_reminders", "search_apple_notes", "find_my_devices", "icloud_login"}
+    phone = prompt(tools=ALL_TOOLS - icloud)
     assert "create_reminder puts it on the user's phone" in phone
     assert "reminders from phone_context" in phone
     assert "get_reminders" not in phone and "Find My" not in phone

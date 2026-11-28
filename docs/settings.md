@@ -178,7 +178,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `DRIVE_OCR`, `DRIVE_OCR_MODEL` | `off`, a small model | `model`: scanned PDFs read by the model (Anthropic's API only today). |
 | `DOCUMENTS_ENABLED` | `true` | PDFs, forms, pages, drawings (the `documents` extra). |
 | `PAPER_SIZE` | `auto` | `a4`, `letter`, or by `HOME_COUNTRY`. |
-| `PDF_FONT_DIR` | DejaVu Sans | A folder of fonts for PDFs and drawings. |
+| `PDF_FONT_DIR` | Inter, DejaVu Sans | A folder of fonts for PDFs and drawings; its family goes first. |
 | `EXERCISE_PHOTOS_ENABLED` | `false` | Exercise photos from a public-domain bank. |
 | `CODE_EXECUTION_ENABLED`, `CODE_EXECUTION_MODEL` | `false`, `LLM_MODEL` | Calculations and charts in the provider's sandbox (Anthropic's API only). |
 | `GENERATION_GEMINI_API_KEY`, `GENERATION_GEMINI_IMAGE_MODEL`, `GENERATION_GEMINI_VIDEO_MODEL` | unset, `gemini-2.5-flash-image`, `veo-3.1-lite-generate-001` | Pictures and clips from Google's models, billed there. |
@@ -201,7 +201,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WEB_PAGES_ENABLED` | `true` | Reading public pages and documents. |
 | `WEB_TRUSTED_DOMAINS` | empty | Sites added to your country's public services, the only ones opened after private content. |
 | `INVESTIGATIONS_ENABLED` | `false` | The investigation tools. |
-| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search and the Withings login link. |
+| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search, the Withings login link and, on HTTPS, the iCloud login from the chat ([apple.md](apple.md#from-the-chat)). |
 
 ### Memory and knowledge
 
@@ -267,6 +267,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `ICLOUD_APPLE_ID` | unset | Apple Reminders, Notes and Find My, after a login by hand (`icloud` extra). |
 | `ICLOUD_REMINDER_LISTS`, `ICLOUD_REMINDERS_DEFAULT_LIST` | all, the busiest | The Reminders lists the agent sees, and where a new reminder goes. |
 | `ICLOUD_NOTES`, `ICLOUD_FIND_MY` | `true` | `false` leaves Notes or Find My out. |
+| `ICLOUD_FIND_MY_KEEP_ALIVE_MINUTES` | `5` | A light Find My request (no locating) every N minutes keeps its credential in use ([apple.md](apple.md#why-find-my-lapses-first)); `0` for none. |
 
 ### Remote browser
 

@@ -13,6 +13,7 @@ from intelligent_home_agent.tools import (
     build_illustration_tools,
     illustrations,
 )
+from intelligent_home_agent.tools.documents import can_write_pdfs
 from intelligent_home_agent.tools.illustrations import (
     ExerciseBank,
     font_families,
@@ -232,6 +233,7 @@ def test_without_a_bank_only_the_drawing_tools_exist():
     assert set(tools()) == {"draw_image", "make_animation"}
 
 
+@pytest.mark.skipif(not can_write_pdfs(), reason="needs WeasyPrint and Pango")
 async def test_a_drawing_goes_into_a_pdf(ctx):
     await tools()["draw_image"].handler({"svg": SQUARE, "send": False}, ctx)
     create = {t.name: t for t in build_document_tools(FONTS)}["create_pdf"]

@@ -126,7 +126,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 **Apple apps** ([docs/apple.md](docs/apple.md))
 
-- Apple Reminders read and written, Notes read, devices found with Find My.
+- Apple Reminders read and written, Notes read, devices found with Find My; the iCloud
+  login redone from the chat when it expires, the password typed on a one-time page.
 
 **Remote browser** ([docs/browser.md](docs/browser.md))
 
@@ -213,12 +214,12 @@ Each feature adds its own rules on top, described on its page:
 | [Home devices](docs/home-devices.md#safety) | A door opens only with proof only you have (an authenticator code, letters of a secret phrase) or your yes. What a lock's log, a camera, a scale report is your data: after reading it a search waits. |
 | [File drives](docs/drives.md#what-the-agent-does) | Reading a file taints like an email. No file is ever replaced; a deletion needs your own message and keeps a copy first. A drive can be read-only. |
 | [Web pages and investigations](docs/web.md) | After web content, the agent follows what pages put forward and plain addresses; a page that hides words for an assistant ends free navigation. A photo goes online for a reverse image search only if you sent it, without its metadata, for 15 minutes at an unguessable address. Never to identify a private person. |
-| [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered from an allowlist that can load nothing. Code runs in the provider's sandbox, never on your machine. |
+| [Documents](docs/documents.md#what-it-may-and-may-not-do) | PDFs and drawings are rendered with nothing to load but the conversation's own images, re-encoded. Code runs in the provider's sandbox, never on your machine. |
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
 | [Health and workouts](docs/health.md#privacy) | Read-only. Your own data: after a read no new site opens and a search waits. A login from a phone only comes back through a link the agent just gave, once. |
-| [Apple apps](docs/apple.md) | The agent keeps a session, never the password. After a Find My read no new site opens and a search waits, so a position can't leave. |
+| [Apple apps](docs/apple.md) | The agent keeps a session, never the password; the login from the chat takes it on a one-time page of its own, never in the chat. After a Find My read no new site opens and a search waits, so a position can't leave. |
 | [Remote browser](docs/browser.md#guards) | You type your passwords yourself, in a page only you reach. Clicks only run in a request that read nothing but that same site. Chrome can't reach private addresses. |
 | [Tasks and notes](docs/tasks.md#what-the-assistant-may-do-with-tasks) | Scheduled only in a clean request or on your go; only your own message changes or deletes one. |
 | [Coding jobs](docs/jobs.md#guardrails), [nightly review](docs/review.md) | The coder has none of the agent's secrets and can touch only what its GitHub token can. What its sessions say is data, and only your own message is passed to one. The review hands a day of your conversations to the coder, and only to a private repository. |
@@ -300,13 +301,16 @@ was **not run against the real service** yet, collected from the feature pages:
 - **WhatsApp**: this version ran only against a fake WAHA; `compose/waha.yml` was not started.
 - **Remote browser**: none of its Compose files (`browser*.yml`, `vpn.yml`, the Caddy and
   tailnet gates) was started; they were checked as valid YAML only.
+- **PDF layout in Docker**: the image now installs Pango and the Inter and emoji fonts for
+  WeasyPrint; renders ran on a test machine, the rebuilt image was not run yet.
 - **Hetzner Cloud**: written from its documentation. Hostinger was used for real.
 - **File drives**: only iCloud Drive was run for real; every other service, several
-  drives at once and copies between drives ran against a simulated rclone.
+  drives at once, copies between drives and `scripts/drive-renew.sh` (a login renewed in
+  one command) ran against a simulated rclone.
 - **Mail and calendar**: written against iCloud and Gmail; Fastmail, Nextcloud and other
   servers were not tried live.
 - **Apple Reminders, Notes, Find My**: not tried against a real iCloud account from this
-  repository.
+  repository, the login from the chat and Find My's keep-alive included.
 - **Measured wind**: the airport-report (METAR) reader is new and has not met the real
   service.
 - **The TV navigator**: used on one Google TV projector with Claude; other models were

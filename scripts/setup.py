@@ -864,6 +864,14 @@ def ask_apple(p: Prompter, env: dict[str, str]) -> None:
         env["ICLOUD_FIND_MY"] = "false"
     add_extra(env, "icloud")
     say_steps(p, ["icloud"])
+    # On a public HTTPS address the login can also be redone from the chat, the password
+    # typed on a one-time page of the agent's own.
+    if "AGENT_DOMAIN" in env:
+        env.setdefault("PUBLIC_URL", f"https://{env['AGENT_DOMAIN']}")
+    if env.get("PUBLIC_URL", "").startswith("https://"):
+        p.say("  When it expires, the login can also be redone from the chat (icloud_login).")
+    else:
+        p.say("  With a public HTTPS address (AGENT_DOMAIN) it could be redone from the chat.")
 
 
 def ask_hosting(p: Prompter, env: dict[str, str]) -> None:

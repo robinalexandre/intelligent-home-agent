@@ -456,6 +456,9 @@ class Settings(BaseSettings):
     icloud_reminders_default_list: str | None = None
     icloud_notes: bool = True
     icloud_find_my: bool = True
+    # Find My's credential on the session lapses by itself and is renewed only against the
+    # password: a light request (no locating) every N minutes keeps it in use. 0: none.
+    icloud_find_my_keep_alive_minutes: int = Field(5, ge=0)
 
     # --- Email (IMAP; each account is read-only unless it says "write": true) ----------
     mail_accounts: list[MailAccount] = []

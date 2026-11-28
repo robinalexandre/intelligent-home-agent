@@ -41,6 +41,10 @@ crypt = [
 # PDFs written, forms filled, drawings rendered (docs/documents.md). The Docker image
 # installs it; without it those tools are simply absent.
 documents = [
+    # The PDFs the agent writes, laid out from HTML and CSS (tools/documents.py). Needs
+    # Pango on the machine: the Docker image installs it; without it create_pdf is off.
+    "weasyprint>=66",
+    # Writing text at set places on a PDF form (tools/pdf_forms.py).
     "fpdf2>=2.8.4",
     # Filling PDF forms: pdfminer.six gives the text's positions.
     "pdfminer.six>=20250506",
@@ -103,7 +107,8 @@ dev = [
     "androidtvremote2==0.3.3",
     "pyatv==0.18.0",
     "srptools==1.0.1",
-    # The documents extra, so its tests run.
+    # The documents extra, so its tests run (WeasyPrint's skip without Pango).
+    "weasyprint>=66",
     "fpdf2>=2.8.4",
     "pdfminer.six>=20250506",
     "resvg-py>=0.5",

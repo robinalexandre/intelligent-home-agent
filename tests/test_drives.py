@@ -488,6 +488,37 @@ async def test_kept_files_are_saved_under_a_free_name(ctx):
 
 
 @respx.mock
+async def test_saving_a_file_already_there_writes_no_numbered_copy(ctx):
+    # Saved once on the user's go, then asked again: the same bytes under the same name
+    # stay as they are instead of becoming a _2 copy the user must then delete.
+    routes = drive_with("Work/", "Work/Quote.pdf")
+    held = b"x" * 1024
+    respx.get(url__regex=rf"{URL}/\[docs:\]/.*").mock(
+        return_value=httpx.Response(200, content=held)
+    )
+    ctx.conversation.files["quote.pdf"] = Attachment("quote.pdf", "application/pdf", held)
+    ctx.conversation.files["other.pdf"] = Attachment("other.pdf", "application/pdf", b"y" * 1024)
+    async with httpx.AsyncClient() as http:
+        save = tools(a_drive(http))["save_file_to_drive"]
+        same = await save.handler(
+            {"file_name": "quote.pdf", "to_folder": "Work", "name": "quote.PDF"}, ctx
+        )
+        assert not routes["uploadfile"].called
+        other = await save.handler(
+            {"file_name": "other.pdf", "to_folder": "Work", "name": "Quote"}, ctx
+        )
+
+    assert same == {
+        "drive": "docs",
+        "saved_to": "Work/Quote.pdf",
+        "note": "Already there, the same file: nothing written.",
+    }
+    assert other == {"drive": "docs", "saved_to": "Work/Quote_2.pdf"}
+    assert routes["uploadfile"].call_count == 1
+    assert "left as it is" in save.description
+
+
+@respx.mock
 async def test_accented_paths_match_whatever_their_unicode_form(ctx):
     nfd = lambda path: unicodedata.normalize("NFD", path)  # noqa: E731
     windows = nfd("Documents/Café d'été/Crêpes")

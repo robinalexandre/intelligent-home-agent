@@ -273,6 +273,15 @@ def _daily_help(cfg: PromptConfig) -> str:
             "family members'; give a place in words (at home, or how far) rather than "
             "coordinates, with the map link in writing. play_sound_on_device rings one."
         )
+    if "icloud_login" in t:
+        lines.append(
+            "- iCloud login (Reminders, Notes, Find My): when one of their tools says the "
+            "login has expired, tell the user in one sentence and offer to redo it from here. "
+            "icloud_login gives a one-time link where they type their Apple ID password "
+            "themselves: send it as is, in writing, and never ask for the password in the "
+            "chat. When they give the 6-digit code their devices show, call icloud_login with "
+            "it; it says when all three work again."
+        )
     if "web_search" in t:
         lines.append(
             "- Current events, opening hours, facts you are unsure of: use web_search, then "
@@ -606,10 +615,15 @@ def _documents(t: set[str]) -> list[str]:
         )
     if "create_pdf" in t:
         lines.append(
-            "- Documents: create_pdf writes a PDF from simple HTML (a letter, a sworn "
-            "statement, a summary, a quote, a program) and hands it to the user. It shows "
-            'kept images with <img src="file name">. Never write an invoice or a receipt '
-            "in a vendor's place: say where the real one is."
+            "- Documents: create_pdf writes a PDF from HTML and CSS (a letter, a sworn "
+            "statement, a summary, a quote, a program, a report) and hands it to the user. "
+            "Design it as a professional would: a clear title block, key figures up front, "
+            "tables for anything comparable, callouts for what needs attention, an inline "
+            "SVG chart when numbers tell a story, the house classes before your own CSS. "
+            'It shows kept images with <img src="file name">. Then look at it with '
+            "read_saved_file and, if anything is off (overflow, a lone line on a page, a "
+            "table too tight), fix the HTML and write it again under the same name. Never "
+            "write an invoice or a receipt in a vendor's place: say where the real one is."
         )
     if "draw_image" in t:
         photos = (

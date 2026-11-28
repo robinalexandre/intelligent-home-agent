@@ -738,15 +738,40 @@ class RcloneDrive:
         return sorted(files, key=lambda f: f.get("ModTime") or "", reverse=True)
 
     async def upload(self, file: Attachment, folder: str, name: str | None = None) -> str:
+        return (await self.save(file, folder, name))[0]
+
+    async def save(
+        self, file: Attachment, folder: str, name: str | None = None
+    ) -> tuple[str, bool]:
+        """Where the file is now, and whether it was already there: the same name holding
+        the same bytes is left as it is rather than written again as a _2 copy."""
         folder = await self._existing_folder(folder)
         extension = Path(file.filename).suffix
-        target = await self.free_path(folder, _clean_name(name or file.filename, extension))
+        name = _clean_name(name or file.filename, extension)
+        if same := await self._identical(folder, name, file.data):
+            return same, True
+        target = await self.free_path(folder, name)
         await self._rc(
             "operations/uploadfile",
             {"remote": folder},
             files={"file0": (target.rsplit("/", 1)[-1], file.data, file.mimetype)},
         )
-        return target
+        return target, False
+
+    async def _identical(self, folder: str, name: str, data: bytes) -> str | None:
+        """The path of a file of that name (whatever its case or accent encoding) holding
+        exactly these bytes, or None. The sizes are compared first, from the listing."""
+        key = _name_key(name)
+        entries = await self.folder(folder)
+        found = next((e for e in entries if _name_key(e["Name"]) == key), None)
+        if not found or found.get("IsDir") or found.get("Size") != len(data):
+            return None
+        path = str(found.get("Path") or "/".join(p for p in (folder, found["Name"]) if p))
+        try:
+            held = await self.read(path)
+        except ToolError:
+            return None
+        return path if held.data == data else None
 
     @property
     def index(self) -> list[dict[str, Any]] | None:
@@ -1094,7 +1119,13 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
             raise ToolError(
                 f"No kept file named {file_name}: see list_saved_files. Kept files: {kept}."
             )
-        path = await drive.upload(file, text(args, "to_folder"), args.get("name"))
+        path, already = await drive.save(file, text(args, "to_folder"), args.get("name"))
+        if already:
+            return {
+                "drive": drive.name,
+                "saved_to": path,
+                "note": "Already there, the same file: nothing written.",
+            }
         return {"drive": drive.name, "saved_to": path}
 
     too_big = (
@@ -1488,8 +1519,8 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
             name="save_file_to_drive",
             description=(
                 "Save a kept file (sent by the user, made with create_pdf, kept from an "
-                "email or downloaded; see list_saved_files) into a folder of a drive. "
-                f"{adds_only}"
+                "email or downloaded; see list_saved_files) into a folder of a drive. The "
+                f"same file already there under that name is left as it is. {adds_only}"
             ),
             input_schema=schema(
                 {"file_name": {"type": "string"}, "to_folder": to_folder, "name": new_name},

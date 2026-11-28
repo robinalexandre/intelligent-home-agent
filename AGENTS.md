@@ -74,7 +74,8 @@ src/intelligent_home_agent/
                     for search; scanned PDFs read by the model where the provider can
   office.py         Word, Excel, PowerPoint, OpenDocument and iWork files as text or preview
   icloud_web.py     the iCloud session behind Reminders, Notes and Find My, and its
-                    login by hand (python -m intelligent_home_agent.icloud_web)
+                    login by hand (python -m intelligent_home_agent.icloud_web) or from
+                    the chat (ICloudLogin: icloud_login, and the one-time page main serves)
   notify.py         ntfy push
   shared_links.py   short-lived public links to a picture (reverse image search)
   home_devices.py   devices driven without Home Assistant (Hue, Devialet, Android TV,
@@ -94,7 +95,8 @@ scripts/setup.py         the wizard: interactive .env writer (stdlib only). A sh
                          ask_features); run on an existing .env it adds to it
 scripts/                 build_shortcuts.py (Siri Shortcuts, macOS), mcp_login.py (a
                          connector's browser login), jobs_setup.py (Managed Agents),
-                         browser-auth.sh (the remote browser's login page), and one login
+                         browser-auth.sh (the remote browser's login page),
+                         drive-renew.sh (a drive's login renewed), and one login
                          or pairing script per device that needs it
 compose/                 one Compose file per optional container or way to reach the
                          agent, picked by COMPOSE_FILE (COMPOSE_ORDER in scripts/setup.py
