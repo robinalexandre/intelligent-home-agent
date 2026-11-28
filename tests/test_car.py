@@ -1,7 +1,9 @@
 """The car's tools (tools/car.py) and their first provider, an Audi through myAudi
 (tools/audi.py): what is read, what waits, what asks for proof, what counts as done."""
 
+import copy
 import json
+from datetime import datetime, timedelta
 from urllib.parse import parse_qs
 
 import httpx
@@ -107,10 +109,33 @@ def auth(http, tmp_path, token="refresh-1"):  # noqa: S107 - a test value
     return AudiAuth(http, "client", token, tmp_path / "car.json")
 
 
-def tools(http, tmp_path, spin="1234", codes=None, language="en", name="the Audi"):
+class WallClock:
+    def __init__(self, at="2026-11-14T07:30:00+00:00"):
+        self.at = datetime.fromisoformat(at)
+
+    def __call__(self):
+        return self.at
+
+
+def tools(http, tmp_path, spin="1234", codes=None, language="en", name="the Audi", now=None):
     audi = Audi(http, auth(http, tmp_path), VIN, spin, sleep=no_sleep)
-    built = build_car_tools(audi, name, codes, "Europe/Paris", language=language)
+    built = build_car_tools(
+        audi,
+        name,
+        codes,
+        "Europe/Paris",
+        language=language,
+        now=now or WallClock(),
+        sleep=no_sleep,
+    )
     return {t.name: t for t in built}
+
+
+def status_at(stamp):
+    data = copy.deepcopy(STATUS)
+    data["access"]["accessStatus"]["value"]["carCapturedTimestamp"] = stamp
+    data["fuelStatus"]["rangeStatus"]["value"]["carCapturedTimestamp"] = stamp
+    return data
 
 
 @pytest.fixture
@@ -168,6 +193,59 @@ async def test_state_reads_lock_doors_range_and_service(api, tmp_path, ctx):
         "services": ["access", "auxiliaryHeating"],
     }
     assert api.calls.last.request.headers["Authorization"] == "Bearer access"
+
+
+async def test_an_old_report_is_flagged_as_the_last_known_state(api, tmp_path, ctx):
+    api.get(url__startswith=f"{CAR}/selectivestatus").respond(207, json=STATUS)
+    async with httpx.AsyncClient() as http:
+        car = tools(http, tmp_path, now=WallClock("2026-11-14T09:42:00+00:00"))
+        result = await car["get_car_state"].handler({}, ctx)
+    assert result["report_age_minutes"] == 150
+    assert "last report" in result["stale_note"]
+
+
+async def test_refresh_wakes_the_car_and_waits_for_a_newer_report(api, tmp_path, ctx):
+    wake = api.post(f"{CAR}/vehiclewakeuptrigger").respond(204)
+    api.get(url__startswith=f"{CAR}/selectivestatus").mock(
+        side_effect=[
+            httpx.Response(207, json=STATUS),
+            httpx.Response(207, json=STATUS),
+            httpx.Response(207, json=status_at("2026-11-14T09:41:00Z")),
+        ]
+    )
+    async with httpx.AsyncClient() as http:
+        car = tools(http, tmp_path, now=WallClock("2026-11-14T09:42:00+00:00"))
+        assert "refresh" in car["get_car_state"].input_schema["properties"]
+        result = await car["get_car_state"].handler({"refresh": True}, ctx)
+    assert wake.called and json.loads(wake.calls.last.request.content) == {}
+    assert result["refreshed"] is True
+    assert result["captured_at"] == "2026-11-14T10:41:00+01:00"
+    assert "stale_note" not in result
+
+
+async def test_a_silent_car_gives_its_last_state_and_wakes_once_per_cooldown(api, tmp_path, ctx):
+    wake = api.post(f"{CAR}/vehiclewakeuptrigger").respond(204)
+    api.get(url__startswith=f"{CAR}/selectivestatus").respond(207, json=STATUS)
+    clock = WallClock("2026-11-14T09:42:00+00:00")
+    async with httpx.AsyncClient() as http:
+        car = tools(http, tmp_path, now=clock)
+        silent = await car["get_car_state"].handler({"refresh": True}, ctx)
+        clock.at += timedelta(minutes=5)
+        again = await car["get_car_state"].handler({"refresh": True}, ctx)
+        clock.at += timedelta(minutes=11)
+        await car["get_car_state"].handler({"refresh": True}, ctx)
+    assert silent["refreshed"] is False and "out of network" in silent["refresh_note"]
+    assert silent["stale_note"]
+    assert again["refreshed"] is False and "try again in 11 min" in again["refresh_note"]
+    assert wake.call_count == 2
+
+
+async def test_a_car_without_wake_up_still_gives_its_state(api, tmp_path, ctx):
+    api.post(f"{CAR}/vehiclewakeuptrigger").respond(404)
+    api.get(url__startswith=f"{CAR}/selectivestatus").respond(207, json=STATUS)
+    async with httpx.AsyncClient() as http:
+        result = await tools(http, tmp_path)["get_car_state"].handler({"refresh": True}, ctx)
+    assert result["refreshed"] is False and result["range_km"] == 612
 
 
 async def test_location_while_driving_and_parked(api, tmp_path, ctx):
@@ -349,8 +427,10 @@ class FullCar(ReadOnlyCar):
 
 async def test_a_provider_only_gets_the_tools_it_can_serve(tmp_path, ctx):
     assert build_car_tools(None) == []
-    only = {t.name: t for t in build_car_tools(ReadOnlyCar())}
+    only = {t.name: t for t in build_car_tools(ReadOnlyCar(), now=WallClock())}
     assert set(only) == {"get_car_state"}
+    # A car that can't be woken has no refresh to offer.
+    assert only["get_car_state"].input_schema == {"type": "object", "properties": {}}
     assert await only["get_car_state"].handler({}, ctx) == {
         "car": "the car",
         "locked": True,

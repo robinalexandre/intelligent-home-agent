@@ -252,7 +252,12 @@ shows 3 of its letters in the conversation: change it now and then (`--phrase` a
 allow it, acts on it through the maker's cloud. The tools are the same whatever the make:
 
 - `get_car_state`: locked or not, open doors and windows, range, fuel or battery level,
-  mileage, and what else the maker reports, with when the car last reported.
+  mileage, and what else the maker reports, with when the car last reported. A report
+  older than an hour comes flagged as the last known state, so a car with no network (in
+  an underground car park) is not said to be unlocked now. Where the maker can wake the
+  car (Audi can), `refresh` asks it for a fresh report first and waits up to 90 s, at most
+  once every 15 minutes, as each wake-up draws on the car's battery; a car out of network
+  stays silent and its last state is given.
 - `get_car_location`: where it is parked, with a map link. Nothing while it is driven.
 - `lock_car`, `start_car_heating` (10 to 60 minutes on an Audi, 30 by default) and
   `stop_car_heating`: with the maker's PIN (`CAR_PIN`). They wait up to a minute for the
@@ -311,8 +316,8 @@ private API. Two ways to add yours:
 - If your car is in Home Assistant (many makes have an integration there), the agent
   already reaches it through Home Assistant, with the same rules for what acts.
 - Otherwise a make is one module beside `tools/audi.py`: a class that subclasses `Car`
-  (`tools/car.py`), sets `vendor`, says in `can()` which of `location`, `lock`, `unlock`
-  and `heating` this car and account allow, and writes `state()` (with the keys `Car`
+  (`tools/car.py`), sets `vendor`, says in `can()` which of `location`, `lock`, `unlock`,
+  `heating` and `wake` (a fresh report on demand) this car and account allow, and writes `state()` (with the keys `Car`
   documents: `locked`, `open_doors`, `range_km`, `battery_percent`...), and the methods
   it can serve. A command returns `SUCCEEDED` only when the maker confirmed the car did
   it, `PENDING` or `SENT` otherwise. Add it to `providers()` in `tools/car.py`, to the

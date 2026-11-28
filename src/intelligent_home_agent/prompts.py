@@ -415,7 +415,8 @@ def _daily_help(cfg: PromptConfig) -> str:
     if "get_car_state" in t:
         car = [
             "- The user's car: get_car_state for whether it is locked, what is open, its "
-            "range and what else its maker reports."
+            "range and what else its maker reports. When it says the report is old, say "
+            "when it is from rather than give it as the car's state now."
         ]
         if "get_car_location" in t:
             car.append("get_car_location for where it is parked.")
