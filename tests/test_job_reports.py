@@ -66,6 +66,21 @@ def test_jobs_are_off_until_a_runner_is_set_up_and_reports_can_leave(monkeypatch
     assert "allow_coder_permission" not in registry.names()
 
 
+def test_tasks_may_be_allowed_jobs_and_security_upgrades_start_only_with_the_jobs(monkeypatch):
+    repos = {"GITHUB_TOKEN": "ghp_x", "GITHUB_REPOSITORIES": "true"}
+    push = {"NTFY_URL": "https://ntfy.example.com/topic"}
+    without = main.build_registry(
+        settings(monkeypatch, **repos, **push), ha=None, http=None, llm=None
+    )
+    assert "check_dependencies" in without.names()
+    assert not without.names() & {"allow_task_jobs", "start_security_bump"}
+    with_jobs = main.build_registry(
+        settings(monkeypatch, **CODER, **repos, **push), ha=None, http=None, llm=None
+    )
+    assert {"allow_task_jobs", "start_security_bump"} <= with_jobs.names()
+    assert with_jobs.owned_repos is not None
+
+
 def test_the_managed_runner_is_anthropics_own_api(monkeypatch):
     managed = {
         "JOBS_RUNNER": "managed",

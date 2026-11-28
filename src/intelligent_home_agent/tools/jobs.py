@@ -155,6 +155,7 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
             proposable=True,
             needs_clean_turn=True,
             needs_user_request=True,
+            starts_job=True,
             describe=describe_start,
             multiline_args=MULTILINE,
         ),

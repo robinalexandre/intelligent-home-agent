@@ -89,6 +89,7 @@ List the invoices still unpaid and who to chase first.
 | `times` | A repeating task several times a day: `08:00, 14:00`. |
 | `digest` | `yes`: gathers the other repeating tasks due with it into its one message (the briefing). `no`: never folded into one. |
 | `fresh` | `yes`: see below. |
+| `jobs` | The repositories it may start [coding jobs](jobs.md#tasks-allowed-to-start-jobs) on by itself (`me/app, me/site`, or `own` for all of yours). Only you set it. |
 | `done`, `closed` | Written by the agent. `done: 2026-11-16` closes a repeating task for that day; set it yourself to skip today. |
 
 The body is the request, written as you would say it. Only simple `key: value` lines are
@@ -122,6 +123,9 @@ switches a task to fresh runs by itself the first time a run is refused a search
   email can't plant a task.
 - Changing or deleting a task takes your own message, never a task or a plan.
 - Keys and tokens are refused in a task.
+- A task starts a coding job only once you allowed it, yourself, on the repositories you
+  named (its `jobs:` line, [docs/jobs.md](jobs.md#tasks-allowed-to-start-jobs));
+  `schedule_task` and `update_scheduled_task` never write that line.
 - A task can't do more than you can ask: the same rules apply to what it reads and
   writes.
 
@@ -174,7 +178,10 @@ Read-only tools over what the token can see: `list_repositories`, `browse_reposi
 repository's lockfiles (npm, pnpm, Composer, Poetry, uv, Pipfile, pinned requirements)
 and asks [OSV.dev](https://osv.dev) which exact versions have a known flaw or are
 malicious. Only your own repositories are checked. The names and versions of the packages
-are sent to OSV.dev; nothing else leaves. With a notes repository, it is where the
+are sent to OSV.dev; nothing else leaves. With the [coding jobs](jobs.md) on,
+`start_security_bump` turns a critical, high or malicious flaw with a fixed version into
+a job that upgrades it ([below](jobs.md#tasks-allowed-to-start-jobs)). With a notes
+repository, it is where the
 assistant looks first for anything about your projects.
 
 A classic token with the `repo` scope sees every repository of yours. A fine-grained

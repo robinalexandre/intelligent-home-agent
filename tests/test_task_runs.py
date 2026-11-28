@@ -103,6 +103,7 @@ async def test_a_task_left_once_is_answered_and_sent_through_a_one_way_channel(m
         "scheduled": True,
         "tainted": False,
         "answerable": False,
+        "job_grant": None,
     }
     assert conv_id == "task" and app.state.store.peek("task") is None
     assert push.sent == [("Plumber", "Call the plumber now.")]
@@ -206,6 +207,51 @@ async def test_a_digest_folds_what_the_other_tasks_found_into_one_message(make_a
     app.state.agent = ScriptedAgent("NOTHING_NEW")
     await main.run_digest(app, "Morning briefing", "Give me the briefing", [])
     assert len(push.sent) == 1
+
+
+JOB_LINE = '🛠️ Job ab12 started by the task: "Security: lodash" on me/app'
+
+
+class StartsAJob(ScriptedAgent):
+    """As the registry records a job a task's grant let it start (tools/base.py)."""
+
+    async def ask(self, conv, text, context=None, **options):
+        if (grant := options.get("job_grant")) is not None:
+            grant.started.append({"job": "ab12", "title": "Security: lodash", "repo": "me/app"})
+        return await super().ask(conv, text, context, **options)
+
+
+async def test_a_task_that_started_a_job_says_so_even_when_it_has_nothing_else(make_app):
+    agent, push = StartsAJob("NOTHING_NEW", "NOTHING_NEW"), OneWay()
+    app = make_app(agent, push)
+
+    # Without a jobs line the task gets no grant; with one, the code names what it started.
+    await main.run_task(app, "Watch", "Check my repositories.", True)
+    assert push.sent == [] and agent.asked[0][2]["job_grant"] is None
+    await main.run_task(app, "Watch", "Check my repositories.", True, jobs="own")
+    assert push.sent == [("Watch", JOB_LINE)]
+    assert agent.asked[1][2]["job_grant"].repos == {"own"}
+    reports = tasks.TaskReports(main.task_reports_file(app.state.settings))
+    assert reports.get("Watch")["text"] == JOB_LINE
+
+
+async def test_a_digest_lists_the_jobs_its_tasks_started(make_app):
+    class Agent(ScriptedAgent):
+        async def ask(self, conv, text, context=None, **options):
+            if (grant := options.get("job_grant")) is not None:
+                grant.started.append({"job": "ab12", "title": "Security: lodash", "repo": "me/app"})
+            return await super().ask(conv, text, context, **options)
+
+    agent, push = (
+        Agent("A flaw is being fixed.", "NOTHING_NEW", "Briefing: nothing else."),
+        OneWay(),
+    )
+    app = make_app(agent, push)
+    gathered = [("Watch", "Look", "own"), ("Server", "Check")]
+    await main.run_digest(app, "Briefing", "Do it", gathered)
+
+    assert [o["job_grant"] is not None for _, _, o in agent.asked] == [True, False, False]
+    assert push.sent == [("Briefing", f"Briefing: nothing else.\n\n{JOB_LINE}")]
 
 
 async def test_ntfy_takes_a_report_under_the_assistants_name(respx_mock):

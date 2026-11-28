@@ -14,7 +14,7 @@ import logging
 import re
 import unicodedata
 from collections.abc import Awaitable, Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -37,8 +37,58 @@ _HOST = re.compile(
 _NAMED_PATH = re.compile(r"/[A-Za-z0-9._~%/-]*")
 
 
+# How many coding jobs one run of a task may start under its jobs grant.
+MAX_TASK_JOBS = 3
+# A jobs grant that covers every repository the user owns (list_repositories).
+OWN_REPOS = "own"
+_GRANT_REPO = re.compile(r"^[A-Za-z0-9][\w-]*/[\w.-]+$")
+
+
 class ToolError(Exception):
     """An error message meant to be shown to the model (not a crash)."""
+
+
+@dataclass
+class JobGrant:
+    """A scheduled task the user allowed, themselves, to start coding jobs without their go:
+    the ``jobs:`` line of its file (written by the user, or by allow_task_jobs, which always
+    waits for their go), with the repositories it may start them on, or ``own`` for all of
+    theirs. Under it, a tool with ``starts_job`` runs only while the run read nothing (what
+    it asks then comes from the task's own request), and one that also ``writes_from_data``
+    (start_security_bump) runs even after reads. At most ``limit`` jobs per run;
+    ``started`` says which, for the task's message."""
+
+    repos: frozenset[str]
+    limit: int = MAX_TASK_JOBS
+    started: list[dict[str, str]] = field(default_factory=list)
+
+    @classmethod
+    def parse(cls, value: str | None) -> JobGrant | None:
+        """The grant a task's ``jobs:`` line gives, or None for none or one unreadable."""
+        repos = {r.strip().casefold() for r in str(value or "").split(",") if r.strip()}
+        if not repos or not all(r == OWN_REPOS or _GRANT_REPO.match(r) for r in repos):
+            return None
+        return cls(frozenset(repos))
+
+    async def covers(
+        self, repo: str, owned: Callable[[], Awaitable[list[dict[str, Any]]]] | None
+    ) -> bool:
+        repo = repo.strip().casefold()
+        if not _GRANT_REPO.match(repo):
+            return False
+        if repo in self.repos:
+            return True
+        if OWN_REPOS not in self.repos or owned is None:
+            return False
+        try:
+            return repo in {r["repo"].casefold() for r in await owned()}
+        except ToolError:
+            return False
+
+    def summary(self, line: str) -> str:
+        """What the code adds to the task's message: each job it started, one ``line``
+        (i18n.task_job_started) each."""
+        return "\n".join(line.format(**job) for job in self.started)
 
 
 class ParkInstead(ToolError):
@@ -137,6 +187,8 @@ class ToolContext:
         self.approving = False
         # The country a browsing tool's pages of this request are seen from, "" at home.
         self.abroad = ""
+        # The task running is allowed to start coding jobs by itself (JobGrant), or None.
+        self.job_grant: JobGrant | None = None
         # What the request's tools left open, closed when it ends (finish).
         self.cleanups: list[Callable[[], Awaitable[None]]] = []
 
@@ -347,6 +399,12 @@ class Tool:
     # Refused in a repeating task's run as it carries its last report: the task then runs
     # clean from its next run on, so it gets it then.
     clean_runs_in_tasks: bool = False
+    # Starts a coding job on args["repo"]: a task holding a jobs grant for it may run it
+    # without the user's go (JobGrant).
+    starts_job: bool = False
+    # The model gives only the target; the code writes what is done from data it reads
+    # itself, so a task's grant still covers it after the run read others' content.
+    writes_from_data: bool = False
 
     @property
     def parks(self) -> bool:
@@ -428,6 +486,9 @@ class ToolRegistry:
         # What a capability keeps doing while the app runs (refreshing an index): each is
         # called once by main's lifespan, run as a task, and cancelled when the app stops.
         self.jobs: list[Callable[[], Awaitable[None]]] = []
+        # The user's own repositories (Repositories.owned), when set up: what a task's
+        # ``jobs: own`` grant covers.
+        self.owned_repos: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None
         for tool in tools or []:
             self.register(tool)
 
@@ -474,9 +535,17 @@ class ToolRegistry:
             and named_in(ctx.approved_plan, args)
         ):
             unclean = False
-        await vet(tool, args, ctx)
+        # A vet may tell the user's go apart (approving), as the handler does.
+        ctx.approving = approved
+        try:
+            await vet(tool, args, ctx)
+        finally:
+            ctx.approving = False
+        granted = not approved and await self._granted(tool, args, ctx, unclean)
+        if granted:
+            unclean = False
         # In a scheduled task, what only the user may ask for waits for them instead.
-        unasked = tool.needs_user_request and ctx.scheduled
+        unasked = tool.needs_user_request and ctx.scheduled and not granted
         if not approved and (
             tool.always_propose or (tool.parks and (unasked or (tool.needs_clean_turn and unclean)))
         ):
@@ -486,7 +555,7 @@ class ToolRegistry:
             return await self._park(tool, args, ctx)
         if tool.needs_clean_turn and unclean and not approved:
             raise ToolError(_refused(name, ctx))
-        if tool.needs_user_request and ctx.scheduled:
+        if tool.needs_user_request and ctx.scheduled and not granted:
             raise ToolError(
                 f"{name} is disabled in a scheduled task: only the user's own message can ask "
                 "for it. Tell the user exactly what you would do and ask; act on their reply."
@@ -503,6 +572,15 @@ class ToolRegistry:
             return await self._park(tool, args, ctx)
         finally:
             ctx.approving = False
+        if granted and isinstance(result, dict) and result.get("job"):
+            assert ctx.job_grant is not None
+            ctx.job_grant.started.append(
+                {
+                    "job": str(result["job"]),
+                    "title": str(result.get("title") or args.get("title") or ""),
+                    "repo": str(result.get("repo") or args.get("repo") or ""),
+                }
+            )
         if approved:
             # Run on the user's go inside another tool (run_proposals): what it read still
             # counts for the rest of the request, as if the agent had called it.
@@ -511,6 +589,26 @@ class ToolRegistry:
             if tool.reads_web:
                 ctx.web_read = True
         return result
+
+    async def _granted(
+        self, tool: Tool, args: dict[str, Any], ctx: ToolContext, unclean: bool
+    ) -> bool:
+        """Whether the running task's jobs grant lets this call start its job without the
+        user's go: a repository the grant names, a request the task's own words wrote (or
+        the code, from data), and a job left in this run's limit."""
+        grant = ctx.job_grant
+        if not (tool.starts_job and ctx.scheduled and grant is not None):
+            return False
+        if ctx.approved_plan or (unclean and not tool.writes_from_data):
+            return False
+        if not await grant.covers(str(args.get("repo") or ""), self.owned_repos):
+            return False
+        if len(grant.started) >= grant.limit:
+            raise ToolError(
+                f"This task may start {grant.limit} jobs per run and started them all. Start "
+                "no other one: say in your message what is left for the next run."
+            )
+        return True
 
     async def propose(self, name: str, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         """Park a write for the user's go even in a clean request, to ask before acting.

@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from intelligent_home_agent.conversations import Conversation
+from intelligent_home_agent.i18n import strings
 from intelligent_home_agent.jobs import (
     DENIED,
     DONE,
@@ -33,6 +34,7 @@ from intelligent_home_agent.jobs import (
 )
 from intelligent_home_agent.jobs_managed import ManagedAgentsBackend
 from intelligent_home_agent.tools import ToolContext, ToolError, ToolRegistry, build_job_tools
+from intelligent_home_agent.tools.base import MAX_TASK_JOBS, JobGrant
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -762,3 +764,68 @@ def test_the_agent_and_environment_files_are_valid_create_bodies():
     assert environment["config"]["type"] == "cloud"
     assert environment["config"]["networking"]["type"] == "limited"
     assert "api.github.com" in environment["config"]["networking"]["allowed_hosts"]
+
+
+async def test_a_task_allowed_to_start_jobs_starts_them_only_from_its_own_request(tmp_path):
+    backend = FakeBackend()
+    jobs = runner(tmp_path, backend, Reports())
+    tools = ToolRegistry(build_job_tools(jobs))
+    args = {"title": "Deps", "request": "Upgrade the dependencies", "repo": "Me/Shop"}
+
+    def task_run(jobs_line: str, **kwargs: Any) -> ToolContext:
+        run = ToolContext(Conversation(id="t", turn=1), scheduled=True, **kwargs)
+        run.job_grant = JobGrant.parse(jobs_line)
+        return run
+
+    # Nothing read yet: what it asks comes from the task's own request.
+    run = task_run("me/shop, me/blog")
+    started = [await tools.run("start_job", args, run) for _ in range(MAX_TASK_JOBS)]
+    assert [j["job"] for j in started] == [j["job"] for j in run.job_grant.started]
+    line = strings("en").task_job_started
+    assert run.job_grant.summary(line).splitlines()[0] == (
+        f'🛠️ Job {started[0]["job"]} started by the task: "Deps" on Me/Shop'
+    )
+    with pytest.raises(ToolError, match=f"may start {MAX_TASK_JOBS} jobs per run"):
+        await tools.run("start_job", args, run)
+
+    # After reading others' content, on another repository, or without the line: its go.
+    for waiting in (
+        task_run("me/shop", tainted=True),
+        task_run("me/blog"),
+        task_run(""),
+        task_run("me/shop", quoted="other"),
+        task_run("me/shop", approved_plan="1. Start a job"),
+    ):
+        parked = await tools.run("start_job", args, waiting)
+        assert parked["status"] == "waiting_for_the_user"
+        assert waiting.job_grant is None or waiting.job_grant.started == []
+    # The user's own message never needed it, and a grant means nothing there.
+    own = ToolContext(Conversation(id="u", turn=1))
+    own.job_grant = JobGrant.parse("me/other")
+    assert "job" in await tools.run("start_job", args, own)
+    await jobs.aclose()
+    assert len(backend.started) == MAX_TASK_JOBS + 1
+
+
+async def test_an_own_grant_covers_only_the_users_repositories(tmp_path):
+    jobs = runner(tmp_path, FakeBackend(), Reports())
+    tools = ToolRegistry(build_job_tools(jobs))
+
+    async def owned():
+        return [{"repo": "me/shop"}]
+
+    tools.owned_repos = owned
+    for repo, runs in (("me/shop", True), ("someone/else", False)):
+        run = ToolContext(Conversation(id="t", turn=1), scheduled=True)
+        run.job_grant = JobGrant.parse("own")
+        args = {"title": "Deps", "request": "Upgrade", "repo": repo}
+        result = await tools.run("start_job", args, run)
+        assert ("job" in result) is runs, result
+    await jobs.aclose()
+
+
+def test_a_jobs_line_names_repositories_or_all_of_the_users():
+    assert JobGrant.parse("own").repos == {"own"}
+    assert JobGrant.parse(" Me/App , me/site ").repos == {"me/app", "me/site"}
+    assert JobGrant.parse("") is None and JobGrant.parse(None) is None
+    assert JobGrant.parse("me/app, ../etc") is None and JobGrant.parse("yes") is None

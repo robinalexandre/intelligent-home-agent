@@ -6,6 +6,14 @@ of them have a published flaw, how serious, and from which version it is fixed. 
 lists malicious packages (ids starting with MAL-): a dependency that was compromised.
 What it returns was written by others: it taints the request. The names and versions of
 the packages are sent to OSV.dev, nothing else of the repository.
+
+A security upgrade (start_security_bump) is a coding job whose request nothing the model
+writes reaches but the repository's name: the code takes the packages, their versions and
+the flaws' ids from OSV's answer for that repository, writes the job's request itself, and
+leaves out the flaws an open pull request or job already names. So a scheduled task the
+user allowed to start jobs on that repository (JobGrant, its ``jobs:`` line) starts it
+even after reading others' content; anywhere else it waits for the user's go like any
+job. A flaw seen only on the web or in a page never starts one.
 """
 
 from __future__ import annotations
@@ -13,12 +21,15 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 import tomllib
 from collections import Counter
 from typing import Any
 
 import httpx
 
+from intelligent_home_agent.i18n import strings
+from intelligent_home_agent.jobs import NORMAL, OPEN, SIMPLE, JobRunner
 from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
 from intelligent_home_agent.tools.repos import Repositories
 
@@ -32,6 +43,14 @@ MAX_LOCKFILE_BYTES = 20 * 1024 * 1024
 _SKIPPED = ("node_modules/", "vendor/", ".venv/", "site-packages/")
 _PIN = re.compile(r"^([A-Za-z0-9_.\-\[\]]+?)(?:\[[^\]]*\])?==([^\s;#]+)")
 _SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MODERATE": 2, "MEDIUM": 2, "LOW": 3}
+# A check this recent is what a security upgrade starts from, instead of asking OSV again.
+RECENT_CHECK_SECONDS = 3600
+_VERSION = re.compile(r"^v?(\d+(?:\.\d+)*)(.*)$")
+# What a security upgrade's request may hold: lockfile names, versions and OSV ids only.
+_PACKAGE_NAME = re.compile(r"^@?[\w.-]+(?:/[\w.-]+)?$")
+_VERSION_TEXT = re.compile(r"^[\w.+-]+$")
+_VULN_ID = re.compile(r"^[A-Z][A-Z0-9]*-[\w.:-]+$")
+_PATH = re.compile(r"^[\w./-]+$")
 
 
 def _npm(text: str) -> list[tuple[str, str]]:
@@ -134,11 +153,50 @@ def _fixed(vuln: dict[str, Any], name: str) -> list[str]:
     )
 
 
+def _version_key(version: str) -> tuple[Any, ...] | None:
+    """Orders versions of npm, Composer and PyPI alike: release numbers, then a
+    pre-release before its release."""
+    match = _VERSION.match(version.strip())
+    if match is None:
+        return None
+    release = tuple(int(n) for n in match[1].split("."))
+    rest = match[2]
+    final = not rest or rest.startswith("+") or rest.lower().startswith((".post", "-post", "-p"))
+    return ((*release, *(0,) * (6 - len(release)))[:6], int(final), rest)
+
+
+def _first_fix(version: str, fixes: list[str]) -> str | None:
+    """The lowest version that fixes a flaw above the one in use."""
+    current = _version_key(version)
+    if current is None:
+        return None
+    later = [(key, f) for f in fixes if (key := _version_key(f)) and key > current]
+    return min(later)[1] if later else None
+
+
+def is_major(version: str, target: str) -> bool:
+    """A change of major version, where breaking changes are allowed (0.x: the minor)."""
+    old, new = _version_key(version), _version_key(target)
+    if old is None or new is None:
+        return True
+    width = 2 if old[0][0] == 0 else 1
+    return old[0][:width] != new[0][:width]
+
+
 class Vulnerabilities:
     def __init__(self, http: httpx.AsyncClient, repos: Repositories, osv_url: str = OSV_URL):
         self._http = http
         self.repos = self._repos = repos
         self._osv = osv_url.rstrip("/")
+        # The last check of each repository and when it ran (time.monotonic).
+        self._checked: dict[str, tuple[float, dict[str, Any]]] = {}
+
+    async def recent(self, repo: str) -> dict[str, Any]:
+        """This repository's check of the last hour, or a new one."""
+        at, result = self._checked.get(repo.casefold(), (0.0, {}))
+        if result and time.monotonic() - at < RECENT_CHECK_SECONDS:
+            return result
+        return await self.check(repo)
 
     async def _osv_call(self, method: str, path: str, body: Any = None) -> Any:
         try:
@@ -196,6 +254,7 @@ class Vulnerabilities:
                     "severity": _severity(vuln),
                     "summary": str(vuln.get("summary") or "")[:200],
                     "fixed_in": _fixed(vuln, name)[:3],
+                    "fix": _first_fix(version, _fixed(vuln, name)),
                 }
             )
         flaws.sort(
@@ -207,14 +266,16 @@ class Vulnerabilities:
         grouped: dict[tuple[str, str, str], dict[str, Any]] = {}
         for flaw in (f for f in flaws if f["severity"] in SERIOUS):
             key = (flaw["ecosystem"], flaw["package"], flaw["version"])
-            entry = grouped.setdefault(key, {**flaw, "ids": [], "fixed_in": []})
+            entry = grouped.setdefault(key, {**flaw, "ids": [], "fixed_in": [], "fixes": []})
             entry["ids"].append(flaw["id"])
             entry["fixed_in"] = sorted({*entry["fixed_in"], *flaw["fixed_in"]})
+            entry["fixes"].append(flaw["fix"])
         serious = [
-            {k: v for k, v in g.items() if k not in {"id", "aliases"}} | {"ids": g["ids"][:5]}
+            {k: v for k, v in g.items() if k not in {"id", "aliases", "fix", "fixes"}}
+            | {"ids": g["ids"][:5], "upgrade_to": _upgrade_to(g["fixes"])}
             for g in list(grouped.values())[:MAX_SERIOUS]
         ]
-        return {
+        result = {
             "repo": repo,
             "lockfiles": [p for p, _ in lockfiles],
             "unreadable": unreadable,
@@ -225,6 +286,26 @@ class Vulnerabilities:
             ),
             "not_detailed": len(set(v for _, v in found)) - len(details),
         }
+        self._checked[repo.casefold()] = (time.monotonic(), result)
+        return result
+
+
+def _upgrade_to(fixes: list[str | None]) -> str | None:
+    """The version that fixes every flaw of a package: none when one has no known fix."""
+    if not fixes or None in fixes:
+        return None
+    return max((f for f in fixes if f), key=lambda f: _version_key(f) or ())
+
+
+async def _owned_repo(vulns: Vulnerabilities, args: dict[str, Any]) -> str:
+    repo = str(args.get("repo") or "").strip()
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        raise ToolError('repo is "owner/name", from list_repositories.')
+    # Only the user's own repositories: not any public one a text could point to.
+    owned = {r["repo"].casefold(): r["repo"] for r in await vulns.repos.owned()}
+    if repo.casefold() not in owned:
+        raise ToolError(f"{repo} is not one of the user's repositories.")
+    return owned[repo.casefold()]
 
 
 def build_vulnerability_tools(vulns: Vulnerabilities | None) -> list[Tool]:
@@ -232,13 +313,7 @@ def build_vulnerability_tools(vulns: Vulnerabilities | None) -> list[Tool]:
         return []
 
     async def check_dependencies(args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
-        repo = str(args.get("repo") or "").strip()
-        if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
-            raise ToolError('repo is "owner/name", from list_repositories.')
-        # Only the user's own repositories: not any public one a text could point to.
-        if repo.casefold() not in {r["repo"].casefold() for r in await vulns.repos.owned()}:
-            raise ToolError(f"{repo} is not one of the user's repositories.")
-        return await vulns.check(repo)
+        return await vulns.check(await _owned_repo(vulns, args))
 
     return [
         Tool(
@@ -247,7 +322,8 @@ def build_vulnerability_tools(vulns: Vulnerabilities | None) -> list[Tool]:
                 "Known flaws in the exact versions a repository depends on (its lockfiles: "
                 "npm, pnpm, Composer, Poetry, uv, Pipfile, pinned requirements), from OSV.dev: "
                 "the critical, high and malicious ones in full with the version that fixes "
-                "each, the others counted. MALICIOUS means a compromised package. Repos from "
+                "each (upgrade_to: the lowest that fixes all of a package's), the others "
+                "counted. MALICIOUS means a compromised package. Repos from "
                 "list_repositories."
             ),
             input_schema={
@@ -257,5 +333,165 @@ def build_vulnerability_tools(vulns: Vulnerabilities | None) -> list[Tool]:
             },
             handler=check_dependencies,
             taints=True,
+        )
+    ]
+
+
+BUMP_REQUEST = """Security upgrade of {repo}'s dependencies, started from OSV.dev's data
+(check_dependencies), not by a message of the user.
+
+Upgrade each of these packages to at least the version given, the one that fixes its
+known flaws:
+{lines}
+
+- Raise each one in the manifest when its range excludes that version, then regenerate
+  the lockfile with the repository's own package manager; leave every other dependency
+  as it is, apart from what the package manager must move with it.
+- Run the repository's tests and linters, and fix what the upgrade breaks.
+- Open one pull request for all of them, and name every advisory id above in its
+  description. Its CI must pass.
+- {merge}"""
+MERGE_RULE = (
+    "Merge it only where this repository's own rules (CLAUDE.md, AGENTS.md, CONTRIBUTING, "
+    "or the standing instructions you were given for it) already say a pull request gets "
+    "merged, and deployed, once its CI passes; otherwise leave it open for review."
+)
+NO_MERGE = (
+    "One of these upgrades changes a major version: open the pull request and leave it "
+    "open for review, never merge it, whatever the repository's rules say."
+)
+
+
+def _bump_line(entry: dict[str, Any]) -> str:
+    major = " (major version change)" if entry["major"] else ""
+    return (
+        f"- {entry['package']} ({entry['ecosystem']}) {entry['version']} -> "
+        f"{entry['upgrade_to']}{major}: {entry['severity'].lower()}, "
+        f"{', '.join(entry['ids'])}; in {', '.join(p for p in entry['in'] if _PATH.match(p))}"
+    )
+
+
+def _shown(entry: dict[str, Any]) -> bool:
+    """Only names and versions a lockfile could hold, and OSV's ids, reach the request."""
+    return bool(
+        _PACKAGE_NAME.match(entry.get("package") or "")
+        and _VERSION_TEXT.match(entry.get("version") or "")
+        and _VERSION_TEXT.match(entry.get("upgrade_to") or "")
+        and entry.get("ids")
+        and all(_VULN_ID.match(i) for i in entry["ids"])
+    )
+
+
+def _named_in(text: str, vuln_id: str) -> bool:
+    return re.search(rf"(?<![\w-]){re.escape(vuln_id)}(?![\w-])", text) is not None
+
+
+def build_security_bump_tools(
+    vulns: Vulnerabilities | None, runner: JobRunner | None, language: str = "en"
+) -> list[Tool]:
+    """start_security_bump, with both the dependency checks and the coding jobs."""
+    if vulns is None or runner is None:
+        return []
+    s = strings(language)
+
+    async def handled_elsewhere(repo: str) -> str:
+        """What the open pull requests and the jobs still at work on repo say."""
+        pulls = await vulns.repos.open_pulls(repo)
+        open_urls = {p["url"] for p in pulls}
+        texts = [f"{p['title']}\n{p['body']}" for p in pulls]
+        texts += [
+            job.request
+            for job in runner.list()
+            if job.repo.casefold() == repo.casefold()
+            and (job.status in OPEN or job.pr_url in open_urls)
+        ]
+        return "\n".join(texts)
+
+    async def start_security_bump(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        repo = await _owned_repo(vulns, args)
+        checked = await vulns.recent(repo)
+        elsewhere = await handled_elsewhere(repo)
+        bumps, handled, no_fix = [], [], []
+        for entry in checked["serious"]:
+            if not entry.get("upgrade_to") or not _shown(entry):
+                no_fix.append({"package": entry["package"], "ids": entry["ids"]})
+            elif all(_named_in(elsewhere, i) for i in entry["ids"]):
+                handled.append({"package": entry["package"], "ids": entry["ids"]})
+            else:
+                bumps.append(entry | {"major": is_major(entry["version"], entry["upgrade_to"])})
+        result: dict[str, Any] = {"repo": repo}
+        if bumps:
+            request = BUMP_REQUEST.format(
+                repo=repo,
+                lines="\n".join(_bump_line(b) for b in bumps),
+                merge=NO_MERGE if any(b["major"] for b in bumps) else MERGE_RULE,
+            )
+            names = ", ".join(dict.fromkeys(b["package"] for b in bumps))
+            job = await runner.start(
+                s.security_bump_title.format(packages=names)[:120],
+                request,
+                repo,
+                complexity=NORMAL if any(b["major"] for b in bumps) else SIMPLE,
+                announce=ctx.user_waits,
+            )
+            result["job"] = job.id
+            result["title"] = job.title
+        result["started"] = [
+            {
+                "package": b["package"],
+                "from": b["version"],
+                "to": b["upgrade_to"],
+                "major": b["major"],
+                "ids": b["ids"],
+            }
+            for b in bumps
+        ]
+        result["already_handled"] = handled
+        result["no_known_fix"] = no_fix
+        result["note"] = (
+            "Say in one line per repository what was started (repository, package, version "
+            "-> version, and that a major one stays a pull request): the user gets the job's "
+            "report by itself when it ends. already_handled: an open pull request or job "
+            "names those flaws, say nothing new about them. no_known_fix: report them as "
+            "before, with what to do."
+            if bumps
+            else "No job started: nothing to upgrade that is not already handled."
+        )
+        return result
+
+    async def owned_only(args: dict[str, Any], _: ToolContext) -> None:
+        # Refused at once, never proposed: someone else's repository is never upgraded.
+        await _owned_repo(vulns, args)
+
+    async def describe_bump(args: dict[str, Any]) -> str:
+        return s.security_bump_summary.format(repo=args.get("repo", ""))
+
+    return [
+        Tool(
+            name="start_security_bump",
+            description=(
+                "Start the coding job that upgrades a repository's dependencies with a "
+                "critical, high or malicious flaw to the version OSV.dev gives as fixed "
+                "(check_dependencies' upgrade_to): one job for all of them, which opens a "
+                "pull request with CI, merged only where the repository's rules already say "
+                "so, never for a major version change. The code reads the flaws itself; "
+                "those an open pull request or job already names are left out. A task "
+                "allowed to start jobs on the repository runs it at once; elsewhere it "
+                "waits for the user's go. Repos from list_repositories."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"repo": {"type": "string", "description": '"owner/name"'}},
+                "required": ["repo"],
+            },
+            handler=start_security_bump,
+            taints=True,
+            proposable=True,
+            needs_clean_turn=True,
+            needs_user_request=True,
+            starts_job=True,
+            writes_from_data=True,
+            describe=describe_bump,
+            vet=owned_only,
         )
     ]
