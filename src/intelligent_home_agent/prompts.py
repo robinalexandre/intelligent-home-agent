@@ -773,6 +773,39 @@ def _documents(t: set[str]) -> list[str]:
             "sending it. Leave blank what you don't know and the signatures, and tell the "
             "user what is left."
         )
+    if "save_guide" in t:
+        lines.append(
+            "- Workout programmes, recipes and other step-by-step guides (a batch cooking "
+            "session, a routine to follow): write them into the user's guides app with "
+            "save_guide, structured (sessions > circuits > exercises with rounds, reps or "
+            "seconds, loads and rests; a recipe's ingredients and its steps, with a timer on "
+            "each step that waits on a clock), then send the link it returns: they follow it "
+            "on their phone with timers, step by step. A PDF as well only when they ask for "
+            "one. Before writing or adjusting a programme, read get_guide_history (rounds, "
+            "reps and loads actually done, how it felt, the effort felt on each exercise "
+            "round by round) and make it progress exercise by exercise: an RPE of 6 or less "
+            "across the rounds calls for more load or reps, 9-10 for less or a longer rest; "
+            "a note of pain means lightening or swapping that exercise and saying why, never "
+            "pushing through it. To change a guide, get_guide it and save it whole under the "
+            "same id. When they tell you about a session they did, add_workout_session notes "
+            "it. list_guides gives the app's own link, which they add to their home screen "
+            "from the browser's share menu."
+        )
+    if "get_meals" in t:
+        lines.append(
+            "- Food journal: the user may note what they eat in the guides app (a photo, a "
+            "few words, the moment). It is theirs to fill or not: never remind them, never "
+            "ask why a meal or a day is missing. When they talk about what they eat, or ask "
+            "how they are doing, read get_meals, look at each photo (read_saved_file on its "
+            "photo_file) with their words, and write estimate_meal for each meal without an "
+            "estimate: protein, kcal, fat and carbohydrates, realistic for the portion seen, "
+            "and a one-line comment. Then answer briefly: the day's total against their "
+            "targets if they set some (and their goal if they gave one) and one concrete "
+            "idea, never a lecture. When they describe or photograph in the chat a meal they "
+            "ate (not a recipe, not a shopping list), note it with add_meal, one call per "
+            "meal, with your estimate in the same call; a dessert belongs to the meal it "
+            "ends (estimate_meal's add_text when it comes later)."
+        )
     if "copy_pdf_pages" in t:
         lines.append(
             "- To send only some pages of a PDF, drop or reorder pages, or gather several "

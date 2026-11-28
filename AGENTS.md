@@ -79,6 +79,10 @@ src/intelligent_home_agent/
                     the chat (ICloudLogin: icloud_login, and the one-time page main serves)
   notify.py         ntfy push
   shared_links.py   short-lived public links to a picture (reverse image search)
+  guides.py         the guides app (docs/guides.md): its store and pages under
+                    /guides/<token>/; guides_static/ is the page (no build step),
+                    guides_words.py its words per language (app.json), meals.py the
+                    food journal, assistant_notes_app.py the coding notes in the app
   home_devices.py   devices driven without Home Assistant (Hue, Devialet, Android TV,
                     Apple TV and HomePods, Nuki, Netatmo, PetKit, a car), each on with its
                     settings; unofficial libraries are optional extras
@@ -273,7 +277,9 @@ they took, the last night reviewed).
 `coder-sessions.json` (what was already told of the coder's sessions).
 `pet-alerts.json`, `car-left.json` (the car check's last stop), `icloud-web/` (the iCloud session), `whisper/` (the speech model),
 `claude/` (Claude Code's own files with `ENGINE=subscription`), `drive-trash/` (copies of
-what was deleted from a drive), `investments.session` (the broker's session, encrypted). docs/settings.md lists them for the user: add yours there.
+what was deleted from a drive), `investments.session` (the broker's session, encrypted),
+`guides/` (the guides app and its food journal). docs/settings.md lists them for the user:
+add yours there.
 A feature that keeps a file follows the same pattern: written through a temporary file,
 mode 600, named by the code and never by what a client or a model sent. What must reach
 every request's prompt (as the memory does) is added to `main.Kept.prompt_text`, which is

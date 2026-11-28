@@ -220,6 +220,7 @@ SECRET_KEYS = {
     "METEOFRANCE_APPLICATION_ID",
     "GENERATION_GEMINI_API_KEY",
     "GENERATION_OPENAI_API_KEY",
+    "GUIDES_TOKEN",
 }
 
 
@@ -709,6 +710,57 @@ def ask_documents(p: Prompter, env: dict[str, str]) -> None:
         False,
     ):
         env["CODE_EXECUTION_ENABLED"] = "true"
+
+
+def _target(p: Prompter, question: str, example: str) -> str | None:
+    """A daily target as the JSON list the settings take, from "100-125"; None when left
+    empty or unreadable."""
+    answer = p.ask(f"  {question}, low-high (e.g. {example}; empty: none)")
+    low, sep, high = answer.replace(" ", "").partition("-")
+    if not (sep and low.isdigit() and high.isdigit() and int(low) <= int(high)):
+        if answer:
+            p.say("  Not read as low-high: no target.")
+        return None
+    return f"[{int(low)}, {int(high)}]"
+
+
+def ask_guides(p: Prompter, env: dict[str, str], access: str) -> None:
+    """The guides app (docs/guides.md): served by the agent at its own address, so its
+    link is that address; on the tailnet it reaches only the user's own devices."""
+    p.say("\n# Guides app: workouts, recipes and a food journal on your phone (docs/guides.md)")
+    p.say("  A web app the agent serves itself, at a secret address: the guides it writes,")
+    p.say("  followed with timers; you add it to your phone's home screen.")
+    env["GUIDES_ENABLED"] = "true"
+    if access in {"caddy", "traefik"} and env.get("AGENT_DOMAIN"):
+        env["GUIDES_URL"] = f"https://{env['AGENT_DOMAIN']}"
+        p.say("  It is on your public address: only its secret link opens it.")
+    elif access in {"tailscale", "funnel"}:
+        tailnet = p.ask("  Your tailnet's DNS name (admin console > DNS), e.g. tail1234.ts.net")
+        host = env.get("TS_HOSTNAME", "home-agent")
+        env["GUIDES_URL"] = f"https://{host}.{tailnet or '<tailnet>'}"
+    else:
+        if access in {"local", "lan"}:
+            p.say("  Your phone needs to reach the agent, best over HTTPS (step 4: Tailscale).")
+        if address := p.ask("  The agent's address as your phone opens it (empty: later)"):
+            env["GUIDES_URL"] = address.rstrip("/")
+    if env.get("NOTES_WRITE") == "true" and p.yes(
+        "  Your coding sessions' reminders and handoffs in the app too (its link then opens them)?",
+        access in {"tailscale", "local", "lan"},
+    ):
+        env["GUIDES_NOTES_ENABLED"] = "true"
+    if p.yes("  Also a food journal (a photo or a few words per meal, estimated)?", False):
+        ask_meals(p, env)
+
+
+def ask_meals(p: Prompter, env: dict[str, str]) -> None:
+    env["MEALS_ENABLED"] = "true"
+    p.say("  Each meal is estimated by the model, which must read pictures for a photo.")
+    if target := _target(p, "Protein per day in grams", "100-125"):
+        env["MEALS_PROTEIN_TARGET_G"] = target
+    if target := _target(p, "Energy per day in kcal", "2000-2400"):
+        env["MEALS_KCAL_TARGET"] = target
+    if goal := p.ask("  Your goal in a few words, for the estimates (empty: none)"):
+        env["MEALS_GOAL"] = goal
 
 
 def ask_calendar(p: Prompter, env: dict[str, str]) -> None:
@@ -1453,6 +1505,18 @@ GROUPS = [
             "NOTES_WRITE",
         ],
     ),
+    (
+        "The guides app (docs/guides.md)",
+        [
+            "GUIDES_ENABLED",
+            "GUIDES_URL",
+            "GUIDES_NOTES_ENABLED",
+            "MEALS_ENABLED",
+            "MEALS_PROTEIN_TARGET_G",
+            "MEALS_KCAL_TARGET",
+            "MEALS_GOAL",
+        ],
+    ),
     ("Servers at a hosting provider (docs/hosting.md)", ["HOSTING_PROVIDER", "HOSTING_API_TOKEN"]),
     (
         "Investments, read-only (docs/investments.md)",
@@ -1593,6 +1657,7 @@ FEATURES = {
     "memory": "where its memory is kept (default: files on this machine) or none",
     "knowledge": "a knowledge base: your Markdown notes in a GitHub repository",
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
+    "guides": "a guides app on your phone: workouts and recipes with timers, a food journal",
     "briefing": "the briefing and the recap: what they cover, sending them every day",
     "voice": "your voice messages in a chat answered by a voice note (ElevenLabs)",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
@@ -1665,6 +1730,7 @@ def ask_features(
         "memory": lambda: ask_memory(p, env),
         "knowledge": lambda: ask_knowledge(p, env),
         "github": lambda: ask_github(p, env),
+        "guides": lambda: ask_guides(p, env, access),
         "briefing": briefing,
         "voice": lambda: ask_voice(p, env),
         "hosting": lambda: ask_hosting(p, env),

@@ -320,6 +320,14 @@ class Strings:
     withings_login_done: str
     withings_login_cancelled: str
     withings_login_failed: str
+    # The guides app (docs/guides.md): a session or circuit with no name, and how its
+    # writes read before the user's go. The page's own words are in guides_words.py.
+    guide_session_name: str
+    guide_circuit_name: str
+    guide_save_summary: str
+    workout_session_summary: str
+    meal_add_summary: str
+    meal_estimate_summary: str
 
 
 LANGUAGES: dict[str, Strings] = {
@@ -668,6 +676,13 @@ LANGUAGES: dict[str, Strings] = {
         withings_login_done="Withings is connected, you can close this page.",
         withings_login_cancelled="Withings login cancelled.",
         withings_login_failed="The Withings login did not go through: ask for a new link.",
+        guide_session_name="Session {n}",
+        guide_circuit_name="Circuit {n}",
+        guide_save_summary="Save the guide “{title}” in the guides app",
+        workout_session_summary="Note in the workout history: {guide}, {session}, {day} {time}",
+        meal_add_summary="Note in the food journal: {moment}, {day} {time}: {text}",
+        meal_estimate_summary="Estimate meal {id} of the food journal: {protein} g protein, "
+        "{kcal} kcal",
     ),
     "fr": Strings(
         name="French",
@@ -1031,6 +1046,14 @@ LANGUAGES: dict[str, Strings] = {
         withings_login_done="Withings est connecté, tu peux fermer cette page.",
         withings_login_cancelled="Connexion Withings annulée.",
         withings_login_failed="La connexion Withings n'a pas abouti : redemande un lien.",
+        guide_session_name="Séance {n}",
+        guide_circuit_name="Circuit {n}",
+        guide_save_summary="Enregistrer le guide « {title} » dans l'appli des guides",
+        workout_session_summary="Noter dans l'historique des séances : {guide}, {session}, "
+        "{day} {time}",
+        meal_add_summary="Noter dans le journal alimentaire : {moment}, {day} {time} : {text}",
+        meal_estimate_summary="Estimer le repas {id} du journal : {protein} g de protéines, "
+        "{kcal} kcal",
     ),
 }
 

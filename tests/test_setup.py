@@ -353,6 +353,45 @@ def test_apple_reminders_notes_and_find_my():
     assert env == {} and "icloud_web" not in "\n".join(printed)
 
 
+def test_the_guides_app_over_tailscale_with_a_food_journal(tmp_path):
+    answers = essentials(access=("tailscale", "home-agent"), features="guides")
+    # The tailnet's name, then a journal with its targets and a goal.
+    answers += ["tail1234.ts.net", "y", "100-125", "2000 - 2400", "build muscle"]
+    env, output = run_with(tmp_path, answers, ["", "tskey-secret"])
+    assert env["GUIDES_ENABLED"] == "true"
+    assert env["GUIDES_URL"] == "https://home-agent.tail1234.ts.net"
+    assert env["MEALS_ENABLED"] == "true"
+    assert env["MEALS_PROTEIN_TARGET_G"] == "[100, 125]"
+    assert env["MEALS_KCAL_TARGET"] == "[2000, 2400]"
+    assert env["MEALS_GOAL"] == "build muscle"
+    assert "GUIDES_TOKEN" not in env and "GUIDES_NOTES_ENABLED" not in env
+    assert "docs/guides.md" in output
+    assert set(env) <= {k for _, keys in setup.GROUPS for k in keys}
+
+
+def test_the_guides_app_on_a_domain_or_elsewhere():
+    def ask(access, answers, env):
+        read, queue = scripted(answers)
+        setup.ask_guides(setup.Prompter(read, lambda _: "", lambda _: None), env, access)
+        assert queue == []
+        return env
+
+    # On a domain the address is known; no journal; the notes stay off unless asked for.
+    env = ask("caddy", ["", "n"], {"AGENT_DOMAIN": "agent.example.com", "NOTES_WRITE": "true"})
+    assert env["GUIDES_URL"] == "https://agent.example.com"
+    assert "MEALS_ENABLED" not in env and "GUIDES_NOTES_ENABLED" not in env
+    # Behind a tunnel the address is asked; the notes are asked only with NOTES_WRITE.
+    env = ask("cloudflare", ["https://agent.example.com/", "n"], {})
+    assert env == {"GUIDES_ENABLED": "true", "GUIDES_URL": "https://agent.example.com"}
+    env = ask("tailscale", ["tail1234.ts.net", "", "n"], {"NOTES_WRITE": "true"})
+    assert env["GUIDES_NOTES_ENABLED"] == "true"  # on the tailnet, yes by default
+    # A target that can't be read is left out rather than written wrong.
+    env = ask("local", ["", "y", "lots", "", ""], {})
+    assert "GUIDES_URL" not in env and env["MEALS_ENABLED"] == "true"
+    assert "MEALS_PROTEIN_TARGET_G" not in env and "MEALS_KCAL_TARGET" not in env
+    assert "GUIDES_TOKEN" in setup.SECRET_KEYS
+
+
 def test_servers_at_a_hosting_provider():
     printed = []
     read, queue = scripted(["hetzner"])

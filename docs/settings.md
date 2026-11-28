@@ -241,6 +241,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `car.json`, `withings.json` | The car's and Withings' renewed logins. |
 | `car-left.json` | When you last left the car and which of its links (CarPlay, Bluetooth) are up, so one stop gives one check. |
 | `investments.session` | The broker's session, encrypted with `INVESTMENTS_SESSION_KEY`. |
+| `guides/` | The guides app: its token, guides, logged sessions, images, and the food journal with its photos (`guides/meals/`). |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 
 ### Tasks and alerts
@@ -258,6 +259,21 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `ASSISTANT_REMINDERS_PATH`, `HANDOFFS_PATH` | `reminders`, `handoffs` | Its two folders. |
 | `NOTES_WRITE` | `false` | Let the agent leave reminders and handoff notes there and close reminders. |
 | `NOTES_CRYPT_KEY` | `MEMORY_CRYPT_KEY` when the same repository | The git-crypt key of that repository. |
+
+### Guides app
+
+[guides.md](guides.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `GUIDES_ENABLED` | `false` | The guides app: workouts, recipes and step-by-step guides on the phone, with timers. |
+| `GUIDES_URL` | `PUBLIC_URL` | The agent's address as the phone opens it, for the links the agent sends. |
+| `GUIDES_TOKEN` | made once, in `DATA_DIR/guides/token` | The secret in the app's address; changing it closes the old one. |
+| `MEALS_ENABLED` | `false` | The food journal in the app. |
+| `MEALS_PROTEIN_TARGET_G`, `MEALS_KCAL_TARGET` | none | Daily targets, low and high, as JSON lists (`[100, 125]`). |
+| `MEALS_GOAL` | none | Your goal in your words, told to the model that estimates the meals. |
+| `MEALS_AUTO_ESTIMATE`, `MEALS_ESTIMATE_MODEL` | `true`, `LLM_MODEL` | Each meal noted in the app estimated at once, by a model that reads pictures. |
+| `GUIDES_NOTES_ENABLED` | `false` | The notes repository's reminders and handoff notes in the app (needs `NOTES_WRITE`). |
 
 ### Connectors and hosting
 
