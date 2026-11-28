@@ -276,6 +276,10 @@ class Strings:
     coder_restarted_cut: str
     coder_sessions_down_head: str
     coder_sessions_down: str
+    # The page Withings brings the user back to after a login from withings_login's link.
+    withings_login_done: str
+    withings_login_cancelled: str
+    withings_login_failed: str
 
 
 LANGUAGES: dict[str, Strings] = {
@@ -564,6 +568,9 @@ LANGUAGES: dict[str, Strings] = {
         "one message is enough for them to go on.",
         coder_sessions_down_head="⚠️ The coder container stopped answering",
         coder_sessions_down="I no longer see its sessions.",
+        withings_login_done="Withings is connected, you can close this page.",
+        withings_login_cancelled="Withings login cancelled.",
+        withings_login_failed="The Withings login did not go through: ask for a new link.",
     ),
     "fr": Strings(
         name="French",
@@ -867,6 +874,9 @@ LANGUAGES: dict[str, Strings] = {
         "un message suffit pour qu'elles reprennent.",
         coder_sessions_down_head="⚠️ Le container coder ne répond plus",
         coder_sessions_down="Je ne vois plus ses sessions.",
+        withings_login_done="Withings est connecté, tu peux fermer cette page.",
+        withings_login_cancelled="Connexion Withings annulée.",
+        withings_login_failed="La connexion Withings n'a pas abouti : redemande un lien.",
     ),
 }
 
