@@ -1,5 +1,7 @@
 """scripts/update.sh: it pulls, rebuilds the stack, and rebuilds the coder only when what
-it is made of changed. Docker is a stand-in script; git is real, on repositories in tmp."""
+it is made of changed; with the remote browser, it then checks Chrome answers the agent
+(scripts/browser-check.sh). Docker is a stand-in script; git is real, on repositories in
+tmp."""
 
 from __future__ import annotations
 
@@ -11,13 +13,21 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-# A stand-in for `docker compose`: logs each call, and answers config like compose does.
+# A stand-in for `docker compose`: logs each call, answers config like compose does, and
+# runs the browser's probe in the agent's container with the exit codes browser.status
+# holds, one per call (empty: Chrome answers).
 COMPOSE = """#!/bin/sh
 here="$(dirname "$0")"
 echo "$*" >> "$here/compose.log"
 case "$*" in
   "config --services") cat "$here/services" ;;
   "config --hash coder") echo "coder $(cat "$here/coder.hash")" ;;
+  "exec -T agent python -c "*)
+    status=$(cut -c1 "$here/browser.status")
+    cut -c2- "$here/browser.status" > "$here/browser.next"
+    mv "$here/browser.next" "$here/browser.status"
+    exit "${status:-0}" ;;
+  "exec -T agent python -") exit "$(cat "$here/home.status" 2>/dev/null || echo 0)" ;;
 esac
 """
 IDENTITY = ("-c", "user.name=t", "-c", "user.email=t@example.com")
@@ -41,8 +51,10 @@ class Stack:
         os.chmod(self.tools / "compose", 0o700)
         (self.tools / "services").write_text("agent\ncoder\nwaha\n")
         (self.tools / "coder.hash").write_text("h1")
+        (self.tools / "browser.status").write_text("")
         (self.upstream / "scripts").mkdir(parents=True)
-        shutil.copy(ROOT / "scripts" / "update.sh", self.upstream / "scripts" / "update.sh")
+        for script in ("update.sh", "browser-check.sh"):
+            shutil.copy(ROOT / "scripts" / script, self.upstream / "scripts" / script)
         for path in ("coder/app.py", "agents/coder.md", "src/agent.py"):
             (self.upstream / path).parent.mkdir(exist_ok=True)
             (self.upstream / path).write_text("v1")
@@ -61,18 +73,29 @@ class Stack:
         (self.upstream / path).write_text(text)
         git(self.upstream, "commit", "-qam", path)
 
-    def update(self, **env: str) -> list[str]:
-        log = self.tools / "compose.log"
-        log.unlink(missing_ok=True)
-        subprocess.run(
-            ["sh", "scripts/update.sh"],
+    def run(self, script: str = "scripts/update.sh", **env: str) -> subprocess.CompletedProcess:
+        (self.tools / "compose.log").unlink(missing_ok=True)
+        return subprocess.run(
+            ["sh", script],
             cwd=self.server,
-            check=True,
-            env={**os.environ, "UPDATE_COMPOSE": str(self.tools / "compose"), **env},
+            env={
+                **os.environ,
+                "UPDATE_COMPOSE": str(self.tools / "compose"),
+                "BROWSER_CHECK_SECONDS": "0",
+                **env,
+            },
             capture_output=True,
+            text=True,
         )
+
+    def calls(self, verb: str) -> list[str]:
+        log = self.tools / "compose.log"
         calls = log.read_text().splitlines() if log.exists() else []
-        return [line for line in calls if line.startswith("up")]
+        return [line for line in calls if line.startswith(verb)]
+
+    def update(self, **env: str) -> list[str]:
+        self.run(**env).check_returncode()
+        return self.calls("up")
 
 
 @pytest.fixture
@@ -120,3 +143,59 @@ def test_the_script_the_pull_brought_is_the_one_that_runs(stack):
     stack.publish("scripts/update.sh", "#!/bin/sh\necho new > ran-new\n")
     assert stack.update() == []
     assert (stack.server / "ran-new").exists()
+
+
+PROBE = "exec -T agent python -c "
+
+
+def test_the_browser_is_checked_once_the_stack_is_up_when_it_is_there(stack):
+    assert stack.update() == ["up -d --build"]
+    assert stack.calls("exec") == []  # no browser service: nothing to ask
+
+    (stack.tools / "services").write_text("agent\ncoder\nwaha\nbrowser\nbrowser-cdp\n")
+    assert stack.update() == ["up -d --build agent waha browser browser-cdp"]
+    assert len(stack.calls(PROBE)) == 1
+
+    (stack.tools / "services").write_text("agent\nbrowser\nbrowser-cdp\n")
+    assert stack.update() == ["up -d --build"]
+    assert len(stack.calls(PROBE)) == 1
+
+
+def test_a_browser_that_does_not_answer_fails_the_update_with_the_stacks_state(stack):
+    (stack.tools / "services").write_text("agent\nbrowser\nbrowser-cdp\n")
+    (stack.tools / "browser.status").write_text("1")
+
+    result = stack.run()
+
+    assert result.returncode == 1
+    assert stack.calls("up") == ["up -d --build"]  # the stack was updated all the same
+    assert "Chrome's control port does not answer the agent" in result.stderr
+    assert "ps browser browser-cdp browser-proxy" in stack.calls("ps")
+    assert stack.calls("logs") == [
+        "logs --tail=30 browser browser-cdp browser-proxy",
+        "logs --no-log-prefix --since 48h browser",  # the browser's restarts, for later
+    ]
+
+
+def test_the_check_waits_for_chrome_to_come_up(stack):
+    (stack.tools / "browser.status").write_text("1")  # not yet, then yes
+
+    result = stack.run("scripts/browser-check.sh", BROWSER_CHECK_SECONDS="20")
+
+    assert result.returncode == 0, result.stderr
+    assert len(stack.calls(PROBE)) == 2
+    # Chrome answers: only the report's look at its restarts, nothing of a failure.
+    assert stack.calls("logs") == ["logs --no-log-prefix --since 48h browser"]
+
+
+def test_the_report_says_which_exit_node_the_home_sites_use_without_failing(stack):
+    (stack.tools / "services").write_text("agent\nbrowser\nbrowser-cdp\nbrowser-home\n")
+    (stack.tools / "home.status").write_text("1")  # the home connection's probe fails
+
+    result = stack.run()
+
+    assert result.returncode == 0, result.stderr
+    assert stack.calls("exec -T browser-home tailscale") == [
+        "exec -T browser-home tailscale --socket=/tmp/tailscaled.sock exit-node list"
+    ]
+    assert "exec -T agent python -" in stack.calls("exec -T agent python -")
