@@ -95,6 +95,8 @@ scripts/setup.py         the wizard: interactive .env writer (stdlib only). A sh
                          ask_features); run on an existing .env it adds to it
 scripts/                 build_shortcuts.py (Siri Shortcuts, macOS), mcp_login.py (a
                          connector's browser login), jobs_setup.py (Managed Agents),
+                         mcp_bridge.py (a stdio MCP server on the user's own computer,
+                         served over the tailnet; mcp_bridge_mac.sh keeps it running),
                          browser-auth.sh (the remote browser's login page),
                          drive-renew.sh (a drive's login renewed), and one login
                          or pairing script per device that needs it
@@ -267,7 +269,7 @@ they took, the last night reviewed).
 `coder-sessions.json` (what was already told of the coder's sessions).
 `pet-alerts.json`, `car-left.json` (the car check's last stop), `icloud-web/` (the iCloud session), `whisper/` (the speech model),
 `claude/` (Claude Code's own files with `ENGINE=subscription`), `drive-trash/` (copies of
-what was deleted from a drive). docs/settings.md lists them for the user: add yours there.
+what was deleted from a drive), `investments.session` (the broker's session, encrypted). docs/settings.md lists them for the user: add yours there.
 A feature that keeps a file follows the same pattern: written through a temporary file,
 mode 600, named by the code and never by what a client or a model sent. What must reach
 every request's prompt (as the memory does) is added to `main.Kept.prompt_text`, which is

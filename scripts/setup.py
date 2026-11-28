@@ -18,6 +18,7 @@ and reading your chat's id from Telegram with the bot token you typed.
 from __future__ import annotations
 
 import argparse
+import base64
 import getpass
 import json
 import os
@@ -201,6 +202,10 @@ SECRET_KEYS = {
     "PETKIT_PASSWORD",
     "WATERSPEED_REFRESH_TOKEN",
     "HOSTING_API_TOKEN",
+    "INVESTMENTS_LOGIN",
+    "INVESTMENTS_PIN",
+    "INVESTMENTS_SESSION_KEY",
+    "GROCERY_MCP_TOKEN",
     "LLM_API_KEY",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "HA_TOKEN",
@@ -909,6 +914,82 @@ def ask_hosting(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Another provider with an MCP server: MCP_SERVERS (docs/connectors.md).")
 
 
+# config.OPEN_DATA_SOURCES, each with the country it covers (a test keeps them in step).
+OPEN_DATA = {"data.gouv.fr": "France's public data: statistics, prices, property sales, companies"}
+OPEN_DATA_COUNTRIES = {"data.gouv.fr": "FR"}
+
+
+def ask_open_data(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Public open data, from a country's official platform (docs/open-data.md)")
+    p.say("  Read-only, through the platform's public MCP server: no key, no account.")
+    country = env.get("HOME_COUNTRY", "").upper()
+    default = [name for name, code in OPEN_DATA_COUNTRIES.items() if code == country]
+    if picked := p.choose("Which sources", OPEN_DATA, default):
+        env["OPEN_DATA_SOURCES"] = ",".join(picked)
+
+
+# config.py's GROCERY_PROVIDER names; tools/groceries.py's providers() (a test keeps them
+# in step), with the stdio MCP server each runs on the user's computer.
+GROCERIES = {"leclerc_drive": "Leclerc Drive (France), through mcp-leclerc-drive on your computer"}
+GROCERY_SERVERS = {
+    "leclerc_drive": (
+        "--env LECLERC_CHROME_PORT=9333 --env LECLERC_MAX_RETRIES=0 -- "
+        "npx -y mcp-leclerc-drive@0.3.0"
+    )
+}
+
+
+def ask_groceries(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# A grocery drive: the cart filled for you to check out (docs/groceries.md)")
+    p.say("  The shop is reached from a computer of yours on your tailnet, which runs its")
+    p.say("  MCP server. Every change to the cart waits for your yes.")
+    provider = p.pick("  Shop", GROCERIES, "leclerc_drive")
+    p.say("  On that computer (a Mac), from this repository, first run:")
+    p.say(f"    sh scripts/mcp_bridge_mac.sh grocery {GROCERY_SERVERS[provider]}")
+    p.say("  It prints the address and where the token is (another computer: the page).")
+    url = p.ask("  The address it printed, e.g. http://100.64.0.2:8931/mcp (empty: later)")
+    token = (
+        p.secret("  The token, from ~/.config/intelligent-home-agent/grocery-token") if url else ""
+    )
+    if not (url and token):
+        p.say("  Not both: add GROCERY_PROVIDER, GROCERY_MCP_URL and GROCERY_MCP_TOKEN to .env")
+        p.say("  once the bridge runs.")
+        return
+    env["GROCERY_PROVIDER"] = provider
+    env["GROCERY_MCP_URL"] = url
+    env["GROCERY_MCP_TOKEN"] = token
+    if "compose/tailscale.yml" not in env.get("_COMPOSE", "") + env.get("COMPOSE_FILE", ""):
+        p.say("  The agent reaches it through the tailnet: with Tailscale (step 4), or set")
+        p.say("  HOME_PROXY_URL to a proxy that reaches it.")
+
+
+# config.py's INVESTMENTS_PROVIDER names; tools/investments.py's providers() (a test keeps
+# them in step).
+INVESTMENTS = {
+    "trade_republic": "Trade Republic, through its app's unofficial web API (pytr)",
+}
+
+
+def ask_investments(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Your investments at a broker, read-only (docs/investments.md)")
+    p.say("  Unofficial API: it may change without notice; read the broker's terms first.")
+    provider = p.pick("  Broker", INVESTMENTS, "trade_republic")
+    login = p.secret("  The account's login (Trade Republic: its phone number, +49...)")
+    pin = p.secret("  Its PIN") if login else ""
+    if not (login and pin):
+        p.say("  Not both: add INVESTMENTS_PROVIDER, INVESTMENTS_LOGIN and INVESTMENTS_PIN")
+        p.say("  to .env later.")
+        return
+    env["INVESTMENTS_PROVIDER"] = provider
+    env["INVESTMENTS_LOGIN"] = login
+    env["INVESTMENTS_PIN"] = pin
+    if p.yes("  Keep the session across restarts (encrypted on the data volume)?", True):
+        # A Fernet key: 32 random bytes, URL-safe base64.
+        env["INVESTMENTS_SESSION_KEY"] = base64.urlsafe_b64encode(os.urandom(32)).decode()
+    add_extra(env, "trade-republic")
+    p.say('  Once the agent runs, say "connect Trade Republic" and confirm in its app.')
+
+
 MEMORY = {
     "local": "files on this machine (the agent's data folder); nothing to set up",
     "github": "files in a GitHub repository of yours, readable and editable from anywhere",
@@ -1275,6 +1356,7 @@ GROUPS = [
             "WEB_PAGES_ENABLED",
             "INVESTIGATIONS_ENABLED",
             "PUBLIC_URL",
+            "OPEN_DATA_SOURCES",
         ],
     ),
     (
@@ -1294,6 +1376,19 @@ GROUPS = [
         ],
     ),
     ("Servers at a hosting provider (docs/hosting.md)", ["HOSTING_PROVIDER", "HOSTING_API_TOKEN"]),
+    (
+        "Investments, read-only (docs/investments.md)",
+        [
+            "INVESTMENTS_PROVIDER",
+            "INVESTMENTS_LOGIN",
+            "INVESTMENTS_PIN",
+            "INVESTMENTS_SESSION_KEY",
+        ],
+    ),
+    (
+        "A grocery drive (docs/groceries.md)",
+        ["GROCERY_PROVIDER", "GROCERY_MCP_URL", "GROCERY_MCP_TOKEN"],
+    ),
     (
         "Apple Reminders, Notes and Find My (docs/apple.md)",
         ["ICLOUD_APPLE_ID", "ICLOUD_NOTES", "ICLOUD_FIND_MY"],
@@ -1410,11 +1505,14 @@ FEATURES = {
     "drives": "file drives: Google Drive, iCloud Drive, OneDrive, Dropbox, a NAS...",
     "documents": "PDFs it writes: the paper size; generated pictures; a code sandbox",
     "web": "web search engine, web pages, investigations (search and pages are on anyway)",
+    "open_data": "a country's public open data (France: data.gouv.fr), read-only",
     "memory": "where its memory is kept (default: files on this machine) or none",
     "knowledge": "a knowledge base: your Markdown notes in a GitHub repository",
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
     "briefing": "the briefing and the recap: what they cover, sending them every day",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
+    "investments": "your investments at a broker (Trade Republic), read-only",
+    "groceries": "a grocery drive (Leclerc Drive): the cart filled for you to check out",
     "apple": "Apple Reminders, Notes and Find My, through your iCloud account",
     "browser": "a remote browser, for sites behind your login",
     "jobs": "coding jobs on your GitHub repositories, and the nightly review",
@@ -1475,11 +1573,14 @@ def ask_features(
         "drives": lambda: ask_drives(p, env),
         "documents": lambda: ask_documents(p, env),
         "web": lambda: ask_web(p, env, docker=docker),
+        "open_data": lambda: ask_open_data(p, env),
         "memory": lambda: ask_memory(p, env),
         "knowledge": lambda: ask_knowledge(p, env),
         "github": lambda: ask_github(p, env),
         "briefing": briefing,
         "hosting": lambda: ask_hosting(p, env),
+        "investments": lambda: ask_investments(p, env),
+        "groceries": lambda: ask_groceries(p, env),
         "apple": lambda: ask_apple(p, env),
         "browser": lambda: ask_browser(p, env, access),
         "jobs": lambda: ask_jobs(p, env),

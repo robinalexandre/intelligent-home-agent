@@ -43,6 +43,17 @@ ALL_TOOLS = {
     "list_server_projects",
     "get_server_project_logs",
     "restart_server",
+    "investments_login",
+    "get_investments_portfolio",
+    "get_investments_history",
+    "get_investments_transactions",
+    "open_data",
+    "grocery_search",
+    "grocery_cart",
+    "grocery_add_to_cart",
+    "grocery_set_quantity",
+    "grocery_store",
+    "grocery_choose_store",
     "deploy_server_project",
     "schedule_task",
     "list_scheduled_tasks",
@@ -123,7 +134,7 @@ ALL_TOOLS = {
 SECTIONS = ["calendar", "travel", "mail", "pull_requests", "reminders", "weather", "activities"]
 
 
-def prompt(**overrides):
+def prompt(display="voice", **overrides):
     params = dict(
         assistant_name="Nova",
         language="en",
@@ -135,7 +146,7 @@ def prompt(**overrides):
         spot_example="North Beach",
     )
     params.update(overrides)
-    return build_system_prompt(PromptConfig(**params))
+    return build_system_prompt(PromptConfig(**params), display=display)
 
 
 def test_full_prompt_mentions_everything_configured():
@@ -144,10 +155,21 @@ def test_full_prompt_mentions_everything_configured():
     assert "Answer in English" in text
     assert "wingfoil: use get_wind_forecast" in text
     assert "cycling: use get_outdoor_forecast" in text
-    assert '"Want the details for North Beach?"' in text
+    assert "Spoken, don't offer the details" in text
+    assert '"Want the details for North Beach?"' in prompt(display="chat")
     assert "wave height and period" in text
     assert "first appointment, its time and when to leave" in text
     assert "get_outdoor_forecast for today and tomorrow" in text
+
+
+def test_a_spoken_forecast_is_short_and_takes_a_misheard_name_for_the_known_one():
+    spoken = " ".join(prompt().split())
+    assert "a word that sounds like a spot, a place or a name you know is that one" in spoken
+    assert "No offer of more and no question at the end" in spoken
+    chat = " ".join(prompt(display="chat").split())
+    assert "sounds like a spot" not in chat
+    assert "No offer of more" not in chat
+    assert "In writing, then offer the details for the best one" in chat
 
 
 def test_live_wind_and_alerts_are_only_mentioned_with_their_tools():
@@ -214,7 +236,7 @@ def test_french_prompt():
     text = prompt(language="fr")
     assert "Answer in French" in text
     assert '"le briefing"' in text
-    assert "Tu veux le détail pour North Beach ?" in text
+    assert "Tu veux le détail pour North Beach ?" in prompt(language="fr", display="chat")
     assert "8h20" in build_system_prompt(
         PromptConfig("Nova", "fr", "UTC", tools={"get_weather"}), display="notification"
     )
@@ -439,3 +461,24 @@ def test_only_the_tasks_the_user_allowed_start_jobs_by_themselves():
     assert "only when the user asks for it in their own words" in grant
     without = prompt(tools=ALL_TOOLS - {"allow_task_jobs", "start_security_bump"})
     assert "allow_task_jobs" not in without and "start_security_bump" not in without
+
+
+def test_investments_are_read_only_and_mentioned_only_with_their_tools():
+    text = " ".join(prompt().split())
+    assert "You can never buy, sell, move money or change anything there" in text
+    assert "the investments account" in text  # its transactions hold what others wrote
+    assert "get_investments_portfolio" not in prompt(tools={"get_weather"})
+
+
+def test_open_data_is_mentioned_only_with_its_tool():
+    text = " ".join(prompt().split())
+    assert "open-data platform open_data reads" in text
+    assert "open data answers" in text
+    assert "open_data reads" not in prompt(tools={"get_weather"})
+
+
+def test_groceries_wait_for_the_go_and_stop_at_a_block():
+    text = " ".join(prompt().split())
+    assert "each waits for the user's go" in text and "Never an order or a payment" in text
+    assert "don't try again, nor in the remote browser" in text
+    assert "grocery_search" not in prompt(tools={"get_weather"})

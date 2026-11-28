@@ -49,6 +49,8 @@ import re
 import socket
 import time
 import zipfile
+from collections.abc import Sequence
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -64,6 +66,7 @@ from intelligent_home_agent.tools.base import (
     WithImage,
     canonical_url,
 )
+from intelligent_home_agent.tools.site_pace import SitePace
 from intelligent_home_agent.tools.vpn import Exit, Vpn, country_name
 from intelligent_home_agent.tools.web_pages import (
     CAUTION,
@@ -196,8 +199,12 @@ class RemoteBrowser:
         *,
         vpn: Vpn | None = None,
         abroad_proxy: str = "",
+        paces: Sequence[SitePace] = (),
     ) -> None:
         self._cdp = (cdp_host, cdp_port)
+        # Sites whose bot protection blocks bursts: their requests keep the pace of the
+        # tools that reach them otherwise (a grocery drive, tools/site_pace.py).
+        self.paces = tuple(paces)
         self.vpn = vpn if abroad_proxy else None
         self._abroad_proxy = abroad_proxy
         self._abroad: Abroad | None = None
@@ -719,6 +726,15 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                     ctx.account_read = True
                     ctx.account_hosts.add(host.lower().rstrip("."))
 
+    def pace_of(url_or_host: str) -> SitePace | None:
+        host = (urlsplit(url_or_host).hostname or "") if "//" in url_or_host else url_or_host
+        return next((p for p in browser.paces if p.covers(host)), None)
+
+    def paced(url: str) -> AbstractAsyncContextManager[None]:
+        """A request to a paced site waits its turn with that site's other tools."""
+        pace = pace_of(url)
+        return pace.request() if pace else nullcontext()
+
     async def shown(ctx: ToolContext, page: Page) -> dict[str, Any]:
         """The page for the model; its links, the site's own words, may be opened, unless
         its text speaks to an assistant: then nothing of it is followed."""
@@ -772,10 +788,14 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 browser.allowed(url, ctx.tainted)
                 page = await browser.page()
                 read(ctx, url)
-                try:
-                    await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
-                except Exception as exc:
-                    raise ToolError(f"The site didn't open: {exc}") from exc
+                if pace := pace_of(url):
+                    # The user passes the site's check themselves, block or not.
+                    pace.lift()
+                async with paced(url):
+                    try:
+                        await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+                    except Exception as exc:
+                        raise ToolError(f"The site didn't open: {exc}") from exc
                 read(ctx, page.url)
                 await browser.check_landing(page)
             finally:
@@ -817,7 +837,10 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             before = browser.finished_downloads()
             read(ctx, url)
             try:
-                response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+                async with paced(url):
+                    response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            except ToolError:
+                raise
             except Exception as exc:
                 # Chrome saves PDFs instead of showing them (chromium-policies.json).
                 if "Download is starting" not in str(exc):
@@ -837,6 +860,9 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 return _handed(ctx, file, args, urlsplit(source).hostname or "")
             read(ctx, page.url)
             await browser.check_landing(page)
+            if (pace := pace_of(url)) and getattr(response, "status", None) == 403:
+                pace.block()
+                raise pace.blocked_error()
             mimetype = ""
             if response is not None:
                 mimetype = (response.headers.get("content-type") or "").split(";")[0].lower()
@@ -915,16 +941,17 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             browser.bind(ctx)
             before = browser.finished_downloads()
             locator, what = target(page, args)
-            try:
-                if args.get("double"):
-                    await locator.dblclick(timeout=10_000)
-                elif args.get("right"):
-                    await locator.click(button="right", timeout=10_000)
-                else:
-                    await plain_click(locator)
-            except Exception as exc:
-                raise ToolError(f"Couldn't click {what}: {exc}") from exc
-            await asyncio.sleep(SETTLE_SECONDS)
+            async with paced(page.url):
+                try:
+                    if args.get("double"):
+                        await locator.dblclick(timeout=10_000)
+                    elif args.get("right"):
+                        await locator.click(button="right", timeout=10_000)
+                    else:
+                        await plain_click(locator)
+                except Exception as exc:
+                    raise ToolError(f"Couldn't click {what}: {exc}") from exc
+                await asyncio.sleep(SETTLE_SECONDS)
             read(ctx, page.url)
             await browser.check_landing(page)
             found = None
@@ -957,13 +984,14 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             field, what = target(page, {"element": element})
             if (await field.get_attribute("type") or "").lower() == "password":
                 raise ToolError("Never type passwords: the user logs in through the login link.")
-            try:
-                await field.fill(str(args.get("text") or ""), timeout=10_000)
-                if args.get("submit"):
-                    await field.press("Enter")
-            except Exception as exc:
-                raise ToolError(f"Couldn't type in {what}: {exc}") from exc
-            await asyncio.sleep(SETTLE_SECONDS)
+            async with paced(page.url):
+                try:
+                    await field.fill(str(args.get("text") or ""), timeout=10_000)
+                    if args.get("submit"):
+                        await field.press("Enter")
+                except Exception as exc:
+                    raise ToolError(f"Couldn't type in {what}: {exc}") from exc
+                await asyncio.sleep(SETTLE_SECONDS)
             read(ctx, page.url)
             await browser.check_landing(page)
             return await seen(page, await shown(ctx, page))

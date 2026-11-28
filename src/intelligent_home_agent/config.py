@@ -29,6 +29,9 @@ CsvList = Annotated[list[str], NoDecode]
 # Where measured wind can come from (tools/live_wind.py), each with its own coverage.
 LIVE_WIND_SOURCES = ("openwindmap", "metar", "meteofrance")
 
+# Public open-data platforms with an official MCP server (tools/open_data.py, SOURCES).
+OPEN_DATA_SOURCES = ("data.gouv.fr",)
+
 # Sections the morning briefing and the evening recap can include.
 BRIEF_SECTIONS = (
     "calendar",
@@ -422,6 +425,11 @@ class Settings(BaseSettings):
     # it put a photo the user sent online for a few minutes, for a reverse image search.
     public_url: str | None = None
 
+    # --- Public open data (docs/open-data.md) -------------------------------------------
+    # Open-data platforms read through their official, public, read-only MCP server (no
+    # key), comma-separated: data.gouv.fr (France). Empty (the default): none.
+    open_data_sources: CsvList = []
+
     # --- Remote browser the user logs into (compose/browser.yml, docs/browser.md) ------
     # Chrome's control port, on an internal network only (the browser-cdp relay); set by
     # compose/browser.yml. Empty: no remote browser tools.
@@ -537,6 +545,28 @@ class Settings(BaseSettings):
     # that is not listed but has an MCP server, see MCP_SERVERS above.
     hosting_provider: Literal["", "hostinger", "hetzner"] = ""
     hosting_api_token: SecretStr | None = None
+
+    # --- Investments at a broker, read-only (docs/investments.md) ----------------------
+    # INVESTMENTS_PROVIDER names the broker: "trade_republic" (through pytr, the
+    # "trade-republic" extra) is the only one so far. The login's identifier (Trade
+    # Republic: the phone number, +49...) and PIN only go to the broker's login.
+    # INVESTMENTS_SESSION_KEY (a Fernet key) keeps the session across restarts, encrypted
+    # in DATA_DIR/investments.session; empty: in memory only. INVESTMENTS_WAF=awswaf
+    # (Trade Republic only) solves its firewall's challenge when the login gets HTTP 405.
+    investments_provider: Literal["", "trade_republic"] = ""
+    investments_login: SecretStr | None = None
+    investments_pin: SecretStr | None = None
+    investments_session_key: SecretStr | None = None
+    investments_waf: Literal["off", "awswaf"] = "off"
+
+    # --- A grocery drive: the cart filled for you to check out (docs/groceries.md) ----
+    # GROCERY_PROVIDER names the shop: "leclerc_drive" (France) is the only one so far,
+    # reached through an MCP server on your own computer (scripts/mcp_bridge.py): its
+    # address on the tailnet and the bridge's token. HOME_PROXY_URL (or HA_PROXY_URL) is
+    # the way there.
+    grocery_provider: Literal["", "leclerc_drive"] = ""
+    grocery_mcp_url: str | None = None
+    grocery_mcp_token: SecretStr | None = None
 
     # --- Documents, PDFs and pictures (docs/documents.md) ------------------------------
     # The files of the conversation listed and opened, PDFs written, forms filled, pages
@@ -780,6 +810,7 @@ class Settings(BaseSettings):
         "whisper_languages",
         "subscription_displays",
         "netatmo_camera_rooms",
+        "open_data_sources",
         mode="before",
     )
     @classmethod
@@ -803,6 +834,15 @@ class Settings(BaseSettings):
         unknown = [v for v in value if v not in LIVE_WIND_SOURCES]
         if unknown:
             raise ValueError(f"unknown sources {unknown}; known: {', '.join(LIVE_WIND_SOURCES)}")
+        return value
+
+    @field_validator("open_data_sources")
+    @classmethod
+    def _known_open_data(cls, value: list[str]) -> list[str]:
+        value = [v.lower() for v in value]
+        unknown = [v for v in value if v not in OPEN_DATA_SOURCES]
+        if unknown:
+            raise ValueError(f"unknown sources {unknown}; known: {', '.join(OPEN_DATA_SOURCES)}")
         return value
 
     @field_validator("outdoor_activities", "activity_alerts")
@@ -936,6 +976,28 @@ class Settings(BaseSettings):
     @property
     def car_enabled(self) -> bool:
         return bool(self.car_provider and self.car_vin and self.car_refresh_token)
+
+    @property
+    def investments_enabled(self) -> bool:
+        return bool(self.investments_provider and self.investments_login and self.investments_pin)
+
+    @model_validator(mode="after")
+    def _investments_are_usable(self) -> "Settings":
+        if self.investments_provider and not (self.investments_login and self.investments_pin):
+            raise ValueError(
+                f"INVESTMENTS_PROVIDER={self.investments_provider} needs INVESTMENTS_LOGIN "
+                "and INVESTMENTS_PIN"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _grocery_is_usable(self) -> "Settings":
+        if self.grocery_provider and not (self.grocery_mcp_url and self.grocery_mcp_token):
+            raise ValueError(
+                f"GROCERY_PROVIDER={self.grocery_provider} needs GROCERY_MCP_URL and "
+                "GROCERY_MCP_TOKEN"
+            )
+        return self
 
     @model_validator(mode="after")
     def _hosting_is_usable(self) -> "Settings":

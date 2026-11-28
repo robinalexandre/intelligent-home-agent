@@ -311,6 +311,7 @@ wasn't verified against the real service.
 | Web search | answers from the web, on by default | nothing: Claude's own tool with Anthropic, DuckDuckGo with the others; or your SearXNG (`compose/searxng.yml`), a Brave or Tavily key | [web.md](web.md#search) |
 | Web pages | public pages and documents read; on by default | nothing | [web.md](web.md#reading-pages) |
 | Investigations | a photo's metadata, a domain's age, archives, places; off by default | `INVESTIGATIONS_ENABLED=true`; a public address for reverse image search | [web.md](web.md#investigations) |
+| Public open data | a country's public figures (France: statistics, prices, property sales, companies) from its official platform; off by default | `OPEN_DATA_SOURCES=data.gouv.fr`, no key | [open-data.md](open-data.md) |
 
 ### Memory and knowledge
 
@@ -339,6 +340,13 @@ wasn't verified against the real service.
 |---|---|---|---|
 | Connectors | any service with an MCP server (a bank, an accounting tool, a cloud provider): read freely, changed only on your yes | the server's address and a login | [connectors.md](connectors.md) |
 | Your servers | state, metrics, backups, Docker projects; a restart or a snapshot on your yes | an API token at Hostinger or Hetzner Cloud (others: a connector) | [hosting.md](hosting.md) |
+
+### Money and shopping
+
+| Feature | Gives you | Needs | Page |
+|---|---|---|---|
+| Investments | positions, gains, cash, history and transactions at your broker; read-only | an account at Trade Republic, the `trade-republic` extra, your phone for each login | [investments.md](investments.md) |
+| Grocery drive | products searched and the cart filled, each change on your yes; you check out | Leclerc Drive, a computer of yours on your tailnet that runs its MCP server | [groceries.md](groceries.md) |
 
 ### Apple apps
 

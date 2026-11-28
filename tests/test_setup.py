@@ -375,6 +375,81 @@ def test_servers_at_a_hosting_provider():
     assert set(setup.HOSTING) == set(PROVIDERS)
 
 
+def test_public_open_data(tmp_path):
+    env, output = run_with(tmp_path, essentials(features="open_data") + ["1"], ["sk-secret"])
+    assert env["OPEN_DATA_SOURCES"] == "data.gouv.fr"
+    assert "docs/open-data.md" in output
+
+    # At home in France it is offered by default; elsewhere nothing is picked unasked.
+    read, _ = scripted([""])
+    env = {"HOME_COUNTRY": "fr"}
+    setup.ask_open_data(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert env["OPEN_DATA_SOURCES"] == "data.gouv.fr"
+    read, _ = scripted([""])
+    env = {"HOME_COUNTRY": "JP"}
+    setup.ask_open_data(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert "OPEN_DATA_SOURCES" not in env
+
+    from intelligent_home_agent.config import OPEN_DATA_SOURCES
+
+    assert set(setup.OPEN_DATA) == set(setup.OPEN_DATA_COUNTRIES) == set(OPEN_DATA_SOURCES)
+
+
+def test_a_grocery_drive(tmp_path, monkeypatch):
+    # The shop, the bridge's address; its token is typed hidden.
+    answers = essentials(features="groceries") + ["", "http://100.64.0.2:8931/mcp"]
+    env, output = run_with(tmp_path, answers, ["sk-secret", "t" * 64])
+    assert env["GROCERY_PROVIDER"] == "leclerc_drive"
+    assert env["GROCERY_MCP_URL"] == "http://100.64.0.2:8931/mcp"
+    assert env["GROCERY_MCP_TOKEN"] == "t" * 64 and "t" * 64 not in output
+    assert "GROCERY_MCP_TOKEN" in setup.SECRET_KEYS
+    assert "sh scripts/mcp_bridge_mac.sh grocery --env LECLERC_CHROME_PORT=9333" in output
+    # Reached on this machine only: the way to the tailnet is said.
+    assert "HOME_PROXY_URL" in output
+
+    from intelligent_home_agent.config import Settings
+    from intelligent_home_agent.tools.groceries import providers
+
+    for name in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=tmp_path / ".env").grocery_provider == "leclerc_drive"
+    assert set(setup.GROCERIES) == set(setup.GROCERY_SERVERS) == set(providers())
+
+    # No address yet: nothing is set, so the agent still starts.
+    read, _ = scripted(["", ""])
+    env = {}
+    setup.ask_groceries(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert env == {}
+
+
+def test_investments_at_a_broker(tmp_path, monkeypatch):
+    # The broker, the session kept; the login and the PIN are typed hidden.
+    answers = essentials(features="investments") + ["", ""]
+    env, output = run_with(tmp_path, answers, ["sk-secret", "+491701234567", "0000"])
+    assert env["INVESTMENTS_PROVIDER"] == "trade_republic"
+    assert env["INVESTMENTS_LOGIN"] == "+491701234567" and env["INVESTMENTS_PIN"] == "0000"
+    assert "trade-republic" in env["EXTRAS"].split(",")
+    assert "+491701234567" not in output and "connect Trade Republic" in output
+    assert {"INVESTMENTS_LOGIN", "INVESTMENTS_PIN", "INVESTMENTS_SESSION_KEY"} <= setup.SECRET_KEYS
+
+    from cryptography.fernet import Fernet
+
+    from intelligent_home_agent.config import Settings
+    from intelligent_home_agent.tools.investments import providers
+
+    Fernet(env["INVESTMENTS_SESSION_KEY"].encode())  # a key the session store takes
+    for name in ("GITHUB_TOKEN", "ANTHROPIC_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert Settings(_env_file=tmp_path / ".env").investments_enabled
+    assert set(setup.INVESTMENTS) == set(providers())
+
+    # No PIN: a provider alone would keep the agent from starting, so nothing is set.
+    read, _ = scripted([""])
+    env = {}
+    setup.ask_investments(setup.Prompter(read, scripted(["+491701234567", ""])[0], print), env)
+    assert env == {}
+
+
 def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_otherwise():
     printed = []
 
@@ -453,7 +528,8 @@ def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
     # Every feature of the menu has a page that docs/setup.md links.
     guide = (ROOT / "docs" / "setup.md").read_text()
     pages = {"devices": "home-devices", "calendar": "mail-calendar", "mail": "mail-calendar",
-             "github": "tasks", "briefing": "tasks", "apple": "apple"}  # fmt: skip
+             "github": "tasks", "briefing": "tasks", "apple": "apple",
+             "open_data": "open-data"}  # fmt: skip
     for feature in setup.FEATURES:
         assert f"({pages.get(feature, feature)}.md" in guide, feature
 

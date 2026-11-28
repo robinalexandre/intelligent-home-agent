@@ -19,7 +19,9 @@ Two kinds of settings share `.env`:
 - Features: [home devices](#home-devices), [mail and calendar](#mail-and-calendar),
   [files and documents](#files-and-documents), [the web](#the-web),
   [memory and knowledge](#memory-and-knowledge), [tasks and alerts](#tasks-and-alerts),
-  [connectors and hosting](#connectors-and-hosting), [Apple apps](#apple-apps),
+  [connectors and hosting](#connectors-and-hosting), [investments](#investments),
+  [grocery drive](#grocery-drive),
+  [Apple apps](#apple-apps),
   [remote browser](#remote-browser), [coding jobs and nightly review](#coding-jobs-and-nightly-review),
   [outdoor](#outdoor)
 
@@ -205,6 +207,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WEB_TRUSTED_DOMAINS` | empty | Sites added to your country's public services, the only ones opened after private content. |
 | `INVESTIGATIONS_ENABLED` | `false` | The investigation tools. |
 | `PUBLIC_URL` | unset | The agent's own public address, for reverse image search, the Withings login link and, on HTTPS, the iCloud login from the chat ([apple.md](apple.md#from-the-chat)). |
+| `OPEN_DATA_SOURCES` | empty | Public open-data platforms read through their official MCP server: `data.gouv.fr` ([open-data.md](open-data.md)). |
 
 ### Memory and knowledge
 
@@ -235,6 +238,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review. |
 | `car.json`, `withings.json` | The car's and Withings' renewed logins. |
 | `car-left.json` | When you last left the car and which of its links (CarPlay, Bluetooth) are up, so one stop gives one check. |
+| `investments.session` | The broker's session, encrypted with `INVESTMENTS_SESSION_KEY`. |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 
 ### Tasks and alerts
@@ -261,6 +265,26 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 |---|---|---|
 | `MCP_SERVERS` | `[]` | Remote MCP servers, a JSON list of `name`, `url`, a login, and optionally `label`, `writes` (`off` or `confirm`), `read_tools`. |
 | `HOSTING_PROVIDER`, `HOSTING_API_TOKEN` | unset | Your servers at `hostinger` or `hetzner`. |
+
+### Investments
+
+[investments.md](investments.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `INVESTMENTS_PROVIDER` | unset | Your investments account, read-only: `trade_republic` (`trade-republic` extra). |
+| `INVESTMENTS_LOGIN`, `INVESTMENTS_PIN` | unset | The login's identifier (Trade Republic: the phone number) and PIN. |
+| `INVESTMENTS_SESSION_KEY` | unset | A Fernet key keeping the session across restarts, encrypted in `DATA_DIR/investments.session`. |
+| `INVESTMENTS_WAF` | `off` | Trade Republic only: `awswaf` when its login answers HTTP 405. |
+
+### Grocery drive
+
+[groceries.md](groceries.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `GROCERY_PROVIDER` | unset | The shop whose cart the agent fills for you: `leclerc_drive`. |
+| `GROCERY_MCP_URL`, `GROCERY_MCP_TOKEN` | unset | Its MCP server on your computer (`scripts/mcp_bridge.py`), reached through `HOME_PROXY_URL` or `HA_PROXY_URL`, and the bridge's token. |
 
 ### Apple apps
 

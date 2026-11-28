@@ -183,10 +183,27 @@ from intelligent_home_agent.tools.car import (  # noqa: E402
     build_car,
     build_car_tools,
 )
+from intelligent_home_agent.tools.groceries import (  # noqa: E402
+    GroceryAccount,
+    GroceryDrive,
+    build_grocery_drive,
+    build_grocery_tools,
+)
 from intelligent_home_agent.tools.hosting import (  # noqa: E402
     HostingApi,
     build_hosting_provider,
     build_hosting_tools,
+)
+from intelligent_home_agent.tools.investments import (  # noqa: E402
+    Brokerage,
+    BrokerageAccount,
+    build_brokerage,
+    build_investment_tools,
+)
+from intelligent_home_agent.tools.open_data import (  # noqa: E402
+    OpenData,
+    build_open_data_tools,
+    open_data_sources,
 )
 from intelligent_home_agent.tools.repos import Repositories, build_repository_tools  # noqa: E402
 from intelligent_home_agent.tools.scheduled_tasks import build_task_tools  # noqa: E402
@@ -212,6 +229,17 @@ __all__ += [
     "build_car_tools",
     "build_hosting_provider",
     "build_hosting_tools",
+    "Brokerage",
+    "BrokerageAccount",
+    "build_brokerage",
+    "build_investment_tools",
+    "OpenData",
+    "build_open_data_tools",
+    "open_data_sources",
+    "GroceryAccount",
+    "GroceryDrive",
+    "build_grocery_drive",
+    "build_grocery_tools",
 ]
 
 from intelligent_home_agent.tools.jobs import build_job_tools  # noqa: E402

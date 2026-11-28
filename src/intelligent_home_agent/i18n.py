@@ -268,6 +268,14 @@ class Strings:
     hosting_deploy_summary: str
     hosting_deploy_warning: str
     hosting_risky: dict[str, str]
+    # A question to a public open-data source (tools/open_data.py), waiting for the go.
+    open_data_summary: str
+    # A change to the grocery drive's cart or store (tools/groceries.py), waiting for the go.
+    grocery_product: str
+    grocery_add_summary: str
+    grocery_quantity_summary: str
+    grocery_remove_summary: str
+    grocery_store_summary: str
     # Coding jobs (docs/jobs.md): how their writes read before the user's go, the line the
     # code writes above a coder's report, and the few words a runner adds to the coder's.
     job_on_repo: str
@@ -614,6 +622,12 @@ LANGUAGES: dict[str, Strings] = {
             "docker_socket": "the Docker socket",
             "host_folder": "a folder of the host mounted",
         },
+        open_data_summary="Ask {source}: {tool} {arguments}, then go on",
+        grocery_product="“{name}” ({id})",
+        grocery_add_summary="{vendor}: add {quantity} × {product} to the cart",
+        grocery_quantity_summary="{vendor}: set {product} to {quantity} in the cart",
+        grocery_remove_summary="{vendor}: remove {product} from the cart",
+        grocery_store_summary="{vendor}: switch to the store {store}",
         job_on_repo=" on {repo}",
         job_start_summary='Start the job "{title}"{where}: {request}',
         job_ask_summary="Tell job {job}: {message}",
@@ -971,6 +985,12 @@ LANGUAGES: dict[str, Strings] = {
             "docker_socket": "socket Docker",
             "host_folder": "dossier de l'hôte monté",
         },
+        open_data_summary="Interroger {source} : {tool} {arguments}, puis reprendre",
+        grocery_product="« {name} » ({id})",
+        grocery_add_summary="{vendor} : ajouter {quantity} × {product} au panier",
+        grocery_quantity_summary="{vendor} : mettre {product} à {quantity} dans le panier",
+        grocery_remove_summary="{vendor} : retirer {product} du panier",
+        grocery_store_summary="{vendor} : passer au magasin {store}",
         job_on_repo=" sur {repo}",
         job_start_summary="Lancer le job « {title} »{where} : {request}",
         job_ask_summary="Dire au job {job} : {message}",
