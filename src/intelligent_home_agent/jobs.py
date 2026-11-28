@@ -221,9 +221,12 @@ class JobRunner:
         models: dict[str, str] | None = None,
         reconnect_seconds: float = RECONNECT_SECONDS,
         tracker: Tracker | None = None,
+        progress_updates: bool = False,
     ) -> None:
         self._backend = backend
         self._tracker = tracker
+        # Off: a job is timed for its estimate, but the chat hears only its stops.
+        self._progress_updates = progress_updates
         # The tracker's run of each job the user waits for, and what its coder last said.
         self._runs: dict[str, Run] = {}
         self._last_said: dict[str, str] = {}
@@ -324,7 +327,13 @@ class JobRunner:
             last = " ".join(self._last_said.get(job.id, "").split())
             return f'"{last[:70]}{"…" if len(last) > 70 else ""}"' if last else ""
 
-        self._runs[job.id] = self._tracker.begin(kind, self._label.format(id=job.id), default, said)
+        self._runs[job.id] = self._tracker.begin(
+            kind,
+            self._label.format(id=job.id),
+            default,
+            said,
+            silent=not self._progress_updates,
+        )
 
     def estimate_minutes(self, job: Job) -> int | None:
         run = self._runs.get(job.id)

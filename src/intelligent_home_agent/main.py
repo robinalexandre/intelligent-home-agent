@@ -1104,6 +1104,7 @@ def build_job_runner(settings: Settings, http: httpx.AsyncClient) -> JobRunner |
         },
         gone=s.job_gone,
         label=s.job_label,
+        progress_updates=settings.jobs_progress_updates,
     )
 
 

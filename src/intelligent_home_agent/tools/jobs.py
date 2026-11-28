@@ -65,9 +65,9 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
             "model": job.model,
             "console": runner.console_url(job),
             "note": (
-                "Started. It works on its own; the user gets news on the way and its report "
-                "when it stops, with the pull request's address. Tell them the job number "
-                "and how long it should take."
+                "Started. It works on its own; the user hears from it only when it ends or "
+                "needs them (a question, a decision), with the pull request's address. Tell "
+                "them the job number and how long it should take."
             ),
         }
         if minutes := runner.estimate_minutes(job):

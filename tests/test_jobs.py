@@ -149,6 +149,7 @@ async def test_a_job_the_user_waits_for_is_tracked_with_what_its_coder_last_said
     news = Tracker(send, tmp_path / "durations.json", "en")
     jobs = runner(tmp_path, backend, reports)
     jobs._tracker = news
+    jobs._progress_updates = True
 
     job = await jobs.start("Cache", "Add a cache.", "me/shop", announce=True)
     quiet = await jobs.start("Review", "Read the day again.", "me/agent", quiet=True, announce=True)
@@ -166,6 +167,35 @@ async def test_a_job_the_user_waits_for_is_tracked_with_what_its_coder_last_said
     # The user's follow-up is a new wait of its own.
     await jobs.ask(job.id, "Add a test.", announce=True)
     assert news.line().startswith(f"⏳ Job {job.id}") and jobs.estimate_minutes(job) == 10
+    await jobs.aclose()
+
+
+async def test_by_default_a_job_sends_no_progress_only_its_stops(tmp_path):
+    from intelligent_home_agent.progress import Tracker
+
+    sent = []
+
+    async def send(text):
+        sent.append(text)
+
+    clock = [0.0]
+    news = Tracker(send, tmp_path / "durations.json", "en", min_gap=0, clock=lambda: clock[0])
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    jobs._tracker = news
+
+    job = await jobs.start("Cache", "Add a cache.", "me/shop", announce=True)
+    assert jobs.estimate_minutes(job) == 25
+    backend.feed(job.session_id, Event("said", "Committing.\nPushing."))
+    clock[0] = 20 * 60
+    await news.check()
+    assert sent == [] and news.line() == "⏳ "
+
+    backend.feed(job.session_id, stopped())
+    await reports.wait()
+    assert reports.items == [(job.id, IDLE, "Committing.\nPushing.")]
+    # Its run was still timed, for the next estimates.
+    assert "job_normal" in news._durations()
     await jobs.aclose()
 
 

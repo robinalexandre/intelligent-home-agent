@@ -41,8 +41,11 @@ agent would be one more class with the methods of `jobs.Backend`.
 - **Reports leave the way the agent's own reports do** ([tasks](tasks.md)): in your chat
   when one is set up ([chat.md](chat.md)), where you answer them in the same
   conversation, else as an ntfy push. They are also kept for a client to fetch
-  (`GET /v1/tasks/reports`). While a job you just asked for runs, a short line says where
-  it stands about each quarter of its expected time.
+  (`GET /v1/tasks/reports`).
+- Nothing comes in between: while a job runs you hear nothing of its steps, only its
+  estimate when it starts, then its report when it ends (done, failed, stopped) or when it
+  waits for your answer. `JOBS_PROGRESS_UPDATES=true` adds a ⏳ line about each quarter of
+  its expected time, with what the coder last said.
 - You answer through the agent, from any client: `ask_job` queues your message in the
   session, the coder takes it into account and its reply comes back the same way.
   `list_jobs` says where each job stands, with its last report; `stop_job` interrupts a
@@ -165,6 +168,7 @@ push channel is set. By hand:
 | `JOBS_GITHUB_TOKEN` | unset | The coder's GitHub token: its scope is what a job can touch. |
 | `JOBS_GIT_NAME`, `JOBS_GIT_EMAIL` | unset | The identity of the coder's commits. |
 | `JOBS_MODEL_SIMPLE`, `JOBS_MODEL_NORMAL`, `JOBS_MODEL_COMPLEX` | Claude Sonnet, Opus, the strongest | `claude_code`: the coder's model by complexity. |
+| `JOBS_PROGRESS_UPDATES` | `false` | A ⏳ line about each quarter of a job's expected time; off, only its stops. |
 | `CODER_MAX_BUDGET_USD` | `15` | `claude_code`: runaway guard per turn. |
 | `CODER_RC_NAME`, `CODER_SYNC_REPOS` | `Home agent code`, `false` | Remote Control, below. |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: the news of the coder's sessions, below; `false` keeps the tools only. |

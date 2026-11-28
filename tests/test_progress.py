@@ -81,3 +81,19 @@ async def test_estimates_come_from_the_last_runs_of_their_kind(tmp_path):
     clock.now += 100
     queued.end()
     assert news.estimate("analysis", 360) == 250
+
+
+async def test_a_silent_run_is_timed_but_never_told(tmp_path):
+    clock, sent = Clock(), []
+    news = tracker(tmp_path, clock, sent, min_gap=0)
+    job = news.begin("job_normal", "Job 1a2b", 400, lambda: '"Pushing."', silent=True)
+    news.begin("analysis", "Report A", 400)
+
+    clock.now = 100
+    await news.check()
+    assert sent == ["⏳ Report A: ~25% (2 min of ~7)"]
+    clock.now = 500
+    await news.check()
+    assert "Job 1a2b" not in sent[-1]
+    job.end()
+    assert json.loads((tmp_path / "durations.json").read_text())["job_normal"] == [500]

@@ -484,8 +484,9 @@ def _daily_help(cfg: PromptConfig) -> str:
             "fix, a feature, a pull request) to a coding subagent that works on its own in "
             "the background and reports to the user by itself when it stops, with the pull "
             "request's address. It returns at once: say the job started, with its number and "
-            "estimate_minutes when it gives one, and move on; don't promise more news, the "
-            'code sends them. Give it the repository as "owner/name" and a request with every '
+            "estimate_minutes when it gives one, and move on; the user hears of it only when "
+            "it ends or needs them, and the code sends that: don't promise more news. "
+            'Give it the repository as "owner/name" and a request with every '
             "detail the user gave, nothing invented. You pick the coder's model through "
             'complexity, without asking: "simple" for a change anyone could make in minutes, '
             '"normal" for almost everything, "complex" only when it is really hard. The user '
