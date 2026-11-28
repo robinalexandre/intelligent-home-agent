@@ -525,7 +525,10 @@ async def test_accented_paths_match_whatever_their_unicode_form(ctx):
 
 
 async def test_writing_to_a_drive_needs_a_clean_request(ctx):
-    built = build_drive_tools([a_drive(None)])
+    # The sidecar can't be reached: the look for a copy already there gives up, and the
+    # write waits for the user's go as before.
+    down = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(503)))
+    built = build_drive_tools([a_drive(down)])
     writes = [t for t in built if t.needs_clean_turn]
     registry = ToolRegistry(writes)
     ctx.tainted = True
@@ -1053,3 +1056,67 @@ async def test_drive_files_attached_after_reading_an_email_are_flagged(ctx):
     assert [a["check"] for a in saved] == [["Quote Jo 2026.pdf"], []]
     summary = main.with_waiting("Draft ready.", saved[:1], ctx.conversation)
     assert "(Quote Jo 2026.pdf): check the recipients before sending." in summary
+
+
+@respx.mock
+async def test_a_file_already_in_the_folder_under_another_name_is_not_written_again():
+    # The receipt was filed by the user already, renamed: proposing it again was noise.
+    data = b"%PDF-receipt"
+    held = f("Papers/Receipts/2026-10 Lumen.pdf", size=len(data))
+    other = f("Papers/Receipts/other.pdf", size=len(data))
+    respx.post(f"{URL}/operations/stat").mock(
+        side_effect=lambda r: stat(
+            {
+                "Papers/Receipts": d("Papers/Receipts"),
+                "Inbox/receipt.pdf": f("Inbox/receipt.pdf", size=len(data)),
+                held["Path"]: held,
+                other["Path"]: other,
+            }.get(json.loads(r.content)["remote"])
+        )
+    )
+    respx.post(f"{URL}/operations/list").mock(
+        return_value=httpx.Response(200, json=folder(other, held))
+    )
+    respx.get(f"{URL}/[docs:]/Papers/Receipts/other.pdf").respond(content=b"%PDF-another")
+    respx.get(f"{URL}/[docs:]/Papers/Receipts/2026-10%20Lumen.pdf").respond(content=data)
+    respx.get(f"{URL}/[docs:]/Inbox/receipt.pdf").respond(content=data)
+    upload = respx.post(f"{URL}/operations/uploadfile").respond(json={})
+    copy = respx.post(f"{URL}/operations/copyfile").respond(json={})
+    conv = Conversation(id="t", turn=1)
+    conv.keep_file(Attachment("receipt.pdf", "application/pdf", data))
+    async with httpx.AsyncClient() as http:
+        registry = ToolRegistry(build_drive_tools([a_drive(http)]))
+        ctx = ToolContext(conversation=conv, tainted=True)
+
+        saved = await registry.run(
+            "save_file_to_drive", {"file_name": "receipt.pdf", "to_folder": "Papers/Receipts"}, ctx
+        )
+        copied = await registry.run(
+            "copy_drive_file", {"path": "Inbox/receipt.pdf", "to_folder": "Papers/Receipts"}, ctx
+        )
+
+    assert saved["status"] == "already_there"
+    assert saved["saved_to"] == "Papers/Receipts/2026-10 Lumen.pdf"
+    assert copied["status"] == "already_there"
+    assert copied["copied_to"] == "Papers/Receipts/2026-10 Lumen.pdf"
+    assert ctx.actions == [] and not upload.called and not copy.called
+
+
+@respx.mock
+async def test_a_file_not_in_the_folder_is_proposed_as_before():
+    respx.post(f"{URL}/operations/stat").mock(
+        side_effect=lambda r: stat({"Papers": d("Papers")}.get(json.loads(r.content)["remote"]))
+    )
+    respx.post(f"{URL}/operations/list").mock(
+        return_value=httpx.Response(200, json=folder(f("Papers/a.pdf", size=3)))
+    )
+    conv = Conversation(id="t", turn=1)
+    conv.keep_file(Attachment("receipt.pdf", "application/pdf", b"%PDF-receipt"))
+    async with httpx.AsyncClient() as http:
+        registry = ToolRegistry(build_drive_tools([a_drive(http)]))
+        ctx = ToolContext(conversation=conv, tainted=True)
+        parked = await registry.run(
+            "save_file_to_drive", {"file_name": "receipt.pdf", "to_folder": "Papers"}, ctx
+        )
+
+    assert parked["status"] == "waiting_for_the_user"

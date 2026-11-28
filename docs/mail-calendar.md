@@ -35,6 +35,13 @@ What it never does, whatever the settings:
 - Reading never marks an email as read (folders are opened read-only, bodies are fetched
   with `BODY.PEEK`).
 - It never changes or deletes a calendar event, and never invites anyone.
+- **It doesn't ask for what you already did.** Before it tells you to answer someone,
+  `check_email_answered` looks at what you sent that person since and at your drafts to
+  them. A draft to the same person with the same subject (Re: and Fwd: left out), or the
+  same email sent in the last 14 days, is shown instead of being saved again. An event
+  already in any of your calendars (the ones `CALDAV_CALENDARS` leaves out too) the same
+  day, starting within half an hour, or with a like title or the same place, is shown
+  instead of being added or proposed. You can still insist.
 
 ### When it asks first
 

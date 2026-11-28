@@ -159,6 +159,7 @@ of the tools used stay in memory.
 | `runs_shown_writes` | Only runs what the user was already shown, so it works in a reply quoting the list. |
 | `describe` | `async (args) -> str`: the action in one line for the user, built by the code (use `i18n`). Default: the tool's name and every argument. `describe_whole(label)` shows each argument. |
 | `vet` | `(args, ctx)`, sync or async: raises `ToolError` for what could never run, before it is parked. |
+| `already_done` | `async (args, ctx) -> dict \| None`: what the user already did that the write would repeat (an event already in a calendar, an email already sent). Found, the write neither runs nor parks, the model gets it, and the request counts as having read private data; `EVEN_IF_DONE` in the schema lets the user insist. A `ToolError` in the check leaves the write as it was. |
 | `multiline_args` | Argument names that may hold line breaks (shown as ⏎, needs `describe`). |
 | `clean_runs_in_tasks` | In a repeating task's run, refused with a note that later runs start clean. |
 

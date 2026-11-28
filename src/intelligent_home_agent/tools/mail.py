@@ -12,7 +12,9 @@ user reviews them in their mail app and sends them. A draft can be changed (save
 the old one put in the trash) or put in the trash, always on the user's go. A received
 email can be flagged, so the user sees which ones the agent acted on, or filed into one
 of the user's own folders when they ask; none is ever deleted or put in the trash. The
-emails the user sent can be searched and read, never flagged or filed.
+emails the user sent can be searched and read, never flagged or filed. Before a draft is
+saved, and before the agent tells the user to answer someone, the emails the user sent
+since and their drafts are looked at: what they already answered is not asked again.
 """
 
 from __future__ import annotations
@@ -30,7 +32,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from email.policy import default as default_policy
-from email.utils import formatdate, parsedate_to_datetime
+from email.utils import formatdate, getaddresses, parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
@@ -38,7 +40,14 @@ from zoneinfo import ZoneInfo
 from intelligent_home_agent.config import MailAccount
 from intelligent_home_agent.conversations import Attachment, safe_filename
 from intelligent_home_agent.i18n import strings
-from intelligent_home_agent.tools.base import Tool, ToolContext, ToolError
+from intelligent_home_agent.tools.base import (
+    EVEN_IF_DONE,
+    EVEN_IF_DONE_SCHEMA,
+    Tool,
+    ToolContext,
+    ToolError,
+)
+from intelligent_home_agent.tools.likeness import subject_key
 
 MAX_MESSAGES_PER_ACCOUNT = 25
 MAX_HOURS = 30 * 24
@@ -55,6 +64,10 @@ _UID_RE = re.compile(rb"UID (\d+)")
 MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 MAX_DRAFTS = 15
 MAX_DRAFT_TEXT = 4000
+# How far back a draft about to be saved looks for the same email already sent.
+SENT_LOOKBACK_DAYS = 14
+# Sent emails looked at when checking an answer.
+MAX_ANSWERS = 10
 # Smaller images are logos and signatures, not documents.
 MIN_IMAGE_BYTES = 20 * 1024
 _LIST_RE = re.compile(r'\((?P<flags>[^)]*)\) (?:"(?P<delimiter>(?:[^"\\]|\\.)*)"|NIL) (?P<name>.+)')
@@ -992,6 +1005,20 @@ class ImapMailbox:
             raise ToolError(f"Mailbox {self.name} unavailable: {exc}") from exc
 
 
+def address_set(*values: Any) -> set[str]:
+    """The bare addresses in header values ("Jo <jo@example.com>, b@example.org"), lower
+    case."""
+    return {addr.casefold() for _, addr in getaddresses([str(v or "") for v in values]) if addr}
+
+
+def same_email(found: dict[str, Any], to: set[str], subject: str) -> bool:
+    """Whether a draft or a sent email is the one about to be written: one of the same
+    recipients, and the same subject once its Re:/Fwd: marks are left out."""
+    return bool(to & address_set(found.get("to"), found.get("cc"))) and subject_key(
+        str(found.get("subject") or "")
+    ) == subject_key(subject)
+
+
 def build_draft_message(
     sender: str,
     to: list[str],
@@ -1108,6 +1135,46 @@ def build_draft_tools(mailboxes: list[ImapMailbox], language: str = "en") -> lis
             }
         )
         return {"saved_in": f"{mailbox.name} drafts", "to": to, "attachments": wanted}
+
+    async def already_written(args: dict[str, Any], _: ToolContext) -> dict[str, Any] | None:
+        mailbox = by_name.get(str(args.get("account") or "").casefold(), mailboxes[0])
+        to = address_set(*addresses(args.get("to")))
+        subject = str(args.get("subject") or "").strip()
+        if not to:
+            return None
+        for found in await mailbox.drafts():
+            if same_email(found, to, subject):
+                return {
+                    "status": "draft_already_there",
+                    "draft": {k: found.get(k) for k in ("id", "to", "subject", "date")},
+                    "account": mailbox.name,
+                    "note": (
+                        "The user already has this draft: nothing saved. Don't write it "
+                        "again; update_email_draft changes it if they want it different. "
+                        f"Only if they want a second one: {EVEN_IF_DONE}."
+                    ),
+                }
+        since = datetime.now(UTC) - timedelta(days=SENT_LOOKBACK_DAYS)
+        for address in sorted(to):
+            for sent in await mailbox.search(
+                {"to": address}, since, MAX_ANSWERS, received=False, sent=True
+            ):
+                if same_email({"to": sent.recipients, "subject": sent.subject}, to, subject):
+                    return {
+                        "status": "already_sent",
+                        "sent": {
+                            "to": sent.recipients,
+                            "subject": sent.subject,
+                            "date": sent.received.isoformat(timespec="minutes"),
+                            "id": sent.uid,
+                        },
+                        "account": mailbox.name,
+                        "note": (
+                            "The user already sent this email: nothing saved. Say so in "
+                            f"one line. Only if they want to write again: {EVEN_IF_DONE}."
+                        ),
+                    }
+        return None
 
     def account(value: Any) -> ImapMailbox:
         name = str(value or "")
@@ -1256,7 +1323,9 @@ def build_draft_tools(mailboxes: list[ImapMailbox], language: str = "en") -> lis
                 "Save an email as a draft in one of the user's mailboxes, with kept files "
                 "(sent by the user, kept from an email, read from a drive or made here) as "
                 "attachments. Nothing is sent: the user reviews and sends it from their mail "
-                f"app. Accounts: {names} (default the first)."
+                "app. A draft with the same subject to the same person, or the same email "
+                f"sent in the last {SENT_LOOKBACK_DAYS} days, is returned instead and nothing "
+                f"is saved. Accounts: {names} (default the first)."
             ),
             input_schema={
                 "type": "object",
@@ -1271,10 +1340,12 @@ def build_draft_tools(mailboxes: list[ImapMailbox], language: str = "en") -> lis
                         "description": "Names of files kept in this conversation.",
                     },
                     "account": {"type": "string"},
+                    EVEN_IF_DONE: EVEN_IF_DONE_SCHEMA,
                 },
                 "required": ["to", "subject", "body"],
             },
             handler=save_email_draft,
+            already_done=already_written,
         ),
         Tool(
             name="list_email_folders",
@@ -1419,6 +1490,53 @@ def build_email_tools(sources: list[MailSource], timezone: str) -> list[Tool]:
         message = await by_name[name.casefold()].message(str(args.get("id") or ""))
         kept = [ctx.conversation.keep_file(f).filename for f in message.pop("files", [])]
         return {**message, "kept_files": kept}
+
+    async def check_email_answered(args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
+        name = str(args.get("account") or "")
+        if name.casefold() not in by_name:
+            raise ToolError(f"Unknown account {name}. Accounts: {[s.name for s in sources]}")
+        source = by_name[name.casefold()]
+        message = await source.message(str(args.get("id") or ""))
+        senders = address_set(message.get("from"))
+        try:
+            received = parsedate_to_datetime(str(message.get("date")))
+        except (TypeError, ValueError):
+            received = datetime.now(UTC) - timedelta(days=SENT_LOOKBACK_DAYS)
+        if received.tzinfo is None:
+            received = received.replace(tzinfo=UTC)
+        answers: list[MailSummary] = []
+        for address in sorted(senders):
+            found = await source.search(
+                {"to": address}, received, MAX_ANSWERS, received=False, sent=True
+            )
+            answers += [m for m in found if m.received > received]
+        answers.sort(key=lambda m: m.received)
+        # Only an account opened to writes has its drafts read.
+        drafts_of = getattr(source, "drafts", None)
+        drafts = [
+            {k: d.get(k) for k in ("id", "to", "subject")}
+            for d in (await drafts_of() if drafts_of else [])
+            if senders & address_set(d.get("to"), d.get("cc"))
+        ]
+        return {
+            "email": {
+                "from": message.get("from"),
+                "subject": message.get("subject"),
+                "date": received.astimezone(tz).isoformat(timespec="minutes"),
+            },
+            "answered": bool(answers),
+            "sent_since": [
+                {
+                    "to": m.recipients,
+                    "subject": m.subject,
+                    "date": m.received.astimezone(tz).isoformat(timespec="minutes"),
+                    "id": m.uid,
+                    "snippet": m.snippet,
+                }
+                for m in answers
+            ],
+            "drafts": drafts,
+        }
 
     def selected(args: dict[str, Any]) -> list[MailSource]:
         if name := args.get("account"):
@@ -1592,6 +1710,23 @@ def build_email_tools(sources: list[MailSource], timezone: str) -> list[Tool]:
                 "required": ["account", "id"],
             },
             handler=read_email,
+            taints=True,
+        ),
+        Tool(
+            name="check_email_answered",
+            description=(
+                "Whether the user already wrote back to the sender of an email (account and "
+                "id from get_recent_emails or search_emails): the emails they sent that "
+                "person since it came, and their drafts to that person. Call it before "
+                "telling the user to answer someone, to send them something or before "
+                "proposing a draft: what they already sent is not asked again."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"account": {"type": "string"}, "id": {"type": "string"}},
+                "required": ["account", "id"],
+            },
+            handler=check_email_answered,
             taints=True,
         ),
     ]

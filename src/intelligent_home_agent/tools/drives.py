@@ -51,6 +51,8 @@ MAX_ENTRIES = 200
 MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_RECENT_DAYS = 90
 MAX_COPIES = 50
+# Files of the same size read to find one already holding the same bytes.
+MAX_SAME_SIZE = 5
 INDEX_MAX_AGE_SECONDS = 24 * 3600
 INDEX_CONCURRENCY = 8
 MAX_INDEX_FOLDERS = 30_000
@@ -748,6 +750,51 @@ class RcloneDrive:
         )
         return target
 
+    async def holding(self, data: bytes, folder: str, name: str = "") -> str | None:
+        """The file of an existing folder that holds these very bytes, whatever its name:
+        the one called name first, then the others of the same size."""
+        key = _name_key(name)
+        candidates = sorted(
+            (
+                e
+                for e in await self.folder(folder)
+                if not e.get("IsDir") and e.get("Size") == len(data)
+            ),
+            key=lambda e: _name_key(e["Name"]) != key,
+        )
+        for found in candidates[:MAX_SAME_SIZE]:
+            path = str(found.get("Path") or "/".join(p for p in (folder, found["Name"]) if p))
+            try:
+                held = await self.read(path)
+            except ToolError:
+                continue
+            if held.data == data:
+                return path
+        return None
+
+    async def already_saved(self, file: Attachment, folder: str) -> str | None:
+        """Where the folder already holds this file, under any name."""
+        return await self.holding(file.data, await self._existing_folder(folder))
+
+    async def already_copied(
+        self, path: str, folder: str, to: RcloneDrive | None = None
+    ) -> str | None:
+        """Where the folder (of ``to``, else of this drive) already holds a copy of this
+        file, under any name; the file itself is only read when one there has its size."""
+        target_drive = to or self
+        source = await self.stat(path)
+        folder = await target_drive._existing_folder(folder)
+        same_place = target_drive is self and _name_key(
+            str(source["Path"]).rpartition("/")[0]
+        ) == _name_key(folder)
+        if same_place:
+            return None
+        sizes = {e.get("Size") for e in await target_drive.folder(folder) if not e.get("IsDir")}
+        if source.get("Size") not in sizes:
+            return None
+        data = (await self.read(path)).data
+        return await target_drive.holding(data, folder, str(source["Name"]))
+
     @property
     def index(self) -> list[dict[str, Any]] | None:
         return self._index
@@ -1085,6 +1132,31 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
         )
         return {"drive": to.name, "moved_to": path}
 
+    def already_there(drive: RcloneDrive, key: str, path: str) -> dict[str, Any]:
+        return {
+            "drive": drive.name,
+            key: path,
+            "status": "already_there",
+            "note": (
+                "This very file is already in that folder (the path given): nothing written, "
+                "nothing proposed. Don't offer to file it; at most say in one line where it "
+                "is."
+            ),
+        }
+
+    async def already_saved(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any] | None:
+        file = ctx.conversation.files.get(text(args, "file_name"))
+        if file is None:
+            return None
+        drive = pick_writable(args)
+        path = await drive.already_saved(file, text(args, "to_folder"))
+        return already_there(drive, "saved_to", path) if path else None
+
+    async def already_copied(args: dict[str, Any], _: ToolContext) -> dict[str, Any] | None:
+        source, to = pick(args), target(args)
+        path = await source.already_copied(text(args, "path"), text(args, "to_folder"), to)
+        return already_there(to, "copied_to", path) if path else None
+
     async def save_file_to_drive(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         drive = pick_writable(args)
         file_name = text(args, "file_name")
@@ -1344,13 +1416,18 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
         ),
         Tool(
             name="copy_drive_file",
-            description=f"Copy a file of a drive into a folder. {adds_only}",
+            description=(
+                "Copy a file of a drive into a folder. When the folder already holds the "
+                "same file under any name, that one is returned instead and nothing is "
+                f"copied or proposed. {adds_only}"
+            ),
             input_schema=schema(dict(transfer), ["path", "to_folder"]),
             handler=copy_drive_file,
             needs_clean_turn=True,
             proposable=True,
             describe=describe_transfer(s.drive_copy),
             vet=vet_copy,
+            already_done=already_copied,
         ),
         Tool(
             name="move_drive_file",
@@ -1488,8 +1565,9 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
             name="save_file_to_drive",
             description=(
                 "Save a kept file (sent by the user, made with create_pdf, kept from an "
-                "email or downloaded; see list_saved_files) into a folder of a drive. "
-                f"{adds_only}"
+                "email or downloaded; see list_saved_files) into a folder of a drive. The "
+                "same file already there, under any name, is returned instead, nothing "
+                f"written or proposed. {adds_only}"
             ),
             input_schema=schema(
                 {"file_name": {"type": "string"}, "to_folder": to_folder, "name": new_name},
@@ -1500,6 +1578,7 @@ def build_drive_tools(drives: list[RcloneDrive], *, language: str = "en") -> lis
             proposable=True,
             describe=describe_save,
             vet=vet_write,
+            already_done=already_saved,
         ),
     ]
     return tools

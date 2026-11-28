@@ -44,3 +44,19 @@ async def test_bad_notes_are_refused(tmp_path, ctx):
         await note.handler({"item": "x", "status": "lost"}, ctx)
     with pytest.raises(ToolError, match="No parcel"):
         await note.handler({"id": "nope", "status": "delivered"}, ctx)
+
+
+async def test_a_parcel_already_noted_is_updated_not_added_twice(tmp_path, ctx):
+    note, listing = build_delivery_tools(Deliveries(tmp_path / "d.json"))
+    first = await note.handler({"item": "Desk lamp", "shop": "Lumen", "tracking": "6A123"}, ctx)
+
+    by_tracking = await note.handler({"tracking": "6a 123", "status": "shipped"}, ctx)
+    by_item = await note.handler({"item": "desk LAMP", "shop": "LUMEN", "pickup": "Kiosk"}, ctx)
+    other = await note.handler({"item": "Desk lamp", "shop": "Another shop"}, ctx)
+
+    assert by_tracking == by_item == first
+    assert other != first
+    parcels = (await listing.handler({}, ctx))["deliveries"]
+    assert len(parcels) == 2
+    noted = next(p for p in parcels if p["id"] == first["noted"])
+    assert noted["status"] == "shipped" and noted["pickup"] == "Kiosk"

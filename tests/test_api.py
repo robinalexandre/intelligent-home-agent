@@ -243,6 +243,7 @@ def test_registry_only_has_configured_tools(monkeypatch):
         "create_calendar_event",
         "search_emails",
         "read_email",
+        "check_email_answered",
         "save_email_draft",
         "flag_email",
         "move_email",

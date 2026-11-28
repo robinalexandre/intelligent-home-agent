@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 import icalendar
 import pytest
 
+from intelligent_home_agent.conversations import Conversation
 from intelligent_home_agent.main import with_waiting
 from intelligent_home_agent.tools import (
     CalDavCalendar,
@@ -17,6 +18,7 @@ from intelligent_home_agent.tools.calendar import (
     CalendarEvent,
     default_calendar_path,
     event_from_component,
+    same_event,
 )
 from intelligent_home_agent.tools.proposals import build_proposal_tools
 
@@ -143,6 +145,9 @@ class WritableCalendar:
     async def add_event(self, ical: bytes) -> str:
         self.added.append(ical)
         return "Home"
+
+    async def events_everywhere(self, start, end):
+        return []
 
 
 async def test_an_event_goes_to_the_default_calendar_in_local_time(ctx):
@@ -281,3 +286,142 @@ async def test_the_calendar_named_in_the_settings_wins_over_the_servers_default(
     with pytest.raises(ToolError, match="No calendar named Family trips.*Work.*Home"):
         await missing.add_event(b"BEGIN:VCALENDAR")
     assert len(work.added) == 1 and home.added == []
+
+
+class AgendaWithEvents(WritableCalendar):
+    """Every calendar of the account, the ones get_calendar_events doesn't read too."""
+
+    def __init__(self, events, error=None) -> None:
+        super().__init__()
+        self._events = events
+        self._error = error
+        self.looked = []
+
+    async def events_everywhere(self, start, end):
+        if self._error:
+            raise ToolError(self._error)
+        self.looked.append((start, end))
+        return [e for e in self._events if start <= _start_of(e) < end]
+
+
+def _start_of(event):
+    if isinstance(event.start, datetime):
+        return event.start
+    return datetime.combine(event.start, datetime.min.time(), PARIS)
+
+
+DENTIST = CalendarEvent(
+    "Dr Sam Example",
+    datetime(2026, 11, 26, 11, 45, tzinfo=PARIS),
+    datetime(2026, 11, 26, 12, 15, tzinfo=PARIS),
+    "Family",
+)
+FROM_A_BOOKING_EMAIL = {
+    "title": "Appointment S. Example (booking site)",
+    "start": "2026-11-26 11:45",
+    "location": "Health centre",
+}
+
+
+def scheduled_task_reading_mail():
+    return ToolContext(Conversation(id="t", turn=1), tainted=True, scheduled=True)
+
+
+async def test_an_event_already_in_any_calendar_is_not_proposed_again():
+    # A mail follow-up read a booking confirmation and proposed the appointment the user
+    # had already put in their calendar (another one than the default).
+    calendar = AgendaWithEvents([DENTIST])
+    registry = ToolRegistry(build_calendar_write_tools(calendar, "Europe/Paris"))  # type: ignore[arg-type]
+    ctx = scheduled_task_reading_mail()
+
+    result = await registry.run("create_calendar_event", FROM_A_BOOKING_EMAIL, ctx)
+
+    assert result["status"] == "already_in_calendar"
+    assert result["event"] == {
+        "title": "Dr Sam Example",
+        "start": "2026-11-26T11:45+01:00",
+        "end": "2026-11-26T12:15+01:00",
+        "location": None,
+        "calendar": "Family",
+    }
+    assert ctx.actions == [] and not ctx.conversation.proposals
+    assert calendar.added == []
+    assert calendar.looked == [
+        (datetime(2026, 11, 26, tzinfo=PARIS), datetime(2026, 11, 27, tzinfo=PARIS))
+    ]
+
+
+async def test_an_event_not_in_the_calendar_is_proposed_as_before():
+    other_day = CalendarEvent(
+        "Dr Sam Example", datetime(2026, 11, 19, 11, 45, tzinfo=PARIS), None, "P"
+    )
+    same_day = CalendarEvent("Team sync", datetime(2026, 11, 26, 9, 0, tzinfo=PARIS), None, "P")
+    calendar = AgendaWithEvents([other_day, same_day])
+    registry = ToolRegistry(build_calendar_write_tools(calendar, "Europe/Paris"))  # type: ignore[arg-type]
+    ctx = scheduled_task_reading_mail()
+
+    result = await registry.run("create_calendar_event", FROM_A_BOOKING_EMAIL, ctx)
+
+    assert result["status"] == "waiting_for_the_user"
+    assert [a["type"] for a in ctx.actions] == ["proposal"]
+    assert calendar.added == []
+
+
+async def test_a_calendar_that_cant_be_checked_still_lets_the_event_be_proposed():
+    calendar = AgendaWithEvents([DENTIST], error="Calendar unavailable: Timeout")
+    registry = ToolRegistry(build_calendar_write_tools(calendar, "Europe/Paris"))  # type: ignore[arg-type]
+
+    result = await registry.run(
+        "create_calendar_event", FROM_A_BOOKING_EMAIL, scheduled_task_reading_mail()
+    )
+
+    assert result["status"] == "waiting_for_the_user"
+
+
+async def test_a_clean_request_adds_a_second_one_only_when_the_user_insists(ctx):
+    calendar = AgendaWithEvents([DENTIST])
+    registry = ToolRegistry(build_calendar_write_tools(calendar, "Europe/Paris"))  # type: ignore[arg-type]
+    asked = {"title": "Example", "start": "2026-11-26 11:30"}
+
+    first = await registry.run("create_calendar_event", asked, ctx)
+    assert first["status"] == "already_in_calendar" and calendar.added == []
+    # What was found is the user's calendar read back: later writes wait for their go.
+    assert ctx.private_read
+
+    clean = ToolContext(ctx.conversation)
+    again = await registry.run("create_calendar_event", {**asked, "even_if_done": True}, clean)
+    assert again["added_to"] == "Home" and len(calendar.added) == 1
+
+
+async def test_a_proposal_the_user_approved_runs_without_a_second_look():
+    calendar = AgendaWithEvents([DENTIST])
+    registry = ToolRegistry(build_calendar_write_tools(calendar, "Europe/Paris"))  # type: ignore[arg-type]
+
+    await registry.run(
+        "create_calendar_event", FROM_A_BOOKING_EMAIL, scheduled_task_reading_mail(), approved=True
+    )
+
+    assert len(calendar.added) == 1 and calendar.looked == []
+
+
+@pytest.mark.parametrize(
+    ("title", "start", "location", "same"),
+    [
+        ("Booking confirmed", datetime(2026, 11, 26, 12, 0, tzinfo=PARIS), None, True),
+        ("Consultation S. EXAMPLE", datetime(2026, 11, 26, 17, 0, tzinfo=PARIS), None, True),
+        ("Physio", datetime(2026, 11, 26, 16, 0, tzinfo=PARIS), "Health  Centre", True),
+        ("Physio", datetime(2026, 11, 26, 16, 0, tzinfo=PARIS), "North Beach", False),
+        ("Dr Sam Example", datetime(2026, 11, 27, 11, 45, tzinfo=PARIS), None, False),
+        ("Meeting with Jo", datetime(2026, 11, 26, 9, 0, tzinfo=PARIS), None, False),
+        ("Example", date(2026, 11, 26), None, True),
+    ],
+)
+def test_what_counts_as_the_same_event(title, start, location, same):
+    held = CalendarEvent(
+        "Dr Sam Example",
+        datetime(2026, 11, 26, 11, 45, tzinfo=PARIS),
+        None,
+        "Family",
+        "health centre",
+    )
+    assert same_event(held, title, start, location, PARIS) is same

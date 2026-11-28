@@ -255,6 +255,15 @@ def canonical_url(url: str) -> str:
 Handler = Callable[[dict[str, Any], ToolContext], Awaitable[Any]]
 # A write's exact effect in one line, built by the code from its arguments, for the user.
 Describer = Callable[[dict[str, Any]], Awaitable[str]]
+# What the user already did themselves that a write would repeat (the event already in
+# their calendar, the answer already sent): its result instead of the write, or None.
+DoneCheck = Callable[[dict[str, Any], ToolContext], Awaitable[dict[str, Any] | None]]
+# The argument a write takes to run even so, once the user heard what is already there.
+EVEN_IF_DONE = "even_if_done"
+EVEN_IF_DONE_SCHEMA = {
+    "type": "boolean",
+    "description": "Only when the user, told what is already there, still wants it.",
+}
 MAX_SHOWN_ARG_CHARS = 1500
 # A text the tool writes on several lines (a handoff's next steps) may run longer.
 MAX_SHOWN_MULTILINE_CHARS = 4000
@@ -338,6 +347,9 @@ class Tool:
     # Refuses at once, even before the write is parked, what could never run: the user
     # is not asked about it.
     vet: Callable[[dict[str, Any], ToolContext], None | Awaitable[None]] | None = None
+    # Looks first at what the user already did: when it finds the same thing done, the
+    # write neither runs nor waits for their go, and the model gets what was found.
+    already_done: DoneCheck | None = None
     # Arguments that may hold line breaks: describe shows them as ⏎.
     multiline_args: frozenset[str] = frozenset()
     # Refused rather than parked once the request read others' content: run_proposals
@@ -422,6 +434,28 @@ async def vet(tool: Tool, args: dict[str, Any], ctx: ToolContext) -> None:
         await checked
 
 
+async def already_done(tool: Tool, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any] | None:
+    """What the user already did that this write would repeat, unless they asked for it
+    even so. Found, it is their own data read back: the request counts as having read it,
+    so the writes after it wait for their go as after any read. A check that can't be made
+    leaves the write as it was."""
+    if tool.already_done is None or args.get(EVEN_IF_DONE):
+        return None
+    try:
+        found = await tool.already_done(args, ctx)
+    except ToolError as exc:
+        log.info("%s: could not check what is already done: %s", tool.name, exc)
+        return None
+    if found is not None:
+        ctx.private_read = True
+        found.setdefault(
+            "note",
+            "Already done by the user: nothing written, nothing proposed. Don't ask for it; "
+            "at most say in one line that it is already there.",
+        )
+    return found
+
+
 class ToolRegistry:
     def __init__(self, tools: list[Tool] | None = None) -> None:
         self._tools: dict[str, Tool] = {}
@@ -475,6 +509,8 @@ class ToolRegistry:
         ):
             unclean = False
         await vet(tool, args, ctx)
+        if not approved and (done := await already_done(tool, args, ctx)) is not None:
+            return done
         # In a scheduled task, what only the user may ask for waits for them instead.
         unasked = tool.needs_user_request and ctx.scheduled
         if not approved and (
@@ -527,6 +563,8 @@ class ToolRegistry:
         if tool is None or not (tool.parks or tool.needs_clean_turn):
             raise ToolError(f"{name} can't wait for the user's go: call it, or ask the user.")
         await vet(tool, args, ctx)
+        if (done := await already_done(tool, args, ctx)) is not None:
+            return done
         return await self._park(tool, args, ctx)
 
     async def _park(self, tool: Tool, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:

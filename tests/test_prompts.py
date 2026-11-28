@@ -17,6 +17,7 @@ ALL_TOOLS = {
     "create_calendar_event",
     "search_emails",
     "read_email",
+    "check_email_answered",
     "save_email_draft",
     "flag_email",
     "move_email",
@@ -420,3 +421,13 @@ def test_the_chat_answers_before_asking_a_refining_detail_and_links_what_it_reco
     assert "Never ask again what the user already answered" in chat
     assert "When you recommend things to buy, give each one's link" in chat
     assert "give each one's link" not in spoken
+
+
+def test_what_the_user_already_did_is_looked_at_with_the_tools_there_are():
+    text = " ".join(prompt().split())
+    assert "check they haven't done it already: the calendar for an appointment" in text
+    assert "check_email_answered (sent emails and drafts)" in text
+    assert "list_deliveries for a parcel" in text
+    only_reminders = " ".join(prompt(tools={"get_reminders", "create_reminder"}).split())
+    assert "check they haven't done it already: get_reminders for a reminder." in only_reminders
+    assert "haven't done it already" not in prompt(tools={"get_weather"})

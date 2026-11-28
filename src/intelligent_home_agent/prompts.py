@@ -96,6 +96,7 @@ _PRIVATE_SOURCES = {
     "get_recent_emails": "emails",
     "search_emails": "emails",
     "read_email": "emails",
+    "check_email_answered": "emails",
     "list_email_drafts": "email drafts",
     "get_calendar_events": "the calendar",
     "get_github_pull_requests": "GitHub",
@@ -195,7 +196,26 @@ def _daily_help(cfg: PromptConfig) -> str:
         lines.append(
             "- Agenda changes: create_calendar_event adds an event to the user's default "
             "calendar (say which one it went to). From an email or an invitation, it waits "
-            "for the user's go like the other writes."
+            "for the user's go like the other writes. It first looks in all their calendars: "
+            "an appointment they already put there comes back as already_in_calendar, not "
+            "proposed."
+        )
+    checks = [
+        ("get_calendar_events", "the calendar for an appointment"),
+        ("check_email_answered", "check_email_answered (sent emails and drafts) for an email "
+         "to answer or a document to send"),
+        ("get_reminders", "get_reminders for a reminder"),
+        ("list_drive_folder", "the target folder for a file to file"),
+        ("list_deliveries", "list_deliveries for a parcel"),
+    ]  # fmt: skip
+    if looks := [said for name, said in checks if name in t]:
+        lines.append(
+            "- Before you propose an action or tell the user to do something, check they "
+            f"haven't done it already: {', '.join(looks)}. In a task you started by "
+            "yourself too, where your last report may be out of date. Done already: leave "
+            "it out, or say so in one line. Writes that find it done themselves "
+            "(already_in_calendar, already_sent, already_there...) wrote and proposed "
+            "nothing: never call them again for it unless the user insists."
         )
     if "get_recent_emails" in t:
         lines.append(

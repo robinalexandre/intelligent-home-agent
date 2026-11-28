@@ -83,7 +83,8 @@ Everything is off until you configure it, and the assistant only knows about wha
 
 - Mailboxes (IMAP), calendars (CalDAV), contacts' birthdays (CardDAV), with any provider
   that offers them: read-only by default; when you allow it, email drafts, flags, filing,
-  and new events. It never sends or deletes an email.
+  and new events. It never sends or deletes an email, and checks what you already
+  answered, drafted or put in your calendar before proposing it.
 - When to leave for an appointment (OpenStreetMap), parcels noted from shipping emails.
 
 **Files and documents**
@@ -174,6 +175,11 @@ code (`tools/base.py`), not only in the prompt, and hold whatever the model is t
   It runs only when your next message agrees, in a request that has read nothing else.
   Nothing read in between can change what it does; what was never listed can't run; it is
   forgotten with the conversation. In a chat the list is a choice you tick.
+- **Nothing you already did.** Before a write runs or is listed, what you already did is
+  looked at: an appointment already in any of your calendars, an email already sent or
+  drafted, an open or ticked reminder, a file already in the folder under another name, a
+  parcel already noted. Found, nothing is written or proposed; what was found is your own
+  data read back, so the request counts as tainted from then on.
 - **Some actions always wait**, even in a clean request: a connector's write, a
   deployment, opening a door without proof, turning a camera's monitoring off, a plan of
   several steps. Home Assistant actions on `HA_SENSITIVE_DOMAINS` (locks, alarms, covers)
