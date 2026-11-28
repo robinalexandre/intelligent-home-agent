@@ -112,7 +112,7 @@ ALL_TOOLS = {
 SECTIONS = ["calendar", "travel", "mail", "pull_requests", "reminders", "weather", "activities"]
 
 
-def prompt(**overrides):
+def prompt(display="voice", **overrides):
     params = dict(
         assistant_name="Nova",
         language="en",
@@ -124,7 +124,7 @@ def prompt(**overrides):
         spot_example="North Beach",
     )
     params.update(overrides)
-    return build_system_prompt(PromptConfig(**params))
+    return build_system_prompt(PromptConfig(**params), display=display)
 
 
 def test_full_prompt_mentions_everything_configured():
@@ -133,10 +133,21 @@ def test_full_prompt_mentions_everything_configured():
     assert "Answer in English" in text
     assert "wingfoil: use get_wind_forecast" in text
     assert "cycling: use get_outdoor_forecast" in text
-    assert '"Want the details for North Beach?"' in text
+    assert "Spoken, don't offer the details" in text
+    assert '"Want the details for North Beach?"' in prompt(display="chat")
     assert "wave height and period" in text
     assert "first appointment, its time and when to leave" in text
     assert "get_outdoor_forecast for today and tomorrow" in text
+
+
+def test_a_spoken_forecast_is_short_and_takes_a_misheard_name_for_the_known_one():
+    spoken = " ".join(prompt().split())
+    assert "a word that sounds like a spot, a place or a name you know is that one" in spoken
+    assert "No offer of more and no question at the end" in spoken
+    chat = " ".join(prompt(display="chat").split())
+    assert "sounds like a spot" not in chat
+    assert "No offer of more" not in chat
+    assert "In writing, then offer the details for the best one" in chat
 
 
 def test_live_wind_and_alerts_are_only_mentioned_with_their_tools():
@@ -203,7 +214,7 @@ def test_french_prompt():
     text = prompt(language="fr")
     assert "Answer in French" in text
     assert '"le briefing"' in text
-    assert "Tu veux le détail pour North Beach ?" in text
+    assert "Tu veux le détail pour North Beach ?" in prompt(language="fr", display="chat")
     assert "8h20" in build_system_prompt(
         PromptConfig("Nova", "fr", "UTC", tools={"get_weather"}), display="notification"
     )

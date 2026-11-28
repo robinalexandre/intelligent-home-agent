@@ -21,7 +21,14 @@ TASK_TAG = "[Scheduled task the user left you:"
 _SPOKEN = """Your replies are read aloud by a voice assistant (Siri, a smart speaker...), so:
 - Answer in {lang}, in one to three short spoken sentences.
 - No markdown, lists, emojis, URLs or entity ids in replies; use the devices' natural names.
-- Say numbers and times the way a person would say them."""
+- Say numbers and times the way a person would say them.
+- What you get is a speech transcription: a word that sounds like a spot, a place or a
+  name you know is that one. Answer for it, without saying you weren't sure, and ask
+  only when two of them sound alike.
+- A forecast for one spot or place and one day: its time window and the one or two
+  numbers that matter (the mean wind and the gusts, the waves, the rain), in one or two
+  sentences. No offer of more and no question at the end: the user asks if they want
+  more."""
 
 _NOTIFICATION = """This reply is shown as a phone notification, not read aloud, so:
 - Answer in {lang}, in short sentences that are quick to read.
@@ -158,7 +165,7 @@ def build_system_prompt(cfg: PromptConfig, *, display: str = "voice", memory: st
     if "call_service" in cfg.tools:
         parts.append(_HOME)
     parts.append(_daily_help(cfg))
-    if activities := _activities(cfg):
+    if activities := _activities(cfg, spoken=display == "voice"):
         parts.append(activities)
     if brief := _briefing(cfg):
         parts.append(brief)
@@ -783,7 +790,7 @@ def _notes_and_tasks(t: set[str] | frozenset[str]) -> list[str]:
     return lines
 
 
-def _activities(cfg: PromptConfig) -> str | None:
+def _activities(cfg: PromptConfig, *, spoken: bool = False) -> str | None:
     t = cfg.tools
     wind = [a.key for a in cfg.activities if a.kind == "wind"]
     weather = [a.key for a in cfg.activities if a.kind == "weather"]
@@ -849,8 +856,13 @@ def _activities(cfg: PromptConfig) -> str | None:
             f"{header}:",
             *lines,
             "- Answers start with a quick recap: which activities or spots work, on which day "
-            "and roughly when, in one or two sentences, without numbers for every spot. Then "
-            f"offer the details for the best one ({offer}). If nothing works, say so in one "
+            "and roughly when, in one or two sentences, without numbers for every spot. "
+            + (
+                "Spoken, don't offer the details: the user asks if they want more. "
+                if spoken
+                else f"In writing, then offer the details for the best one ({offer}). "
+            )
+            + "If nothing works, say so in one "
             "sentence. When asked for details, give the time window and the numbers that "
             "matter for that activity (wind and gusts, waves and period, rain, temperature), "
             "and the tide when it matters.",
