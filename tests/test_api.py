@@ -897,6 +897,11 @@ def test_home_and_health_tools_come_with_their_settings(monkeypatch, tmp_path):
         "navigate_tv",
         "get_apple_media_state",
         "get_body_measurements",
+        "withings_login",
+        "get_daily_activity",
+        "get_sleep",
+        "get_health_measures",
+        "get_workouts",
         "note_delivery",
         "list_deliveries",
     }
@@ -916,10 +921,22 @@ def test_home_and_health_tools_come_with_their_settings(monkeypatch, tmp_path):
         "unlock_door",
         "get_home_security_status",
         "get_body_measurements",
+        "get_daily_activity",
+        "get_sleep",
+        "get_health_measures",
+        "get_workouts",
         "note_delivery",
         "list_deliveries",
     } <= registry.names()
+    # Without PUBLIC_URL, no link brings the user back to the agent.
+    assert "withings_login" not in registry.names()
+    assert [s.name for s in registry.workouts.sources] == ["withings"]
     assert registry.devices == {}
+    monkeypatch.setenv("PUBLIC_URL", "https://agent.example.com")
+    monkeypatch.setenv("WATERSPEED_REFRESH_TOKEN", "w")
+    registry = main.build_registry(main.Settings(_env_file=None), None, None, None)
+    assert "withings_login" in registry.names()
+    assert [s.name for s in registry.workouts.sources] == ["waterspeed", "withings"]
     monkeypatch.setenv("DELIVERIES_ENABLED", "false")
     names = main.build_registry(main.Settings(_env_file=None), None, None, None).names()
     assert "note_delivery" not in names

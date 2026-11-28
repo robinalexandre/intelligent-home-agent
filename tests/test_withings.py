@@ -113,7 +113,11 @@ async def test_rotated_refresh_token_is_saved_and_reused(tmp_path):
     route = respx.post(TOKEN_URL).mock(return_value=token_response("r2"))
     async with httpx.AsyncClient() as http:
         assert await WithingsAuth(http, "c1", "s1", "r1", store).access_token() == "a1"
-        assert json.loads(store.read_text()) == {"client_id": "c1", "refresh_token": "r2"}
+        assert json.loads(store.read_text()) == {
+            "client_id": "c1",
+            "refresh_token": "r2",
+            "from_settings": "r1",
+        }
         await WithingsAuth(http, "c1", "s1", "r1", store).access_token()
 
     first = form(route.calls[0].request)
@@ -123,6 +127,29 @@ async def test_rotated_refresh_token_is_saved_and_reused(tmp_path):
     assert first["refresh_token"] == "r1"
     assert form(route.calls[1].request)["refresh_token"] == "r2"
     assert oct(store.stat().st_mode)[-3:] == "600"
+
+
+@respx.mock
+async def test_a_new_login_in_the_settings_takes_over_the_saved_token(tmp_path):
+    store = tmp_path / "withings.json"
+    # Saved by the previous version, from the settings' r1: it stays the live one, and the
+    # file now says where it comes from.
+    store.write_text(json.dumps({"client_id": "c1", "refresh_token": "r2"}))
+    route = respx.post(TOKEN_URL).mock(return_value=token_response("r3"))
+    async with httpx.AsyncClient() as http:
+        assert WithingsAuth(http, "c1", "s1", "r1", store).refresh_token == "r2"
+        assert json.loads(store.read_text())["from_settings"] == "r1"
+        # The login is redone (with the workouts access): the settings now hold n1.
+        await WithingsAuth(http, "c1", "s1", "n1", store).access_token()
+        assert json.loads(store.read_text()) == {
+            "client_id": "c1",
+            "refresh_token": "r3",
+            "from_settings": "n1",
+        }
+        # Restarted with the same settings: the rotated token goes on.
+        assert WithingsAuth(http, "c1", "s1", "n1", store).refresh_token == "r3"
+
+    assert form(route.calls[0].request)["refresh_token"] == "n1"
 
 
 @respx.mock
@@ -154,7 +181,7 @@ async def test_an_expired_token_is_renewed_once(tmp_path, ctx):
 async def test_a_refused_refresh_says_to_log_in_again(tmp_path, ctx):
     respx.post(TOKEN_URL).mock(return_value=token_response(status=503))
     async with httpx.AsyncClient() as http:
-        with pytest.raises(ToolError, match="withings_login.py again"):
+        with pytest.raises(ToolError, match="login must be redone.*withings_login"):
             await tool(http, tmp_path).handler({}, ctx)
 
 
@@ -171,3 +198,88 @@ async def test_without_login_it_says_how_to_connect(tmp_path):
     async with httpx.AsyncClient() as http:
         with pytest.raises(ToolError, match="withings_login"):
             await WithingsAuth(http, "c1", "s1", None, tmp_path / "w.json").access_token()
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def login_for(http, tmp_path, clock=None):
+    from intelligent_home_agent.tools import WithingsLogin
+
+    auth = WithingsAuth(http, "c1", "s1", "r1", tmp_path / "withings.json")
+    return auth, WithingsLogin(auth, "c1", "https://agent.example/", clock or Clock())
+
+
+def query_of(link):
+    from urllib.parse import urlsplit
+
+    return {k: v[0] for k, v in parse_qs(urlsplit(link).query).items()}
+
+
+@respx.mock
+async def test_a_login_from_a_link_brings_the_user_back_to_the_agent_once(tmp_path, ctx):
+    from intelligent_home_agent.tools.withings import AUTHORIZE_URL
+
+    route = respx.post(TOKEN_URL).mock(return_value=token_response("n1"))
+    async with httpx.AsyncClient() as http:
+        auth, login = login_for(http, tmp_path)
+        tools = build_withings_tools(Withings(http, auth), TZ, login)
+        found = await next(t for t in tools if t.name == "withings_login").handler({}, ctx)
+        link = found["link"]
+        sent = query_of(link)
+        assert link.startswith(AUTHORIZE_URL + "?")
+        assert sent["scope"] == "user.metrics,user.activity"
+        assert sent["redirect_uri"] == "https://agent.example/v1/withings/callback"
+        assert sent["client_id"] == "c1"
+
+        await login.finish(sent["state"], "the-code")
+        with pytest.raises(ToolError, match="unknown or expired"):
+            await login.finish(sent["state"], "the-code")
+
+    exchanged = form(route.calls[0].request)
+    assert exchanged["grant_type"] == "authorization_code"
+    assert exchanged["code"] == "the-code"
+    assert exchanged["redirect_uri"] == "https://agent.example/v1/withings/callback"
+    assert auth.refresh_token == "n1"
+    # Kept across restarts with the same settings.
+    saved = json.loads((tmp_path / "withings.json").read_text())
+    assert saved == {"client_id": "c1", "refresh_token": "n1", "from_settings": "r1"}
+    async with httpx.AsyncClient() as http:
+        assert WithingsAuth(http, "c1", "s1", "r1", tmp_path / "withings.json").refresh_token == (
+            "n1"
+        )
+
+
+async def test_a_login_link_expires_and_never_runs_from_a_task(tmp_path):
+    from intelligent_home_agent.conversations import Conversation
+    from intelligent_home_agent.tools import ToolContext
+
+    clock = Clock()
+    async with httpx.AsyncClient() as http:
+        auth, login = login_for(http, tmp_path, clock)
+        state = query_of(login.link())["state"]
+        clock.now += 601
+        with pytest.raises(ToolError, match="unknown or expired"):
+            await login.finish(state, "code")
+        with pytest.raises(ToolError, match="unknown or expired"):
+            await login.finish("guessed", "code")
+        tool_ = build_withings_tools(Withings(http, auth), TZ, login)[-1]
+        with pytest.raises(ToolError, match="not from a task"):
+            await tool_.handler({}, ToolContext(Conversation("w"), scheduled=True))
+    assert not (tmp_path / "withings.json").exists()
+
+
+@respx.mock
+async def test_a_refused_code_keeps_the_previous_login(tmp_path):
+    respx.post(TOKEN_URL).mock(return_value=httpx.Response(200, json={"status": 503, "body": {}}))
+    async with httpx.AsyncClient() as http:
+        auth, login = login_for(http, tmp_path)
+        state = query_of(login.link())["state"]
+        with pytest.raises(ToolError, match="refused the login"):
+            await login.finish(state, "bad")
+    assert auth.refresh_token == "r1"

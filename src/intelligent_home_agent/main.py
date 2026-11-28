@@ -116,6 +116,7 @@ from intelligent_home_agent.tools import (
     RemoteBrowser,
     Router,
     Tool,
+    ToolError,
     ToolRegistry,
     TurnedDown,
     WebPages,
@@ -196,7 +197,21 @@ from intelligent_home_agent.tools.vulnerabilities import (
     build_vulnerability_tools,
 )
 from intelligent_home_agent.tools.whatsapp_chats import build_whatsapp_chat_tools
-from intelligent_home_agent.tools.withings import Withings, WithingsAuth, build_withings_tools
+from intelligent_home_agent.tools.withings import (
+    Withings,
+    WithingsAuth,
+    WithingsLogin,
+    build_withings_tools,
+)
+from intelligent_home_agent.tools.withings_health import build_withings_health_tools
+from intelligent_home_agent.tools.workouts import (
+    Waterspeed,
+    WaterspeedAuth,
+    WithingsWorkouts,
+    Workouts,
+    WorkoutSource,
+    build_workout_tools,
+)
 from intelligent_home_agent.transcription import Transcriber, shared_transcriber
 from intelligent_home_agent.transcription import available as voice_available
 from intelligent_home_agent.whatsapp import Waha, WhatsAppChannel
@@ -206,6 +221,21 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 # token: neither belongs in the log. Tool calls are logged anyway.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
+
+
+class _NoCallbackQuery(logging.Filter):
+    """The access log keeps the Withings callback's path, never its query string: it holds
+    the login's code and state."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) >= 3 and isinstance(args[2], str):
+            if args[2].startswith(WithingsLogin.CALLBACK_PATH + "?"):
+                record.args = (*args[:2], WithingsLogin.CALLBACK_PATH, *args[3:])
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_NoCallbackQuery())
 
 DEFAULT_CONVERSATION = "default"
 MAX_FILES = 5
@@ -361,6 +391,18 @@ def build_registry(
     # The clients others share (the pet supplies watch) and those to close at the end.
     registry.devices = {}
     registry.extend(build_home_device_tools(settings, home_network, http, registry.devices, llm))
+    # Sport sessions, from every source set up: the most precise first.
+    workout_sources: list[WorkoutSource] = []
+    if settings.waterspeed_refresh_token:
+        key = settings.waterspeed_api_key
+        waterspeed_auth = WaterspeedAuth(
+            http,
+            key.get_secret_value() if key else None,
+            settings.waterspeed_refresh_token.get_secret_value(),
+        )
+        workout_sources.append(Waterspeed(http, waterspeed_auth))
+    # A Withings login the user redoes from a link, back on the agent's own address.
+    registry.withings_login = None
     if settings.withings_client_id and settings.withings_client_secret:
         token = settings.withings_refresh_token
         auth = WithingsAuth(
@@ -370,7 +412,16 @@ def build_registry(
             token.get_secret_value() if token else None,
             Path(settings.data_dir) / "withings.json",
         )
-        registry.extend(build_withings_tools(Withings(http, auth), settings.timezone))
+        withings = Withings(http, auth)
+        if settings.public_url:
+            registry.withings_login = WithingsLogin(
+                auth, settings.withings_client_id, settings.public_url
+            )
+        registry.extend(build_withings_tools(withings, settings.timezone, registry.withings_login))
+        registry.extend(build_withings_health_tools(withings, settings.timezone))
+        workout_sources.append(WithingsWorkouts(withings))
+    registry.workouts = Workouts(workout_sources) if workout_sources else None
+    registry.extend(build_workout_tools(registry.workouts, settings.timezone))
     registry.extend(build_weather_tools(meteo, home=home_today, language=settings.language))
     registry.extend(build_wind_tools(meteo, settings.wind_spots, model=settings.wind_model))
     registry.extend(build_surf_tools(meteo, settings.surf_spots, model=settings.wind_model))
@@ -2136,6 +2187,34 @@ async def shared_image(token: str, name: str) -> Response:
         shared.data,
         media_type=shared.mimetype,
         headers={"Cache-Control": "no-store", "X-Robots-Tag": "noindex, noarchive"},
+    )
+
+
+@app.get(WithingsLogin.CALLBACK_PATH, include_in_schema=False)
+async def withings_callback(
+    request: Request, state: str = "", code: str = "", error: str = ""
+) -> Response:
+    """Where Withings sends the user back after a login from withings_login's link: the
+    link's state, used once, lets the code in; nothing else does."""
+    registry = getattr(request.app.state.agent, "tools", None)
+    login: WithingsLogin | None = getattr(registry, "withings_login", None)
+    if login is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    s = strings(request.app.state.settings.language)
+    if error or not code or not state:
+        text, code_status = s.withings_login_cancelled, status.HTTP_400_BAD_REQUEST
+    else:
+        try:
+            await login.finish(state, code)
+            text, code_status = s.withings_login_done, status.HTTP_200_OK
+        except ToolError as exc:
+            log.warning("Withings login failed: %s", exc)
+            text, code_status = s.withings_login_failed, status.HTTP_400_BAD_REQUEST
+    return Response(
+        text,
+        status_code=code_status,
+        media_type="text/plain; charset=utf-8",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
 
 

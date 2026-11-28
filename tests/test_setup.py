@@ -291,12 +291,14 @@ def test_home_devices_ask_what_the_wizard_can_take_and_say_the_rest(tmp_path):
     # Which devices; the speaker's address; the PetKit account and its country.
     answers += ["nuki, petkit, netatmo, android-tv, devialet", "http://192.168.1.51"]
     answers += ["pets@example.com", "GB"]
-    env, output = run_with(tmp_path, answers, ["", "nuki-secret", "petkit-secret"])
+    # No Waterspeed token: the script that gets one is named instead.
+    env, output = run_with(tmp_path, answers, ["", "nuki-secret", "petkit-secret", ""])
     assert env["NUKI_API_TOKEN"] == "nuki-secret" and env["PETKIT_PASSWORD"] == "petkit-secret"
     assert (env["PETKIT_USERNAME"], env["PETKIT_REGION"]) == ("pets@example.com", "GB")
     assert env["DEVIALET_URL"] == "http://192.168.1.51"
     assert "nuki-secret" not in output and "petkit-secret" not in output
-    for script in ("unlock_codes_setup", "netatmo_login", "android_tv_pair", "withings_login"):
+    scripts = ("unlock_codes_setup", "netatmo_login", "android_tv_pair", "withings_login")
+    for script in (*scripts, "waterspeed_login"):
         assert f"scripts/{script}.py" in output
         assert (SCRIPT.parent / f"{script}.py").is_file()
     assert "apple_devices" not in output
@@ -863,3 +865,23 @@ def test_coding_jobs_need_a_chat_or_a_push_for_their_reports(monkeypatch):
     settings = Settings(_env_file=None)
     assert settings.review_repo == "sam/my-agent" and settings.jobs_runner == "claude_code"
     assert not settings.jobs_enabled  # compose/coder.yml sets CODER_URL
+
+
+def test_health_takes_the_waterspeed_token_and_offers_the_withings_link(tmp_path):
+    env = {"AGENT_DOMAIN": "agent.example.com"}
+    printed = []
+    read, queue = scripted(["y"])
+    read_secret, secrets_left = scripted(["ws-secret"])
+    setup.ask_health(setup.Prompter(read, read_secret, printed.append), env)
+    assert queue == [] and secrets_left == []
+    assert env == {
+        "AGENT_DOMAIN": "agent.example.com",
+        "PUBLIC_URL": "https://agent.example.com",
+        "WATERSPEED_REFRESH_TOKEN": "ws-secret",
+    }
+    output = "\n".join(printed)
+    assert "https://agent.example.com/v1/withings/callback" in output
+    assert "scripts/withings_login.py" in output and "waterspeed_login" not in output
+    assert "ws-secret" not in output
+    assert "WATERSPEED_REFRESH_TOKEN" in setup.SECRET_KEYS
+    assert any("WATERSPEED_REFRESH_TOKEN" in keys for _, keys in setup.GROUPS)

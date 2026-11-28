@@ -146,7 +146,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `HOME_PROXY_URL` | `HA_PROXY_URL` | HTTP proxy to reach devices on the home network from elsewhere. |
 | `HOME_TIMEOUT_SECONDS` | `10` | How long a call to a device may take. |
 | `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave. |
-| `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_REFRESH_TOKEN` | unset | Weigh-ins from a Withings scale, read-only (`scripts/withings_login.py`). |
+| `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_REFRESH_TOKEN` | unset | Withings, read-only: weigh-ins, workouts, daily activity, sleep, other measures (`scripts/withings_login.py`). With `PUBLIC_URL`, a link to log in again from a phone. |
+| `WATERSPEED_REFRESH_TOKEN`, `WATERSPEED_API_KEY` | unset, read from the web app | Your Waterspeed sessions in `get_workouts`, read-only ([health.md](health.md#waterspeed)). |
 
 ### Mail and calendar
 
@@ -200,7 +201,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WEB_PAGES_ENABLED` | `true` | Reading public pages and documents. |
 | `WEB_TRUSTED_DOMAINS` | empty | Sites added to your country's public services, the only ones opened after private content. |
 | `INVESTIGATIONS_ENABLED` | `false` | The investigation tools. |
-| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search. |
+| `PUBLIC_URL` | unset | The agent's own public address, for reverse image search and the Withings login link. |
 
 ### Memory and knowledge
 
@@ -229,7 +230,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `tasks/`, `tasks-done.json`, `tasks-reports.json`, `task-outbox.json` | Tasks (unless `TASKS_STORE=github`), which ran, their reports. |
 | `turned-down-alerts.json`, `activity-alerts.json`, `pet-alerts.json` | Alerts you turned down or asked for. |
 | `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review. |
-| `car.json` | The car's renewed login. |
+| `car.json`, `withings.json` | The car's and Withings' renewed logins. |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 
 ### Tasks and alerts

@@ -454,6 +454,39 @@ def _daily_help(cfg: PromptConfig) -> str:
             "recap. When the user asks, give a few rounded figures and the trend, never the "
             "whole list."
         )
+    if "get_workouts" in t:
+        lines.append(
+            "- Workouts, read-only: get_workouts gives the user's sport sessions from every "
+            'source set up, a session in several given once ("what sport did I do this '
+            'week", "how many sessions this month", "my top speed on Saturday"). days is the '
+            "period ending today: 7 for this week unless they say since Monday, 30 for the "
+            "month. Answer from the totals by day and by sport (sessions, time, distance, top "
+            "speed in knots for water sports, jumps), a few rounded figures, never the whole "
+            "list. Never bring them up unasked, nor in the briefing or the recap. When a "
+            "source is unavailable, say so in one line with what the others give."
+        )
+    if "get_sleep" in t:
+        lines.append(
+            "- Withings health, read-only: get_daily_activity gives the user's steps, "
+            "distance, floors, calories, active minutes and the day's heart rate; get_sleep "
+            "their nights (bedtime, wake time, time asleep, wakeups, deep and REM sleep, "
+            "score, heart and breathing rate, snoring); get_health_measures the other "
+            "measures their devices take (heart rate, blood pressure, SpO2, temperature, "
+            "VO2max, ECG and atrial fibrillation results). days is the period ending today: "
+            "7 for this week, 30 for the month. Never bring them up unasked, nor in the "
+            "briefing or the recap. Give a few rounded figures and the trend over 7 or 30 "
+            "days, never the whole list; only what came back, without listing what their "
+            "devices don't measure. Today's figures are only what the watch or Health Mate "
+            "synced (synced_until): an activity not yet finished shows once they sync. An "
+            "ECG or atrial fibrillation result is given as Withings states it, never as a "
+            "diagnosis."
+        )
+    if "withings_login" in t:
+        lines.append(
+            "- When a Withings tool says the login must be redone or lacks an access, say it "
+            "must be redone once and offer the link withings_login gives; send it as is, in "
+            "writing."
+        )
     if "note_delivery" in t:
         lines.append(
             "- Parcels: whenever you read an order, shipping or delivery email, note_delivery "

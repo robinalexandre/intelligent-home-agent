@@ -4,13 +4,15 @@
 
 First create an app on https://developer.withings.com (Public API integration) with the
 callback URL this script prints, and keep its client id and secret at hand. The script
-opens Withings' login page (sign in, accept reading your measures), checks that the
-weigh-ins can be read, then writes WITHINGS_CLIENT_ID, WITHINGS_CLIENT_SECRET and
-WITHINGS_REFRESH_TOKEN to withings-credentials.env (chmod 600). Add those three lines to
-the .env the agent reads, restart it and delete the file. Withings rotates the refresh
-token on each use:
-the one written is the live one, so don't run the agent with an older one in between.
-Revoke the access any time in the Withings app (Settings > Partner apps).
+opens Withings' login page (sign in, accept reading your measures and your activity),
+checks that the weigh-ins and the workouts can be read, then writes WITHINGS_CLIENT_ID,
+WITHINGS_CLIENT_SECRET and WITHINGS_REFRESH_TOKEN to withings-credentials.env (chmod 600).
+Add those three lines to the .env the agent reads, restart it and delete the file.
+Withings rotates the refresh token on each use: the one written is the live one, and the
+agent takes it over the one it kept (DATA_DIR/withings.json) once restarted.
+With PUBLIC_URL set, the agent can also give you a link to log in again from a phone
+(withings_login, docs/health.md). Revoke the access any time in the Withings app
+(Settings > Partner apps).
 """
 
 from __future__ import annotations
@@ -42,18 +44,22 @@ from intelligent_home_agent.tools.withings import (  # noqa: E402
 
 
 async def check(client_id: str, client_secret: str, refresh_token: str) -> str:
-    """Read the last month's weigh-ins as the agent will, and return the live token."""
+    """Read the last month's weigh-ins and workouts as the agent will; return the live
+    token."""
     with tempfile.TemporaryDirectory() as tmp:
         async with httpx.AsyncClient(timeout=30) as client:
             auth = WithingsAuth(client, client_id, client_secret, refresh_token, Path(tmp, "w"))
             now = datetime.now().astimezone()
-            found = await Withings(client, auth).weigh_ins(now - timedelta(days=30), now)
+            withings = Withings(client, auth)
+            found = await withings.weigh_ins(now - timedelta(days=30), now)
+            workouts = await withings.workouts((now - timedelta(days=30)).date(), now.date())
     if found:
         latest = found[-1]
         print(f"{len(found)} weigh-ins in 30 days, the latest on {latest.at:%Y-%m-%d}:")
         print(latest.values)
     else:
         print("Connected, but no weigh-in in the last 30 days.")
+    print(f"{len(workouts)} workouts in 30 days (Health Mate's, the phone's included).")
     return auth.refresh_token or refresh_token
 
 

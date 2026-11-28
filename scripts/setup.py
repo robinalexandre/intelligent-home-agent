@@ -198,6 +198,7 @@ SECRET_KEYS = {
     "HUE_APP_KEY",
     "NUKI_API_TOKEN",
     "PETKIT_PASSWORD",
+    "WATERSPEED_REFRESH_TOKEN",
     "HOSTING_API_TOKEN",
     "LLM_API_KEY",
     "CLAUDE_CODE_OAUTH_TOKEN",
@@ -773,6 +774,10 @@ DEVICE_STEPS = {
     ),
     "apple": "on the home network, run python scripts/apple_devices.py profile <addresses>",
     "withings": "run python scripts/withings_login.py and add the lines it writes to .env",
+    "waterspeed": (
+        "to add your Waterspeed sessions later, run python scripts/waterspeed_login.py on a "
+        "computer and add the lines it writes to .env"
+    ),
     "icloud": (
         "log in once, with your Apple ID password and the code your devices show: "
         "docker compose exec agent python -m intelligent_home_agent.icloud_web "
@@ -827,8 +832,22 @@ def ask_devices(p: Prompter, env: dict[str, str]) -> None:
 
 
 def ask_health(p: Prompter, env: dict[str, str]) -> None:
-    p.say("\n# Weigh-ins from a Withings scale, read-only (docs/health.md)")
-    say_steps(p, ["withings"])
+    p.say("\n# Health and workouts, read-only (docs/health.md)")
+    p.say("  Withings: weigh-ins, daily activity, sleep, other measures and the workouts in")
+    p.say("  Health Mate, through a free application on developer.withings.com.")
+    if "AGENT_DOMAIN" in env and p.yes(
+        "Let the assistant give you a link to log in to Withings again from a phone?", True
+    ):
+        env["PUBLIC_URL"] = env.get("PUBLIC_URL") or f"https://{env['AGENT_DOMAIN']}"
+        p.say(f"  Add {env['PUBLIC_URL']}/v1/withings/callback to the application's callback")
+        p.say("  URLs, next to the one scripts/withings_login.py prints.")
+    p.say("  Waterspeed (optional): your sessions of that water sports app, in the workouts.")
+    steps = ["withings"]
+    if token := p.secret("Waterspeed refresh token (docs/health.md says how to copy it)"):
+        env["WATERSPEED_REFRESH_TOKEN"] = token
+    else:
+        steps.append("waterspeed")
+    say_steps(p, steps)
 
 
 def ask_apple(p: Prompter, env: dict[str, str]) -> None:
@@ -1187,6 +1206,7 @@ GROUPS = [
             "PETKIT_REGION",
         ],
     ),
+    ("Health and workouts (docs/health.md)", ["WATERSPEED_REFRESH_TOKEN"]),
     (
         "Mail and calendar (docs/mail-calendar.md)",
         [
@@ -1351,7 +1371,7 @@ def access_of(env: dict[str, str]) -> str:
 # tasks in the notes repository.
 FEATURES = {
     "devices": "home devices without Home Assistant: Hue, a lock, cameras, a TV, a car...",
-    "health": "weigh-ins from a Withings scale",
+    "health": "Withings (weigh-ins, activity, sleep, workouts) and Waterspeed sessions",
     "mail": "your mailboxes (IMAP): read; drafts and filing if you allow it",
     "calendar": "your calendar (CalDAV) and contacts' birthdays",
     "drives": "file drives: Google Drive, iCloud Drive, OneDrive, Dropbox, a NAS...",

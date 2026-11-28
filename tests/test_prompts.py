@@ -106,6 +106,11 @@ ALL_TOOLS = {
     "get_home_security_status",
     "get_pet_devices_status",
     "get_body_measurements",
+    "withings_login",
+    "get_daily_activity",
+    "get_sleep",
+    "get_health_measures",
+    "get_workouts",
     "note_delivery",
     "list_deliveries",
 }
