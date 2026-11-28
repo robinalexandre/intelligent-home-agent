@@ -408,14 +408,14 @@ def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_
 def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
     offer = setup.features_on_offer
     options, missing = offer({}, docker=True, access="local")
-    assert list(options) == [f for f in setup.FEATURES if f not in {"browser", "jobs"}]
-    assert set(missing) == {"browser", "jobs"}
+    assert list(options) == [f for f in setup.FEATURES if f not in {"browser", "jobs", "voice"}]
+    assert set(missing) == {"browser", "jobs", "voice"}
     # A way in for the browser's page, a chat for the jobs' reports: everything is on offer.
     for access in setup.BROWSER_ACCESS:
         options, missing = offer({"TELEGRAM_CHAT_IDS": "1"}, docker=True, access=access)
         assert list(options) == list(setup.FEATURES) and missing == {}
     options, missing = offer({"NTFY_URL": "x"}, docker=False, access="local")
-    assert set(missing) == {"drives", "knowledge", "browser", "jobs"}
+    assert set(missing) == {"drives", "knowledge", "browser", "jobs", "voice"}
     assert {"mail", "calendar", "devices", "outdoor", "apple"} <= set(options)
 
     # Nothing is picked by default, and a pick leads to that feature's questions only.
@@ -431,7 +431,8 @@ def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
     # Every feature of the menu has a page that docs/setup.md links.
     guide = (ROOT / "docs" / "setup.md").read_text()
     pages = {"devices": "home-devices", "calendar": "mail-calendar", "mail": "mail-calendar",
-             "github": "tasks", "briefing": "tasks", "apple": "apple"}  # fmt: skip
+             "github": "tasks", "briefing": "tasks", "apple": "apple",
+             "voice": "chat"}  # fmt: skip
     for feature in setup.FEATURES:
         assert f"({pages.get(feature, feature)}.md" in guide, feature
 
@@ -863,3 +864,37 @@ def test_coding_jobs_need_a_chat_or_a_push_for_their_reports(monkeypatch):
     settings = Settings(_env_file=None)
     assert settings.review_repo == "sam/my-agent" and settings.jobs_runner == "claude_code"
     assert not settings.jobs_enabled  # compose/coder.yml sets CODER_URL
+
+
+def test_voice_replies_turn_transcription_on_and_keep_the_key_secret(tmp_path):
+    # Telegram, found; voice messages not understood yet; then the menu: voice replies,
+    # transcription on (Enter), the key, a voice id.
+    answers = essentials(
+        model=("lmstudio", "m"), channels=("telegram", "", "", "n"), features="voice"
+    )
+    env, output = run_with(
+        tmp_path,
+        [*answers, "", "designed-voice-1"],
+        ["", "123:bot-secret", "el-secret-key"],
+        find_chat=lambda _token: (4242, "Sam"),
+    )
+    assert (env["TTS_PROVIDER"], env["TTS_VOICE"]) == ("elevenlabs", "designed-voice-1")
+    assert env["TTS_API_KEY"] == "el-secret-key" and "el-secret-key" not in output
+    assert "TTS_API_KEY" in setup.SECRET_KEYS
+    assert (env["WHISPER_MODEL"], env["EXTRAS"]) == ("small", "documents,voice")
+    assert "Voice Design" in output
+
+
+def test_voice_replies_without_a_key_or_a_voice_stay_off():
+    read, queue = scripted(["n"])
+    env = {}
+    printed = []
+    setup.ask_voice(setup.Prompter(read, None, printed.append), env)
+    assert queue == [] and env == {} and "need WHISPER_MODEL" in "\n".join(printed)
+
+    read, queue = scripted([""])
+    secret, _ = scripted(["el-key"])
+    env = {"WHISPER_MODEL": "small"}
+    setup.ask_voice(setup.Prompter(read, secret, printed.append), env)
+    assert queue == [] and "TTS_VOICE" not in env and env["TTS_PROVIDER"] == "elevenlabs"
+    assert "stay off until TTS_VOICE is set" in "\n".join(printed)

@@ -59,6 +59,7 @@ src/intelligent_home_agent/
                     what waits for the user's go sent as a choice to tick, the votes
                     that run it; ChatReports plugs a chat into deliver.py
   transcription.py  voice messages as text, on the server (the "voice" extra)
+  speech.py         voice notes answering them: the Speaker interface, ElevenLabs first
   progress.py       news of work running in the background, said in the chat
   jobs.py           coding jobs handed to a subagent (docs/jobs.md): JobStore, JobRunner,
                     the Backend protocol; jobs_claude_code.py (the coder container) and

@@ -179,6 +179,7 @@ CHATS = {"WHATSAPP_CHAT_ID", "TELEGRAM_CHAT_IDS"}
 TELEGRAM_API = "https://api.telegram.org"
 SECRET_KEYS = {
     "WAHA_API_KEY",
+    "TTS_API_KEY",
     "WAHA_DASHBOARD_PASSWORD",
     "TELEGRAM_BOT_TOKEN",
     "AGENT_API_TOKEN",
@@ -1021,6 +1022,34 @@ def ask_channels(
     return channels
 
 
+def ask_voice(p: Prompter, env: dict[str, str]) -> None:
+    p.say("  Your voice messages answered by a voice note, spoken by ElevenLabs")
+    p.say("  (elevenlabs.io; the free plan gives about 10,000 characters a month). The")
+    p.say("  spoken part of each answer goes to ElevenLabs.")
+    if not env.get("WHISPER_MODEL"):
+        if not p.yes(
+            "Voice messages must be understood first: transcribe them on this machine "
+            "(about 500 MB)?",
+            True,
+        ):
+            p.say("  Skipped: voice replies need WHISPER_MODEL.")
+            return
+        env["WHISPER_MODEL"] = "small"
+        add_extra(env, "voice")
+    key = p.secret("ElevenLabs API key (with the Text to Speech permission)")
+    if not key:
+        p.say("  Skipped: add TTS_PROVIDER, TTS_API_KEY and TTS_VOICE to .env later.")
+        return
+    env["TTS_PROVIDER"] = "elevenlabs"
+    env["TTS_API_KEY"] = key
+    p.say("  The voice: a premade one (English voices), or one you make with Voice Design")
+    p.say("  in your own language; docs/chat.md, 'Voice replies', says how.")
+    if voice := p.ask("Voice id (empty: set TTS_VOICE later)"):
+        env["TTS_VOICE"] = voice
+    else:
+        p.say("  Voice replies stay off until TTS_VOICE is set.")
+
+
 def ask_time(p: Prompter, question: str) -> str:
     while True:
         answer = p.ask(question)
@@ -1171,6 +1200,9 @@ GROUPS = [
             "AGENT_WAHA_SESSION",
             "WHATSAPP_CHAT_ID",
             "WHISPER_MODEL",
+            "TTS_PROVIDER",
+            "TTS_API_KEY",
+            "TTS_VOICE",
             "BRIEF_SECTIONS",
             "WEATHER_DETAIL",
         ],
@@ -1361,6 +1393,7 @@ FEATURES = {
     "knowledge": "a knowledge base: your Markdown notes in a GitHub repository",
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
     "briefing": "the briefing and the recap: what they cover, sending them every day",
+    "voice": "your voice messages in a chat answered by a voice note (ElevenLabs)",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
     "apple": "Apple Reminders, Notes and Find My, through your iCloud account",
     "browser": "a remote browser, for sites behind your login",
@@ -1372,6 +1405,7 @@ NEEDS = {
     "docker": "needs Docker Compose",
     "access": "needs the agent reached through Caddy, Traefik or Tailscale",
     "reach": "needs a chat or a push, so that reports can reach you",
+    "chat": "needs a chat (WhatsApp or Telegram)",
 }
 
 
@@ -1380,8 +1414,10 @@ def features_on_offer(
 ) -> tuple[dict[str, str], dict[str, str]]:
     """The features that can be set up here, and for the others what is missing."""
     missing: dict[str, str] = {}
+    if not CHATS & set(env):
+        missing["voice"] = NEEDS["chat"]
     if not docker:
-        missing = dict.fromkeys(("drives", "knowledge", "browser", "jobs"), NEEDS["docker"])
+        missing |= dict.fromkeys(("drives", "knowledge", "browser", "jobs"), NEEDS["docker"])
     else:
         if access not in BROWSER_ACCESS:
             missing["browser"] = NEEDS["access"]
@@ -1426,6 +1462,7 @@ def ask_features(
         "knowledge": lambda: ask_knowledge(p, env),
         "github": lambda: ask_github(p, env),
         "briefing": briefing,
+        "voice": lambda: ask_voice(p, env),
         "hosting": lambda: ask_hosting(p, env),
         "apple": lambda: ask_apple(p, env),
         "browser": lambda: ask_browser(p, env, access),

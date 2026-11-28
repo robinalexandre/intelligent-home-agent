@@ -831,3 +831,67 @@ async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
     await chat.listen_votes()
 
     assert len(got) == 1 and "Shall I lock the door?" in got[0]
+
+
+class Voice:
+    """A text-to-speech provider that always has a voice note."""
+
+    max_chars = 400
+
+    async def speak(self, text):
+        return b"OggS-reply"
+
+
+async def heard(_audio):
+    return "What is the weather tomorrow?"
+
+
+@respx.mock
+async def test_a_voice_message_is_answered_by_a_voice_note_then_in_writing():
+    text = voice_message_waiting()
+    voice_note = respx.post(f"{WAHA_URL}/api/sendVoice").mock(
+        return_value=httpx.Response(201, json={"id": "true_x_v1"})
+    )
+
+    async def answer(asked, files=None, quoted=""):
+        got.append(asked)
+        return "<voice>Sunny, 18 degrees.</voice>\n- example.com/forecast"
+
+    got: list[str] = []
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(
+            Waha(http, WAHA_URL, "key", "me"),
+            CHAT,
+            answer,
+            clock=lambda: 100,
+            transcribe=heard,
+            speaker=Voice(),
+        )
+        await chat.poll_once()
+
+    assert "goes back as a voice message" in got[0]
+    body = json.loads(voice_note.calls[0].request.content)
+    assert base64.b64decode(body["file"]["data"]) == b"OggS-reply"
+    assert body["convert"] is False and body["chatId"] == CHAT
+    assert json.loads(text.calls[0].request.content)["text"] == "🤖 - example.com/forecast"
+
+
+@respx.mock
+async def test_a_forwarded_voice_message_is_answered_in_writing():
+    forwarded = {"Message": {"audioMessage": {"PTT": True, "contextInfo": {"isForwarded": True}}}}
+    text = voice_message_waiting(_data=forwarded)
+    voice_note = respx.post(f"{WAHA_URL}/api/sendVoice")
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(
+            Waha(http, WAHA_URL, "key", "me"),
+            CHAT,
+            replies,
+            clock=lambda: 100,
+            transcribe=heard,
+            speaker=Voice(),
+        )
+        await chat.poll_once()
+
+    assert "goes back as a voice message" not in replies.asked[0]
+    assert not voice_note.called and text.called

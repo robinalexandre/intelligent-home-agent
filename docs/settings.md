@@ -115,6 +115,8 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `WHATSAPP_READABLE_CHATS` | empty | Groups and communities the agent may sum up on request. |
 | `CHAT_VOTE_GRACE_SECONDS` | `5` | How long a one-tap answer in a chat can still be changed. |
 | `WHISPER_MODEL`, `WHISPER_LANGUAGES` | empty, `LANGUAGE` | Voice messages sent in a chat, transcribed on this machine (`voice` extra); the languages you speak in them. |
+| `TTS_PROVIDER`, `TTS_API_KEY`, `TTS_VOICE` | unset | Your voice messages answered by a voice note: `elevenlabs`, its key, a voice id ([chat.md](chat.md#voice-replies)). |
+| `TTS_MODEL`, `TTS_MAX_CHARS` | the provider's (`eleven_flash_v2_5`), `400` | The speech model; a longer spoken part is written instead. |
 | `BRIEF_SECTIONS` | all | What the briefing and the recap cover, any of `calendar,travel,mail,pull_requests,reminders,weather,activities`. A section without its source is skipped. |
 | `WEATHER_DETAIL` | `short` | `off`, `short` (one sentence) or `detailed`. |
 

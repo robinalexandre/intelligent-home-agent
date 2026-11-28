@@ -648,3 +648,36 @@ async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
         await answer_all(bot)
 
     assert [text.rsplit("\n", 1)[-1] for text, *_ in handler.asked] == ["❤️"]
+
+
+class Voice:
+    """A text-to-speech provider that always has a voice note."""
+
+    max_chars = 400
+
+    async def speak(self, text):
+        return b"OggS-reply"
+
+
+@respx.mock
+async def test_a_voice_message_is_answered_by_a_voice_note():
+    voice = {"file_id": "F1", "mime_type": "audio/ogg", "duration": 3}
+    _, text = file_waiting(message(1, voice=voice), "voice/file_3.oga", b"OggS-voice")
+    voice_note = respx.post(f"{API}/sendVoice").mock(return_value=ok({"message_id": 10}))
+
+    async def transcribe(_audio):
+        return "What is the weather tomorrow?"
+
+    async def reply(_text):
+        return "<voice>Sunny.</voice>"
+
+    handler = Handler(reply)
+    async with httpx.AsyncClient() as http:
+        bot = bot_with(http, handler, transcribe=transcribe, speaker=Voice())
+        await bot.poll_once()
+        await answer_all(bot)
+
+    assert "goes back as a voice message" in handler.asked[0][0]
+    request = voice_note.calls[0].request
+    assert b"OggS-reply" in request.content and b'name="voice"' in request.content
+    assert not text.called  # nothing left to write

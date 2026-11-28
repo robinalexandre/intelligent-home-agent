@@ -331,6 +331,7 @@ wasn't verified against the real service.
 | Feature | Gives you | Needs | Page |
 |---|---|---|---|
 | WhatsApp, Telegram | a written conversation with files, voice messages and one-tap approvals; where the agent's own messages arrive | step 5 above | [chat.md](chat.md) |
+| Voice replies | your voice messages answered by a voice note, in a voice you can design in your language | a chat, voice messages understood (step 5), an ElevenLabs key | [chat.md](chat.md#voice-replies) |
 | Voice assistants, push, schedulers | Siri, Home Assistant Assist, Google Home, Alexa, ntfy, cron | step 5 above | [integrations.md](integrations.md), [siri-shortcut.md](siri-shortcut.md) |
 
 ### Connectors and hosting
