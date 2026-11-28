@@ -183,8 +183,10 @@ def build_job_tools(runner: JobRunner | None, language: str = "en") -> list[Tool
         Tool(
             name="list_jobs",
             description=(
-                "The jobs handed to the coding subagent, newest first: status (running, idle "
-                "and waiting for the user, done, failed, stopped), pull request, last report."
+                "The jobs handed to the coding subagent, newest first: status (running; idle: "
+                "stopped and open to a follow-up, stopped_on says whether it asked the user "
+                "something, answered them or reported its work; done, failed, stopped), pull "
+                "request, last report."
             ),
             input_schema={"type": "object", "properties": {}},
             handler=list_jobs,

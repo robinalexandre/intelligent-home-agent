@@ -252,6 +252,9 @@ class Strings:
     job_done_head: str
     job_failed_head: str
     job_stopped_head: str
+    job_reply_head: str
+    job_unfinished_head: str
+    job_silent_head: str
     job_gone: str
     job_call_refused: str
     job_evaluation: str
@@ -541,6 +544,9 @@ LANGUAGES: dict[str, Strings] = {
         job_done_head='✅ Job {id} "{title}" is done',
         job_failed_head='❌ Job {id} "{title}" failed',
         job_stopped_head='⏹️ Job {id} "{title}" stopped',
+        job_reply_head='💬 Job {id} "{title}"',
+        job_unfinished_head='⚠️ Job {id} "{title}" stopped without finishing',
+        job_silent_head='⚠️ Job {id} "{title}" stopped without a word',
         job_gone="⚠️ The runner no longer knows this session: job closed. Start it again if needed.",
         job_call_refused="⛔ Call to {tool} refused: nobody watches the run.",
         job_evaluation="Evaluation: {result}. {explanation}",
@@ -844,6 +850,9 @@ LANGUAGES: dict[str, Strings] = {
         job_done_head="✅ Job {id} « {title} » terminé",
         job_failed_head="❌ Job {id} « {title} » en échec",
         job_stopped_head="⏹️ Job {id} « {title} » arrêté",
+        job_reply_head="💬 Job {id} « {title} »",
+        job_unfinished_head="⚠️ Job {id} « {title} » s'est arrêté sans finir",
+        job_silent_head="⚠️ Job {id} « {title} » s'est arrêté sans rien dire",
         job_gone="⚠️ Le runner ne connaît plus cette session : job fermé. Relance-le si besoin.",
         job_call_refused="⛔ Appel {tool} refusé : personne ne surveille.",
         job_evaluation="Évaluation : {result}. {explanation}",

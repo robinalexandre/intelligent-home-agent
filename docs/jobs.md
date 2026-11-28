@@ -46,6 +46,15 @@ agent would be one more class with the methods of `jobs.Backend`.
   estimate when it starts, then its report when it ends (done, failed, stopped) or when it
   waits for your answer. `JOBS_PROGRESS_UPDATES=true` adds a ⏳ line about each quarter of
   its expected time, with what the coder last said.
+- A stop is told apart by what the coder said, and its line says so: ✅ done for the final
+  report (its last words hold the pull request; for a job without a repository, what it
+  said), 🛠️ waits for your answer only when they end with a question, 💬 for the answer to
+  your follow-up. A turn that ends with nothing said, or with neither a report nor a
+  question ("I'll wait for the CI"), is not reported: the coder is sent back to work, twice
+  at most, then the stop is reported as it is (⚠️). With `claude_code` the coder's session
+  lives only while a turn runs, so it is also kept from waiting in the background: a Bash
+  command asked for in the background is refused with the reason, and the wakeup, monitor
+  and cron tools are off; it waits in the foreground, in a command with a time limit.
 - You answer through the agent, from any client: `ask_job` queues your message in the
   session, the coder takes it into account and its reply comes back the same way.
   `list_jobs` says where each job stands, with its last report; `stop_job` interrupts a

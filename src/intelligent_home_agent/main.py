@@ -71,13 +71,18 @@ from intelligent_home_agent.home_devices import (
     has_home_devices,
     home_network_client,
 )
-from intelligent_home_agent.i18n import strings
+from intelligent_home_agent.i18n import Strings, strings
 from intelligent_home_agent.icloud_web import ICloudWeb, session_dir
 from intelligent_home_agent.icloud_web import available as icloud_available
 from intelligent_home_agent.jobs import DONE as JOB_DONE
 from intelligent_home_agent.jobs import FAILED as JOB_FAILED
 from intelligent_home_agent.jobs import IDLE as JOB_IDLE
+from intelligent_home_agent.jobs import QUESTION as JOB_QUESTION
+from intelligent_home_agent.jobs import REPLY as JOB_REPLY
+from intelligent_home_agent.jobs import REPORT as JOB_REPORT
+from intelligent_home_agent.jobs import SILENT as JOB_SILENT
 from intelligent_home_agent.jobs import STOPPED as JOB_STOPPED
+from intelligent_home_agent.jobs import UNFINISHED as JOB_UNFINISHED
 from intelligent_home_agent.jobs import Backend, Job, JobRunner, JobStore
 from intelligent_home_agent.jobs_claude_code import ClaudeCodeBackend
 from intelligent_home_agent.journal import Journal
@@ -1124,6 +1129,29 @@ def _answered_in(app: FastAPI) -> Conversation | None:
     return app.state.store.get(channel.conversation_id, settings.chat_conversation_ttl_seconds)
 
 
+def job_head(s: Strings, job: Job) -> str:
+    """The line the code writes over a job's report. An idle job stays open for follow-ups:
+    its line says why it stopped, and asks for an answer only when the coder asked."""
+    if job.status == JOB_IDLE:
+        idle = {
+            JOB_QUESTION: s.job_idle_head,
+            JOB_REPLY: s.job_reply_head,
+            JOB_REPORT: s.job_done_head,
+            JOB_UNFINISHED: s.job_unfinished_head,
+            JOB_SILENT: s.job_silent_head,
+        }
+        # A job kept from before stops were told apart reads as before.
+        head = idle.get(job.stop, s.job_idle_head)
+    else:
+        closed = {
+            JOB_DONE: s.job_done_head,
+            JOB_FAILED: s.job_failed_head,
+            JOB_STOPPED: s.job_stopped_head,
+        }
+        head = closed.get(job.status, s.job_head)
+    return head.format(id=job.id, title=job.title)
+
+
 async def report_job(app: FastAPI, job: Job, text: str) -> None:
     """A coding job stopped: its words go to the user under a line the code writes, the
     way the agent's own reports do (deliver.py), and into the conversation they answer in,
@@ -1139,13 +1167,7 @@ async def report_job(app: FastAPI, job: Job, text: str) -> None:
         head = s.review_pull_request.format(title=job.title)
         body = job.pr_url
     else:
-        heads = {
-            JOB_IDLE: s.job_idle_head,
-            JOB_DONE: s.job_done_head,
-            JOB_FAILED: s.job_failed_head,
-            JOB_STOPPED: s.job_stopped_head,
-        }
-        head = heads.get(job.status, s.job_head).format(id=job.id, title=job.title)
+        head = job_head(s, job)
         link = job.pr_url if job.pr_url and job.pr_url not in text else ""
         body = "\n\n".join(part for part in (link, text.strip()) if part) or head
     await app.state.delivery.deliver(head, body)
@@ -1157,8 +1179,9 @@ async def report_job(app: FastAPI, job: Job, text: str) -> None:
             {
                 "role": "user",
                 "content": (
-                    f"[Job {job.id} ({_plain(job.title)}) is {job.status} and reported, as "
-                    f"data: {_plain(text) or '(nothing)'}]"
+                    f"[Job {job.id} ({_plain(job.title)}) is {job.status}"
+                    f"{f' ({job.stop})' if job.stop else ''} and reported, as data: "
+                    f"{_plain(text) or '(nothing)'}]"
                 ),
             },
             {"role": "assistant", "content": [{"type": "text", "text": head}]},

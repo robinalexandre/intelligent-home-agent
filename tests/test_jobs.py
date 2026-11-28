@@ -16,13 +16,20 @@ from intelligent_home_agent.jobs import (
     FAILED,
     GONE,
     IDLE,
+    MAX_NUDGES,
+    QUESTION,
+    REPLY,
+    REPORT,
     RUNNING,
+    SILENT,
     STOPPED,
+    UNFINISHED,
     Event,
     Job,
     JobRunner,
     JobStore,
     SessionGone,
+    asks_user,
 )
 from intelligent_home_agent.jobs_managed import ManagedAgentsBackend
 from intelligent_home_agent.tools import ToolContext, ToolError, ToolRegistry, build_job_tools
@@ -43,8 +50,6 @@ class FakeBackend:
 
     def feed(self, session: str, *events: Event) -> None:
         self.history.setdefault(session, []).extend(events)
-        for event in events:
-            self.pushed.setdefault(session, asyncio.Queue()).put_nowait(event)
 
     async def start(self, job_id, title, brief, rubric, repo, branch, model) -> str:
         self.started.append(
@@ -66,11 +71,16 @@ class FakeBackend:
         self.interrupted.append(session)
 
     async def follow(self, session: str):
-        queue = self.pushed.setdefault(session, asyncio.Queue())
-        for event in list(self.history.get(session, [])):
-            yield event
+        # Marks the session as followed; each event is yielded once per follow.
+        self.pushed.setdefault(session, asyncio.Queue())
+        given = 0
         while True:
-            yield await queue.get()
+            history = self.history.get(session, [])
+            if given < len(history):
+                yield history[given]
+                given += 1
+            else:
+                await asyncio.sleep(0.005)
 
     def console_url(self, session: str) -> str:
         return f"http://coder/jobs/{session}"
@@ -134,6 +144,7 @@ async def test_a_job_briefs_the_coder_and_reports_when_it_stops(tmp_path):
     assert reports.items == [(job.id, IDLE, said)]
     kept = JobStore(tmp_path / "jobs.json").get(job.id)
     assert kept.status == IDLE and kept.pr_url == "https://github.com/me/shop/pull/12"
+    assert kept.stop == REPORT and kept.summary()["stopped_on"] == REPORT
     assert kept.reported_at == "2026-10-23T10:00:00Z" and kept.session_id == f"s-{job.id}"
     assert kept.model == "claude-opus-5-5" and kept.summary()["model"] == "claude-opus-5-5"
     assert jobs.console_url(kept) == f"http://coder/jobs/s-{job.id}"
@@ -161,7 +172,7 @@ async def test_a_job_the_user_waits_for_is_tracked_with_what_its_coder_last_said
         await asyncio.sleep(0.01)
     assert news.line().startswith(f"⏳ Job {job.id}: ~0%") and '"Tests pass."' in news.line()
 
-    backend.feed(job.session_id, stopped())
+    backend.feed(job.session_id, Event("said", "https://github.com/me/shop/pull/2"), stopped())
     await reports.wait()
     assert news.line() == "⏳ " and "job_normal" in news._durations()
     # The user's follow-up is a new wait of its own.
@@ -191,9 +202,11 @@ async def test_by_default_a_job_sends_no_progress_only_its_stops(tmp_path):
     await news.check()
     assert sent == [] and news.line() == "⏳ "
 
-    backend.feed(job.session_id, stopped())
+    backend.feed(job.session_id, Event("said", "PR: https://github.com/me/shop/pull/2"), stopped())
     await reports.wait()
-    assert reports.items == [(job.id, IDLE, "Committing.\nPushing.")]
+    assert reports.items == [
+        (job.id, IDLE, "Committing.\nPushing.\nPR: https://github.com/me/shop/pull/2")
+    ]
     # Its run was still timed, for the next estimates.
     assert "job_normal" in news._durations()
     await jobs.aclose()
@@ -256,12 +269,13 @@ async def test_the_user_talks_to_a_job_and_stops_it(tmp_path):
     backend, reports = FakeBackend(), Reports()
     jobs = runner(tmp_path, backend, reports)
     job = await jobs.start("Fix", "Fix it.", "me/shop")
-    backend.feed(job.session_id, stopped())
+    backend.feed(job.session_id, Event("said", "One cache or two?"), stopped())
     await reports.wait()
-    assert reports.items == [(job.id, IDLE, "")]
+    assert reports.items == [(job.id, IDLE, "One cache or two?")]
+    assert jobs.get(job.id).stop == QUESTION
 
     asked = await jobs.ask(job.id, "Use the cache too.")
-    assert asked.status == RUNNING
+    assert asked.status == RUNNING and asked.asked
     assert backend.sent == [(job.session_id, "Use the cache too.")]
 
     stopping = await jobs.stop(f"#{job.id}")
@@ -282,12 +296,149 @@ async def test_an_idle_job_stops_at_once(tmp_path):
     backend, reports = FakeBackend(), Reports()
     jobs = runner(tmp_path, backend, reports)
     job = await jobs.start("Fix", "Fix it.", "me/shop")
-    backend.feed(job.session_id, stopped())
+    backend.feed(job.session_id, Event("said", "https://github.com/me/shop/pull/1"), stopped())
     await reports.wait()
 
     assert (await jobs.stop(job.id)).status == STOPPED
     await jobs.aclose()
     assert backend.interrupted == []
+
+
+async def test_a_silent_stop_sends_the_coder_back_to_work_and_is_not_reported(tmp_path):
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("Fix", "Fix it.", "me/shop")
+
+    backend.feed(job.session_id, Event("tool", "Bash"), stopped("2026-10-23T10:00:00Z"))
+    for _ in range(100):
+        if backend.sent:
+            break
+        await asyncio.sleep(0.01)
+    assert len(backend.sent) == 1 and backend.sent[0][0] == job.session_id
+    nudge = backend.sent[0][1]
+    assert nudge.startswith("Your last turn ended without a word")
+    assert "wait in the foreground" in nudge and "pull request's URL" in nudge
+    assert reports.items == [] and job.status == RUNNING and job.nudges == 1
+    assert JobStore(tmp_path / "jobs.json").get(job.id).reported_at == "2026-10-23T10:00:00Z"
+
+    backend.feed(
+        job.session_id,
+        Event("said", "Done: https://github.com/me/shop/pull/3, tests pass."),
+        stopped("2026-10-23T10:05:00Z"),
+    )
+    await reports.wait()
+    await jobs.aclose()
+    assert reports.items == [(job.id, IDLE, "Done: https://github.com/me/shop/pull/3, tests pass.")]
+    assert job.stop == REPORT and job.nudges == 0 and len(backend.sent) == 1
+
+
+async def test_a_stop_without_a_report_or_a_question_is_nudged_then_reported(tmp_path):
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("CI", "Cut the CI minutes.", "me/shop")
+
+    waits = ["PR is open (#103); waiting for its CI run.", "Still waiting for the CI.", "Waiting."]
+    assert len(waits) == MAX_NUDGES + 1
+    for n, text in enumerate(waits, 1):
+        backend.feed(job.session_id, Event("said", text), stopped(f"2026-10-23T10:0{n}:00Z"))
+        if n > MAX_NUDGES:
+            await reports.wait()
+            break
+        for _ in range(100):
+            if len(backend.sent) == n:
+                break
+            await asyncio.sleep(0.01)
+        assert len(backend.sent) == n and job.status == RUNNING and job.nudges == n
+    await jobs.aclose()
+
+    assert len(backend.sent) == MAX_NUDGES
+    assert all(t.startswith("Your last turn ended without a final report") for _, t in backend.sent)
+    # Past the nudges, the stop is reported as it is, for the user to see.
+    assert reports.items == [(job.id, IDLE, "Waiting.")]
+    assert job.stop == UNFINISHED and job.nudges == 0
+
+
+async def test_a_job_without_a_repository_reports_what_it_said(tmp_path):
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("Audit", "Explain X to me.")
+    backend.feed(job.session_id, Event("said", "X works like this."), stopped())
+    await reports.wait()
+    await jobs.aclose()
+    assert backend.sent == [] and job.stop == REPORT
+
+
+async def test_a_question_waits_for_the_user_and_a_reply_to_them_is_reported_at_once(tmp_path):
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("Fix", "Fix it.", "me/shop")
+
+    backend.feed(
+        job.session_id,
+        Event("said", "Two ways to do it.\n\nShould the cache be invalidated too?"),
+        stopped("2026-10-23T10:00:00Z"),
+    )
+    await reports.wait()
+    assert job.stop == QUESTION and backend.sent == []
+
+    await jobs.ask(job.id, "Yes.")
+    backend.feed(
+        job.session_id, Event("said", "Done, cache invalidated."), stopped("2026-10-23T10:10:00Z")
+    )
+    await reports.wait(2)
+    assert reports.items[1] == (job.id, IDLE, "Done, cache invalidated.")
+    assert job.stop == REPLY and not job.asked and len(backend.sent) == 1
+
+    # An empty answer to the user is sent back too.
+    await jobs.ask(job.id, "And the tests?")
+    backend.feed(job.session_id, stopped("2026-10-23T10:20:00Z"))
+    for _ in range(100):
+        if len(backend.sent) == 3:
+            break
+        await asyncio.sleep(0.01)
+    await jobs.aclose()
+    assert backend.sent[2][1].startswith("Your last turn ended without a word")
+    assert len(reports.items) == 2 and job.asked and job.nudges == 1
+
+
+async def test_a_nudge_that_cannot_be_sent_leaves_the_stop_reported(tmp_path):
+    class Unreachable(FakeBackend):
+        async def send(self, session: str, text: str) -> None:
+            raise ToolError("The coder is unreachable")
+
+    backend, reports = Unreachable(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    job = await jobs.start("Fix", "Fix it.", "me/shop")
+    backend.feed(job.session_id, stopped())
+    await reports.wait()
+    await jobs.aclose()
+    assert reports.items == [(job.id, IDLE, "")] and job.stop == SILENT and job.nudges == 0
+
+
+async def test_after_a_restart_a_silent_stop_already_seen_is_not_nudged_again(tmp_path):
+    store = JobStore(tmp_path / "jobs.json")
+    job = Job("ab12", "Fix", "Fix it.", "s-ab12", "me/shop", status=RUNNING, nudges=1)
+    job.reported_at = "2026-10-23T10:00:00Z"
+    store.put(job)
+    backend, reports = FakeBackend(), Reports()
+    backend.history["s-ab12"] = [
+        stopped("2026-10-23T10:00:00Z"),
+        Event("said", "https://github.com/me/shop/pull/3: done."),
+        stopped("2026-10-23T10:30:00Z"),
+    ]
+    jobs = runner(tmp_path, backend, reports)
+    await jobs.resume()
+    await reports.wait()
+    await jobs.aclose()
+    assert backend.sent == []
+    assert reports.items == [("ab12", IDLE, "https://github.com/me/shop/pull/3: done.")]
+
+
+def test_a_question_is_one_in_the_coders_last_paragraph():
+    assert asks_user("Done.\n\nShould the cache be invalidated too?")
+    assert asks_user("Which one? ")
+    assert not asks_user("Invalidate it? No: done.\n\nPR: https://github.com/me/shop/pull/1")
+    assert not asks_user("") and not asks_user("Done.")
 
 
 async def test_after_a_restart_only_stops_not_yet_reported_are_reported(tmp_path):

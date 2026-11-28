@@ -240,3 +240,81 @@ def test_the_coder_says_its_own_words_in_the_users_language(monkeypatch, tmp_pat
     (jobs_dir / "ij90.json").write_text(json.dumps(coder.asdict(state)))
     assert "redémarré" in coder.Jobs(tmp_path).get("ij90").events[0]["text"]
     assert set(coder.TEXTS["fr"]) == set(coder.TEXTS["en"])
+
+
+def fake_sdk(monkeypatch) -> list[Any]:
+    """A stand-in claude_agent_sdk: each client records its options and prompt and ends its
+    turn at once."""
+    import sys
+    import types
+
+    clients: list[Any] = []
+
+    class Options:
+        def __init__(self, **kw: Any) -> None:
+            self.given = kw
+            self.env = kw.get("env", {})
+
+    class HookMatcher:
+        def __init__(self, matcher: str | None = None, hooks: list[Any] | None = None) -> None:
+            self.matcher, self.hooks = matcher, hooks or []
+
+    class Result:
+        session_id = "sess"
+        result = "done"
+        is_error = False
+
+    class Client:
+        def __init__(self, options: Options) -> None:
+            self.options, self.prompts = options, []
+            clients.append(self)
+
+        async def __aenter__(self) -> Client:
+            return self
+
+        async def __aexit__(self, *exc: Any) -> None:
+            return None
+
+        async def query(self, prompt: str) -> None:
+            self.prompts.append(prompt)
+
+        async def receive_response(self):
+            yield Result()
+
+    sdk = types.ModuleType("claude_agent_sdk")
+    sdk.ClaudeAgentOptions, sdk.ClaudeSDKClient, sdk.ResultMessage = Options, Client, Result
+    sdk.HookMatcher = HookMatcher
+    for name in ("AssistantMessage", "SystemMessage", "TextBlock", "ToolUseBlock"):
+        setattr(sdk, name, type(name, (), {}))
+    monkeypatch.setitem(sys.modules, "claude_agent_sdk", sdk)
+    monkeypatch.setattr(coder, "house_rules", lambda: "")
+    return clients
+
+
+async def collect(**kw: Any) -> list[dict[str, Any]]:
+    return [item async for item in coder.run_turn("Go.", "/w", "", **kw)]
+
+
+def test_a_turn_cannot_wait_in_the_background(monkeypatch):
+    """The session lives only while a turn runs: the tools that wait for the harness are
+    off, and a Bash command asked for in the background is refused with the reason."""
+    clients = fake_sdk(monkeypatch)
+    items = asyncio.run(collect())
+    assert [i["kind"] for i in items] == ["session", "result"]
+    given = clients[0].options.given
+    assert given["disallowed_tools"] == coder.DISALLOWED_TOOLS
+    assert set(given["disallowed_tools"]) >= {"ScheduleWakeup", "Monitor", "CronCreate"}
+    [matcher] = given["hooks"]["PreToolUse"]
+    assert matcher.matcher == "Bash" and matcher.hooks == [coder.deny_background]
+
+    def decide(tool: str, tool_input: dict[str, Any]) -> dict[str, Any]:
+        call = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tool_input}
+        return asyncio.run(coder.deny_background(call, "toolu_1", None))
+
+    watch = "gh pr checks 12 --watch"
+    denied = decide("Bash", {"command": watch, "run_in_background": True})
+    assert denied["hookSpecificOutput"]["permissionDecision"] == "deny"
+    assert "foreground" in denied["hookSpecificOutput"]["permissionDecisionReason"]
+    assert decide("Bash", {"command": watch, "timeout": 600000}) == {}
+    assert decide("Bash", {"command": "ls", "run_in_background": False}) == {}
+    assert decide("Read", {"file_path": "/x", "run_in_background": True}) == {}

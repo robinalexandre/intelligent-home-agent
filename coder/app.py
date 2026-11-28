@@ -13,6 +13,10 @@ gh and by the GitHub API). ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN must not b
 they outrank the login, and Claude Code would bill the API instead of the subscription.
 Claude Code's transcripts go to CLAUDE_CONFIG_DIR, on the /work volume, so a session can be
 resumed after a restart.
+
+A job's session lives only while a turn runs, so nothing may wait for the harness to wake it
+up again: a Bash command asked for in the background is refused (deny_background) and the
+wakeup, monitor and cron tools are off; the coder waits in the foreground instead.
 """
 
 from __future__ import annotations
@@ -56,6 +60,15 @@ MAX_MESSAGE_BYTES = 64 * 1024 * 1024
 # Tools the coder may use without asking; nobody is there to answer a prompt, and in
 # "dontAsk" mode anything else is denied rather than asked.
 ALLOWED_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "WebFetch", "TodoWrite"]
+# A job's session lives only while a turn runs: what waits for the harness to wake it up
+# again (a wakeup, a monitor, a cron) would die with the turn, and nothing would come back.
+# The same goes for a command run in the background (deny_background).
+DISALLOWED_TOOLS = ["ScheduleWakeup", "Monitor", "CronCreate", "RemoteTrigger"]
+BACKGROUND_DENIED = (
+    "Not run: a background command dies when your turn ends, and nothing wakes this session "
+    "up again. Run it in the foreground, with a time limit (the timeout parameter, up to 10 "
+    "minutes; run it again if the wait is longer), then go on."
+)
 # The relay: a short Claude Code turn that hands the user's message to another session of
 # this container through cross-session messaging (SendMessage, to the session's inbox).
 RELAY_MODEL = os.environ.get("CODER_RELAY_MODEL", "claude-sonnet-5-5")
@@ -224,6 +237,22 @@ class Jobs:
         self.save(job)
 
 
+async def deny_background(hook_input: Any, _tool_use_id: Any, _context: Any) -> dict[str, Any]:
+    """PreToolUse hook: a Bash command asked for in the background is refused, with the
+    reason, so the coder runs it in the foreground instead."""
+    if hook_input.get("tool_name") == "Bash" and (hook_input.get("tool_input") or {}).get(
+        "run_in_background"
+    ):
+        return {
+            "hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "deny",
+                "permissionDecisionReason": BACKGROUND_DENIED,
+            }
+        }
+    return {}
+
+
 def house_rules(path: Path = RULES_FILE) -> str:
     """The body of agents/coder.md, without its front matter; "" when the file is missing."""
     try:
@@ -245,6 +274,7 @@ async def run_turn(
         AssistantMessage,
         ClaudeAgentOptions,
         ClaudeSDKClient,
+        HookMatcher,
         ResultMessage,
         SystemMessage,
         TextBlock,
@@ -255,6 +285,8 @@ async def run_turn(
         cwd=cwd or str(WORK),
         permission_mode="dontAsk",
         allowed_tools=ALLOWED_TOOLS,
+        disallowed_tools=DISALLOWED_TOOLS,
+        hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[deny_background])]},
         # The repository's CLAUDE.md and settings; nothing from a user profile.
         setting_sources=["project"],
         system_prompt={"type": "preset", "preset": "claude_code", "append": house_rules()},

@@ -16,7 +16,16 @@ from intelligent_home_agent.coder_approvals import Approvals, build_coder_permis
 from intelligent_home_agent.config import Settings, get_settings
 from intelligent_home_agent.conversations import ConversationStore
 from intelligent_home_agent.deliver import Delivery, DeliveryError
-from intelligent_home_agent.jobs import DONE, IDLE, Job
+from intelligent_home_agent.jobs import (
+    DONE,
+    IDLE,
+    QUESTION,
+    REPLY,
+    REPORT,
+    SILENT,
+    UNFINISHED,
+    Job,
+)
 from intelligent_home_agent.tools import ToolContext, ToolRegistry
 from intelligent_home_agent.tools.proposals import build_proposal_tools
 
@@ -120,6 +129,37 @@ async def test_a_jobs_report_leaves_as_the_agents_own_reports_do(monkeypatch):
     ]
     # One-way: nothing is kept in a conversation.
     assert app.state.store.peek("chat") is None
+
+
+async def test_an_idle_jobs_line_asks_for_an_answer_only_when_the_coder_asked(monkeypatch):
+    channel = Channel("chat")
+    app = app_with(monkeypatch, channel, language="fr")
+    pr = "https://github.com/me/shop/pull/12"
+    job = Job("a3f1", "Cache", "Add a cache.", "s", "me/shop", status=IDLE, pr_url=pr)
+    for stop, text in (
+        (QUESTION, "Faut-il invalider ?"),
+        (REPORT, f"Fait : {pr}, tests verts."),
+        (REPLY, "Oui, le cache est invalidé."),
+        (UNFINISHED, "Waiting for the CI."),
+        (SILENT, ""),
+    ):
+        job.stop = stop
+        await main.report_job(app, job, text)
+
+    assert [title for title, _ in channel.sent] == [
+        "🛠️ Job a3f1 « Cache » attend ta réponse",
+        "✅ Job a3f1 « Cache » terminé",
+        "💬 Job a3f1 « Cache »",
+        "⚠️ Job a3f1 « Cache » s'est arrêté sans finir",
+        "⚠️ Job a3f1 « Cache » s'est arrêté sans rien dire",
+    ]
+    assert channel.sent[1][1] == f"Fait : {pr}, tests verts."
+    assert channel.sent[2][1] == f"{pr}\n\nOui, le cache est invalidé."
+    assert channel.sent[4][1] == pr
+    messages = app.state.store.get("chat").messages
+    assert messages[-2]["content"] == (
+        "[Job a3f1 (Cache) is idle (silent) and reported, as data: (nothing)]"
+    )
 
 
 async def test_where_the_user_can_answer_the_report_is_in_their_conversation_as_data(monkeypatch):
