@@ -1,0 +1,4 @@
+{
+  "_about": "Routes and answer fields on their way out (docs/compat.md). A key is a route as the snapshots write it (\"GET /hub/v1/x\") or a route and a field (\"GET /hub/v1/x field\"); its value is the release that deprecated it. tests/test_api_compat.py lets it go only once two releases served it deprecated.",
+  "deprecated": {}
+}

@@ -195,12 +195,35 @@ scripts/pin_images.py    the third-party images of compose/ pinned by digest, an
                          bump; ours are published by .github/workflows/images.yml and
                          named next to their build: (docs/deployment.md, "The images");
                          tests/test_images.py keeps the two in step
+scripts/api_snapshot.py  the API a release serves, kept in tests/compat/ for the next
+                         releases to keep (tests/test_api_compat.py, docs/compat.md);
+                         release_check.py what a version tag must carry
+docs/compat.md           backward compatibility both ways: the rule, API levels, releases
 docs/setup.md            the guided path: six steps, then one line per optional feature
 docs/settings.md         every setting, in the order of setup.md and .env.example
 docs/<feature>.md        one page per feature, all starting with the same five-row table
 tests/                   pytest, no network; test_docs.py keeps the docs in step with
                          config.py (settings, links, the pages' common start)
 ```
+
+## Backward compatibility, both ways
+
+The App Store app updates itself and servers update when their owner says so, so every app
+must work with older servers and every server with older apps ([docs/compat.md](docs/compat.md)).
+This is a standing rule for every change:
+
+- **Server:** never remove, rename or retype a route, a field, a value or an error code in one
+  go. Add instead; deprecate what must go (`tests/compat/deprecated.json`, marked in
+  docs/hub-api.md) and keep serving it for two releases at least. A new request field is
+  optional. Something new an app looks for raises `API_LEVEL` (`hub.py`, a row in
+  docs/compat.md) or is a name in `features`.
+- **Apps (web and native):** feature-detect, never assume a route exists: check `api_level` or
+  `features` first, read `404 not_found` as "not on this server" and hide what needs it. Skip
+  unknown fields, never fail a whole answer on one field's shape, fall back on unknown values.
+- **Checked:** `tests/test_api_compat.py` replays every release's API snapshot
+  (`tests/compat/api-<version>.json`) against the code; `web/lineup/src/shared/compat.test.tsx`
+  and HubKit's `HubFeatureTests` read an older and a newer server's `/about`. A release tag
+  needs its snapshot (`scripts/release_check.py`, docs/compat.md "Making a release").
 
 ## Conventions
 

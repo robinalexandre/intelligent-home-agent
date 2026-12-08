@@ -16,10 +16,15 @@ export function readAbout(raw: unknown): About | null {
   if (!about || typeof about.assistant_name !== 'string' || !about.assistant_name.trim()) return null;
   const languages = Array.isArray(about.languages) ? about.languages.filter((l) => typeof l === 'string') : [];
   const features = Array.isArray(about.features) ? about.features.filter((f) => typeof f === 'string') : undefined;
+  const level = about.api_level;
+  const apiLevel = typeof level === 'number' && Number.isInteger(level) && level >= 0 ? level : undefined;
+  const version = typeof about.version === 'string' && /^\d+\.\d+\.\d+$/.test(about.version) ? about.version : undefined;
   return {
     assistant_name: about.assistant_name.trim().slice(0, 40),
     languages,
     ...(features ? { features } : {}),
+    ...(apiLevel !== undefined ? { api_level: apiLevel } : {}),
+    ...(version ? { version } : {}),
   };
 }
 
@@ -54,6 +59,12 @@ export const possessive = (name: string): string => `${name}’s`;
 
 /** "Sam’s", for the English tables. */
 export const assistantPossessive = (): string => possessive(assistantName());
+
+/** The server's API level (docs/compat.md); 0 for a server that does not say (1.3.0 and before). */
+export const apiLevel = (): number => aboutStore.get().api_level ?? 0;
+
+/** The server's release, when it told this device; null for an older server. */
+export const serverVersion = (): string | null => aboutStore.get().version ?? null;
 
 /** Whether the server offers a feature; a server that does not say offers them all. */
 export function offers(feature: Feature): boolean {

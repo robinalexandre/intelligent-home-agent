@@ -1,6 +1,6 @@
 [project]
 name = "lineup-agent"
-version = "0.1.0"
+version = "1.3.0"
 description = "Self-hosted voice and briefing agent: a language model with tools for Home Assistant, weather, outdoor activities, calendar, mail and more."
 readme = "README.md"
 license = "AGPL-3.0-only"

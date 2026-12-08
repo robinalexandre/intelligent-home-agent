@@ -98,6 +98,7 @@
         ["contributing", "Contributing", "Contribuer"],
         ["security", "Reporting a flaw", "Signaler une faille"],
         ["site", "This site", "Ce site"],
+        ["compat", "Compatibility between versions", "Compatibilité entre les versions"],
         ["design-one-click-deploy", "Design: one-click deploy", "Conception : déploiement en un clic"]
       ]
     }

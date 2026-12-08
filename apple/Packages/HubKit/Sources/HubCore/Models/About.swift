@@ -12,21 +12,52 @@ public struct HubAbout: Codable, Hashable, Sendable {
     public var features: [String]?
     /// The hub's id at the push relay, when it pushes through one (hub-api.md §11.4).
     public var relayHub: String?
+    /// What the hub's API may be relied on for (docs/compat.md); absent on 1.3.0 and before.
+    public var apiLevel: Int?
+    /// The hub's release ("1.4.0"), told to a paired app only.
+    public var version: String?
 
-    public init(assistantName: String? = nil, languages: [String]? = nil, features: [String]? = nil, relayHub: String? = nil) {
+    public init(
+        assistantName: String? = nil,
+        languages: [String]? = nil,
+        features: [String]? = nil,
+        relayHub: String? = nil,
+        apiLevel: Int? = nil,
+        version: String? = nil
+    ) {
         self.assistantName = assistantName
         self.languages = languages
         self.features = features
         self.relayHub = relayHub
+        self.apiLevel = apiLevel
+        self.version = version
     }
 
     enum CodingKeys: String, CodingKey {
         case assistantName = "assistant_name"
         case languages, features
         case relayHub = "relay_hub"
+        case apiLevel = "api_level"
+        case version
+    }
+
+    /// A field of a shape this app does not know is left out, never a failure: an older app
+    /// keeps reading a newer hub (docs/compat.md).
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        assistantName = try? values.decodeIfPresent(String.self, forKey: .assistantName)
+        languages = try? values.decodeIfPresent([String].self, forKey: .languages)
+        features = try? values.decodeIfPresent([String].self, forKey: .features)
+        relayHub = try? values.decodeIfPresent(String.self, forKey: .relayHub)
+        apiLevel = try? values.decodeIfPresent(Int.self, forKey: .apiLevel)
+        version = try? values.decodeIfPresent(String.self, forKey: .version)
     }
 
     public static let defaultAssistantName = "Assistant"
+
+    /// The API level to check before calling what a level brought: 0 for a hub that does not
+    /// say (1.3.0 and before). A route still answering `404 not_found` means "not on this hub".
+    public var level: Int { max(apiLevel ?? 0, 0) }
 
     /// The name to show: the hub's, trimmed and at most 40 characters, else "Assistant".
     public var displayName: String {

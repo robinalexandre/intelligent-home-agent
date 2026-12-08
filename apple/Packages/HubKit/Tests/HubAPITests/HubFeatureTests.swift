@@ -29,6 +29,28 @@ struct HubFeatureTests {
         #expect(HubAbout(assistantName: "  ").displayName == "Assistant")
     }
 
+    @Test("A 1.3.0 hub's /about reads as API level 0, with no release")
+    func olderHub() throws {
+        let body = Data(#"{"assistant_name": "Sam", "languages": ["fr", "en"], "features": ["chat", "devices", "main_channels", "overview", "portrait", "requests", "settings"]}"#.utf8)
+        let about = try HubJSON.decoder().decode(HubAbout.self, from: body)
+        #expect(about.level == 0)
+        #expect(about.version == nil)
+        #expect(about.features?.contains("chat") == true)
+    }
+
+    @Test("A newer hub's level and release are read; a field of an unknown shape is left out")
+    func newerHub() throws {
+        let body = Data(#"{"assistant_name": "Sam", "api_level": 7, "version": "9.1.0", "later": {"x": 1}}"#.utf8)
+        let about = try HubJSON.decoder().decode(HubAbout.self, from: body)
+        #expect(about.level == 7)
+        #expect(about.version == "9.1.0")
+        let odd = Data(#"{"assistant_name": "Sam", "api_level": "2", "languages": "fr"}"#.utf8)
+        let read = try HubJSON.decoder().decode(HubAbout.self, from: odd)
+        #expect(read.level == 0)
+        #expect(read.languages == nil)
+        #expect(read.displayName == "Sam")
+    }
+
     @Test("/about needs no token; a hub's 404 not_found marks a feature as not served")
     func watching() async throws {
         let mock = MockHubClient(options: MockOptions(failures: [MockFailure("GET /dev", .notFound)]))

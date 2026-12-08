@@ -39,8 +39,22 @@ permissions:
   contents: read
 
 jobs:
+  # A version tag publishes only what is ready to be a release (scripts/release_check.py,
+  # docs/compat.md "Making a release"): the code names that version and its API is written
+  # down for the next releases to keep. Skipped for a pull request or a run by hand.
+  release-check:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/release_check.py "$GITHUB_REF_NAME"
+
   image:
     name: ${{ matrix.name }}
+    needs: release-check
+    # Runs when the check passed, or was skipped (not a tag).
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:

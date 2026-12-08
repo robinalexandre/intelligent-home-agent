@@ -19,6 +19,7 @@ GUIDES = {
     "faq",
     "clean-install",
     "install",
+    "compat",
     "features",
     "features.fr",
 }

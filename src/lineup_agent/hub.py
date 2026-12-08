@@ -46,6 +46,10 @@ from lineup_agent.i18n import LANGUAGES
 log = logging.getLogger(__name__)
 
 ROUTE = "/hub/v1"
+# What an app may rely on, in GET /about (docs/compat.md): raised when a release adds what a
+# client checks for before calling it; never lowered. A server that leaves it out is level 0
+# (1.3.0 and before).
+API_LEVEL = 1
 # The machine name of an app device that has none (an iPhone): the ``from`` of the notes
 # it writes, and who it is when a note says which machine it waits for.
 APP_AUTHOR = "iphone"
@@ -742,23 +746,29 @@ async def pair_device(request: Request) -> Response:
 async def about(request: Request) -> Response:
     """What the app shows before pairing and which of its screens to offer: no token, and
     nothing about the user but the assistant's name. A feature the user turned off is not
-    listed (hub_features.py)."""
+    listed (hub_features.py). The API level always; the release only to a paired app, so a
+    stranger cannot read which one runs here (docs/compat.md)."""
+    from lineup_agent import __version__
     from lineup_agent.hub_features import listed
 
     hub_store(request)
     settings = request.app.state.settings
     languages = [settings.language, *(lang for lang in LANGUAGES if lang != settings.language)]
     features = listed(request.app)
-    content = {
+    content: dict[str, Any] = {
         "assistant_name": settings.assistant_name,
         "languages": languages,
         "features": sorted(features),
+        "api_level": API_LEVEL,
     }
+    paired_app = _app_token(request)
+    if paired_app:
+        content["version"] = __version__
     center = getattr(request.app.state, "hub_push", None)
     relay_hub = getattr(getattr(center, "transport", None), "hub_id", None)
     # Only to a paired app: the id decides which relayed pushes it shows, so it trusts only
     # an answer to its own token.
-    if isinstance(relay_hub, str) and _app_token(request):
+    if isinstance(relay_hub, str) and paired_app:
         content["relay_hub"] = relay_hub
     return respond(request, content)
 

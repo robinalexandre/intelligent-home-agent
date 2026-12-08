@@ -13,9 +13,10 @@ from fastapi import FastAPI, Request, Response
 from fastapi.testclient import TestClient
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
-from lineup_agent import hub_store, main
+from lineup_agent import __version__, hub_store, main
 from lineup_agent.config import Settings, get_settings
 from lineup_agent.hub import (
+    API_LEVEL,
     PAIR_ATTEMPTS,
     PAIR_FLOOD_FAILURES,
     RateLimiter,
@@ -1106,9 +1107,14 @@ def test_about_answers_without_a_token_and_with_one(client):
             "requests",
             "settings",
         ],
+        "api_level": API_LEVEL,
     }
     _, token = pair(client)
-    assert client.get(f"{BASE}/about", headers=bearer(token)).json() == public.json()
+    # The release only to a paired app: a stranger cannot tell which one runs here.
+    assert client.get(f"{BASE}/about", headers=bearer(token)).json() == {
+        **public.json(),
+        "version": __version__,
+    }
     assert client.get(f"{BASE}/about", headers=bearer("hub_wrong")).json() == public.json()
 
 

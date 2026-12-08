@@ -180,9 +180,13 @@ Device = {
 `GET /about`, with or without a token (the app calls it before pairing):
 
 ```json
-{"assistant_name": "Nova", "languages": ["en", "fr"], "features": ["devices", "push", "settings"]}
+{"assistant_name": "Nova", "languages": ["en", "fr"], "features": ["devices", "push", "settings"], "api_level": 1, "version": "1.4.0"}
 ```
 
+- `api_level`: what the app may rely on beyond `features` ([compat.md](compat.md#api-levels)).
+  Absent on a server of 1.3.0 or before: read it as 0.
+- `version`: the server's release, only when the call carries an `app` token: a stranger
+  cannot tell which release runs there. Absent on 1.3.0 and before.
 - `languages`: the server's `LANGUAGE` first, then the others it speaks.
 - `features`: the resources this hub serves, so the app offers only those screens. A
   route of a feature not listed answers `404 not_found`. `devices`, `settings` and
@@ -208,6 +212,8 @@ Device = {
   the app shows only the relayed pushes that carry it, so it keeps the id only from an
   answer to its own token over https. Absent otherwise.
 - Nothing else: no device, no setting, nothing about the user but the assistant's name.
+- Older and newer apps read the same answer: an app skips a field it does not know, and
+  checks `api_level` or `features` before calling what they bring ([compat.md](compat.md)).
 
 ### 2.5 Optional features
 

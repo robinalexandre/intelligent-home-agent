@@ -39,6 +39,14 @@ export interface About {
   languages: string[];
   /** Absent: every feature. */
   features?: string[];
+  /**
+   * What the server's API may be relied on for (docs/compat.md). Absent: 0, a server of 1.3.0
+   * or before. A screen that needs a route a level brought checks `apiLevel()` first, and
+   * still reads a `404` as "not on this server".
+   */
+  api_level?: number;
+  /** The server's release ("1.4.0"), told to a paired device only. */
+  version?: string;
 }
 
 export function getAbout(client: HubClient): Promise<About> {
