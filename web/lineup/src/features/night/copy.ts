@@ -1,6 +1,6 @@
 /** The words of Portrait and Rêves (docs/hub-api.md §21, §22), as the native app says them. */
 
-import { assistantName } from '../../shared/assistant';
+import { assistantName, thatAssistant } from '../../shared/assistant';
 
 /** The narrow no-break space French puts before ? ! : ; */
 const NB = ' ';
@@ -26,7 +26,7 @@ export const nightCopy = {
   portrait: {
     title: 'Portrait',
     get intro() {
-      return `Ce que ${assistantName()} sait de toi aujourd’hui. Corrige ou fais oublier ce qui ne te ressemble pas.`;
+      return `Ce ${thatAssistant()} sait de toi aujourd’hui. Corrige ou fais oublier ce qui ne te ressemble pas.`;
     },
     off: 'Le portrait est coupé sur ton hub.',
 

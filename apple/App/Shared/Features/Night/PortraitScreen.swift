@@ -46,7 +46,7 @@ struct PortraitScreen: View {
     var body: some View {
         Form {
             Section {
-                NightIntro(text: NightCopy.string("night.portrait.intro \(name)"))
+                NightIntro(text: NightCopy.string("night.portrait.intro \(French.before(.que, name))"))
             }
             if let error {
                 Section {

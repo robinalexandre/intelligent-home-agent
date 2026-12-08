@@ -90,7 +90,7 @@ enum AssistantScreen: CaseIterable {
 
     func footer(_ assistantName: String) -> String {
         switch self {
-        case .portrait: NightCopy.string("night.portrait.footer \(assistantName)")
+        case .portrait: NightCopy.string("night.portrait.footer \(French.before(.que, assistantName))")
         case .dreams: NightCopy.string("night.dreams.footer.list \(assistantName)")
         case .followUps: SettingsCopy.string("settings.assistant.followups.footer")
         case .sentinel: SettingsCopy.string("settings.assistant.sentinel.footer")

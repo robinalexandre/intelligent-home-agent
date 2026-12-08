@@ -58,6 +58,12 @@ describe('Portrait', () => {
     expect(within(habits).getAllByText('Hier')).toHaveLength(2);
   });
 
+  it('elides before an assistant whose name starts with a vowel', async () => {
+    aboutStore.set({ assistant_name: 'Iris', languages: ['fr'] });
+    open('/portrait');
+    expect(await screen.findByText(/^Ce qu’Iris sait de toi aujourd’hui\./)).toBeInTheDocument();
+  });
+
   it('leaves what a night learned to Rêves and the standing approvals to Autorisations', async () => {
     open('/portrait');
     await screen.findByText('Nouveau portrait à relire');

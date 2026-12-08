@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fixtures } from '../test/fixtures';
 import { mockFetch, renderApp, signIn } from '../test/renderApp';
-import { aboutStore, DEFAULT_ABOUT, offers, ofAssistant, readAbout, thatAssistant } from './assistant';
+import { aboutStore, before, DEFAULT_ABOUT, offers, ofAssistant, readAbout, thatAssistant } from './assistant';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -18,6 +18,19 @@ describe('the assistant', () => {
     aboutStore.set({ assistant_name: 'Sam', languages: ['fr'] });
     expect(ofAssistant()).toBe('de Sam');
     expect(thatAssistant()).toBe('que Sam');
+  });
+
+  it('elides que, de, le and la before Iris, Hugo and Élise, never before Sam', () => {
+    expect(before('que', 'Iris')).toBe('qu’Iris');
+    expect(before('que', 'Sam')).toBe('que Sam');
+    expect(before('que', 'Hugo')).toBe('qu’Hugo');
+    expect(before('que', 'Élise')).toBe('qu’Élise');
+    expect(before('de', 'Iris')).toBe('d’Iris');
+    expect(before('de', 'Sam')).toBe('de Sam');
+    expect(before('de', 'Élise')).toBe('d’Élise');
+    expect(before('le', 'Hugo')).toBe('l’Hugo');
+    expect(before('la', 'Élise')).toBe('l’Élise');
+    expect(before('la', 'Sam')).toBe('la Sam');
   });
 
   it('offers every feature when the server does not list them', () => {

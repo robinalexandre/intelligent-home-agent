@@ -26,14 +26,22 @@ export const aboutStore = localValue<About>('lineup.about.v1', DEFAULT_ABOUT, re
 
 export const assistantName = (): string => aboutStore.get().assistant_name;
 
-const elides = (word: string) => /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(word);
+/** A word French elides before: a vowel, accented or not, or an h (taken as mute). */
+const elides = (word: string) => /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.test(word.trim());
+
+/**
+ * « que », « de », « le » or « la » before a name, elided where French says so (HubCore
+ * `French.before`): « qu’Iris », « que Sam », « d’Élise », « l’Hugo ».
+ */
+export function before(word: 'que' | 'de' | 'le' | 'la', name: string): string {
+  return elides(name) ? `${word.slice(0, -1)}’${name}` : `${word} ${name}`;
+}
 
 /** « d’Assistant », « de Sam ». */
-export const ofAssistant = (): string => (elides(assistantName()) ? `d’${assistantName()}` : `de ${assistantName()}`);
+export const ofAssistant = (): string => before('de', assistantName());
 
 /** « qu’Assistant », « que Sam ». */
-export const thatAssistant = (): string =>
-  elides(assistantName()) ? `qu’${assistantName()}` : `que ${assistantName()}`;
+export const thatAssistant = (): string => before('que', assistantName());
 
 /** Whether the server offers a feature; a server that does not say offers them all. */
 export function offers(feature: Feature): boolean {
