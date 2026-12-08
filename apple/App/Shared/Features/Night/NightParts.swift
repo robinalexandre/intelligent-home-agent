@@ -28,7 +28,6 @@ struct NightIntro: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)
             .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
     }
 }
 
