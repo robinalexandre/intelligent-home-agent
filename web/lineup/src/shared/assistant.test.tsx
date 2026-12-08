@@ -20,12 +20,12 @@ describe('the assistant', () => {
     expect(thatAssistant()).toBe('que Sam');
   });
 
-  it('elides que, de, le and la before Iris, Hugo and Élise, never before Sam', () => {
-    expect(before('que', 'Iris')).toBe('qu’Iris');
+  it('elides que, de, le and la before Alma, Hugo and Élise, never before Sam', () => {
+    expect(before('que', 'Alma')).toBe('qu’Alma');
     expect(before('que', 'Sam')).toBe('que Sam');
     expect(before('que', 'Hugo')).toBe('qu’Hugo');
     expect(before('que', 'Élise')).toBe('qu’Élise');
-    expect(before('de', 'Iris')).toBe('d’Iris');
+    expect(before('de', 'Alma')).toBe('d’Alma');
     expect(before('de', 'Sam')).toBe('de Sam');
     expect(before('de', 'Élise')).toBe('d’Élise');
     expect(before('le', 'Hugo')).toBe('l’Hugo');

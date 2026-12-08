@@ -121,7 +121,7 @@ final class NightNavigationTests: XCTestCase {
 
     /// The assistant's name after « que » elides as French does.
     func testTheAssistantsNameElides() {
-        XCTAssertTrue(NightCopy.string("night.portrait.intro \(French.before(.que, "Iris"))").hasPrefix("Ce qu’Iris sait de toi"))
+        XCTAssertTrue(NightCopy.string("night.portrait.intro \(French.before(.que, "Alma"))").hasPrefix("Ce qu’Alma sait de toi"))
         XCTAssertTrue(NightCopy.string("night.portrait.intro \(French.before(.que, "Sam"))").hasPrefix("Ce que Sam sait de toi"))
         XCTAssertTrue(AssistantScreen.portrait.footer("Élise").hasPrefix("Ce qu’Élise sait de toi"))
         XCTAssertTrue(AssistantScreen.portrait.footer("Hugo").hasPrefix("Ce qu’Hugo sait de toi"))

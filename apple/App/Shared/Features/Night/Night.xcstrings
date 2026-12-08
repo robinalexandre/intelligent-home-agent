@@ -318,12 +318,12 @@
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "jusqu’au %@" } } }
     },
     "night.portrait.footer %@" : {
-      "comment" : "The assistant's screens, under Portrait; « que » and the assistant's name, elided: qu’Iris, que Sam.",
+      "comment" : "The assistant's screens, under Portrait; « que » and the assistant's name, elided: qu’Alma, que Sam.",
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce %@ sait de toi aujourd’hui : ton portrait, ce qui est retenu, tes habitudes. Tu corriges ou fais oublier ce que tu veux." } } }
     },
     "night.portrait.intro %@" : {
-      "comment" : "Portrait, the line at the top; « que » and the assistant's name, elided: qu’Iris, que Sam.",
+      "comment" : "Portrait, the line at the top; « que » and the assistant's name, elided: qu’Alma, que Sam.",
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce %@ sait de toi aujourd’hui. Corrige ou fais oublier ce qui ne te ressemble pas." } } }
     },

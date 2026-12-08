@@ -7,7 +7,7 @@ public enum French {
         case que, de, le, la
     }
 
-    /// « qu’Iris », « que Sam », « d’Élise », « l’Hugo »: elided before a vowel, accented or
+    /// « qu’Alma », « que Sam », « d’Élise », « l’Hugo »: elided before a vowel, accented or
     /// not, and before an h, taken as mute.
     public static func before(_ word: Word, _ name: String) -> String {
         guard elides(name) else { return "\(word.rawValue) \(name)" }

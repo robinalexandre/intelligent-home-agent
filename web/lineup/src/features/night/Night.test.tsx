@@ -59,9 +59,9 @@ describe('Portrait', () => {
   });
 
   it('elides before an assistant whose name starts with a vowel', async () => {
-    aboutStore.set({ assistant_name: 'Iris', languages: ['fr'] });
+    aboutStore.set({ assistant_name: 'Alma', languages: ['fr'] });
     open('/portrait');
-    expect(await screen.findByText(/^Ce qu’Iris sait de toi aujourd’hui\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^Ce qu’Alma sait de toi aujourd’hui\./)).toBeInTheDocument();
   });
 
   it('leaves what a night learned to Rêves and the standing approvals to Autorisations', async () => {

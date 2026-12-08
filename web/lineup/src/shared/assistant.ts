@@ -31,7 +31,7 @@ const elides = (word: string) => /^[aeiouyhàâäéèêëîïôöùûüœæ]/i.t
 
 /**
  * « que », « de », « le » or « la » before a name, elided where French says so (HubCore
- * `French.before`): « qu’Iris », « que Sam », « d’Élise », « l’Hugo ».
+ * `French.before`): « qu’Alma », « que Sam », « d’Élise », « l’Hugo ».
  */
 export function before(word: 'que' | 'de' | 'le' | 'la', name: string): string {
   return elides(name) ? `${word.slice(0, -1)}’${name}` : `${word} ${name}`;
