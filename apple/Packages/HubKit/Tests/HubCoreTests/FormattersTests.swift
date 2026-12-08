@@ -46,6 +46,23 @@ struct FormattersTests {
         #expect(Formatters.dayAndMonth(LocalDay("2026-11-17")!) == "17 nov.")
     }
 
+    @Test func daysInASentence() {
+        #expect(Formatters.onDay(today, today: today) == "aujourd’hui")
+        #expect(Formatters.onDay(LocalDay("2026-11-26")!, today: today) == "hier")
+        #expect(Formatters.onDay(LocalDay("2026-10-02")!, today: today) == "le 2 octobre")
+        #expect(Formatters.onDay(LocalDay("2025-10-02")!, today: today) == "le 2 octobre 2025")
+        #expect(Formatters.longDay(LocalDay("2026-12-20")!, today: today) == "20 décembre")
+    }
+
+    @Test("A night is named by its evening, in words")
+    func nightTitles() {
+        #expect(Formatters.nightTitle(LocalDay("2026-11-26")!, today: today) == "Cette nuit")
+        #expect(Formatters.nightTitle(LocalDay("2026-11-25")!, today: today) == "Nuit de mercredi à jeudi")
+        #expect(Formatters.nightTitle(LocalDay("2026-11-21")!, today: today) == "Nuit de samedi à dimanche")
+        #expect(Formatters.nightTitle(LocalDay("2026-11-20")!, today: today) == "Nuit du 20 novembre")
+        #expect(Formatters.nightTitle(LocalDay("2025-11-20")!, today: today) == "Nuit du 20 novembre 2025")
+    }
+
     @Test func weekTitles() {
         #expect(Formatters.weekTitle(LocalDay("2026-11-23")!, today: today) == "Cette semaine")
         #expect(Formatters.weekTitle(LocalDay("2026-11-16")!, today: today) == "Semaine dernière")

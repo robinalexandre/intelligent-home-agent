@@ -1,13 +1,15 @@
 {
   "sourceLanguage" : "fr",
   "strings" : {
-    "night.adopted.empty" : {
+    "night.adopted.empty %@" : {
+      "comment" : "Portrait, no portrait adopted yet; the assistant's name.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de portrait adopté. Une fois par semaine, la nuit en propose un d’après tes échanges avec l’assistant." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de portrait. Une fois par semaine, %@ en écrit un d’après vos échanges, et tu le relis avant qu’il serve." } } }
     },
-    "night.adopted.footer" : {
+    "night.adopted.footer %@" : {
+      "comment" : "Portrait, under the adopted portrait; the assistant's name.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lu à chaque demande pour mieux te comprendre, jamais comme un ordre : ce que tu dis sur le moment et la mémoire passent avant." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ le relit avant chaque réponse pour mieux te comprendre. Ce que tu dis sur le moment passe toujours avant." } } }
     },
     "night.adopted.forget" : {
       "extractionState" : "manual",
@@ -15,7 +17,7 @@
     },
     "night.adopted.forget.message" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Plus aucune demande ne le lira. Un portrait proposé reste en attente de ta réponse." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il ne servira plus à aucune réponse. Un nouveau portrait à relire, s’il y en a un, reste là." } } }
     },
     "night.adopted.forget.title" : {
       "extractionState" : "manual",
@@ -26,8 +28,9 @@
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton portrait" } } }
     },
     "night.adopted.since %@" : {
+      "comment" : "Portrait, when the portrait was adopted: Adopté hier, Adopté le 19 novembre.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adopté le %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adopté %@" } } }
     },
     "night.answer.dropped.f" : {
       "extractionState" : "manual",
@@ -45,61 +48,60 @@
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Gardé" } } }
     },
-    "night.approvals.empty" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucune : l’assistant te demande avant chaque écriture." } } }
-    },
-    "night.approvals.footer" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les seules choses qu’il fait sans te demander, parce que tu le lui as permis. Retire-en une, et il te redemandera à chaque fois." } } }
-    },
-    "night.approvals.header" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qu’il fait sans demander" } } }
-    },
     "night.dreams.drop" : {
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Écarter" } } }
     },
-    "night.dreams.empty" : {
+    "night.dreams.dream" : {
+      "comment" : "Rêves, the kicker above a night's dream.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de rêve. Chaque nuit, l’assistant repense à ta journée ; quand il en tire quelque chose qui vaut la peine, ça arrive ici et dans le briefing du matin." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le rêve" } } }
+    },
+    "night.dreams.empty %@" : {
+      "comment" : "Rêves, no night kept anything; the assistant's name.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de rêve. Chaque nuit, %@ repense à ta journée ; quand il en ressort quelque chose d’utile, ça arrive ici et dans le briefing du matin." } } }
     },
     "night.dreams.facts" : {
+      "comment" : "Rêves, the kicker above what a night learned about the user, to keep or not.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qu’il retiendrait de toi" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Appris sur toi" } } }
     },
-    "night.dreams.footer" : {
+    "night.dreams.facts.kept" : {
+      "comment" : "Rêves, a fact the user kept: it is now on Portrait.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Un rêve ne fait rien tout seul : le garder, l’écarter ou en faire un rappel, c’est toi qui décides. Les nuits suivantes tiennent compte de ta réponse." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenu dans ton portrait" } } }
     },
-    "night.dreams.footer.list" : {
+    "night.dreams.footer %@" : {
+      "comment" : "Rêves, under the last night; the assistant's name.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce à quoi l’assistant a pensé la nuit : un rêve, une idée pour le matin, ce qu’il retiendrait de ta journée." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien ne se fait tout seul. Garder ou écarter dit à %@ si la piste t’intéresse, et les nuits suivantes en tiennent compte. « Retenir » ajoute la phrase à ton portrait." } } }
+    },
+    "night.dreams.footer.list %@" : {
+      "comment" : "The assistant's screens, under Rêves; the assistant's name.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce à quoi %@ a pensé la nuit, daté : un rêve, une idée pour le matin, ce qui a été appris sur toi. À garder ou à écarter." } } }
     },
     "night.dreams.idea" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une idée pour le matin" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une idée pour toi" } } }
     },
     "night.dreams.idea.not_taken" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas reprise dans la journée" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tu ne l’as pas reprise dans la journée." } } }
     },
     "night.dreams.idea.taken" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Reprise dans la journée" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tu l’as reprise dans la journée." } } }
+    },
+    "night.dreams.intro %@" : {
+      "comment" : "Rêves, the line at the top; the assistant's name.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce à quoi %@ a repensé pendant la nuit, à partir de ta journée, et ce que tu peux en faire." } } }
     },
     "night.dreams.keep" : {
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Garder" } } }
-    },
-    "night.dreams.last" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cette nuit" } } }
-    },
-    "night.dreams.night %@" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nuit du %@" } } }
     },
     "night.dreams.none_last" : {
       "extractionState" : "manual",
@@ -107,7 +109,7 @@
     },
     "night.dreams.proposal" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Proposition" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une proposition" } } }
     },
     "night.dreams.reminder" : {
       "extractionState" : "manual",
@@ -117,13 +119,14 @@
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rêves" } } }
     },
-    "night.dreams.told %@" : {
+    "night.dreams.told %@ %@" : {
+      "comment" : "Rêves, when the briefing told the dream: Raconté aujourd’hui à 7 h 05.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Raconté le %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Raconté %1$@ à %2$@" } } }
     },
     "night.error.answered" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce fait a déjà reçu une réponse." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tu as déjà répondu, peut-être depuis un autre appareil." } } }
     },
     "night.error.changed" : {
       "extractionState" : "manual",
@@ -135,11 +138,11 @@
     },
     "night.error.invalid" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le hub a refusé ce texte : une seule ligne, sans lien, adresse, mot de passe ni clé." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce texte n’a pas été accepté : une seule ligne, sans lien, adresse, mot de passe ni clé." } } }
     },
     "night.error.no_memory" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "La mémoire est coupée sur ton hub : ce fait ne peut pas être retenu." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "La mémoire est coupée sur ton hub : rien ne peut être retenu." } } }
     },
     "night.error.nothing_waiting" : {
       "extractionState" : "manual",
@@ -155,87 +158,102 @@
     },
     "night.fact.editor.footer" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une phrase, lue à chaque demande. Jamais de mot de passe ni de clé." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une phrase, relue avant chaque réponse. Jamais de mot de passe ni de clé." } } }
     },
     "night.fact.forget.message %@" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "« %@ » sortira de la mémoire : plus aucune demande ne le lira." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "« %@ » ne sera plus retenu : aucune réponse ne s’en servira." } } }
     },
     "night.fact.forget.title" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Oublier ce fait ?" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Oublier cette phrase ?" } } }
     },
     "night.guesses.came_true" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vérifiée" } } }
-    },
-    "night.guesses.confidence %@" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Confiance %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "C’est arrivé" } } }
     },
     "night.guesses.footer" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Chaque nuit, l’assistant devine ce que tu vas lui demander, puis vérifie le lendemain. Il n’agit jamais sur une devinette." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Chaque nuit, ce que tu vas sans doute demander le lendemain est noté, puis vérifié la nuit d’après. Ça ne déclenche jamais rien : ça sert seulement à mieux te répondre." } } }
     },
     "night.guesses.header" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Habitudes devinées" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tes habitudes" } } }
+    },
+    "night.guesses.likely" : {
+      "comment" : "Portrait, a habit guessed for today, fairly likely (0.4 to 0.7).",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Probable" } } }
     },
     "night.guesses.missed" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas arrivée" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas arrivé" } } }
     },
-    "night.guesses.record %lld %lld %lld" : {
+    "night.guesses.possible" : {
+      "comment" : "Portrait, a habit guessed for today, unsure (under 0.4).",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld justes sur %2$lld en %3$lld jours" } } }
-    },
-    "night.guesses.record.none" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucune devinette vérifiée pour l’instant." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Possible" } } }
     },
     "night.guesses.recent" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les jours d’avant" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vérifié les jours d’avant" } } }
+    },
+    "night.guesses.record %lld %lld %lld" : {
+      "comment" : "Portrait, how often the guessed habits came true: hits, guesses checked, days.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vu juste %1$lld fois sur %2$lld ces %3$lld derniers jours" } } }
+    },
+    "night.guesses.record.none" : {
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien de vérifié pour l’instant : il faut quelques jours d’échanges." } } }
     },
     "night.guesses.silent" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il les garde pour lui tant qu’elles ne se vérifient pas assez souvent." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le briefing du matin n’en parle pas tant que ça ne tombe pas juste assez souvent." } } }
     },
-    "night.guesses.sure %lld %lld %@" : {
+    "night.guesses.sure %lld %lld" : {
+      "comment" : "Portrait, how often the most likely habits came true: hits, checked.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les plus sûres (%3$@ et plus) : %1$lld justes sur %2$lld" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les plus probables : %1$lld fois sur %2$lld" } } }
     },
     "night.guesses.today" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pour aujourd’hui" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Attendu aujourd’hui" } } }
     },
     "night.guesses.told" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Elles se vérifient assez : le briefing du matin s’en sert pour te préparer une réponse." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ça tombe juste assez souvent : le briefing du matin s’en sert pour te préparer une réponse." } } }
     },
     "night.guesses.unchecked" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore vérifiée" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore vérifié" } } }
+    },
+    "night.guesses.very_likely" : {
+      "comment" : "Portrait, a habit guessed for today, very likely (0.7 and more).",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Très probable" } } }
     },
     "night.keep.drop" : {
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Écarter" } } }
     },
-    "night.keep.footer" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "La nuit propose ces faits d’après ce que tu as demandé toi-même. Rien n’entre dans la mémoire sans ton oui." } } }
-    },
-    "night.keep.header" : {
-      "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "À retenir ?" } } }
-    },
     "night.keep.keep" : {
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenir" } } }
     },
-    "night.keep.kept" : {
+    "night.keep.link %lld" : {
+      "comment" : "Portrait, a row opening Rêves where what the nights learned waits for the user's answer.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenu" } } }
+      "localizations" : {
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : { "stringUnit" : { "state" : "translated", "value" : "%lld chose apprise la nuit attend ta réponse" } },
+              "other" : { "stringUnit" : { "state" : "translated", "value" : "%lld choses apprises la nuit attendent ta réponse" } }
+            }
+          }
+        }
+      }
     },
     "night.line.actions %@" : {
       "extractionState" : "manual",
@@ -255,7 +273,7 @@
     },
     "night.line.forget.message %@" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "« %@ » ne sera plus lu avec ton portrait." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "« %@ » sortira de ton portrait." } } }
     },
     "night.line.forget.title" : {
       "extractionState" : "manual",
@@ -275,31 +293,39 @@
     },
     "night.memory.empty" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien en mémoire pour l’instant. Dis « retiens que… » dans la discussion." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien de retenu pour l’instant. Dis « retiens que… » dans la discussion." } } }
     },
     "night.memory.footer" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lue à chaque demande. Un fait reformulé est daté d’aujourd’hui." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que tu as demandé de retenir, ou accepté de garder. Relu avant chaque réponse ; une phrase reformulée compte d’aujourd’hui." } } }
     },
     "night.memory.header" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mémoire" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenu sur toi" } } }
     },
     "night.memory.since %@" : {
+      "comment" : "Portrait, when a fact was kept: Retenu hier, Retenu le 2 octobre.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenu le %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retenu %@" } } }
     },
     "night.memory.unavailable" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "La mémoire n’a pas pu être lue pour l’instant. Réessaie dans un moment." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qui est retenu n’a pas pu être lu pour l’instant. Réessaie dans un moment." } } }
     },
     "night.memory.until %@" : {
+      "comment" : "Portrait, the last day a fact holds: jusqu’au 30 novembre.",
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "jusqu’au %@" } } }
     },
-    "night.portrait.footer" : {
+    "night.portrait.footer %@" : {
+      "comment" : "The assistant's screens, under Portrait; the assistant's name.",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que l’assistant a appris de toi : son portrait, sa mémoire, ce qu’il devine de tes journées. Rien ne change sans ton accord." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que %@ sait de toi aujourd’hui : ton portrait, ce qui est retenu, tes habitudes. Tu corriges ou fais oublier ce que tu veux." } } }
+    },
+    "night.portrait.intro %@" : {
+      "comment" : "Portrait, the line at the top; the assistant's name.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que %@ sait de toi aujourd’hui. Corrige ou fais oublier ce qui ne te ressemble pas." } } }
     },
     "night.portrait.title" : {
       "extractionState" : "manual",
@@ -319,7 +345,7 @@
     },
     "night.waiting.drop.message" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il ne sera pas lu. La nuit en proposera un autre la semaine prochaine." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Il ne servira pas. Un autre sera proposé la semaine prochaine." } } }
     },
     "night.waiting.drop.title" : {
       "extractionState" : "manual",
@@ -327,19 +353,25 @@
     },
     "night.waiting.footer" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Décoche ce qui ne te ressemble pas, reformule une ligne si besoin, puis adopte-le : chaque demande le lira, à côté de la mémoire." } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Décoche ce qui ne te ressemble pas, reformule une ligne si besoin, puis adopte-le. Tant que tu ne l’as pas adopté, il ne sert à rien." } } }
     },
     "night.waiting.header" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveau portrait proposé" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveau portrait à relire" } } }
+    },
+    "night.waiting.last_night" : {
+      "comment" : "Portrait, when the new portrait was written, last night: Écrit cette nuit…",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "cette nuit" } } }
     },
     "night.waiting.moved %@" : {
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qui a bougé : %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qui change : %@" } } }
     },
-    "night.waiting.night %@" : {
+    "night.waiting.written %@" : {
+      "comment" : "Portrait, when the new portrait was written: Écrit cette nuit…, Écrit le 24 novembre…",
       "extractionState" : "manual",
-      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Écrit la nuit du %@" } } }
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Écrit %@, d’après tes derniers échanges." } } }
     }
   },
   "version" : "1.0"

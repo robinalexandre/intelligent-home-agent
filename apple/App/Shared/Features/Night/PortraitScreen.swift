@@ -3,17 +3,16 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// Portrait (`hub://portrait`, docs/hub-api.md §21): what the assistant learned about the user,
-/// read whole. The portrait the night proposes, line by line, to keep, reword or leave out
-/// before adopting it; the one adopted, each line reworded or forgotten; the memory's facts;
-/// the facts a night would keep, waiting for a yes; how well the night guesses the user's days;
-/// and the writes the user lets it make without asking. Every change is a tap of the user's: the
-/// assistant's words are shown as plain text and never change by themselves.
+/// Portrait (`hub://portrait`, docs/hub-api.md §21): what the assistant knows of the user today,
+/// stable things to correct or forget. A new portrait to read first when a night wrote one,
+/// then the portrait adopted, what is kept about the user, and the habits guessed then checked.
+/// What a night learned and still waits for an answer lives on Rêves, one row away; the
+/// writes the assistant makes without asking live on Autorisations. Every change is a tap of the
+/// user's: the assistant's words are shown as plain text and never change by themselves.
 struct PortraitScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(HubCapabilities.self) private var capabilities
     @State private var page: PortraitPage?
-    @State private var approvals: AutonomyOverview?
     @State private var loaded = false
     @State private var error: APIError?
     @State private var notice: String?
@@ -26,7 +25,6 @@ struct PortraitScreen: View {
     @State private var forgettingFact: MemoryFact?
     @State private var forgettingAll = false
     @State private var refusing = false
-    @State private var revoking: StandingGrant?
 
     enum Editing: Identifiable, Hashable {
         case waiting(PortraitItem)
@@ -43,9 +41,13 @@ struct PortraitScreen: View {
     }
 
     private var off: String { NightCopy.string("night.error.off.portrait") }
+    private var name: String { capabilities.assistantName }
 
     var body: some View {
         Form {
+            Section {
+                NightIntro(text: NightCopy.string("night.portrait.intro \(name)"))
+            }
             if let error {
                 Section {
                     NightErrorRow(error: error, off: off) {
@@ -65,10 +67,8 @@ struct PortraitScreen: View {
                     if let waiting = portrait.waiting { waitingSections(waiting) }
                     adoptedSections(portrait.adopted)
                 }
-                if !page.toKeep.isEmpty { toKeepSection(page.toKeep) }
-                if let memory = page.memory { memorySection(memory) }
+                if let memory = page.memory { memorySection(memory, toKeep: page.toKeep.count) }
                 if let guesses = page.guesses { guessesSections(guesses) }
-                if let approvals, capabilities.offers(.autonomy) { approvalsSection(approvals.grants) }
             }
         }
         .settingsForm()
@@ -123,15 +123,6 @@ struct PortraitScreen: View {
         } message: {
             Text(NightCopy.string("night.waiting.drop.message"))
         }
-        .confirmationDialog(
-            SettingsCopy.string("settings.approvals.revoke.title"), isPresented: isPresent($revoking), titleVisibility: .visible,
-            presenting: revoking
-        ) { grant in
-            Button(SettingsCopy.string("settings.approvals.revoke"), role: .destructive) { Task { await revoke(grant) } }
-            Button(CommonCopy.cancel, role: .cancel) {}
-        } message: { grant in
-            Text(SettingsCopy.string("settings.approvals.revoke.message \(grant.rule)"))
-        }
     }
 
     // MARK: The portrait that waits
@@ -139,15 +130,18 @@ struct PortraitScreen: View {
     @ViewBuilder
     private func waitingSections(_ waiting: WaitingPortrait) -> some View {
         Section {
-            if let night = waiting.night {
-                Label(NightCopy.string("night.waiting.night \(NightCopy.day(night))"), systemImage: "moon.stars")
-                    .font(.hub.rowContext)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                if let night = waiting.night {
+                    Text(NightCopy.written(night))
+                        .font(.hub.rowContext)
+                        .foregroundStyle(.secondary)
+                }
+                if let moved = waiting.whatMoved {
+                    Text(NightCopy.string("night.waiting.moved \(moved)"))
+                        .font(.hub.body)
+                }
             }
-            if let moved = waiting.whatMoved {
-                Text(NightCopy.string("night.waiting.moved \(moved)"))
-                    .font(.hub.body)
-            }
+            .padding(.vertical, Spacing.xxs)
         } header: {
             Text(NightCopy.string("night.waiting.header"))
         }
@@ -240,7 +234,7 @@ struct PortraitScreen: View {
                         if index == 0 {
                             Text(NightCopy.string("night.adopted.header"))
                             if let since = adopted.since {
-                                Text(NightCopy.string("night.adopted.since \(NightCopy.day(since))"))
+                                Text(NightCopy.string("night.adopted.since \(NightCopy.onDay(since))"))
                                     .textCase(nil)
                                     .font(.hub.footnote)
                             }
@@ -257,11 +251,11 @@ struct PortraitScreen: View {
                 }
                 .disabled(busy)
             } footer: {
-                SettingsFooter(NightCopy.string("night.adopted.footer"))
+                SettingsFooter(NightCopy.string("night.adopted.footer \(name)"))
             }
         } else {
             Section {
-                Text(NightCopy.string("night.adopted.empty"))
+                Text(NightCopy.string("night.adopted.empty \(name)"))
                     .font(.hub.rowContext)
                     .foregroundStyle(.secondary)
             } header: {
@@ -305,34 +299,11 @@ struct PortraitScreen: View {
         .disabled(busy)
     }
 
-    // MARK: Facts
+    // MARK: What is kept
 
-    private func toKeepSection(_ facts: [KeepFact]) -> some View {
-        Section {
-            ForEach(facts) { fact in
-                VStack(alignment: .leading, spacing: Spacing.s) {
-                    Text(fact.text)
-                        .font(.hub.rowTitle)
-                    Label(NightCopy.string("night.dreams.night \(NightCopy.day(fact.night))"), systemImage: "moon.stars")
-                        .font(.hub.footnote)
-                        .foregroundStyle(.secondary)
-                    NightAnswerButtons(
-                        answer: nil, keepTitle: NightCopy.string("night.keep.keep"), dropTitle: NightCopy.string("night.keep.drop"),
-                        busy: busy
-                    ) { answer in
-                        Task { await answerFact(fact, answer) }
-                    }
-                }
-                .padding(.vertical, Spacing.xxs)
-            }
-        } header: {
-            Text(NightCopy.string("night.keep.header"))
-        } footer: {
-            SettingsFooter(NightCopy.string("night.keep.footer"))
-        }
-    }
-
-    private func memorySection(_ memory: MemoryFacts) -> some View {
+    /// The facts every answer reads; what the nights learned and that waits for a yes is
+    /// answered on Rêves, where each one has its night.
+    private func memorySection(_ memory: MemoryFacts, toKeep: Int) -> some View {
         Section {
             if memory.unavailable {
                 SettingsNotice(
@@ -347,8 +318,8 @@ struct PortraitScreen: View {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text(fact.text)
                             .font(.hub.rowTitle)
-                        if let origin = Self.origin(fact) {
-                            Text(origin)
+                        if let dates = NightCopy.factDates(fact) {
+                            Text(dates)
                                 .font(.hub.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -368,6 +339,12 @@ struct PortraitScreen: View {
                 .accessibilityAction(named: NightCopy.string("night.line.reword")) { editing = .fact(fact) }
                 .accessibilityAction(named: NightCopy.string("night.line.forget")) { forgettingFact = fact }
             }
+            if toKeep > 0, capabilities.offers(.dreams) {
+                NavigationLink(value: Route.settings(.dreams)) {
+                    Label(NightCopy.string("night.keep.link \(toKeep)"), systemImage: "moon.stars")
+                        .foregroundStyle(Color.hub.assistantText)
+                }
+            }
         } header: {
             Text(NightCopy.string("night.memory.header"))
         } footer: {
@@ -375,16 +352,7 @@ struct PortraitScreen: View {
         }
     }
 
-    /// « Retenu le 2 oct. · jusqu’au 30 nov. »
-    static func origin(_ fact: MemoryFact) -> String? {
-        let parts = [
-            fact.since.map { NightCopy.string("night.memory.since \(Formatters.dayAndMonth($0))") },
-            fact.until.map { NightCopy.string("night.memory.until \(Formatters.dayAndMonth($0))") },
-        ].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    // MARK: Guesses
+    // MARK: Habits
 
     @ViewBuilder
     private func guessesSections(_ guesses: Guesses) -> some View {
@@ -397,12 +365,9 @@ struct PortraitScreen: View {
                 )
                 .font(.hub.rowTitle)
                 if guesses.sureChecked > 0 {
-                    Text(
-                        NightCopy.string(
-                            "night.guesses.sure \(guesses.sureCameTrue) \(guesses.sureChecked) \(NightCopy.percent(guesses.sureFrom))")
-                    )
-                    .font(.hub.rowContext)
-                    .foregroundStyle(.secondary)
+                    Text(NightCopy.string("night.guesses.sure \(guesses.sureCameTrue) \(guesses.sureChecked)"))
+                        .font(.hub.rowContext)
+                        .foregroundStyle(.secondary)
                 }
                 Label(
                     NightCopy.string(guesses.toldInTheBriefing ? "night.guesses.told" : "night.guesses.silent"),
@@ -422,7 +387,7 @@ struct PortraitScreen: View {
         if !guesses.today.isEmpty {
             Section {
                 ForEach(Array(guesses.today.enumerated()), id: \.offset) { _, guess in
-                    guessRow(guess, status: nil)
+                    guessRow(guess, detail: NightCopy.likelihood(guess.confidence), status: nil)
                 }
             } header: {
                 Text(NightCopy.string("night.guesses.today"))
@@ -431,9 +396,10 @@ struct PortraitScreen: View {
             }
         }
         if !guesses.recent.isEmpty {
+            let today = NightCopy.today
             Section {
                 ForEach(Array(guesses.recent.enumerated()), id: \.offset) { _, guess in
-                    guessRow(guess, status: guess.cameTrue)
+                    guessRow(guess, detail: guess.day.map { Formatters.dayTitle($0, today: today) }, status: guess.cameTrue)
                 }
             } header: {
                 Text(NightCopy.string("night.guesses.recent"))
@@ -443,66 +409,42 @@ struct PortraitScreen: View {
         }
     }
 
-    private func guessRow(_ guess: Guess, status: Bool??) -> some View {
+    private func guessRow(_ guess: Guess, detail: String?, status: Bool??) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
             if let status {
-                let (symbol, tone, word) = Self.check(status)
+                let (symbol, tone) = Self.check(status)
                 Image(systemName: symbol)
                     .foregroundStyle(tone)
-                    .accessibilityLabel(word)
+                    .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text(guess.what)
                     .font(.hub.rowTitle)
-                let details = [
-                    guess.day.map(NightCopy.day), NightCopy.string("night.guesses.confidence \(NightCopy.percent(guess.confidence))"),
-                ].compactMap(\.self)
-                Text(details.joined(separator: " · "))
-                    .font(.hub.footnote)
-                    .foregroundStyle(.secondary)
+                let details = [detail, status.map(Self.word)].compactMap(\.self)
+                if !details.isEmpty {
+                    Text(details.joined(separator: " · "))
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
 
-    private static func check(_ cameTrue: Bool?) -> (String, Color, String) {
+    private static func check(_ cameTrue: Bool?) -> (String, Color) {
         switch cameTrue {
-        case true?: ("checkmark.circle.fill", .hub.statusOk, NightCopy.string("night.guesses.came_true"))
-        case false?: ("xmark.circle", .secondary, NightCopy.string("night.guesses.missed"))
-        case nil: ("clock", .secondary, NightCopy.string("night.guesses.unchecked"))
+        case true?: ("checkmark.circle.fill", .hub.statusOk)
+        case false?: ("xmark.circle", .secondary)
+        case nil: ("clock", .secondary)
         }
     }
 
-    // MARK: Standing approvals
-
-    private func approvalsSection(_ grants: [StandingGrant]) -> some View {
-        Section {
-            if grants.isEmpty {
-                Text(NightCopy.string("night.approvals.empty"))
-                    .font(.hub.rowContext)
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(grants) { grant in
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        Text(grant.rule.sentenceCased)
-                            .font(.hub.rowTitle)
-                        Text(grant.label)
-                            .font(.hub.rowContext)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Button(SettingsCopy.string("settings.approvals.revoke"), role: .destructive) { revoking = grant }
-                        .buttonStyle(.borderless)
-                        .font(.hub.rowContext.weight(.semibold))
-                        .disabled(busy)
-                }
-            }
-        } header: {
-            Text(NightCopy.string("night.approvals.header"))
-        } footer: {
-            SettingsFooter(NightCopy.string("night.approvals.footer"))
+    private static func word(_ cameTrue: Bool?) -> String {
+        switch cameTrue {
+        case true?: NightCopy.string("night.guesses.came_true")
+        case false?: NightCopy.string("night.guesses.missed")
+        case nil: NightCopy.string("night.guesses.unchecked")
         }
     }
 
@@ -555,9 +497,6 @@ struct PortraitScreen: View {
         } catch {
             self.error = error
         }
-        if capabilities.offers(.autonomy) {
-            approvals = try? await client.send(Routes.Autonomy.overview())
-        }
         loaded = true
     }
 
@@ -595,27 +534,6 @@ struct PortraitScreen: View {
             if !inline { withAnimation { notice = text } }
             return text
         }
-    }
-
-    private func answerFact(_ fact: KeepFact, _ answer: NightAnswer) async {
-        busy = true
-        defer { busy = false }
-        do throws(APIError) {
-            _ = try await client.send(Routes.Dreams.answerFact(fact.night, fact.id, answer))
-            notice = nil
-        } catch {
-            withAnimation { notice = NightCopy.message(error, off: NightCopy.string("night.error.off.dreams")) }
-        }
-        await load()
-    }
-
-    private func revoke(_ grant: StandingGrant) async {
-        do throws(APIError) {
-            _ = try await client.send(Routes.Autonomy.revoke(grant.id))
-        } catch {
-            withAnimation { notice = NightCopy.message(error, off: SettingsCopy.string("settings.approvals.off")) }
-        }
-        approvals = try? await client.send(Routes.Autonomy.overview())
     }
 }
 

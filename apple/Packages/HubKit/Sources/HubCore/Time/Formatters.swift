@@ -58,6 +58,30 @@ public enum Formatters {
         return format(day, sameYear ? style : style.year())
     }
 
+    /// "24 novembre", and the year when the day is not in `today`'s.
+    public static func longDay(_ day: LocalDay, today: LocalDay) -> String {
+        let style = Date.FormatStyle.dateTime.day().month(.wide)
+        return format(day, day.year == today.year ? style : style.year())
+    }
+
+    /// The end of a sentence: "aujourd’hui", "hier", "le 24 novembre" ("Retenu hier").
+    public static func onDay(_ day: LocalDay, today: LocalDay) -> String {
+        if day == today { return CoreText.string("core.on.today") }
+        if day == today.adding(days: -1) { return CoreText.string("core.on.yesterday") }
+        return CoreText.string("core.on.day \(longDay(day, today: today))")
+    }
+
+    /// A night, named by the evening it starts: "Cette nuit" for last night, "Nuit de samedi à
+    /// dimanche" within the week, "Nuit du 24 novembre" before.
+    public static func nightTitle(_ night: LocalDay, today: LocalDay) -> String {
+        if night >= today.adding(days: -1) { return CoreText.string("core.night.last") }
+        if night >= today.adding(days: -6) {
+            let weekday = Date.FormatStyle.dateTime.weekday(.wide)
+            return CoreText.string("core.night.week \(format(night, weekday)) \(format(night.adding(days: 1), weekday))")
+        }
+        return CoreText.string("core.night.of \(longDay(night, today: today))")
+    }
+
     /// "Cette semaine", "Semaine dernière", "Semaine du 17 nov.", and the year outside today's.
     public static func weekTitle(_ start: LocalDay, today: LocalDay) -> String {
         let current = today.weekStart

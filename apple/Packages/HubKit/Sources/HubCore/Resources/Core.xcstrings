@@ -138,6 +138,36 @@
       "extractionState" : "manual",
       "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Collation" } } }
     },
+    "core.night.last" : {
+      "comment" : "Heading of last night's thoughts.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cette nuit" } } }
+    },
+    "core.night.of %@" : {
+      "comment" : "Heading of a night more than a week ago, with its evening: Nuit du 24 novembre.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nuit du %@" } } }
+    },
+    "core.night.week %@ %@" : {
+      "comment" : "Heading of a night of the last week, its evening's weekday then the morning's: Nuit de samedi à dimanche.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nuit de %1$@ à %2$@" } } }
+    },
+    "core.on.day %@" : {
+      "comment" : "The end of a sentence on a day: Retenu le 24 novembre.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "le %@" } } }
+    },
+    "core.on.today" : {
+      "comment" : "The end of a sentence on a day: Retenu aujourd’hui.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "aujourd’hui" } } }
+    },
+    "core.on.yesterday" : {
+      "comment" : "The end of a sentence on a day: Retenu hier.",
+      "extractionState" : "manual",
+      "localizations" : { "fr" : { "stringUnit" : { "state" : "translated", "value" : "hier" } } }
+    },
     "core.phase.circuit-rest" : {
       "comment" : "Workout ring, the rest before the next circuit.",
       "extractionState" : "manual",

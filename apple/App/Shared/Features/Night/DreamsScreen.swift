@@ -3,11 +3,12 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// Rêves (`hub://dreams`, docs/hub-api.md §22): what the assistant thought about at night.
-/// Last night first, then the nights before, each with what it left and only that: the dream
-/// (its proposal apart), the facts it would keep, the idea for the morning after. A dream or an
-/// idea is kept or dropped, or written into a reminder the user saves; a fact goes to the memory
-/// only on "Retenir". Nothing here starts anything by itself.
+/// Rêves (`hub://dreams`, docs/hub-api.md §22): what the assistant thought about at night, dated.
+/// Last night first, then the nights before, each named in words and holding only what it left:
+/// the dream (its proposal apart), what it learned about the user, the idea for the morning
+/// after, each with what the user can do with it. A dream or an idea is kept or dropped, or
+/// written into a reminder the user saves; what a night learned goes to Portrait only on
+/// "Retenir". Nothing here starts anything by itself.
 struct DreamsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(HubCapabilities.self) private var capabilities
@@ -19,9 +20,13 @@ struct DreamsScreen: View {
     @State private var reminder: NightReminderDraft?
 
     private var off: String { NightCopy.string("night.error.off.dreams") }
+    private var name: String { capabilities.assistantName }
 
     var body: some View {
         Form {
+            Section {
+                NightIntro(text: NightCopy.string("night.dreams.intro \(name)"))
+            }
             if let error {
                 Section {
                     NightErrorRow(error: error, off: off) {
@@ -39,9 +44,9 @@ struct DreamsScreen: View {
             if let page {
                 if page.nights.isEmpty {
                     Section {
-                        Text(NightCopy.string("night.dreams.empty"))
-                            .font(.hub.rowContext)
-                            .foregroundStyle(.secondary)
+                        EmptyState(NightCopy.string("night.dreams.empty \(name)"), symbol: "moon.stars")
+                            .listRowBackground(Color.clear)
+                            .listRowInsets(EdgeInsets())
                     }
                 } else {
                     if page.lastNight == nil {
@@ -50,11 +55,11 @@ struct DreamsScreen: View {
                                 .font(.hub.rowContext)
                                 .foregroundStyle(.secondary)
                         } header: {
-                            Text(NightCopy.string("night.dreams.last"))
+                            Text(Formatters.nightTitle(page.today.adding(days: -1), today: page.today))
                         }
                     }
                     ForEach(page.nights) { night in
-                        nightSection(night, isLast: night.night == page.lastNight?.night, isFinal: night.night == page.nights.last?.night)
+                        nightSection(night, today: page.today, isFinal: night.night == page.nights.last?.night)
                     }
                 }
             }
@@ -69,28 +74,30 @@ struct DreamsScreen: View {
         .nightReminderSheet($reminder)
     }
 
-    private func nightSection(_ night: Night, isLast: Bool, isFinal: Bool) -> some View {
+    private func nightSection(_ night: Night, today: LocalDay, isFinal: Bool) -> some View {
         Section {
             if let text = night.text {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(NightCopy.string("night.dreams.dream"))
+                        .hubKickerStyle()
                     Text(text)
                         .font(.hub.body)
                         .textSelection(.enabled)
                     if let told = night.toldAt {
-                        Text(NightCopy.string("night.dreams.told \(NightCopy.moment(told))"))
+                        Text(NightCopy.told(told, today: today))
                             .font(.hub.footnote)
                             .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, Spacing.xxs)
             }
-            if let proposal = night.proposal {
-                proposalRow(proposal, dream: night.text ?? "")
-            }
             if night.hasDream {
                 answerRow(night.answer, feminine: false) { answer in
                     Task { await send(Routes.Dreams.answerDream(night.night, answer)) }
                 }
+            }
+            if let proposal = night.proposal {
+                proposalRow(proposal, dream: night.text ?? "")
             }
             if !night.facts.isEmpty {
                 Text(NightCopy.string("night.dreams.facts"))
@@ -101,9 +108,9 @@ struct DreamsScreen: View {
                 ideaRows(idea, night: night.night)
             }
         } header: {
-            Text(isLast ? NightCopy.string("night.dreams.last") : NightCopy.string("night.dreams.night \(NightCopy.day(night.night))"))
+            Text(Formatters.nightTitle(night.night, today: today))
         } footer: {
-            if isFinal { SettingsFooter(NightCopy.string("night.dreams.footer")) }
+            if isFinal { SettingsFooter(NightCopy.string("night.dreams.footer \(name)")) }
         }
     }
 
@@ -157,7 +164,7 @@ struct DreamsScreen: View {
                 .font(.hub.rowTitle)
             if let answer = fact.answer, answer != .unknown {
                 Label(
-                    NightCopy.string(answer == .kept ? "night.keep.kept" : "night.answer.dropped.m"),
+                    NightCopy.string(answer == .kept ? "night.dreams.facts.kept" : "night.answer.dropped.m"),
                     systemImage: answer == .kept ? "checkmark.circle.fill" : "xmark.circle"
                 )
                 .font(.hub.footnote)

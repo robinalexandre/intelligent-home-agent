@@ -35,9 +35,7 @@ struct RootSplitView: View {
             }
             .id(router.detail)
             .environment(\.shellColumn, .detail)
-            .environment(\.paneContext, PaneContext(isSplit: false, selected: nil, isDetailPane: true) { value in
-                if let route = value.base as? Route { router.push(route) }
-            })
+            .environment(\.paneContext, router.detailColumnContext)
             .inAppLinks(.detail)
             .modifier(ShellInspector(key: \.sheet))
         }
@@ -161,6 +159,13 @@ extension Router {
         ) { value in
             guard let route = value.base as? Route else { return }
             self.open(route)
+        }
+    }
+
+    /// The detail column's views open what they hold one step deeper, Back leading to them.
+    var detailColumnContext: PaneContext {
+        PaneContext(isSplit: false, selected: nil, isDetailPane: true) { value in
+            if let route = value.base as? Route { self.push(route) }
         }
     }
 }

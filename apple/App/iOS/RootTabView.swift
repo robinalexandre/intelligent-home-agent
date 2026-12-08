@@ -82,13 +82,22 @@ private struct TabPanes<Root: View>: View {
             root
                 .unpairedBanner()
                 .toolbar { MoreBackButton(link: more) }
-                .background { MoreBarProbe(link: more) }
+                .background { MoreBarProbe(link: more, shown: isOnScreen) }
         } destination: { route in
             PaneRouteView(route: route)
         }
         .proLock(space: tab.space == .pro ? .pro : nil)
         // Again when the tab comes back with a screen still pushed.
-        .background { MoreBarProbe(link: more) }
+        .background { MoreBarProbe(link: more, shown: isOnScreen) }
+    }
+
+    /// Chosen from "Autre", the tab tells the router it is the one on screen, so what it opens
+    /// lands on its own path.
+    private func isOnScreen() {
+        guard router.tab != tab else { return }
+        Task { @MainActor in
+            if more.isUnderMore, router.tab != tab { router.tab = tab }
+        }
     }
 
     /// Under "Autre", one bar: the tab's own, its root leading back to the list.

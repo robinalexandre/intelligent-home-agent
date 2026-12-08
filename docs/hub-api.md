@@ -2321,8 +2321,8 @@ and the one that waits, line by line; the memory's facts ([memory.md](memory.md)
 facts a night would keep that wait for the user's yes ([dreams.md](dreams.md)); and how
 well the night guesses the user's days. Feature `portrait` (§2.5), served while the server
 keeps a memory (`MEMORY_STORE`, local by default) or runs foresight (`FORESIGHT_ENABLED`).
-The standing approvals the user gave are §17's: the app shows them on this screen too,
-from `GET /autonomy`, when `autonomy` is served.
+The app shows `to_keep` only as a count leading to Dreams (§22), where each fact is answered
+under its night, and the standing approvals on their own screen (§17).
 
 Every write is the user's tap and goes through the stores the assistant's own tools use,
 with their guards: a portrait is adopted only with the `rev` of the text the app showed

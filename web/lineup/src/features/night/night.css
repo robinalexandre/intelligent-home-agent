@@ -13,6 +13,28 @@
   font-size: var(--text-footnote);
   font-weight: 600;
 }
+.night__subhead--plain {
+  font-weight: 400;
+}
+.night__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--assistant-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+.night__empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-s);
+  padding: var(--space-l) 0;
+  color: var(--label-tertiary);
+}
+.night-card__dreamt {
+  display: grid;
+  gap: var(--space-s);
+}
 .night__line--dropped .t-body {
   color: var(--label-tertiary);
   text-decoration: line-through;

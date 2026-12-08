@@ -1,9 +1,10 @@
 /**
- * Rêves (docs/hub-api.md §22): what the assistant thought about at night. Last night first,
- * then the nights before, each with its dream, its proposal apart, the facts it would keep
- * and the idea of the morning after. Only what the hub keeps is shown; the actions are the
- * hub's (keep, drop, remember a fact) and the app's own reminder form, prefilled, which the
- * user saves. Nothing here runs a proposal.
+ * Rêves (docs/hub-api.md §22): what the assistant thought about at night, dated. Last night
+ * first, then the nights before, each named in words and holding only what it left: the dream
+ * (its proposal apart), what it learned about the user and the idea of the morning after, each
+ * with what the user can do with it. The actions are the hub's (keep, drop, remember a fact)
+ * and the app's own reminder form, prefilled, which the user saves. Nothing here runs a
+ * proposal.
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,12 +14,12 @@ import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
 import { Icon } from '../../design/Icon';
 import { offers } from '../../shared/assistant';
-import { clock, parseInstant } from '../../shared/format';
+import { clock, localDay, nightTitle, onDay, parseInstant } from '../../shared/format';
 import { useToast } from '../../shared/toast';
 import { ReminderFormDialog } from '../reminders/ReminderFormDialog';
 import { AssistantProblem, FormSection } from '../settings/AssistantParts';
 import { nightCopy } from './copy';
-import { NightPage, nightErrorText, shortDay } from './parts';
+import { NightPage, nightErrorText } from './parts';
 
 const copy = nightCopy.dreams;
 /** A reminder's title holds at most 200 characters (§6.1). */
@@ -32,6 +33,12 @@ function replaced(dreams: Dreams, night: Night): Dreams {
   };
 }
 
+/** The day before `today` as `YYYY-MM-DD`. */
+function eve(today: Date): string {
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
+
 export function DreamsScreen() {
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -39,6 +46,7 @@ export function DreamsScreen() {
   const [reminding, setReminding] = useState<string | null>(null);
   const data = query.data;
   const canRemind = offers('reminders');
+  const today = data ? localDay(data.today) : new Date();
 
   const write = async (call: () => Promise<{ night: Night }>, done: string) => {
     try {
@@ -60,31 +68,28 @@ export function DreamsScreen() {
     onReminder: canRemind ? (text) => setReminding(text.slice(0, REMINDER_TITLE_MAX)) : null,
   };
 
-  const before = data ? data.nights.filter((night) => night.night !== data.last_night?.night) : [];
-
   return (
     <NightPage title={copy.title} intro={copy.intro}>
       {query.error ? <AssistantProblem text={nightErrorText(query.error, copy.off)} onRetry={() => void query.refetch()} /> : null}
       {!query.error && query.isPending ? <p className="t-secondary">{nightCopy.loading}</p> : null}
       {data ? (
         data.nights.length === 0 ? (
-          <p className="t-secondary">{copy.empty}</p>
+          <div className="night__empty">
+            <Icon name="moon" size={22} />
+            <p className="t-secondary">{copy.empty}</p>
+          </div>
         ) : (
           <>
-            <FormSection title={copy.lastNight}>
-              {data.last_night ? (
-                <NightCard night={data.last_night} handlers={handlers} />
-              ) : (
+            {data.last_night ? null : (
+              <FormSection title={nightTitle(eve(today), today)}>
                 <p className="assistant-row t-secondary">{copy.lastNightEmpty}</p>
-              )}
-            </FormSection>
-            {before.length > 0 ? (
-              <FormSection title={copy.before}>
-                {before.map((night) => (
-                  <NightCard key={night.night} night={night} handlers={handlers} />
-                ))}
               </FormSection>
-            ) : null}
+            )}
+            {data.nights.map((night, index) => (
+              <FormSection key={night.night} title={nightTitle(night.night, today)} footer={index === data.nights.length - 1 ? copy.footer : undefined}>
+                <NightCard night={night} today={today} handlers={handlers} />
+              </FormSection>
+            ))}
           </>
         )
       ) : null}
@@ -123,22 +128,29 @@ function AnswerButtons({ answer, label, onAnswer }: { answer: Answer | null; lab
   );
 }
 
-function told(at: string | null): string {
+/** « Raconté aujourd’hui à 08:02 » */
+function told(at: string | null, today: Date): string {
   const date = parseInstant(at);
-  return date ? copy.told(clock(date)) : copy.notTold;
+  if (!date) return copy.notTold;
+  const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  return copy.told(onDay(day, today), clock(date));
 }
 
-export function NightCard({ night, handlers }: { night: Night; handlers: NightHandlers }) {
-  const title = copy.night(shortDay(night.night));
+export function NightCard({ night, today, handlers }: { night: Night; today: Date; handlers: NightHandlers }) {
+  const title = nightTitle(night.night, today);
   const dreamt = night.text !== null || night.proposal !== null;
   return (
     <article className="night-card" aria-label={title} data-testid={`night-${night.night}`}>
-      <div className="night-card__top">
-        <h3 className="t-headline">{title}</h3>
-        {dreamt ? <span className="t-footnote t-secondary">{told(night.told_at)}</span> : null}
-      </div>
-      {night.text ? <p className="night-card__dream">{night.text}</p> : null}
-      {dreamt ? <AnswerButtons answer={night.answer} label={title} onAnswer={(answer) => handlers.onDream(night, answer)} /> : null}
+      {dreamt ? (
+        <div className="night-card__dreamt">
+          <div className="night-card__top">
+            <p className="night-card__label">{copy.dream}</p>
+            <span className="t-footnote t-secondary">{told(night.told_at, today)}</span>
+          </div>
+          {night.text ? <p className="night-card__dream">{night.text}</p> : null}
+          <AnswerButtons answer={night.answer} label={copy.dream} onAnswer={(answer) => handlers.onDream(night, answer)} />
+        </div>
+      ) : null}
       {night.proposal ? (
         <div className="night-card__block">
           <p className="night-card__label">{copy.proposal}</p>
@@ -168,7 +180,7 @@ export function NightCard({ night, handlers }: { night: Night; handlers: NightHa
                     {nightCopy.drop}
                   </button>
                   <button type="button" className="button button--primary" onClick={() => handlers.onFact(night, fact, 'kept')}>
-                    {nightCopy.portrait.retain}
+                    {copy.retain}
                   </button>
                 </div>
               )}

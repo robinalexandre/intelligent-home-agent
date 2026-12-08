@@ -9,7 +9,6 @@ struct ChatScreen: View {
     @Environment(ChatStore.self) private var store
     @Environment(HubCapabilities.self) private var capabilities
     @Environment(Router.self) private var router
-    @Environment(\.shellColumn) private var column
     @State private var player = VoicePlayer()
     @State private var recorder = VoiceRecorder()
 
@@ -29,7 +28,7 @@ struct ChatScreen: View {
                 .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .primaryAction) { AssistantMenu(showsScreens: column != .detail) }
+                ToolbarItem(placement: .primaryAction) { AssistantMenu() }
             }
             .task { await store.load() }
             .onAppear { store.open() }
@@ -221,16 +220,18 @@ private struct OthersWaitingBanner: View {
     }
 }
 
-/// "Parler avec Siri", then Portrait, Rêves, Relances, Sentinelle and Autorisations from the bar
-/// of the assistant's tab (on the Mac they have their own sidebar item).
-private struct AssistantMenu: View {
-    let showsScreens: Bool
+/// "Parler avec Siri", then Portrait, Rêves, Relances, Sentinelle and Autorisations from the
+/// chat's bar (the Mac also lists them under the assistant's sidebar item). A screen opens one
+/// level below the chat in the panes that hold it, Back leading to the chat: the tab's own path
+/// on iPhone, whichever tab the router thinks is on screen, and the detail column on Mac.
+struct AssistantMenu: View {
     @Environment(HubCapabilities.self) private var capabilities
     @Environment(Router.self) private var router
+    @Environment(\.paneContext) private var pane
     @State private var showsSiri = false
 
     var body: some View {
-        let screens = showsScreens ? AssistantScreen.offered(by: capabilities) : []
+        let screens = AssistantScreen.offered(by: capabilities)
         Menu {
             Button(ChatCopy.text("chat.siri.menu \(capabilities.assistantName)"), systemImage: "mic.badge.plus") {
                 showsSiri = true
@@ -239,7 +240,7 @@ private struct AssistantMenu: View {
                 Section {
                     ForEach(screens, id: \.self) { screen in
                         Button {
-                            router.open(.settings(screen.route))
+                            open(.settings(screen.route))
                         } label: {
                             screen.label
                         }
@@ -250,5 +251,17 @@ private struct AssistantMenu: View {
             Label(ChatCopy.string("chat.menu.more"), systemImage: "ellipsis.circle")
         }
         .sheet(isPresented: $showsSiri) { SiriGuideSheet() }
+    }
+
+    private func open(_ route: Route) {
+        Self.open(route, in: pane, router: router)
+    }
+
+    static func open(_ route: Route, in pane: PaneContext, router: Router) {
+        if pane.opensValues {
+            pane.select(route)
+        } else {
+            router.push(route)
+        }
     }
 }

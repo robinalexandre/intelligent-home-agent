@@ -155,6 +155,7 @@ struct ChatComposer: View {
             if text.count > ChatMessageIn.textLimit { draft = String(text.prefix(ChatMessageIn.textLimit)) }
         }
         .accessibilityLabel(ChatCopy.text("chat.composer.placeholder \(capabilities.assistantName)"))
+        .accessibilityIdentifier("ChatComposer")
     }
 
     @ViewBuilder private var trailingButton: some View {

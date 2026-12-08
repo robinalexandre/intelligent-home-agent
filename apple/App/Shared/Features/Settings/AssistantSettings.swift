@@ -16,7 +16,7 @@ struct AssistantSettings: View {
                 Section {
                     NavigationLink(value: screen.route) { screen.label }
                 } footer: {
-                    SettingsFooter(screen.footer)
+                    SettingsFooter(screen.footer(capabilities.assistantName))
                 }
             }
         }
@@ -34,7 +34,7 @@ struct AssistantHome: View {
                 Section {
                     PaneLink(value: Route.settings(screen.route)) { screen.label }
                 } footer: {
-                    SettingsFooter(screen.footer)
+                    SettingsFooter(screen.footer(capabilities.assistantName))
                 }
             }
         }
@@ -88,10 +88,10 @@ enum AssistantScreen: CaseIterable {
         }
     }
 
-    var footer: String {
+    func footer(_ assistantName: String) -> String {
         switch self {
-        case .portrait: NightCopy.string("night.portrait.footer")
-        case .dreams: NightCopy.string("night.dreams.footer.list")
+        case .portrait: NightCopy.string("night.portrait.footer \(assistantName)")
+        case .dreams: NightCopy.string("night.dreams.footer.list \(assistantName)")
         case .followUps: SettingsCopy.string("settings.assistant.followups.footer")
         case .sentinel: SettingsCopy.string("settings.assistant.sentinel.footer")
         case .approvals: SettingsCopy.string("settings.assistant.approvals.footer")

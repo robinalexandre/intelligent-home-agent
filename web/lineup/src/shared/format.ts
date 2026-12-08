@@ -128,6 +128,71 @@ export function relativeDay(day: Date, now: Date = new Date()): string {
   return new Intl.DateTimeFormat(LOCALE, { weekday: 'long' }).format(day);
 }
 
+/** A local `YYYY-MM-DD` as a date at midnight in the browser's time zone. */
+function dayOf(day: string): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y!, m! - 1, d!);
+}
+
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "24 novembre", and the year outside `today`'s (HubCore `Formatters.longDay`). */
+export function longDay(day: string, today: Date = new Date()): string {
+  const date = dayOf(day);
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: 'numeric',
+    month: 'long',
+    ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+  }).format(date);
+}
+
+/** The end of a sentence: "aujourd’hui", "hier", "le 24 novembre" (`Formatters.onDay`). */
+export function onDay(day: string, today: Date = new Date()): string {
+  const gap = daysBetween(dayOf(day), today);
+  if (gap === 0) return 'aujourd’hui';
+  if (gap === 1) return 'hier';
+  return `le ${longDay(day, today)}`;
+}
+
+/** "Aujourd’hui", "Hier", "Mardi 24 novembre", and the year outside `today`'s (`Formatters.dayTitle`). */
+export function dayTitle(day: string, today: Date = new Date()): string {
+  const date = dayOf(day);
+  const gap = daysBetween(date, today);
+  if (gap === 0) return 'Aujourd’hui';
+  if (gap === 1) return 'Hier';
+  return capitalised(
+    new Intl.DateTimeFormat(LOCALE, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      ...(date.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' }),
+    }).format(date),
+  );
+}
+
+/**
+ * A night, named by the evening it starts (`Formatters.nightTitle`): "Cette nuit" for last
+ * night, "Nuit de samedi à dimanche" within the week, "Nuit du 24 novembre" before.
+ */
+export function nightTitle(night: string, today: Date = new Date()): string {
+  const date = dayOf(night);
+  const gap = daysBetween(date, today);
+  if (gap <= 1) return 'Cette nuit';
+  if (gap <= 6) {
+    const weekday = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' });
+    const morning = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+    return `Nuit de ${weekday.format(date)} à ${weekday.format(morning)}`;
+  }
+  return `Nuit du ${longDay(night, today)}`;
+}
+
+/** A local `YYYY-MM-DD` read as that day (for `today` fields the hub sends). */
+export function localDay(day: string): Date {
+  return dayOf(day);
+}
+
 export interface ParsedMoment {
   date: Date;
   hasTime: boolean;

@@ -26,20 +26,30 @@ final class MoreLink {
 /// back. Placed on the tab and on its root, the probe follows the tab appearing, a screen pushed
 /// or popped however it was (a path or a `NavigationLink`), and the way back to the list. A tab
 /// in the bar itself is left alone.
+///
+/// The system never reports a tab chosen from that list as the `TabView`'s selection, so the
+/// router would keep naming the tab shown before and push what this tab opens onto that one,
+/// out of sight. `shown` runs each time the tab appears there, for the shell to say which tab
+/// is on screen.
 struct MoreBarProbe: UIViewControllerRepresentable {
     let link: MoreLink
+    var shown: @MainActor () -> Void = {}
 
     func makeUIViewController(context: Context) -> ProbeController {
-        ProbeController(link: link)
+        ProbeController(link: link, shown: shown)
     }
 
-    func updateUIViewController(_ controller: ProbeController, context: Context) {}
+    func updateUIViewController(_ controller: ProbeController, context: Context) {
+        controller.shown = shown
+    }
 
     final class ProbeController: UIViewController {
         private let link: MoreLink
+        var shown: @MainActor () -> Void
 
-        init(link: MoreLink) {
+        init(link: MoreLink, shown: @escaping @MainActor () -> Void) {
             self.link = link
+            self.shown = shown
             super.init(nibName: nil, bundle: nil)
         }
 
@@ -60,6 +70,7 @@ struct MoreBarProbe: UIViewControllerRepresentable {
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             follow(animated: false)
+            if link.isUnderMore { shown() }
         }
 
         override func viewWillDisappear(_ animated: Bool) {

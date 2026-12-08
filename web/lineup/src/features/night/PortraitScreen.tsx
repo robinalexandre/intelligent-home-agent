@@ -1,16 +1,15 @@
 /**
- * Portrait (docs/hub-api.md §21): what the assistant learned about the user, read whole. The
- * portrait the night proposes, line by line (kept, dropped or reworded, then adopted or
- * refused), the one adopted, the memory's facts, the facts a night would keep, how well the
- * night guesses the user's days, and the standing approvals. Every change is a tap of the
- * user's; the hub applies its own guards.
+ * Portrait (docs/hub-api.md §21): what the assistant knows of the user today, stable things to
+ * correct or forget. A new portrait to read first when a night wrote one (kept, dropped or
+ * reworded line by line, then adopted or refused), the portrait adopted, what is kept about the
+ * user, and the habits guessed then checked. What a night learned and still waits for an answer
+ * is answered on Rêves, one link away; the writes made without asking live on Autorisations.
+ * Every change is a tap of the user's; the hub applies its own guards.
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { autonomyQuery, revokeStanding, type StandingGrant } from '../../api/autonomy';
-import { answerFact, type Answer } from '../../api/dreams';
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
 import {
@@ -22,7 +21,6 @@ import {
   portraitQuery,
   rewordFact,
   rewordPortraitLine,
-  type FactToKeep,
   type Guesses,
   type MemoryFact,
   type Portrait,
@@ -32,11 +30,13 @@ import {
 } from '../../api/portrait';
 import { paths } from '../../app/links';
 import { ConfirmDialog } from '../../design/Dialog';
+import { Icon } from '../../design/Icon';
 import { offers } from '../../shared/assistant';
+import { dayTitle, longDay, onDay } from '../../shared/format';
 import { useToast } from '../../shared/toast';
-import { AssistantProblem, FormSection, sentenceCased } from '../settings/AssistantParts';
+import { AssistantProblem, FormSection } from '../settings/AssistantParts';
 import { nightCopy } from './copy';
-import { NightPage, RewordDialog, nightErrorText, shortDay } from './parts';
+import { NightPage, RewordDialog, nightErrorText } from './parts';
 
 const copy = nightCopy.portrait;
 const LINE_MAX = 300;
@@ -46,22 +46,30 @@ type Ask =
   | { kind: 'forgetAll' }
   | { kind: 'forgetLine'; line: PortraitLine }
   | { kind: 'forgetFact'; fact: MemoryFact }
-  | { kind: 'revoke'; grant: StandingGrant }
   | { kind: 'rewordWaiting'; line: PortraitLine }
   | { kind: 'rewordLine'; line: PortraitLine }
   | { kind: 'rewordFact'; fact: MemoryFact };
+
+/** "Écrit cette nuit, …", "Écrit hier, …": a night's work is done by the next morning. */
+function written(night: string, today: Date): string {
+  const [y, m, d] = night.split('-').map(Number);
+  const morning = new Date(y!, m! - 1, d! + 1);
+  const isLastNight = morning.getTime() >= new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const key = `${morning.getFullYear()}-${String(morning.getMonth() + 1).padStart(2, '0')}-${String(morning.getDate()).padStart(2, '0')}`;
+  return copy.written(isLastNight ? copy.lastNight : onDay(key, today));
+}
 
 export function PortraitScreen() {
   const queryClient = useQueryClient();
   const toast = useToast();
   const query = useQuery(portraitQuery(hub));
-  const approvals = useQuery({ ...autonomyQuery(hub), enabled: offers('autonomy') });
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [ask, setAsk] = useState<Ask | null>(null);
   const data = query.data;
   const waiting = data?.portrait?.waiting ?? null;
   const waitingRev = waiting?.rev;
+  const today = new Date();
 
   // A new waiting portrait starts with every line kept as the night wrote it.
   useEffect(() => {
@@ -83,27 +91,6 @@ export function PortraitScreen() {
       failed(error);
       return false;
     }
-  };
-
-  const answerToKeep = async (fact: FactToKeep, answer: Answer) => {
-    try {
-      await answerFact(hub, fact.night, fact.id, answer);
-      toast.show({ text: answer === 'kept' ? nightCopy.dreams.factKept : nightCopy.dreams.factDropped });
-    } catch (error) {
-      failed(error);
-    }
-    void query.refetch();
-    void queryClient.invalidateQueries({ queryKey: ['dreams'] });
-  };
-
-  const revoke = async (grant: StandingGrant) => {
-    try {
-      await revokeStanding(hub, grant.id);
-      toast.show({ text: copy.revoked });
-    } catch (error) {
-      failed(error);
-    }
-    void approvals.refetch();
   };
 
   const toggle = (id: string) =>
@@ -131,9 +118,6 @@ export function PortraitScreen() {
       case 'forgetFact':
         void write(() => forgetFact(hub, current.fact.id), copy.factForgotten);
         return;
-      case 'revoke':
-        void revoke(current.grant);
-        return;
       default:
         return;
     }
@@ -148,6 +132,7 @@ export function PortraitScreen() {
           {waiting ? (
             <WaitingSection
               waiting={waiting}
+              today={today}
               dropped={dropped}
               edits={edits}
               onToggle={toggle}
@@ -164,12 +149,12 @@ export function PortraitScreen() {
             />
           ) : null}
           {data.portrait ? (
-            <FormSection
-              title={copy.mine}
-              footer={data.portrait.adopted?.since ? copy.since(shortDay(data.portrait.adopted.since)) : undefined}
-            >
+            <FormSection title={copy.mine} footer={data.portrait.adopted ? copy.mineFooter : undefined}>
               {data.portrait.adopted ? (
                 <>
+                  {data.portrait.adopted.since ? (
+                    <p className="night__subhead night__subhead--plain">{copy.since(onDay(data.portrait.adopted.since, today))}</p>
+                  ) : null}
                   <Lines
                     sections={data.portrait.adopted.sections}
                     render={(line) => (
@@ -198,26 +183,6 @@ export function PortraitScreen() {
               )}
             </FormSection>
           ) : null}
-          {data.to_keep.length > 0 ? (
-            <FormSection title={copy.toKeep} footer={copy.toKeepFooter}>
-              {data.to_keep.map((fact) => (
-                <div key={fact.id} className="assistant-row" data-testid={`keep-${fact.id}`}>
-                  <div className="assistant-row__text">
-                    <p className="t-body">{fact.text}</p>
-                    <p className="t-footnote t-secondary">{copy.proposedOn(shortDay(fact.night))}</p>
-                  </div>
-                  <div className="assistant-row__actions" role="group" aria-label={fact.text}>
-                    <button type="button" className="button button--plain" onClick={() => void answerToKeep(fact, 'dropped')}>
-                      {nightCopy.drop}
-                    </button>
-                    <button type="button" className="button button--primary" onClick={() => void answerToKeep(fact, 'kept')}>
-                      {copy.retain}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </FormSection>
-          ) : null}
           {data.memory ? (
             <FormSection title={copy.memory} footer={copy.memoryFooter}>
               {data.memory.unavailable ? <p className="assistant-row assistant-row__pending">{copy.memoryUnavailable}</p> : null}
@@ -225,7 +190,7 @@ export function PortraitScreen() {
                 <p className="assistant-row t-secondary">{copy.memoryEmpty}</p>
               ) : null}
               {data.memory.facts.map((fact) => (
-                <LineRow key={fact.id} id={fact.id} text={fact.text} note={factNote(fact)}>
+                <LineRow key={fact.id} id={fact.id} text={fact.text} note={factNote(fact, today)}>
                   <button type="button" className="button button--plain" onClick={() => setAsk({ kind: 'rewordFact', fact })}>
                     {nightCopy.reword}
                   </button>
@@ -238,36 +203,15 @@ export function PortraitScreen() {
                   </button>
                 </LineRow>
               ))}
-            </FormSection>
-          ) : null}
-          {data.guesses ? <GuessesSection guesses={data.guesses} /> : null}
-          {offers('autonomy') && approvals.data ? (
-            <FormSection title={copy.approvals}>
-              {approvals.data.grants.length === 0 ? <p className="assistant-row t-secondary">{copy.approvalsEmpty}</p> : null}
-              {approvals.data.grants.map((grant) => (
-                <div key={grant.id} className="assistant-row" data-testid={`grant-${grant.id}`}>
-                  <div className="assistant-row__text">
-                    <p className="t-body">{sentenceCased(grant.rule)}</p>
-                    <p className="t-footnote t-secondary">{grant.label}</p>
-                  </div>
-                  <div className="assistant-row__actions">
-                    <button
-                      type="button"
-                      className="button button--plain assistant-row__destructive"
-                      onClick={() => setAsk({ kind: 'revoke', grant })}
-                    >
-                      {copy.revoke}
-                    </button>
-                  </div>
-                </div>
-              ))}
-              <div className="night__bar">
-                <Link className="button button--plain" to={paths.approvals()}>
-                  {copy.approvalsAll}
+              {data.to_keep.length > 0 && offers('dreams') ? (
+                <Link className="assistant-row night__link" to={paths.dreams()}>
+                  <Icon name="moon" size={15} />
+                  <span>{copy.toKeepLink(data.to_keep.length)}</span>
                 </Link>
-              </div>
+              ) : null}
             </FormSection>
           ) : null}
+          {data.guesses ? <HabitsSection guesses={data.guesses} today={today} /> : null}
         </>
       ) : null}
 
@@ -289,9 +233,6 @@ export function PortraitScreen() {
       ) : null}
       {ask?.kind === 'forgetFact' ? (
         <ConfirmDialog title={copy.forgetFactTitle} message={copy.forgetFactMessage} confirm={nightCopy.forget} cancel={nightCopy.cancel} onCancel={() => setAsk(null)} onConfirm={confirm} />
-      ) : null}
-      {ask?.kind === 'revoke' ? (
-        <ConfirmDialog title={copy.revokeTitle} message={copy.revokeMessage} confirm={copy.revoke} cancel={nightCopy.cancel} onCancel={() => setAsk(null)} onConfirm={confirm} />
       ) : null}
       {ask?.kind === 'rewordWaiting' ? (
         <RewordDialog
@@ -333,8 +274,9 @@ export function PortraitScreen() {
   );
 }
 
-function factNote(fact: MemoryFact): string | undefined {
-  const parts = [fact.since ? copy.factSince(shortDay(fact.since)) : null, fact.until ? copy.factUntil(shortDay(fact.until)) : null];
+/** « Retenu le 2 octobre · jusqu’au 30 novembre » */
+function factNote(fact: MemoryFact, today: Date): string | undefined {
+  const parts = [fact.since ? copy.factSince(onDay(fact.since, today)) : null, fact.until ? copy.factUntil(longDay(fact.until, today)) : null];
   const text = parts.filter(Boolean).join(' · ');
   return text || undefined;
 }
@@ -380,6 +322,7 @@ function LineRow({
 
 function WaitingSection({
   waiting,
+  today,
   dropped,
   edits,
   onToggle,
@@ -388,6 +331,7 @@ function WaitingSection({
   onAdopt,
 }: {
   waiting: WaitingPortrait;
+  today: Date;
   dropped: Set<string>;
   edits: Record<string, string>;
   onToggle: (id: string) => void;
@@ -398,11 +342,16 @@ function WaitingSection({
   const total = waiting.sections.reduce((n, section) => n + section.items.length, 0);
   const changed = dropped.size > 0 || Object.keys(edits).length > 0;
   return (
-    <FormSection title={copy.waiting} footer={waiting.night ? copy.waitingFooter(shortDay(waiting.night)) : undefined}>
-      {waiting.what_moved ? (
+    <FormSection title={copy.waiting} footer={copy.waitingFooter}>
+      {waiting.night || waiting.what_moved ? (
         <div className="night__moved">
-          <p className="night-card__label">{copy.whatMoved}</p>
-          <p className="t-body">{waiting.what_moved}</p>
+          {waiting.night ? <p className="t-footnote t-secondary">{written(waiting.night, today)}</p> : null}
+          {waiting.what_moved ? (
+            <>
+              <p className="night-card__label">{copy.whatMoved}</p>
+              <p className="t-body">{waiting.what_moved}</p>
+            </>
+          ) : null}
         </div>
       ) : null}
       <Lines
@@ -439,21 +388,20 @@ function WaitingSection({
   );
 }
 
-function GuessesSection({ guesses }: { guesses: Guesses }) {
+function HabitsSection({ guesses, today }: { guesses: Guesses; today: Date }) {
   return (
-    <FormSection title={copy.guesses} footer={guesses.told_in_the_briefing ? copy.told : copy.notTold}>
+    <FormSection title={copy.habits} footer={copy.habitsFooter}>
       <div className="night__score">
         <p className="t-title3">{guesses.checked > 0 ? copy.record(guesses.came_true, guesses.checked, guesses.days) : copy.noRecord}</p>
-        {guesses.sure_checked > 0 ? (
-          <p className="t-footnote t-secondary">{copy.sure(guesses.sure_came_true, guesses.sure_checked, guesses.sure_from)}</p>
-        ) : null}
+        {guesses.sure_checked > 0 ? <p className="t-footnote t-secondary">{copy.sure(guesses.sure_came_true, guesses.sure_checked)}</p> : null}
+        <p className="t-footnote t-secondary">{guesses.told_in_the_briefing ? copy.told : copy.notTold}</p>
       </div>
       <p className="night__subhead">{copy.today}</p>
       {guesses.today.length === 0 ? <p className="assistant-row t-secondary">{copy.todayEmpty}</p> : null}
       {guesses.today.map((guess, index) => (
         <div key={`today-${index}`} className="assistant-row">
           <p className="t-body assistant-row__text">{guess.what}</p>
-          <span className="night__state">{copy.confidence(guess.confidence)}</span>
+          <span className="night__state">{copy.likelihood(guess.confidence)}</span>
         </div>
       ))}
       {guesses.recent.length > 0 ? <p className="night__subhead">{copy.recent}</p> : null}
@@ -461,9 +409,7 @@ function GuessesSection({ guesses }: { guesses: Guesses }) {
         <div key={`recent-${index}`} className="assistant-row" data-testid={`guess-${guess.day}-${index}`}>
           <div className="assistant-row__text">
             <p className="t-body">{guess.what}</p>
-            <p className="t-footnote t-secondary">
-              {shortDay(guess.day)} · {copy.confidence(guess.confidence)}
-            </p>
+            <p className="t-footnote t-secondary">{dayTitle(guess.day, today)}</p>
           </div>
           <span className={`night__state ${guess.came_true === true ? 'night__good' : guess.came_true === false ? 'night__bad' : ''}`}>
             {guess.came_true === true ? copy.cameTrue : guess.came_true === false ? copy.missed : copy.unchecked}

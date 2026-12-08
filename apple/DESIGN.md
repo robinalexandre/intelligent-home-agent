@@ -142,7 +142,7 @@ when switching tabs).
 | **Aujourd'hui** | `tray.full` | The sentence and the inbox, scoped. Badge = "À traiter" count in the launch scope |
 | **Pro** | `chevron.left.forwardslash.chevron.right` | Hub list: Pull requests, Revues demandées, Pipelines, Issues, Rappels, Handoffs, Sessions, Savoir |
 | **Perso** | `figure.run` | Hero card, then Sport, Journal alimentaire, Recettes, Guides, Rappels, Tâches de l’assistant, Savoir |
-| **Assistant** (the name set on the hub) | `sparkles` | While the hub serves `chat`: the conversation with the assistant (§7.13), with Portrait, Rêves, Relances, Sentinelle and Autorisations in its "Ce qu'il sait et fait seul" menu. Otherwise what the assistant knows of you and does by herself: Portrait, Rêves, Relances, Sentinelle, Autorisations (the screens of Réglages › Assistant, §9.3) |
+| **Assistant** (the name set on the hub) | `sparkles` | While the hub serves `chat`: the conversation with the assistant (§7.13), with Portrait, Rêves, Relances, Sentinelle and Autorisations in its "Ce qu'il sait et fait seul" menu (on Mac too, where the chat is the detail column): each opens above the chat on the tab's own path, Back leading to the chat, the tab chosen from "Autre" included. Otherwise what the assistant knows of you and does by herself: Portrait, Rêves, Relances, Sentinelle, Autorisations (the screens of Réglages › Assistant, §9.3) |
 | **Lieux** | `mappin.and.ellipse` | "Position" (this iPhone's location sharing), then the places it watches with their tasks (Lieux surveillés) |
 | **Recherche** | `magnifyingglass` (system search tab role) | One field over everything, scope-aware |
 
@@ -167,8 +167,8 @@ TabView
 │   ├─ Tâches de l’assistant
 │   └─ Savoir
 ├─ Assistant
-│   ├─ Ce que je sais de toi (portrait, mémoire, habitudes devinées, autorisations)
-│   ├─ Rêves (cette nuit, les nuits d’avant)
+│   ├─ Portrait: what it knows of you today (a new portrait to read, ton portrait, retenu sur toi, tes habitudes)
+│   ├─ Rêves: its nights, dated (cette nuit, nuit de … à …: the dream, a proposal, appris sur toi, an idea)
 │   ├─ Relances
 │   ├─ Sentinelle
 │   └─ Autorisations

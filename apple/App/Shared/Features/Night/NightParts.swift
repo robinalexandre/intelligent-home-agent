@@ -18,6 +18,20 @@ struct NightErrorRow: View {
     }
 }
 
+/// The line at the top of Portrait and Rêves that says what the screen is for.
+struct NightIntro: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.hub.body)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+    }
+}
+
 /// A short line after a write the hub refused or that found the page changed.
 struct NightNoticeRow: View {
     let text: String

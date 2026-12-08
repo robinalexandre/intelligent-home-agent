@@ -111,6 +111,9 @@ public struct PaneContext {
         open?(AnyHashable(value))
     }
 
+    /// This view sits inside panes that open values (`select` does something).
+    public var opensValues: Bool { open != nil }
+
     /// `value` opens in the detail beside this list: its row highlights while open and has no
     /// chevron. A value that pushes (one pane, or a list that slides in the list pane) keeps
     /// the chevron.

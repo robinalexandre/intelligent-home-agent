@@ -1,7 +1,7 @@
 /**
- * What Portrait and Rêves share: the page, a failure in French, the dialog that rewords a
- * line, and the day of a night. Every text shown here was written by the model or the user:
- * React renders it as text, never as markup.
+ * What Portrait and Rêves share: the page with its one line saying what it is for, a failure
+ * in French and the dialog that rewords a line. Every text shown here was written by the model
+ * or the user: React renders it as text, never as markup.
  */
 
 import { useId, useState, type ReactNode } from 'react';
@@ -9,13 +9,10 @@ import { isHubError } from '../../api/errors';
 import { Dialog } from '../../design/Dialog';
 import { errorMessage } from '../../shared/copy';
 import { commonCopy } from '../../shared/copy';
-import { shortDay } from '../settings/AssistantParts';
 import { nightCopy } from './copy';
 import '../../design/dialog.css';
 import '../settings/settings.css';
 import './night.css';
-
-export { shortDay };
 
 export function NightPage({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   const titleId = useId();
