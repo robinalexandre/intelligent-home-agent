@@ -424,6 +424,16 @@ def test_the_assistants_notes_are_one_root_and_perso_unless_their_topics_say_pro
     assert roots == [("knowledge", ""), ("assistant", ""), ("assistant", "procedures")]
 
 
+def test_a_root_always_pro_makes_its_fiches_pro_but_one_saying_otherwise():
+    graph = clean_graph(kb_graph())
+    view = build_view(graph, "all", [], [], TODAY, [], ["knowledge"])
+    own = {n["name"]: n["extra"].get("space") for n in graph["nodes"] if n.get("extra")}
+    roots = {n["name"]: n["root"] for n in graph["nodes"]}
+    for node in view["nodes"]:
+        if roots[node["id"]] == "knowledge":
+            assert node["space"] == (own.get(node["id"]) or "pro")
+
+
 def test_the_kinds_always_pro_make_every_fiche_pro_but_one_saying_otherwise():
     graph = clean_graph(kb_graph())
     view = build_view(graph, "all", [], [], TODAY, ["note"])

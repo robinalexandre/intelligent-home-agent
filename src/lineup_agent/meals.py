@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from lineup_agent.engine import ClaudeCodeEngine, subscription_first
 from lineup_agent.guides import GuideError, check_date
 from lineup_agent.i18n import strings
 from lineup_agent.llm import LLMClient, LLMResponse
@@ -235,29 +236,47 @@ def _text_of(response: LLMResponse) -> str:
 
 
 def llm_meal_estimator(
-    llm: LLMClient, model: str, language: str = "en", goal: str = ""
+    llm: LLMClient,
+    model: str,
+    language: str = "en",
+    goal: str = "",
+    engine: ClaudeCodeEngine | None = None,
 ) -> Estimator:
-    """One model call per meal, the photo attached when there is one."""
+    """One model call per meal, the photo attached when there is one. engine: the
+    subscription, which looks at the photo with its Read tool first; the API takes the
+    meals it can't (``llm`` sends a meal without a photo to the plan by itself)."""
 
     async def estimate(meal: dict[str, Any], photo: bytes | None) -> dict[str, Any]:
-        content: list[dict[str, Any]] = []
-        if photo is not None:
-            content.append(
-                {
-                    "type": "image",
-                    "source": {
-                        "type": "base64",
-                        "media_type": "image/jpeg",
-                        "data": base64.b64encode(photo).decode(),
-                    },
-                }
-            )
         prompt = estimate_prompt(meal, photo is not None, language, goal)
-        content.append({"type": "text", "text": prompt})
-        response = await llm.create(
-            model=model, max_tokens=1000, messages=[{"role": "user", "content": content}]
-        )
-        return parse_estimate(_text_of(response))
+
+        async def on_api() -> str:
+            content: list[dict[str, Any]] = []
+            if photo is not None:
+                content.append(
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/jpeg",
+                            "data": base64.b64encode(photo).decode(),
+                        },
+                    }
+                )
+            content.append({"type": "text", "text": prompt})
+            response = await llm.create(
+                model=model, max_tokens=1000, messages=[{"role": "user", "content": content}]
+            )
+            return _text_of(response)
+
+        async def on_subscription(engine: ClaudeCodeEngine) -> str:
+            assert photo is not None
+            return await engine.complete(
+                "", prompt, builtin=["Read"], files={"meal.jpg": photo}, max_turns=3
+            )
+
+        if photo is None:
+            return parse_estimate(await on_api())
+        return parse_estimate(await subscription_first(engine, on_subscription, on_api))
 
     return estimate
 

@@ -57,6 +57,12 @@ settings or ahead of time in `.env`:
 A note's own `space: pro` or `space: perso` line always wins. Once the app changed a list,
 it is kept in `HUB_DIR/settings.json` and the setting no longer applies to it.
 
+Two more rules live in `.env` only, both off by default:
+`HUB_PRO_REMINDER_FIELDS=true` makes Pro a reminder that names the repository folder it
+was written in or the computer it waits for (`where:`, `machine:`), and `HUB_KB_PRO_ROOTS`
+lists knowledge base roots whose notes are all Pro, for instance
+`memory-repos,memory-folders` for what your coding tool remembers of your repositories.
+
 ## The notes
 
 With `NOTES_REPO` and `GITHUB_TOKEN`, the hub keeps a copy of the repository's reminders

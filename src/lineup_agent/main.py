@@ -851,7 +851,8 @@ def build_registry(
         registry.extend(
             build_travel_tools(
                 router,
-                home=home,
+                # Asked each time: home may move (HOME_MOVES).
+                home=home_today if home is not None else None,
                 timezone=settings.timezone,
                 margin_minutes=settings.travel_margin_minutes,
             )
@@ -1096,7 +1097,11 @@ def build_registry(
         build_proposal_tools(registry, language=settings.language, polls=settings.chat_enabled)
     )
     registry.extend(build_long_result_tools())
-    registry.extend(build_capability_tools(registry, settings.language, settings.assistant_name))
+    registry.extend(
+        build_capability_tools(
+            registry, settings.language, settings.assistant_name, app=settings.hub_enabled
+        )
+    )
     log.info("tools: %s", ", ".join(d["name"] for d in registry.definitions()))
     return registry
 
@@ -1219,8 +1224,12 @@ def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -
     )
     if settings.meals_auto_estimate:
         model = settings.meals_estimate_model or settings.llm_model
-        client = SubscriptionFirst(subscription_engine(settings, model), llm)
-        store.estimator = llm_meal_estimator(client, model, settings.language, settings.meals_goal)
+        engine = subscription_engine(settings, model)
+        client = SubscriptionFirst(engine, llm)
+        # A meal's photo too goes to the plan first (the engine reads it), the API after.
+        store.estimator = llm_meal_estimator(
+            client, model, settings.language, settings.meals_goal, engine
+        )
         store.adviser = llm_meal_adviser(client, model)
         if guides is not None:
             store.recipes = lambda: [
@@ -2904,6 +2913,8 @@ def start_hub(
         pro_kinds=settings.hub_pro_kinds,
         kb_pro_topics=settings.hub_kb_pro_topics,
         kb_perso_topics=settings.hub_kb_perso_topics,
+        kb_pro_roots=settings.hub_kb_pro_roots,
+        reminder_work_fields=settings.hub_pro_reminder_fields,
     )
     if settings.hub_sessions:
         # The coding sessions the uploaders send (hub_sessions.py, clients/session_upload):

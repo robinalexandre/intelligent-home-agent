@@ -52,4 +52,6 @@ weight.
 
 `meals.json`, `advice.json` (each day's advice) and `photos/`, in `MEALS_DIR`. Photos are
 kept at 1,600 px at most, as JPEG, without their metadata (place, device). They are served
-only to paired devices. The meals' words and photos go to the model for the estimates.
+only to paired devices. The meals' words and photos go to the model for the estimates: on
+a subscription ([subscription.md](subscription.md)) the plan reads the photo first,
+and the API only takes the meals the plan can't (a limit reached, a pause).

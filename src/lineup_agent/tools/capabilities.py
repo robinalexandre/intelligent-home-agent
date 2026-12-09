@@ -133,6 +133,15 @@ WATCHERS = (
     "watches",
 )
 
+# A watcher of a feature that may never be set up, by the registry attribute that is None
+# then: without it the watcher is not listed at all, rather than listed as off.
+WATCHER_NEEDS = {
+    "follow_ups": "followups",
+    "watches": "watches",
+    "mail_realtime": "mail_told",
+    "standing_approvals": "autonomy_store",
+}
+
 MAX_DOES_CHARS = 180
 # Well within one part of a long result, so the answer always comes whole.
 MAX_CHARS = PART_CHARS * 2 // 3
@@ -205,14 +214,25 @@ def _matches(topic: str, *texts: str) -> bool:
 
 
 def overview(
-    registry: ToolRegistry, topic: str = "", language: str = "en", assistant: str = "Assistant"
+    registry: ToolRegistry,
+    topic: str = "",
+    language: str = "en",
+    assistant: str = "Assistant",
+    app: bool = False,
 ) -> dict[str, Any]:
+    """``app``: the Lineup app can be paired, so each domain and watcher it sets up names
+    its screen there."""
     s = strings(language)
     words = {
         key: (label.format(name=assistant), summary)
         for key, (label, summary) in s.capability_domains.items()
     }
     words |= registry.domain_words
+    screens = (
+        {key: screen.format(name=assistant) for key, screen in s.capability_screens.items()}
+        if app
+        else {}
+    )
     grouped: dict[str, list[Tool]] = {}
     modules: dict[str, set[str]] = {}
     for tool in registry.tools():
@@ -228,6 +248,8 @@ def overview(
         item: dict[str, Any] = {"key": key, "label": label}
         if summary:
             item["summary"] = summary
+        if key in screens:
+            item["screen"] = screens[key]
         if detail == "names":
             item["tools"] = [t.name for t in grouped[key]]
         elif detail:
@@ -248,9 +270,11 @@ def overview(
                 "label": label,
                 "on": bool(registry.watching.get(key, False)),
                 "does": does,
+                **({"screen": screens[key]} if key in screens else {}),
             },
         )
         for key, (label, does) in watcher_words.items()
+        if key not in WATCHER_NEEDS or getattr(registry, WATCHER_NEEDS[key], None) is not None
     ]
     everything = {"domains": [entry(k) for k in order], "watchers": [w for _, w in watchers]}
     if not wanted:
@@ -280,11 +304,11 @@ def compact(result: dict[str, Any]) -> str:
 
 
 def build_capability_tools(
-    registry: ToolRegistry, language: str = "en", assistant: str = "Assistant"
+    registry: ToolRegistry, language: str = "en", assistant: str = "Assistant", app: bool = False
 ) -> list[Tool]:
     async def what_i_can_do(args: dict[str, Any], _: ToolContext) -> str:
         topic = str(args.get("topic") or "").strip()
-        return compact(overview(registry, topic, language, assistant))
+        return compact(overview(registry, topic, language, assistant, app))
 
     return [
         Tool(
@@ -292,9 +316,10 @@ def build_capability_tools(
             description=(
                 "What you can do, written by the code from the tools really set up now: your "
                 "domains with a one-line summary, and what runs by itself with whether each "
-                "is on. Call it first when the user asks what you can do, what's new, or "
-                "whether you can do something. With topic, only the matching domains, with "
-                "each tool's name and what it does."
+                "is on; where one is set up in the Lineup app, its screen. Call it first when "
+                "the user asks what you can do, what's new, whether you can do something, or "
+                "how to set something up. With topic, only the matching domains, with each "
+                "tool's name and what it does."
             ),
             input_schema={
                 "type": "object",

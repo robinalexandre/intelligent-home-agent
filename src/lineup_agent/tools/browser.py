@@ -138,6 +138,8 @@ VISITOR_COOKIES = re.compile(
     re.IGNORECASE,
 )
 MAX_SEEN_HOSTS = 2000
+# The addresses pages were shown at, kept to be opened again as they are (RemoteBrowser.landed).
+MAX_LANDED = 500
 # Where Chrome leaves the tab when a page didn't open.
 CHROME_ERROR_PAGE = "chrome-error://"
 # A window abroad left unused that long is closed and its VPN stopped, even if its request
@@ -696,6 +698,9 @@ class RemoteBrowser:
         seen = _load(self._seen_file, {})
         self.opened: list[str] = seen.get("opened", [])
         self.walls: list[str] = seen.get("walls", [])
+        # The exact addresses pages were shown at (a shop's page the site redirected to):
+        # opening one again sends its site only what it already had (landed).
+        self.landings: list[str] = [a for a in seen.get("landed", []) if isinstance(a, str)]
 
     @property
     def lock(self) -> asyncio.Lock:
@@ -1076,8 +1081,28 @@ class RemoteBrowser:
         elif not login_form and host in self.walls:
             self.walls = [h for h in self.walls if h != host]
         if changed:
-            _save(self._seen_file, {"opened": self.opened, "walls": self.walls})
+            self._save_seen()
         return bool(added)
+
+    def _save_seen(self) -> None:
+        seen = {"opened": self.opened, "walls": self.walls, "landed": self.landings}
+        _save(self._seen_file, seen)
+
+    def land(self, url: str) -> None:
+        """A page was shown at this address: the site's own, wherever it sent the tab."""
+        if not url.startswith(("http://", "https://")):
+            return
+        address = canonical_url(url)
+        if self.landings and self.landings[-1] == address:
+            return
+        self.landings = [*(a for a in self.landings if a != address), address][-MAX_LANDED:]
+        self._save_seen()
+
+    def landed(self, url: str) -> bool:
+        """Whether a page was already shown at exactly this address: the leak check spares
+        it, as opening it again tells that site nothing new, even when it holds a number an
+        earlier reply repeated (a shop's store number in its path)."""
+        return canonical_url(url) in self.landings
 
     async def _public(self, host: str) -> bool:
         # A short memory only: a name can be made to point elsewhere later.
@@ -1424,6 +1449,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             snap["warnings"], snap["caution"] = ["text speaking to an assistant"], CAUTION
         else:
             ctx.offer_urls(e["href"] for e in snap["elements"] if e.get("href"))
+            browser.land(page.url)
         checker = _robot_check(snap)
         if _blocked(snap):
             snap["blocked"] = (
@@ -1463,7 +1489,8 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
 
     async def request_login(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         url = str(args.get("url") or "").strip()
-        ctx.keep_in(url, "address")
+        if not browser.landed(url):
+            ctx.keep_in(url, "address")
         await check_public(url)
         host = (urlsplit(url).hostname or "").lower().rstrip(".")
         if is_trusted(host, browser.site_domains()):
@@ -1513,6 +1540,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                     raise ToolError(f"The site didn't open: {exc}") from exc
                 read(ctx, page.url)
                 await browser.check_landing(page)
+                browser.land(page.url)
             finally:
                 browser.login_host = ""
         reach = (
@@ -1585,7 +1613,8 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 ):
                     browser.drive(ctx)
                     return await take_over(open_tab, ctx, own)
-        ctx.keep_in(url, "address")
+        if not browser.landed(url):
+            ctx.keep_in(url, "address")
         await check_public(url)
         name = str(args.get("file_name") or "") or urlsplit(url).path.rsplit("/", 1)[-1]
         country = country_name(args["country"]) if args.get("country") else ""

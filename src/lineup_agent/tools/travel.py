@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -11,7 +12,6 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
-from lineup_agent.tools.calendar import place_key
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
 OSRM_URL = "https://router.project-osrm.org"
@@ -86,15 +86,66 @@ class Router:
         return routes[0]["duration"], routes[0]["distance"]
 
 
+Point = tuple[float, float]
+
+
+def _same_text(text: str) -> str:
+    parts = (" ".join(p.split()) for p in re.split(r"[\n,;]+", text))
+    return ", ".join(p for p in parts if p).casefold()
+
+
+def _coordinates(key: str) -> Point | None:
+    try:
+        latitude, longitude = (float(n) for n in key.split(","))
+    except ValueError:
+        return None
+    return latitude, longitude
+
+
+def _named(destination: str, places: set[str]) -> str:
+    wanted = _same_text(destination)
+    if not wanted:
+        return ""
+    return next((p for p in sorted(places) if _same_text(p) == wanted), "")
+
+
+def calendar_place(
+    destination: str, coordinates: tuple[Any, Any] | None, places: set[str]
+) -> tuple[str, Point | None]:
+    """The calendar's own place the model meant, matched loosely (an address put on one
+    line, other spacing or case, coordinates rounded), so that only the calendar's words and
+    numbers go out. A miss lists the calendar's addresses, for the model to pick one."""
+    if coordinates is not None:
+        try:
+            wanted = (round(float(coordinates[0]), 4), round(float(coordinates[1]), 4))
+        except (TypeError, ValueError) as exc:
+            raise ToolError("latitude and longitude must be numbers.") from exc
+        for key in places:
+            point = _coordinates(key)
+            if point and (round(point[0], 4), round(point[1], 4)) == wanted:
+                return _named(destination, places), point
+    if named := _named(destination, places):
+        return named, None
+    addresses = sorted(p for p in places if _coordinates(p) is None)
+    raise ToolError(
+        "In this request, travel time only works for the place of a calendar event, "
+        "as get_calendar_events gave it"
+        + (f": {' | '.join(addresses)}." if addresses else " (none read yet).")
+        + " Use one of them, or leave the travel time out."
+    )
+
+
 def build_travel_tools(
     router: Router,
     *,
-    home: tuple[float, float] | None,
+    home: Point | Callable[[], Point | None] | None,
     timezone: str,
     margin_minutes: int,
 ) -> list[Tool]:
+    """``home``: where home is, or a function saying where it is today (it may move)."""
     if home is None:
         return []
+    home_now: Callable[[], Point | None] = home if callable(home) else lambda: home
     tz = ZoneInfo(timezone)
 
     async def get_travel_time(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
@@ -102,15 +153,18 @@ def build_travel_tools(
         has_coordinates = args.get("latitude") is not None and args.get("longitude") is not None
         if ctx.tainted:
             # The destination leaves the server: after reading third-party content, only
-            # places that came from the user's own calendar may go out.
-            sent = (
-                place_key(args["latitude"], args["longitude"]) if has_coordinates else destination
+            # places that came from the user's own calendar may go out, as it wrote them.
+            destination, coordinates = calendar_place(
+                destination,
+                (args["latitude"], args["longitude"]) if has_coordinates else None,
+                ctx.calendar_places,
             )
-            if sent not in ctx.calendar_places:
-                raise ToolError(
-                    "In this request, travel time only works for the place of a calendar "
-                    "event. Tell the user to ask again in a separate request."
-                )
+            has_coordinates = coordinates is not None
+            if coordinates is not None:
+                args = {**args, "latitude": coordinates[0], "longitude": coordinates[1]}
+        here = home_now()
+        if here is None:
+            raise ToolError("The home location is not configured.")
         destination = destination[:MAX_DESTINATION_LENGTH]
         if has_coordinates:
             place = {
@@ -119,11 +173,11 @@ def build_travel_tools(
                 "longitude": float(args["longitude"]),
             }
         elif destination:
-            place = await router.geocode(destination, near=home)
+            place = await router.geocode(destination, near=here)
         else:
             raise ToolError("Give a destination address or coordinates.")
 
-        seconds, meters = await router.drive(home, (place["latitude"], place["longitude"]))
+        seconds, meters = await router.drive(here, (place["latitude"], place["longitude"]))
         minutes = math.ceil(seconds / 60)
         result: dict[str, Any] = {
             "destination": place["name"],

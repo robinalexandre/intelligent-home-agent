@@ -2,11 +2,13 @@ import asyncio
 import base64
 import json
 from io import BytesIO
+from typing import Any
 
 import pytest
 from PIL import Image
 
 from lineup_agent.conversations import Attachment
+from lineup_agent.engine import SubscriptionUnavailable
 from lineup_agent.guides import GuideError
 from lineup_agent.llm import LLMResponse
 from lineup_agent.meals import (
@@ -383,6 +385,37 @@ async def test_without_a_photo_only_words_go_to_the_model():
     content = llm.requests[0]["messages"][0]["content"]
     assert [block["type"] for block in content] == ["text"]
     assert "The user's goal" not in content[0]["text"]
+
+
+class _Plan:
+    """The subscription: looks at the photo with Read, or can't take the run."""
+
+    def __init__(self, answer: str | None) -> None:
+        self.available = True
+        self.answer = answer
+        self.calls: list[dict[str, Any]] = []
+
+    async def complete(self, system: str, text: str, **kwargs: Any) -> str:
+        self.calls.append({"text": text, **kwargs})
+        if self.answer is None:
+            raise SubscriptionUnavailable("a limit")
+        return self.answer
+
+
+async def test_a_photo_goes_to_the_subscription_first_and_the_api_after():
+    plan = _Plan('{"protein_g": 30, "kcal": 400}')
+    llm = FakeLLM([])
+    estimate = await llm_meal_estimator(llm, "m", engine=plan)(MEAL, b"jpeg-bytes")
+    assert estimate["kcal"] == 400 and llm.requests == []
+    (call,) = plan.calls
+    assert call["builtin"] == ["Read"] and call["files"] == {"meal.jpg": b"jpeg-bytes"}
+    assert "photo of the meal is attached" in call["text"]
+
+    tired = _Plan(None)
+    llm = FakeLLM([_answer('{"protein_g": 10, "kcal": 100}')])
+    estimate = await llm_meal_estimator(llm, "m", engine=tired)(MEAL, b"jpeg-bytes")
+    assert estimate["kcal"] == 100 and len(tired.calls) == 1
+    assert llm.requests[0]["messages"][0]["content"][0]["type"] == "image"
 
 
 def test_a_moment_is_read_in_every_language_the_agent_speaks():

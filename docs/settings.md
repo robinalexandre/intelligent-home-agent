@@ -363,6 +363,8 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `HUB_PRO_KINDS` | empty | Kinds of items always Pro (`reminder`, `handoff`, `task`, `note`, `session`...). |
 | `HUB_PRO_GROUPS` | `work` | Reminder groups that are Pro. |
 | `HUB_KB_PRO_TOPICS`, `HUB_KB_PERSO_TOPICS` | empty | Topics that make a knowledge base note Pro or Perso. The four lists are the rule set until the app changes it; by default only the reminders of the group `work` are Pro. |
+| `HUB_PRO_REMINDER_FIELDS` | `false` | `true`: a reminder that names the repository folder it was written in or the computer it waits for (`where:`, `machine:`) is Pro. Not in the app's rule set. |
+| `HUB_KB_PRO_ROOTS` | empty | Knowledge base roots whose notes are all Pro, unless a note says `space:` itself: `memory-repos`, `memory-folders` (what the coding tool remembers of a repository or a folder). Not in the app's rule set. |
 | `HUB_PUSH` | unset | Push notifications: `off`, `direct` (your own APNs key) or `relay` (the published app's relay). Unset: `direct` when `HUB_APNS_KEY` is set, else `relay` ([hub.md](hub.md#push-notifications)). |
 | `HUB_APNS_BUNDLE_ID` | unset | The app's bundle id, the APNs topic: needed for `direct`, optional for `relay`. With `HUB_APNS_TEAM_ID`, it also names your build in `/.well-known/apple-app-site-association` ([hub.md](hub.md#universal-links)). |
 | `HUB_APNS_KEY`, `HUB_APNS_KEY_ID`, `HUB_APNS_TEAM_ID` | unset | `direct`: your `.p8` key (PEM, or its base64 on one line), its key id and your Apple team id. |

@@ -55,7 +55,13 @@ def _images_in(data: bytes) -> int:
 
 
 @pytest.mark.parametrize(
-    ("creator", "expected"), [("lineup", True), ("intelligent-home-agent", True), ("Word", False)]
+    ("creator", "expected"),
+    [
+        ("lineup", True),
+        ("intelligent-home-agent", True),
+        ("home-agent", True),
+        ("Word", False),
+    ],
 )
 def test_a_pdf_kept_from_before_the_rename_is_still_the_agents_own(creator, expected):
     from pypdf import PdfWriter

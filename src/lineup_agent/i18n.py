@@ -456,6 +456,8 @@ class Strings:
     # {name} is the assistant's name), and what runs by itself (label, what it does).
     capability_domains: dict[str, tuple[str, str]]
     capability_watchers: dict[str, tuple[str, str]]
+    # The Lineup screen that sets a domain or a watcher up, by its key ({name} as above).
+    capability_screens: dict[str, str]
     # A draft as the user reads it when it waits for their go (tools/mail.py).
     draft_summary: str  # {account} {what}
     draft_to: str  # {to}
@@ -1389,6 +1391,12 @@ LANGUAGES: dict[str, Strings] = {
                 "Watches",
                 "new offers, price drops and returns in stock for what you follow",
             ),
+        },
+        capability_screens={
+            "sentinel": "Lineup: Settings > {name} > Sentinel",
+            "follow_ups": "Lineup: Settings > {name} > Follow-ups",
+            "standing_approvals": "Lineup: Settings > {name} > Approvals",
+            "watches": "Lineup: Watches",
         },
         draft_summary="{account} draft — {what}",
         draft_to="to {to}",
@@ -2420,6 +2428,12 @@ LANGUAGES: dict[str, Strings] = {
                 "nouvelles offres, baisses de prix et retours en stock de ce que tu suis",
             ),
         },
+        capability_screens={
+            "sentinel": "Lineup : Réglages > {name} > Sentinelle",
+            "follow_ups": "Lineup : Réglages > {name} > Relances",
+            "standing_approvals": "Lineup : Réglages > {name} > Autorisations",
+            "watches": "Lineup : Veilles",
+        },
         draft_summary="Brouillon {account} — {what}",
         draft_to="à {to}",
         draft_cc="cc {cc}",
@@ -3432,6 +3446,12 @@ LANGUAGES: dict[str, Strings] = {
                 "ofertas nuevas, bajadas de precio y vueltas al stock de lo que sigues",
             ),
         },
+        capability_screens={
+            "sentinel": "Lineup: Ajustes > {name} > Centinela",
+            "follow_ups": "Lineup: Ajustes > {name} > Seguimientos",
+            "standing_approvals": "Lineup: Ajustes > {name} > Autorizaciones",
+            "watches": "Lineup: Seguimientos (búsquedas y precios)",
+        },
         draft_summary="Borrador de {account} — {what}",
         draft_to="para {to}",
         draft_cc="cc {cc}",
@@ -4367,6 +4387,12 @@ LANGUAGES: dict[str, Strings] = {
                 "关注",
                 "你关注的东西有新报价、降价或重新有货",
             ),
+        },
+        capability_screens={
+            "sentinel": "Lineup：设置 > {name} > 哨兵",
+            "follow_ups": "Lineup：设置 > {name} > 跟进",
+            "standing_approvals": "Lineup：设置 > {name} > 授权",
+            "watches": "Lineup：关注",
         },
         draft_summary="{account} 草稿 — {what}",
         draft_to="收件人 {to}",

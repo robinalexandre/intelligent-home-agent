@@ -99,18 +99,25 @@ def note_space(
     pro_topics: Iterable[str],
     perso_topics: Iterable[str],
     pro_kinds: Iterable[str] = (),
+    pro_roots: Iterable[str] = (),
 ) -> str:
-    """A fiche's space (API §3): its own ``space:``, then ``pro_kinds``, then the topics."""
+    """A fiche's space (API §3): its own ``space:``, then ``pro_kinds``, then
+    ``pro_roots``, then the topics."""
     return space_of(
-        "note", node, pro_kinds=pro_kinds, pro_topics=pro_topics, perso_topics=perso_topics
+        "note",
+        node,
+        pro_kinds=pro_kinds,
+        pro_topics=pro_topics,
+        perso_topics=perso_topics,
+        pro_roots=pro_roots,
     )
 
 
-def kb_rules(settings: SpaceSettings) -> tuple[list[str], list[str], list[str]]:
-    """The Pro topics, the Perso topics and the kinds always Pro, as ``note_space`` takes
-    them."""
+def kb_rules(settings: SpaceSettings) -> tuple[list[str], list[str], list[str], list[str]]:
+    """The Pro topics, the Perso topics, the kinds always Pro and the roots always Pro, as
+    ``note_space`` takes them."""
     pro, perso = settings.kb_topics()
-    return pro, perso, settings.pro_kinds()
+    return pro, perso, settings.pro_kinds(), list(settings.kb_pro_roots)
 
 
 class KbUnavailable(Exception):
@@ -537,12 +544,14 @@ def build_view(
     perso_topics: Iterable[str],
     today: date,
     pro_kinds: Iterable[str] = (),
+    pro_roots: Iterable[str] = (),
 ) -> dict[str, Any]:
     """The ``graph`` object of ``GET /kb/graph``: the nodes in ``scope`` with their space
     and whether they are expired ``today``, the pairs re-indexed onto them, the groups that
     keep a member, the facets."""
     pro, perso, kinds = list(pro_topics), list(perso_topics), list(pro_kinds)
-    spaces = [note_space(node, pro, perso, kinds) for node in graph["nodes"]]
+    roots = list(pro_roots)
+    spaces = [note_space(node, pro, perso, kinds, roots) for node in graph["nodes"]]
     kept = [i for i, space in enumerate(spaces) if in_scope(space, scope)]
     index = {old: new for new, old in enumerate(kept)}
     nodes = [_node_json(graph["nodes"][i], spaces[i], today) for i in kept]
@@ -876,14 +885,15 @@ class KnowledgeMap:
         perso: list[str],
         today: date,
         kinds: list[str] | None = None,
+        roots: list[str] | None = None,
     ) -> dict[str, Any]:
-        kinds = kinds or []
-        key = (graph["rev"], scope, tuple(pro), tuple(perso), today, tuple(kinds))
+        kinds, roots = kinds or [], roots or []
+        key = (graph["rev"], scope, tuple(pro), tuple(perso), today, tuple(kinds), tuple(roots))
         view = self._views.get(key)
         if view is None:
             if len(self._views) >= VIEWS_KEPT:
                 self._views.pop(next(iter(self._views)))
-            view = self._views[key] = build_view(graph, scope, pro, perso, today, kinds)
+            view = self._views[key] = build_view(graph, scope, pro, perso, today, kinds, roots)
         return view
 
     def node(self, graph: dict[str, Any] | None, name: str) -> tuple[int, dict[str, Any]] | None:
@@ -938,10 +948,10 @@ async def read_graph(request: Request, me: AppDevice, scope: SpaceScope) -> Resp
     except KbUnavailable as exc:
         raise upstream(exc) from exc
     settings = space_settings(request)
-    pro, perso, kinds = kb_rules(settings)
+    pro, perso, kinds, roots = kb_rules(settings)
     today = kb.today(settings.timezone)
     freshness = kb.freshness()
-    view = kb.view(graph, scope, pro, perso, today, kinds)
+    view = kb.view(graph, scope, pro, perso, today, kinds, roots)
     content = {"graph": view, "sources": {"kb": freshness}}
     # The tag leaves the freshness time out, so the body is not resent each minute, but it
     # moves when the copy turns stale or fresh again: the app learns it serves an old copy.

@@ -70,6 +70,9 @@ KB_NOTE = "note"
 # The assistant's memory as notes (tools/memory_notes.py): kb names the root after its
 # folder ("facts"), the hub serves it as "assistant".
 ASSISTANT_ROOTS = frozenset({"assistant", "facts"})
+# What a reminder carries when it is about work: the repository folder it was written in,
+# the computer it waits for (HUB_PRO_REMINDER_FIELDS).
+WORK_FIELDS = ("where", "machine")
 _NAME_WORDS = re.compile(r"[a-z0-9]+")
 
 SETTINGS_FILE = "settings.json"
@@ -122,21 +125,28 @@ def _topic_matches(terms: Iterable[str], topics: set[str], name: str) -> int:
 
 
 def note_space(
-    node: Mapping[str, Any], pro_topics: Iterable[str], perso_topics: Iterable[str]
+    node: Mapping[str, Any],
+    pro_topics: Iterable[str],
+    perso_topics: Iterable[str],
+    pro_roots: Iterable[str] = (),
 ) -> Space:
     """A knowledge base note's space (API §3, §14), from the knowledge base's node. First
     match wins:
 
     1. its front matter's own ``space:``, which the knowledge base passes in ``extra``;
-    2. its topics and the words of its name against the two topic lists: more Pro
+    2. a note under one of ``pro_roots`` (``HUB_KB_PRO_ROOTS``: the coding tool's memory of
+       a repository or a folder, say) is Pro, whatever it says;
+    3. its topics and the words of its name against the two topic lists: more Pro
        matches, or as many with at least one, is Pro; more Perso matches is Perso. A note
        of the assistant's memory (``ASSISTANT_ROOTS``) is matched by its topics only: every
        one is named ``assistant-…``, which says nothing about its subject;
-    3. anything else is Perso.
+    4. anything else is Perso.
     """
     extra = node.get("extra")
     if isinstance(extra, Mapping) and (space := explicit_space(extra)) is not None:
         return space
+    if node.get("root") in set(pro_roots):
+        return "pro"
     raw = node.get("topics")
     topics = (
         {t.strip().lower() for t in raw if isinstance(t, str)} if isinstance(raw, list) else set()
@@ -157,16 +167,20 @@ def space_of(
     pro_kinds: Iterable[str] = (),
     pro_topics: Iterable[str] = (),
     perso_topics: Iterable[str] = (),
+    pro_roots: Iterable[str] = (),
+    work_fields: bool = False,
 ) -> Space:
     """The space of an item of ``kind``. First match wins (API §3):
 
     1. a note's own ``space: pro`` or ``space: perso``;
     2. a kind the user made Pro (``pro_kinds``);
-    3. a reminder in one of the Pro groups;
+    3. a reminder in one of the Pro groups, or, with ``work_fields``
+       (``HUB_PRO_REMINDER_FIELDS``), one that names the repository folder it was written in
+       or the computer it waits for (``where``, ``machine``);
     4. anything else is Perso.
 
     A note of the knowledge base (``note``) has its own rule, ``note_space``, with the two
-    topic lists.
+    topic lists and ``pro_roots``.
 
     ``item`` is the note's front matter or the stored record, never an item already
     served: its computed ``space`` would read as the note's own key and pin it, so a later
@@ -174,7 +188,7 @@ def space_of(
     """
     if kind not in KINDS:
         raise ValueError(f"No space rule for {kind!r} items.")
-    for named in (pro_groups, pro_kinds, pro_topics, perso_topics):
+    for named in (pro_groups, pro_kinds, pro_topics, perso_topics, pro_roots):
         if isinstance(named, str):
             raise TypeError("The rule set's lists are collections of names, not one string.")
     if kind in NOTE_KINDS and (space := explicit_space(item)) is not None:
@@ -182,10 +196,12 @@ def space_of(
     if kind == KB_NOTE:
         if kind in set(pro_kinds) and explicit_space(item.get("extra") or {}) is None:
             return "pro"
-        return note_space(item, pro_topics, perso_topics)
+        return note_space(item, pro_topics, perso_topics, pro_roots)
     if kind in set(pro_kinds):
         return "pro"
     if kind == "reminder":
+        if work_fields and any(_present(item.get(key)) for key in WORK_FIELDS):
+            return "pro"
         group = item.get("group")
         if _present(group) and group_key(group) in {group_key(g) for g in pro_groups}:
             return "pro"
@@ -353,9 +369,14 @@ class SpaceSettings:
         pro_kinds: Iterable[str] = (),
         kb_pro_topics: Iterable[str] = (),
         kb_perso_topics: Iterable[str] = (),
+        kb_pro_roots: Iterable[str] = (),
+        reminder_work_fields: bool = False,
         now: Callable[[], datetime] | None = None,
     ) -> None:
         self.path = path
+        # Two rules of the server's settings only, never written by the app.
+        self.kb_pro_roots = list(dict.fromkeys(r.strip() for r in kb_pro_roots if r.strip()))
+        self.reminder_work_fields = reminder_work_fields
         self.broken_path = path.with_name(f"{path.name}.broken")
         self.timezone = timezone
         self.now = now or (lambda: datetime.now(UTC))
@@ -414,10 +435,16 @@ class SpaceSettings:
         with self._lock:
             return list(self._lists["kb_pro_topics"]), list(self._lists["kb_perso_topics"])
 
-    def rules(self) -> dict[str, list[str]]:
+    def rules(self) -> dict[str, Any]:
         """The keyword arguments of ``space_of`` but ``pro_groups``."""
         pro, perso = self.kb_topics()
-        return {"pro_kinds": self.pro_kinds(), "pro_topics": pro, "perso_topics": perso}
+        return {
+            "pro_kinds": self.pro_kinds(),
+            "pro_topics": pro,
+            "perso_topics": perso,
+            "pro_roots": list(self.kb_pro_roots),
+            "work_fields": self.reminder_work_fields,
+        }
 
     def space(self, kind: str, item: Mapping[str, Any]) -> Space:
         return space_of(kind, item, self.pro_groups(), **self.rules())
@@ -426,7 +453,8 @@ class SpaceSettings:
         """A short hash of the rule set: what an ETag carries for a list whose items move
         between the spaces when it changes."""
         with self._lock:
-            lists = [self._lists[key] for key in LISTS]
+            lists: list[Any] = [self._lists[key] for key in LISTS]
+        lists += [self.kb_pro_roots, self.reminder_work_fields]
         digest = hashlib.sha256(json.dumps(lists, ensure_ascii=False).encode())
         return digest.hexdigest()[:8]
 
@@ -466,8 +494,8 @@ def space_settings(request: Request) -> SpaceSettings:
     return request.app.state.hub_space
 
 
-def open_space_settings(app: FastAPI, hub_dir: str, timezone: str, **seeds: Iterable[str]) -> None:
-    app.state.hub_space = SpaceSettings(Path(hub_dir) / SETTINGS_FILE, timezone, **seeds)
+def open_space_settings(app: FastAPI, hub_dir: str, timezone: str, **rules: Any) -> None:
+    app.state.hub_space = SpaceSettings(Path(hub_dir) / SETTINGS_FILE, timezone, **rules)
 
 
 # --- Routes ------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 005a87cf9eeb23eff24445e20c44b9b0ead73e2019a64505530154384f70e990
+source-sha256: 852c7a55c812b14605a7c22b1bdec71008cb116490b8141890b35c3bf6f64f42
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -65,6 +65,12 @@ les réglages de l'app, ou à l'avance dans `.env` :
 La ligne `space: pro` ou `space: perso` d'une note l'emporte toujours. Une fois qu'une liste
 a été changée dans l'app, elle est gardée dans `HUB_DIR/settings.json` et le réglage ne
 s'applique plus à elle.
+
+Deux autres règles ne vivent que dans `.env`, toutes deux coupées par défaut :
+`HUB_PRO_REMINDER_FIELDS=true` range en Pro un rappel qui nomme le dossier de dépôt où il a
+été écrit ou l'ordinateur qu'il attend (`where:`, `machine:`), et `HUB_KB_PRO_ROOTS` liste
+les racines de la base de connaissances dont toutes les notes sont Pro, par exemple
+`memory-repos,memory-folders` pour ce que votre outil de code retient de vos dépôts.
 
 ## Les notes
 

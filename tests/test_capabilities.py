@@ -108,6 +108,7 @@ def test_tools_are_grouped_by_the_module_their_handler_is_defined_in():
 def test_real_builders_land_in_labeled_domains(tmp_path):
     registry = ToolRegistry()
     registry.autonomy = autonomy = Autonomy(tmp_path / "standing-approvals.json")
+    registry.autonomy_store = autonomy
     registry.extend(build_standing_approval_tools(autonomy))
     registry.extend(build_general_tools("UTC"))
     registry.extend(build_document_tools())
@@ -181,11 +182,44 @@ async def test_watchers_say_whether_each_runs(ctx):
         "does": "what is still open or on when you leave home or the car",
     }
     assert watchers["Nightly review"]["on"] is False
-    assert watchers["Standing approvals"]["on"] is False
+
+
+async def test_a_watcher_of_a_feature_never_set_up_is_not_listed(ctx):
+    registry = registry_of()
+    listed = {w["label"] for w in (await ask(registry, ctx))["watchers"]}
+    assert "Standing approvals" not in listed
+    assert "Email follow-ups" not in listed
+    assert "Nightly review" in listed
+    registry.autonomy_store = object()
+    registry.followups = object()
+    listed = {w["label"]: w for w in (await ask(registry, ctx))["watchers"]}
+    # Switched off in the app, it is still set up: listed as off.
+    assert listed["Standing approvals"]["on"] is False
+    assert "Email follow-ups" in listed
+
+
+def test_screens_are_named_only_with_the_app():
+    registry = registry_of(tool_from("sentinel", "sentinel_status"))
+    registry.followups = object()
+    without = overview(registry, language="en", assistant="Nova")
+    assert all("screen" not in d for d in without["domains"])
+    assert all("screen" not in w for w in without["watchers"])
+    found = overview(registry, language="fr", assistant="Nova", app=True)
+    sentinel = next(d for d in found["domains"] if d["key"] == "sentinel")
+    assert sentinel["screen"] == "Lineup : Réglages > Nova > Sentinelle"
+    relances = next(w for w in found["watchers"] if w["label"] == "Relances de mails")
+    assert relances["screen"] == "Lineup : Réglages > Nova > Relances"
+
+
+def test_every_screen_names_a_domain_or_a_watcher_in_every_language():
+    for language, s in LANGUAGES.items():
+        assert set(s.capability_screens) <= set(DOMAINS) | set(WATCHERS), language
+        assert set(s.capability_screens) == set(LANGUAGES["en"].capability_screens), language
 
 
 async def test_a_topic_keeps_the_watchers_of_its_domains(ctx):
     registry = registry_of(tool_from("tools.standing_approvals", "list_standing_approvals"))
+    registry.autonomy_store = object()
     registry.watching["standing_approvals"] = True
     result = await ask(registry, ctx, "standing approvals")
     assert [w["label"] for w in result["watchers"]] == ["Standing approvals"]

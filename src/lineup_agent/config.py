@@ -913,6 +913,12 @@ class Settings(BaseSettings):
     hub_pro_groups: CsvList = ["work"]
     hub_kb_pro_topics: CsvList = []
     hub_kb_perso_topics: CsvList = []
+    # Two rules of the server only, off by default: a reminder that names the repository
+    # folder it was written in or the computer it waits for (where:, machine:) is Pro; the
+    # notes under these knowledge base roots are Pro (memory-repos, memory-folders: what
+    # the coding tool remembers of a repository or a folder).
+    hub_pro_reminder_fields: bool = False
+    hub_kb_pro_roots: CsvList = []
     # Push notifications: off; direct (your own APNs key, for a Lineup you build and sign
     # yourself); relay (the published app, through its publisher's relay). Unset: direct
     # when HUB_APNS_KEY is set, else relay (``push_mode``).
@@ -1425,6 +1431,7 @@ class Settings(BaseSettings):
         "hub_pro_groups",
         "hub_kb_pro_topics",
         "hub_kb_perso_topics",
+        "hub_kb_pro_roots",
         "wanted_features",
         "meals_protein_target_g",
         "meals_kcal_target",

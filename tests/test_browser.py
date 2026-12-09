@@ -1524,6 +1524,23 @@ async def test_taking_a_tab_over_sends_no_address_so_the_leak_check_does_not_sto
         await tools(browser)["browser_open"].handler({"url": STORE, "reload": True}, ctx)
 
 
+async def test_an_address_a_page_was_already_shown_at_is_spared_by_the_leak_check(
+    browser, ctx, monkeypatch
+):
+    # The site's own page, shown at that address: opening it again tells the site nothing
+    # new, even once an earlier reply repeated the store number it holds.
+    await tools(browser)["browser_open"].handler({"url": STORE, "reload": True}, ctx)
+    assert browser.landed(STORE) and not browser.landed(AISLES)
+    monkeypatch.setattr(ctx.leaks, "found_in_address", lambda url: "the number 1234")
+    await tools(browser)["browser_open"].handler({"url": STORE, "reload": True}, ctx)
+    # Another address with the same number was never shown: it may not go out.
+    with pytest.raises(ToolError, match="repeats the number 1234"):
+        await tools(browser)["browser_open"].handler({"url": AISLES, "reload": True}, ctx)
+    # Kept across restarts, with what the browser saw.
+    seen = json.loads(browser._seen_file.read_text())
+    assert browser_module.canonical_url(STORE) in seen["landed"]
+
+
 async def test_a_tab_of_another_site_is_never_taken(browser, ctx):
     browser.fake.url = "https://other.example/cart"
 

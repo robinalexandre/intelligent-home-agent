@@ -1,6 +1,6 @@
 ---
 source: docs/meals.md
-source-sha256: 20209a14ea7279299638e4c31d9c4b6b47c62f472967d2e6af2f78e9f4e15046
+source-sha256: f767261a342edd125b22e052ffb803d2eab82ec997761ea2076ae5743cbc715a
 ---
 
 # Journal alimentaire
@@ -60,4 +60,6 @@ conseil. Ni l'une ni l'autre ne parle jamais du poids.
 `meals.json`, `advice.json` (le conseil de chaque journée) et `photos/`, dans `MEALS_DIR`.
 Les photos sont gardées à 1 600 px au plus, en JPEG, sans leurs métadonnées (lieu,
 appareil). Elles ne sont servies qu'aux appareils appairés. Les mots et les photos des repas
-partent au modèle pour les estimations.
+partent au modèle pour les estimations : avec un abonnement
+([subscription.md](subscription.md)), l'abonnement lit la photo d'abord, et l'API ne
+prend que les repas qu'il ne peut pas prendre (une limite atteinte, une pause).

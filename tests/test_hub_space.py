@@ -65,6 +65,40 @@ def test_a_knowledge_note_follows_its_topics_and_its_name():
     assert space_of("note", {}, pro_kinds=["note"]) == "pro"
 
 
+def test_a_reminder_naming_its_folder_or_computer_is_pro_only_when_turned_on():
+    assert space_of("reminder", {"where": "~/dev/site"}) == "perso"
+    assert space_of("reminder", {"where": "~/dev/site"}, work_fields=True) == "pro"
+    assert space_of("reminder", {"machine": "office-pc"}, work_fields=True) == "pro"
+    assert space_of("reminder", {"where": "none", "machine": ""}, work_fields=True) == "perso"
+    assert space_of("reminder", {"where": "x", "space": "perso"}, work_fields=True) == "perso"
+    assert space_of("handoff", {"where": "~/dev/site"}, work_fields=True) == "perso"
+
+
+def test_a_note_under_a_pro_root_is_pro_unless_it_says_otherwise():
+    roots = ["memory-repos"]
+    assert note_space({"root": "memory-repos", "topics": ["cooking"]}, [], ["cooking"]) == "perso"
+    assert note_space({"root": "memory-repos"}, [], [], roots) == "pro"
+    assert note_space({"root": "knowledge"}, [], [], roots) == "perso"
+    mine = {"root": "memory-repos", "extra": {"space": "perso"}}
+    assert note_space(mine, [], [], roots) == "perso"
+    assert space_of("note", {"root": "memory-repos"}, pro_roots=roots) == "pro"
+
+
+def test_the_server_rules_reach_the_rule_set(tmp_path):
+    rules = SpaceSettings(
+        tmp_path / "settings.json",
+        "UTC",
+        kb_pro_roots=[" memory-repos ", "memory-repos"],
+        reminder_work_fields=True,
+    )
+    assert rules.kb_pro_roots == ["memory-repos"]
+    assert rules.space("reminder", {"machine": "office-pc"}) == "pro"
+    plain = SpaceSettings(tmp_path / "other.json", "UTC")
+    assert plain.space("reminder", {"machine": "office-pc"}) == "perso"
+    assert rules.rev() != plain.rev()
+    assert "kb_pro_roots" not in rules.as_json()
+
+
 def test_the_rule_refuses_what_it_cannot_judge():
     with pytest.raises(ValueError):
         space_of("pizza", {})

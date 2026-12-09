@@ -39,9 +39,9 @@ log = logging.getLogger(__name__)
 MAX_HTML_CHARS = 60_000
 MAX_PAGES = 60
 # The Creator of every PDF render_pdf writes, so a receipt can't be one of them. PDFs kept
-# from before the rename carry the old name.
+# from before the renames carry an older name.
 WRITTEN_HERE = "lineup"
-WRITTEN_HERE_NAMES = frozenset({WRITTEN_HERE, "intelligent-home-agent"})
+WRITTEN_HERE_NAMES = frozenset({WRITTEN_HERE, "intelligent-home-agent", "home-agent"})
 IMAGE_TYPES = frozenset({"image/png", "image/jpeg", "image/gif", "image/webp"})
 MAX_IMAGES = 40
 # Relative addresses in the HTML resolve under this one, which only names kept images (and
