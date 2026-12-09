@@ -65,8 +65,28 @@ class _Address:
     userinfo: bool
 
 
-def _address(text: str) -> _Address | None:
-    """An address parsed for comparison: lower-case IDNA host without its final dot, ports
+def _ascii_host(host: str, *, page: bool) -> str:
+    """The host as the browser speaks it. A page's host is taken as Chrome reports it (already
+    ASCII, punycode for an international name): a non-ASCII one matches nothing. A vault
+    item's international name is encoded the way browsers do (UTS #46, non-transitional,
+    with the idna package httpx brings), never folded: ``faß.de`` stays apart from
+    ``fass.de``. Without the package, such an item matches nothing."""
+    if host.isascii():
+        return host.lower()
+    if page:
+        return ""
+    try:
+        import idna
+    except ImportError:
+        return ""
+    try:
+        return idna.encode(host, uts46=True, transitional=False).decode("ascii").lower()
+    except (UnicodeError, idna.IDNAError):
+        return ""
+
+
+def _address(text: str, *, page: bool = False) -> _Address | None:
+    """An address parsed for comparison: lower-case ASCII host without its final dot, ports
     resolved; None when it can't be read. A bare name is taken as https."""
     text = text.strip()
     if "://" not in text:
@@ -74,9 +94,8 @@ def _address(text: str) -> _Address | None:
     try:
         parts = urlsplit(text)
         port = parts.port
-        host = (parts.hostname or "").rstrip(".")
-        host = host.encode("idna").decode("ascii").lower() if host else ""
-    except (ValueError, UnicodeError):
+        host = _ascii_host((parts.hostname or "").rstrip("."), page=page)
+    except ValueError:
         return None
     if not host:
         return None
@@ -113,7 +132,7 @@ def match(uri: str, url: str, rule: int | None = None) -> bool:
     """
     if not uri or not url or rule in (REGEX, NEVER):
         return False
-    page, item = _address(url), _address(uri)
+    page, item = _address(url, page=True), _address(uri)
     if page is None or item is None or page.userinfo or item.userinfo:
         return False
     if rule == BASE_DOMAIN:

@@ -602,6 +602,11 @@ def test_starts_with_follows_the_path_on_a_slash_boundary():
     assert match("https://leclerc.fr", "https://leclerc.fr/anything", STARTS_WITH)
     assert match("https://LECLERC.fr:443/a", "https://leclerc.fr./a", EXACT)
     assert match("https://bücher.example/", "https://xn--bcher-kva.example/")
+    # Encoded as browsers do (UTS #46, non-transitional), never folded: faß.de is not fass.de.
+    assert not match("https://faß.de/", "https://fass.de/")
+    assert match("https://faß.de/", "https://xn--fa-hia.de/")
+    # A page's host is taken as the browser reports it, ASCII.
+    assert not match("https://fass.de/", "https://faß.de/")
     # A user name in the page's address matches nothing, whatever the rule.
     assert not match("https://leclerc.fr/", "https://user@leclerc.fr/")
 
