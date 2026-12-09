@@ -1,0 +1,42 @@
+{
+  "kind": "calendar#events",
+  "summary": "sam@example.com",
+  "timeZone": "Europe/Paris",
+  "accessRole": "owner",
+  "items": [
+    {
+      "kind": "calendar#event",
+      "id": "4k1o6s0q2m8f3b",
+      "status": "confirmed",
+      "summary": "Dentist",
+      "location": "12 Rue de Rivoli, Paris",
+      "start": {"dateTime": "2026-12-10T09:30:00+01:00", "timeZone": "Europe/Paris"},
+      "end": {"dateTime": "2026-12-10T10:15:00+01:00", "timeZone": "Europe/Paris"}
+    },
+    {
+      "kind": "calendar#event",
+      "id": "0v3n2c7l1h9a5d",
+      "status": "confirmed",
+      "summary": "Jo's birthday weekend",
+      "start": {"date": "2026-12-12"},
+      "end": {"date": "2026-12-14"}
+    },
+    {
+      "kind": "calendar#event",
+      "id": "7q2r9x4b8w1e6t_20261210T170000Z",
+      "status": "confirmed",
+      "summary": "Team call",
+      "recurringEventId": "7q2r9x4b8w1e6t",
+      "originalStartTime": {"dateTime": "2026-12-10T12:00:00-05:00", "timeZone": "America/New_York"},
+      "start": {"dateTime": "2026-12-10T12:00:00-05:00", "timeZone": "America/New_York"},
+      "end": {"dateTime": "2026-12-10T12:30:00-05:00", "timeZone": "America/New_York"}
+    },
+    {
+      "kind": "calendar#event",
+      "id": "7q2r9x4b8w1e6t_20261211T170000Z",
+      "status": "cancelled",
+      "recurringEventId": "7q2r9x4b8w1e6t",
+      "originalStartTime": {"dateTime": "2026-12-11T12:00:00-05:00", "timeZone": "America/New_York"}
+    }
+  ]
+}

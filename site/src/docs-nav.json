@@ -55,6 +55,7 @@
       "title_fr": "Mails, fichiers et web",
       "pages": [
         ["mail-calendar", "Mail and calendar", "Mail et agenda"],
+        ["accounts", "Accounts", "Comptes"],
         ["drives", "File drives", "Espaces de stockage"],
         ["documents", "Documents", "Documents"],
         ["web", "The web", "Le web"],

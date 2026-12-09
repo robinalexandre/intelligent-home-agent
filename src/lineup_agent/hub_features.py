@@ -616,6 +616,24 @@ FEATURES: tuple[Feature, ...] = (
         requires=lambda s: any(a.write and a.smtp_server for a in s.mail_accounts),
     ),
     Feature(
+        "accounts",
+        "ACCOUNTS_IN_APP",
+        {"en": "Accounts", "fr": "Comptes", "es": "Cuentas", "zh": "账户"},
+        _wizard(
+            "Needs ACCOUNTS_IN_APP",
+            "Il faut ACCOUNTS_IN_APP",
+            "Necesita ACCOUNTS_IN_APP",
+            "需要 ACCOUNTS_IN_APP",
+        ),
+        _about(
+            "Your mailboxes, calendars and contacts, added and paused from here.",
+            "Tes boîtes mail, agendas et contacts, ajoutés et mis en pause d'ici.",
+            "Tus buzones, calendarios y contactos, añadidos y pausados desde aquí.",
+            "你的邮箱、日历和联系人，在这里添加和暂停。",
+        ),
+        paths=("/accounts",),
+    ),
+    Feature(
         "sentinel",
         "SENTINEL",
         {

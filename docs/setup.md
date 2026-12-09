@@ -420,9 +420,9 @@ wasn't verified against the real service.
 
 | Feature | Gives you | Needs | Page |
 |---|---|---|---|
-| Mail | recent and searched emails; when you allow it, drafts, flags and filing (never deletes; a draft sent only on your tap, where you turned sending on); parcels noted from shipping emails | IMAP with an app password: Gmail, iCloud, Fastmail, most hosts. Not Outlook.com / Microsoft 365 (OAuth) | [mail-calendar.md](mail-calendar.md#mail) |
+| Mail | recent and searched emails; when you allow it, drafts, flags and filing (never deletes; a draft sent only on your tap, where you turned sending on); parcels noted from shipping emails | IMAP with an app password: Gmail, iCloud, Fastmail, most hosts. Outlook.com / Microsoft 365 with their sign-in, from Lineup's Accounts ([accounts.md](accounts.md)) | [mail-calendar.md](mail-calendar.md#mail) |
 | Follow-ups | asked in the chat when nobody answered an email you sent, and the reminder drafted on your tap | an account with `"write":true`, a chat channel | [mail-calendar.md](mail-calendar.md#follow-ups) |
-| Calendar | your day, when to leave for an appointment; when you allow it, new events | CalDAV with a password: iCloud, Fastmail, Nextcloud... Not Google Calendar or Microsoft 365 (OAuth) | [mail-calendar.md](mail-calendar.md#calendar) |
+| Calendar | your day, when to leave for an appointment; when you allow it, new events | CalDAV with a password: iCloud, Fastmail, Nextcloud...; Google Calendar and Microsoft 365 with their sign-in, from Lineup's Accounts | [mail-calendar.md](mail-calendar.md#calendar) |
 | Contacts' birthdays | birthdays in the agenda | CardDAV, same login | [mail-calendar.md](mail-calendar.md#contacts-birthdays) |
 
 ### Files and documents

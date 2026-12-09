@@ -2,7 +2,7 @@
 
 *This policy covers the Lineup app for iPhone and Mac as published on the App Store, and
 this site. Its publisher is the seller named on the app's App Store page. Last change:
-9 December 2026 (the push relay).*
+9 December 2026 (the push relay, the Accounts screen).*
 
 ## In short
 
@@ -30,7 +30,12 @@ and, only if you turn it on, your position near those places.
   to be sent.
 - **Offline copy**: the app keeps the last data it received on your device, so it can show
   it without a connection.
-- **Nothing else**: the app has no other server to call. Its only library outside Apple's
+- **Accounts** (Settings › Accounts): the password of a mailbox or calendar you add goes
+  once to your hub, which keeps it; the app does not. Adding a Google account opens
+  Google's own sign-in page in a secure browser window: what you type there goes to Google
+  only, and the one-time code Google gives back goes to your hub. A Microsoft account is
+  signed in on Microsoft's page with a code your hub shows.
+- **Nothing else**: apart from those sign-in pages, the app has no other server to call. Its only library outside Apple's
   own frameworks is Apple's open-source Markdown parser, which runs on the device. Crash
   reports reach the publisher only if you chose to share them with app developers in your
   device's settings, and come through Apple.

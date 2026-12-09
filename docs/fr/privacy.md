@@ -1,13 +1,13 @@
 ---
 source: docs/privacy.md
-source-sha256: 5bbb569e9598e0bd1dcff951913a90aaeee0b2b0318dc0274da9ee34631df028
+source-sha256: e82f389ceac01e7b2d90740c519cf0ed406d709e9864e1da0912d4df484f86d8
 ---
 
 # Politique de confidentialité de l'app Lineup
 
 *Cette politique couvre l'app Lineup pour iPhone et Mac telle que publiée sur l'App Store,
 et ce site. Son éditeur est le vendeur indiqué sur la page App Store de l'app. Dernière
-modification : 9 décembre 2026 (le relais de notifications).*
+modification : 9 décembre 2026 (le relais de notifications, l'écran Comptes).*
 
 ## En bref
 
@@ -38,7 +38,14 @@ lieux que vous choisissez et, seulement si vous l'activez, votre position près 
   copie hors ligne de l'app et tout ce qui attendait d'être envoyé.
 - **Copie hors ligne** : l'app garde sur votre appareil les dernières données reçues, pour
   les afficher sans connexion.
-- **Rien d'autre** : l'app n'a aucun autre serveur à appeler. Sa seule bibliothèque hors des
+- **Comptes** (Réglages › Comptes) : le mot de passe d'une boîte mail ou d'un agenda que
+  vous ajoutez part une fois vers votre hub, qui le garde ; l'app ne le garde pas. Ajouter un
+  compte Google ouvre la page de connexion de Google dans une fenêtre de navigation
+  sécurisée : ce que vous y tapez ne va qu'à Google, et le code à usage unique que Google
+  renvoie va à votre hub. Un compte Microsoft se connecte sur la page de Microsoft avec un
+  code que votre hub affiche.
+- **Rien d'autre** : en dehors de ces pages de connexion, l'app n'a aucun autre serveur à
+  appeler. Sa seule bibliothèque hors des
   frameworks d'Apple est l'analyseur Markdown open source d'Apple, qui tourne sur l'appareil.
   Les rapports de plantage n'arrivent à l'éditeur que si vous avez choisi de les partager
   avec les développeurs dans les réglages de votre appareil, et passent par Apple.

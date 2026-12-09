@@ -184,7 +184,12 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below), `send` (`false`; `true` lets a draft be sent on your tap, needs `write`), `smtp_host` (the IMAP host with `imap.` made `smtp.`), `smtp_port` (`587` STARTTLS, or `465` TLS), `smtp_username`, `smtp_password` (the IMAP login), `sent_copy` (a copy in Sent, except on Gmail). |
+| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below), `send` (`false`; `true` lets a draft be sent on your tap, needs `write`), `smtp_host` (the IMAP host with `imap.` made `smtp.`), `smtp_port` (`587` STARTTLS, or `465` TLS), `smtp_username`, `smtp_password` (the IMAP login), `sent_copy` (a copy in Sent, except on Gmail), `oauth` (`microsoft`, or `google` with `GOOGLE_MAIL_OAUTH`, instead of a password: the sign-in made in the app's Accounts for that username). |
+| `ACCOUNTS_IN_APP` | `true` | With the hub: the Lineup app's Accounts screen adds, pauses and removes mailboxes, calendars and contacts, kept in `DATA_DIR/accounts.json` with the ones above ([accounts.md](accounts.md)). |
+| `GOOGLE_IOS_CLIENT_ID` | unset | Google sign-in from the Apple app (Google Calendar): an iOS OAuth client id ([accounts.md](accounts.md#google)). |
+| `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET` | unset | Google sign-in from the web app: a web OAuth client, with `PUBLIC_URL` for the way back. |
+| `GOOGLE_MAIL_OAUTH` | `false` | Advanced: Gmail over IMAP and SMTP with the Google sign-in instead of an app password. Asks for Google's restricted mail scope, which a shared client may only use after Google's yearly security assessment (CASA) ([accounts.md](accounts.md#google)). |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT` | unset, `common` | Outlook.com and Microsoft 365 sign-in (mail and calendar): an Entra app registration's client id ([accounts.md](accounts.md#microsoft)). |
 | `DELIVERIES_ENABLED` | `true` | With a mailbox: parcels noted from shipping emails. |
 | `FOLLOW_UPS`, `FOLLOW_UP_DAYS` | `true`, `5` | With an account that writes and a chat: when nobody answered an email you sent, ask after that many days whether to draft a reminder ([follow-ups](mail-calendar.md#follow-ups)). |
 | `MAIL_REALTIME` | `true` | With a mailbox and a chat or ntfy: watch each inbox (IMAP IDLE) and tell what matters as soon as it arrives ([new mail as it arrives](mail-calendar.md#new-mail-as-it-arrives)). |
@@ -296,6 +301,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `memory-copy/` | With `MEMORY_STORE=github`: the copy used while GitHub can't be reached (`MEMORY_COPY_DIR`). |
 | `standing-approvals.json` | The writes you let run without asking, those counted toward asking, those you said no to. |
 | `followups.json` | The emails followed up, and where each stands. |
+| `accounts.json` | With the hub: your accounts (mail, calendars, contacts), what to use from each, and the secrets of those added in the app (app passwords, Google and Microsoft refresh tokens), mode 600. The logins of `.env` are not copied there ([accounts.md](accounts.md)). |
 | `mail-watch.json`, `mail-told.json` | With `MAIL_REALTIME`: the last message seen in each inbox, and the emails already handled as they arrived or by a task (two weeks), so none is told twice. |
 | `mail-folder-index.json`, `mail-folder-suggestions.json` | With `MAIL_FOLDER_SUGGESTIONS`: who wrote the emails filed in each of your folders (addresses and hashed Message-IDs, read again daily), and the senders whose suggestions you dismissed (30 days). |
 | `mail-send.json` | With an account that may send: each mailbox's switch from the Lineup app, and every email sent, cancelled or failed in the last 30 days (who, subject, file names, how it ended; never the text). |

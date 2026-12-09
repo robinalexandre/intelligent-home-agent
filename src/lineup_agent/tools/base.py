@@ -688,6 +688,34 @@ class ToolRegistry:
         for tool in tools:
             self.register(tool)
 
+    def extend_group(self, group: str, tools: list[Tool]) -> None:
+        """Tools that ``swap`` may replace later (the accounts' mail and calendar tools,
+        rebuilt when the user changes their accounts). They keep this place in the order."""
+        groups: dict[str, tuple[int, list[str]]] = self.__dict__.setdefault("_groups", {})
+        before = sum(1 for name in self._tools if not self._grouped(name))
+        groups[group] = (before, [tool.name for tool in tools])
+        self.extend(tools)
+
+    def _grouped(self, name: str) -> bool:
+        groups = self.__dict__.get("_groups", {})
+        return any(name in names for _, names in groups.values())
+
+    def swap(self, group: str, tools: list[Tool]) -> None:
+        """Replaces a group's tools, while the server runs: the next request sees them."""
+        groups: dict[str, tuple[int, list[str]]] = self.__dict__.setdefault("_groups", {})
+        place, old = groups.get(group, (len(self._tools), []))
+        kept = [t for t in self._tools.values() if t.name not in old]
+        names = {t.name for t in kept}
+        for tool in tools:
+            if tool.name in names:
+                raise ValueError(f"Duplicate tool name: {tool.name}")
+        ungrouped = [t for t in kept if not self._grouped(t.name)]
+        anchor = ungrouped[place] if place < len(ungrouped) else None
+        at = kept.index(anchor) if anchor is not None else len(kept)
+        ordered = [*kept[:at], *tools, *kept[at:]]
+        groups[group] = (place, [tool.name for tool in tools])
+        self._tools = {tool.name: tool for tool in ordered}
+
     def definitions(self) -> list[dict[str, Any]]:
         return [tool.to_api() for tool in self._tools.values()]
 

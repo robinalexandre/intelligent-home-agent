@@ -10,7 +10,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from lineup_agent.activities import resolve
@@ -144,7 +152,11 @@ class MailAccount(BaseModel):
     name: str
     host: str
     username: str
-    password: SecretStr
+    # The login's password; empty with ``oauth``.
+    password: SecretStr | None = None
+    # Logs in with OAuth (XOAUTH2) instead of a password: "microsoft" or "google", with the
+    # sign-in made from the Lineup app's Accounts screen for this username (accounts.py).
+    oauth: Literal["google", "microsoft"] | None = None
     port: int = 993
     mailbox: str = "INBOX"
     # Let the agent save drafts, flag emails and file them into the user's own folders in
@@ -194,6 +206,27 @@ class MailAccount(BaseModel):
         if self.host.lower().startswith("imap."):
             return "smtp." + self.host[len("imap.") :]
         return None
+    # Where the access token of an ``oauth`` login comes from, set by accounts.py.
+    _token: Callable[[], str] | None = PrivateAttr(default=None)
+
+    @model_validator(mode="after")
+    def _has_a_login(self) -> "MailAccount":
+        if self.password is None and self.oauth is None:
+            raise ValueError(f"mail account {self.name}: a password or oauth is needed")
+        return self
+
+    def use_token(self, token: Callable[[], str] | None) -> "MailAccount":
+        self._token = token
+        return self
+
+    def xoauth2(self) -> str | None:
+        """The SASL XOAUTH2 string of an OAuth login (blocking: it may refresh the token),
+        or None for a password login."""
+        if self.oauth is None:
+            return None
+        if self._token is None:
+            raise ValueError(f"{self.name}: no {self.oauth} sign-in for {self.username}")
+        return f"user={self.username}\x01auth=Bearer {self._token()}\x01\x01"
 
 
 class McpServer(BaseModel):
@@ -618,6 +651,22 @@ class Settings(BaseSettings):
     caldav_write: bool = False
     # The calendar new events go to, by name; empty: the one the server gives as default.
     caldav_default_calendar: str | None = None
+
+    # --- Accounts added from the Lineup app (accounts.py, docs/accounts.md) -------------
+    # The app's Accounts screen: mailboxes, calendars and contacts added, paused and removed
+    # from the app, kept in DATA_DIR/accounts.json with the ones of this file. Needs the hub.
+    accounts_in_app: bool = True
+    # Google sign-in (Gmail and Google Calendar): the OAuth client ids of a Google Cloud
+    # project. The iOS client for the Apple app (no secret), the web client for the web
+    # app (with its secret, Google asks for it, and PUBLIC_URL for the way back).
+    google_ios_client_id: str | None = None
+    google_web_client_id: str | None = None
+    google_web_client_secret: SecretStr | None = None
+    # Microsoft sign-in (Outlook.com, Microsoft 365: mail and calendar): the application
+    # (client) id of an Entra app registration with public client flows allowed.
+    microsoft_client_id: str | None = None
+    # common: work, school and personal accounts; organizations, consumers, or a tenant id.
+    microsoft_tenant: str = "common"
 
     # --- Contacts' birthdays (CardDAV, read-only) --------------------------------------
     # Shown as all-day events in the calendar. Username and password default to CalDAV's.

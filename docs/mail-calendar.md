@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **What it does** | Reads your mailboxes (IMAP), calendars (CalDAV) and contacts' birthdays (CardDAV), and tells you about an email that matters as soon as it arrives. When you allow it: email drafts, flags, filing, new calendar events, and a draft sent on your own tap on it (SMTP). It never deletes an email, and never sends one by itself. |
-| **What you need** | A provider that offers these standards with an app password: iCloud, Gmail (mail), Fastmail, Nextcloud, most hosts. Not Outlook.com, Microsoft 365 or Google Calendar, which need OAuth. |
-| **Settings** | `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL`; the wizard's `mail` and `calendar` items. All of them: [settings.md](settings.md#mail-and-calendar). |
+| **What you need** | A provider that offers these standards with an app password: iCloud, Gmail (mail), Fastmail, Nextcloud, most hosts. Outlook.com, Microsoft 365 and Google Calendar sign in with OAuth from the Lineup app's Accounts screen ([accounts.md](accounts.md)). |
+| **Settings** | The Lineup app's Accounts screen, or `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL`; the wizard's `mail` and `calendar` items. All of them: [settings.md](settings.md#mail-and-calendar). |
 | **Check it works** | `get_recent_emails` and `get_calendar_events` are in the startup log's tools; ask "what's on today?", "any email from my bank this week?". With `MAIL_REALTIME`, the log says `Mail watch: <account> is now idle` for each inbox watched. With an account that may send, `send_email_draft` is in the tools; turn sending on for it in the Lineup app, then ask "send that draft to Sam". |
 | **Verified** | Run against the real service: iCloud (mail, calendar, contacts) and Gmail (mail). Not run: Fastmail, Nextcloud and other servers ([below](#what-was-tried)). The mail watch (IDLE) was only run against a fake IMAP server in the tests. Sending (SMTP) was only run against a simulated SMTP and IMAP server in the tests: never against a real provider yet. |
 
@@ -16,7 +16,8 @@ account, on top of writing.
 
 `python3 scripts/setup.py` asks for all of this (the `mail` and `calendar` items of its
 menu); the settings are described below for
-doing it by hand.
+doing it by hand. With the Lineup app, its Accounts screen adds, pauses and removes them
+too, and signs Google and Microsoft accounts in with OAuth ([accounts.md](accounts.md)).
 
 ## What the agent does
 
@@ -109,7 +110,7 @@ and refuse your normal password over IMAP.
 | Gmail | `imap.gmail.com` | [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). 2-Step Verification must be on. | Not available on accounts in the Advanced Protection Program, and a Google Workspace administrator can turn app passwords off. |
 | Fastmail | `imap.fastmail.com` | Settings > Privacy & Security > App passwords > New app password, with access to mail (and to calendars and contacts to use them too). | |
 | Another provider or your own server | its IMAP host | An app password where the provider has them, else the account's password. | Port 993 with TLS only: STARTTLS on port 143 is not supported. |
-| Outlook.com, Microsoft 365 | | | Not supported: they only accept OAuth sign-in for IMAP. |
+| Outlook.com, Microsoft 365 | `outlook.office365.com` | None: they only take OAuth. Add the account in Lineup's Accounts, which signs in with Microsoft ([accounts.md](accounts.md#microsoft)). | Logs in with XOAUTH2. |
 
 ### What differs between providers, and how it is handled
 
@@ -219,7 +220,7 @@ text) to the same run a repeating task gets: it starts *tainted*, reads them wit
 | iCloud Mail | yes | App-specific password, as for reading. |
 | Gmail | yes | App password; IMAP must be on in Gmail's settings. Gmail's own push (Pub/Sub) needs a Google Cloud project and OAuth: not used, IDLE gives the same minute. |
 | Fastmail, Yahoo, most hosts (Dovecot, Cyrus) | yes | App password. |
-| Outlook.com, Hotmail, Microsoft 365 | yes, but | The server has IDLE, but only takes an OAuth login (XOAUTH2), which the agent does not have yet: not readable at all for now. Microsoft Graph's change notifications would need an app registration, OAuth and a public HTTPS webhook. |
+| Outlook.com, Hotmail, Microsoft 365 | yes | Signed in from Lineup's Accounts (XOAUTH2). Microsoft Graph's change notifications are not used: they would need a public HTTPS webhook. |
 | A server without `IDLE` | no | Left to your tasks, as before. |
 
 ### Folder suggestions
@@ -383,7 +384,7 @@ CALDAV_DEFAULT_CALENDAR=       # where new events go, by name
 | Fastmail | `https://caldav.fastmail.com/dav/` | An app password with access to calendars. |
 | Nextcloud | `https://<your host>/remote.php/dav` | Settings > Security > Devices & sessions > Create new app password. |
 | Another CalDAV server (Radicale, Baikal, a hosting provider...) | its DAV address | The account's password, or an app password. |
-| Google Calendar, Microsoft 365 | | Not supported: their calendars need OAuth sign-in. A [connector](connectors.md) can reach them when the provider has an MCP server. |
+| Google Calendar, Outlook / Microsoft 365 | | Not over CalDAV: add the account in Lineup's Accounts, which signs in with Google or Microsoft and reads their calendars through their own APIs ([accounts.md](accounts.md)). |
 
 New events go to the calendar named in `CALDAV_DEFAULT_CALENDAR`. Without it, to the
 one the server gives as your default (iCloud and Fastmail do; the setting of your phone
@@ -393,6 +394,10 @@ which calendar the event went to.
 
 An event has a title, a start, an end (one hour, or one day for an all-day event, when
 none is given), a place and notes. Times are in `TIMEZONE`.
+
+With several accounts (Lineup's Accounts screen, [accounts.md](accounts.md)), the agenda
+holds the calendars shown of all of them; a new event goes to the calendar you name, else
+to the one marked as default there.
 
 ## Contacts' birthdays
 

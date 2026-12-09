@@ -450,9 +450,9 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 
 | Fonction | Ce que ça vous donne | Ce qu'il faut | Page |
 |---|---|---|---|
-| Mails | les mails récents et cherchés ; quand vous l'autorisez, brouillons, drapeaux et classement (jamais de suppression ; un brouillon envoyé seulement sur votre geste, là où vous avez allumé l'envoi) ; les colis notés depuis les mails d'expédition | IMAP avec un mot de passe d'application : Gmail, iCloud, Fastmail, la plupart des hébergeurs. Pas Outlook.com / Microsoft 365 (OAuth) | [mail-calendar.md](mail-calendar.md#mail) |
+| Mails | les mails récents et cherchés ; quand vous l'autorisez, brouillons, drapeaux et classement (jamais de suppression ; un brouillon envoyé seulement sur votre geste, là où vous avez allumé l'envoi) ; les colis notés depuis les mails d'expédition | IMAP avec un mot de passe d'application : Gmail, iCloud, Fastmail, la plupart des hébergeurs. Outlook.com / Microsoft 365 avec leur connexion, depuis l'écran Comptes de Lineup ([accounts.md](accounts.md)) | [mail-calendar.md](mail-calendar.md#mail) |
 | Relances | une question dans la discussion quand personne n'a répondu à un mail que vous avez envoyé, et la relance rédigée d'un geste | un compte avec `"write":true`, une discussion | [mail-calendar.md](mail-calendar.md#relances) |
-| Agenda | votre journée, l'heure de partir pour un rendez-vous ; quand vous l'autorisez, de nouveaux événements | CalDAV avec un mot de passe : iCloud, Fastmail, Nextcloud… Pas Google Agenda ni Microsoft 365 (OAuth) | [mail-calendar.md](mail-calendar.md#agenda) |
+| Agenda | votre journée, l'heure de partir pour un rendez-vous ; quand vous l'autorisez, de nouveaux événements | CalDAV avec un mot de passe : iCloud, Fastmail, Nextcloud… ; Google Agenda et Microsoft 365 avec leur connexion, depuis l'écran Comptes de Lineup | [mail-calendar.md](mail-calendar.md#agenda) |
 | Anniversaires des contacts | les anniversaires dans l'agenda | CardDAV, même connexion | [mail-calendar.md](mail-calendar.md#anniversaires-des-contacts) |
 
 ### Fichiers et documents

@@ -18,6 +18,7 @@ leaves that mailbox to the tasks alone until it is tried again.
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import logging
 import os
@@ -167,6 +168,25 @@ class IdleClient:
         except ImapError:
             # The server's words are left out: some repeat what was sent.
             raise LoginRefused("the server refused the login") from None
+
+    async def authenticate_xoauth2(self, sasl: str) -> None:
+        """SASL XOAUTH2 with the initial response (RFC 4959): one line. A refusal comes as
+        a continuation holding the error, answered with an empty line, then NO."""
+        encoded = base64.b64encode(sasl.encode()).decode()
+        tag = await self._send(f"AUTHENTICATE XOAUTH2 {encoded}")
+        line = await self._line(REPLY_SECONDS)
+        if line.startswith(b"+"):
+            self._writer.write(b"\r\n")
+            await self._writer.drain()
+            line = b""
+        try:
+            if line.startswith(tag.encode() + b" "):
+                if line[len(tag) + 1 :].split(b" ")[0].upper() != b"OK":
+                    raise ImapError("refused")
+                return
+            await self._finish(tag)
+        except ImapError:
+            raise LoginRefused("the server refused the sign-in") from None
 
     async def examine(self, mailbox: str) -> tuple[int, int | None]:
         """The folder's UIDVALIDITY and UIDNEXT (None when the server gives none)."""
@@ -344,6 +364,12 @@ def in_hours(hour: int, start: int, end: int) -> bool:
     return start <= hour < end if start < end else hour >= start or hour < end
 
 
+def _same_login(one: MailAccount, other: MailAccount) -> bool:
+    """The same mailbox with the same password: its watch may go on. An OAuth one starts
+    again at each change of the accounts, with the sign-in as it stands."""
+    return one.oauth is None and one.model_dump() == other.model_dump()
+
+
 class MailWatch:
     """Watches the inbox of each account and hands what arrives to ``tell``."""
 
@@ -381,7 +407,36 @@ class MailWatch:
         self._waits = {a.name: FIRST_WAIT for a in accounts}
 
     async def run(self) -> None:
-        await asyncio.gather(self._tell_loop(), *(self.watch(a) for a in self._accounts))
+        self._watches: dict[str, tuple[MailAccount, asyncio.Task]] = {}
+        self.update(self._accounts)
+        try:
+            await self._tell_loop()
+        finally:
+            for _, task in self._watches.values():
+                task.cancel()
+
+    def update(self, accounts: list[MailAccount]) -> None:
+        """The mailboxes to watch now (the user changed their accounts): a new one starts,
+        one gone or changed stops; the others keep their connection."""
+        self._accounts = accounts
+        watches: dict[str, tuple[MailAccount, asyncio.Task]] | None = getattr(
+            self, "_watches", None
+        )
+        if watches is None:
+            # Not running yet: run() starts them.
+            return
+        wanted = {a.name: a for a in accounts}
+        for name, (account, task) in list(watches.items()):
+            if name in wanted and _same_login(wanted[name], account):
+                continue
+            task.cancel()
+            watches.pop(name)
+            self.modes.pop(name, None)
+        for name, account in wanted.items():
+            if name not in watches:
+                self.modes.setdefault(name, "starting")
+                self._waits.setdefault(name, FIRST_WAIT)
+                watches[name] = (account, asyncio.create_task(self.watch(account)))
 
     def _mode(self, account: MailAccount, mode: str) -> None:
         if self.modes.get(account.name) != mode:
@@ -430,7 +485,15 @@ class MailWatch:
         client = IdleClient(reader, writer)
         try:
             await client.greeting()
-            await client.login(account.username, account.password.get_secret_value())
+            if account.oauth is not None:
+                try:
+                    sasl = await asyncio.to_thread(account.xoauth2)
+                except Exception:
+                    raise LoginRefused("no access token for the sign-in") from None
+                await client.authenticate_xoauth2(sasl or "")
+            else:
+                assert account.password is not None
+                await client.login(account.username, account.password.get_secret_value())
             if "IDLE" not in await client.capabilities():
                 raise NoIdle("no IDLE")
             validity, uidnext = await client.examine(account.mailbox)

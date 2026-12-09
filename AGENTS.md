@@ -122,7 +122,15 @@ src/lineup_agent/
   mail_send.py      a draft sent on the user's own tap on that exact email: its card and
                     digest, the hold that can be cancelled, SMTP, the hourly limit and the
                     sends kept; tools/mail_send.py is its tool, hub_mail_send.py its routes
-                    (docs/hub-api.md §26)
+                    (docs/hub-api.md §27)
+  accounts.py       every personal account in one list (docs/accounts.md): .env's copied in
+                    at each start, the app's added, paused and removed (DATA_DIR/accounts.json);
+                    AccountsRuntime gives the mailboxes and the agenda (LiveCalendar) and tells
+                    its listeners of each change, which main.build_registry answers by
+                    swapping the mail and calendar tools (ToolRegistry.swap): no restart.
+                    oauth.py the Google (PKCE) and Microsoft (device code) sign-ins and the
+                    tokens they renew; tools/calendar_google.py and tools/calendar_microsoft.py
+                    the two calendar APIs; hub_accounts.py the app's routes (§28)
   guides.py         workout programmes, recipes and step-by-step guides, and the sessions
                     logged (GuideStore, docs/guides.md); hub_guides.py serves them to Lineup
   meals.py          the food journal, its background estimates and each day's advice
@@ -423,7 +431,8 @@ are built: `hub_features.with_choices`).
 `main-chat-questions.json` (each code question's copy per main chat, and who answered).
 `self-update.json` (the updates' mode, the last release found, those proposed, declined or
 failed, the last result told: self_update.py).
-`standing-approvals.json`, `memory-copy/`, `followups.json`, `mail-watch.json` and
+`standing-approvals.json`, `memory-copy/`, `followups.json`, `accounts.json` (the accounts and
+their secrets, mode 600), `mail-watch.json` and
 `mail-told.json` (the mail watch: last message seen, emails already handled),
 `mail-folder-index.json` and `mail-folder-suggestions.json` (folder suggestions: who is
 filed where, the senders dismissed), `mail-send.json` (each mailbox's sending switch and

@@ -101,6 +101,8 @@ class Strings:
     calendar_add_summary: str
     calendar_where: str
     calendar_notes: str
+    # The calendar a new event goes to, when the model named one (accounts.py).
+    calendar_in: str
     # A draft saved in the turn, noted under the reply so none goes unseen; and the
     # warning when it carries files after the request read content written by others.
     draft_line: str
@@ -722,6 +724,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_no_change="nothing changes",
         calendar_add_summary='Add to the calendar "{title}", {when}{where}{notes}',
         calendar_where=", at {location}",
+        calendar_in=", in the calendar {calendar}",
         calendar_notes=" (notes: {notes})",
         draft_line='Draft saved: {to}, "{subject}"{files}',
         draft_files=", attached: {files}",
@@ -1696,6 +1699,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_no_change="rien ne change",
         calendar_add_summary="Ajouter au calendrier « {title} », {when}{where}{notes}",
         calendar_where=", à {location}",
+        calendar_in=", dans le calendrier {calendar}",
         calendar_notes=" (notes : {notes})",
         draft_line="Brouillon enregistré : {to}, « {subject} »{files}",
         draft_files=", pièces jointes : {files}",
@@ -2715,6 +2719,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_no_change="nada cambia",
         calendar_add_summary="Añadir al calendario «{title}», {when}{where}{notes}",
         calendar_where=", en {location}",
+        calendar_in=", en el calendario {calendar}",
         calendar_notes=" (notas: {notes})",
         draft_line="Borrador guardado: {to}, «{subject}»{files}",
         draft_files=", adjuntos: {files}",
@@ -3731,6 +3736,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_no_change="没有改动",
         calendar_add_summary="添加到日历：“{title}”，{when}{where}{notes}",
         calendar_where="，地点：{location}",
+        calendar_in="，日历：{calendar}",
         calendar_notes="（备注：{notes}）",
         draft_line="草稿已保存：{to}，“{subject}”{files}",
         draft_files="，附件：{files}",

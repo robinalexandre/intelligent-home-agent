@@ -291,6 +291,8 @@ class Agent:
     ) -> str | None:
         memory = await self._memory() if self._memory else ""
         ctx.leaks.add(memory)
+        # The accounts' tools change when the user changes their accounts (accounts.py).
+        self._prompt.tools = self._tools.names()
         # The app's thread (taps_only) approves with a card's buttons, never in words.
         system = build_system_prompt(
             self._prompt, display=display, memory=memory, cards=conv.taps_only

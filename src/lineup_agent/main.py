@@ -30,6 +30,12 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
 from lineup_agent import __version__, curation, kb_store
+from lineup_agent.accounts import (
+    GOOGLE_CALLBACK_PATH,
+    WEB_RETURN_PATH,
+    AccountsRuntime,
+    open_accounts,
+)
 from lineup_agent.activities import CATALOG
 from lineup_agent.activity_alerts import (
     ActivityAlerts,
@@ -88,6 +94,7 @@ from lineup_agent.home_devices import (
 )
 from lineup_agent.hub import install as install_hub
 from lineup_agent.hub import open_hub
+from lineup_agent.hub_accounts import router as hub_accounts_router
 from lineup_agent.hub_apns import build_apns
 from lineup_agent.hub_assistant import open_assistant
 from lineup_agent.hub_assistant import router as hub_assistant_router
@@ -196,8 +203,6 @@ from lineup_agent.tasks import (
 )
 from lineup_agent.telegram import TelegramApi, TelegramBot
 from lineup_agent.tools import (
-    CalDavCalendar,
-    CardDavBirthdays,
     EntityPolicy,
     FindMy,
     GitHub,
@@ -210,7 +215,6 @@ from lineup_agent.tools import (
     LocalFile,
     LocalTrash,
     Memory,
-    MergedCalendar,
     OpenMeteo,
     ReminderRepo,
     RemoteBrowser,
@@ -574,7 +578,10 @@ def build_registry(
     kept: Kept | None = None,
     hub: HubStore | None = None,
     location: HubLocation | None = None,
+    accounts: AccountsRuntime | None = None,
 ) -> ToolRegistry:
+    # The mailboxes, calendars and contacts of .env and of the app's Accounts screen.
+    accounts = accounts or open_accounts(settings, http)
     policy = EntityPolicy.from_lists(
         settings.ha_exposed_domains, settings.ha_sensitive_domains, settings.ha_entity_denylist
     )
@@ -697,41 +704,25 @@ def build_registry(
         registry.extend(
             build_activity_alert_tools(registry.activity_alerts, language=settings.language)
         )
-    calendars: list = []
-    if settings.caldav_url and settings.caldav_username and settings.caldav_password:
-        calendar = CalDavCalendar(
-            settings.caldav_url,
-            settings.caldav_username,
-            settings.caldav_password.get_secret_value(),
-            settings.caldav_calendars,
-            settings.caldav_default_calendar,
-        )
-        calendars.append(calendar)
-        if settings.caldav_write:
-            registry.extend(
-                build_calendar_write_tools(calendar, settings.timezone, settings.language)
-            )
-    # Contacts' birthdays show as all-day events; the CalDAV login is used when CardDAV
-    # has none of its own (same account at most providers).
-    dav_user = settings.carddav_username or settings.caldav_username
-    dav_password = settings.carddav_password or settings.caldav_password
-    if settings.carddav_url and dav_user and dav_password:
-        calendars.append(
-            CardDavBirthdays(
-                http,
-                settings.carddav_url,
-                dav_user,
-                dav_password.get_secret_value(),
-                settings.timezone,
-            )
-        )
-    if calendars:
-        merged = calendars[0] if len(calendars) == 1 else MergedCalendar(calendars)
-        registry.extend(build_calendar_tools(merged, settings.timezone, settings.language))
-        registry.calendar = merged
-    mailboxes = [ImapMailbox(account) for account in settings.mail_accounts]
+    # The agenda of every account with a calendar (CalDAV, Google, Microsoft) and the
+    # contacts' birthdays, read as the accounts stand at each request.
+    registry.accounts = accounts
+    calendar = accounts.calendar
+
+    def calendar_tools() -> list[Tool]:
+        if not accounts.has_calendar():
+            return []
+        tools = build_calendar_tools(calendar, settings.timezone, settings.language)
+        if calendar.can_write():
+            tools += build_calendar_write_tools(calendar, settings.timezone, settings.language)
+        return tools
+
+    registry.extend_group("calendar", calendar_tools())
+    registry.calendar = calendar if accounts.has_calendar() else None
+    mailboxes = [ImapMailbox(account) for account in accounts.mail_accounts()]
     # What the mail watch handled as it arrived, kept apart in the tasks' runs (lifespan).
-    registry.mail_told = MailTold(Path(settings.data_dir) / "mail-told.json") if mailboxes else None
+    keep_told = mailboxes or accounts.store.path is not None
+    registry.mail_told = MailTold(Path(settings.data_dir) / "mail-told.json") if keep_told else None
     writable = [m for m in mailboxes if m.writable]
     registry.folder_suggestions = build_folder_suggestions(settings, writable, llm)
     registry.mail_automations = None
@@ -746,8 +737,13 @@ def build_registry(
                 account, uid, ctx, registry.get, registry.run, read=read
             )
 
-    registry.extend(build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest))
-    registry.extend(build_draft_tools(writable, settings.language))
+    def mail_tools() -> list[Tool]:
+        return [
+            *build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest),
+            *build_draft_tools(writable, settings.language),
+        ]
+
+    registry.extend_group("mail", mail_tools())
     # Sending a draft on the user's tap, for the accounts whose switch is on (mail_send.py).
     registry.mail_outbox = None
     if settings.mail_send and any(m.account.smtp_server for m in writable):
@@ -759,12 +755,31 @@ def build_registry(
             language=settings.language,
         )
         registry.extend(build_mail_send_tools(registry.mail_outbox, settings.language))
+    # The Accounts screen shows each mailbox's send switch while the server can send.
+    accounts.outbox = registry.mail_outbox
+
+    def accounts_changed() -> None:
+        """The user changed their accounts in the app: the tools read them at once. The
+        lists are changed in place, so what holds them (follow-ups, folder suggestions,
+        mail automations) sees the new mailboxes too."""
+        mailboxes[:] = [ImapMailbox(account) for account in accounts.mail_accounts()]
+        writable[:] = [m for m in mailboxes if m.writable]
+        for holder in (registry.folder_suggestions, getattr(registry, "mail_automations", None)):
+            if holder is not None:
+                holder.mailboxes = {box.name.casefold(): box for box in writable}
+        if registry.mail_outbox is not None:
+            registry.mail_outbox.mailboxes = list(writable)
+        registry.swap("mail", mail_tools())
+        registry.swap("calendar", calendar_tools())
+        registry.calendar = calendar if accounts.has_calendar() else None
+
+    accounts.listeners.append(accounts_changed)
     registry.followups = None
     if settings.follow_ups and writable and settings.chat_enabled:
         # Watched by the code, asked about in the first chat (lifespan).
         registry.followups = FollowUps(
             Path(settings.data_dir) / "followups.json",
-            list(mailboxes),
+            mailboxes,
             settings.timezone,
             settings.follow_up_days,
             settings.language,
@@ -2380,7 +2395,9 @@ def build_mail_watch(app: FastAPI, told: MailTold | None) -> MailWatch | None:
     tainted from the start, silent when nothing matters."""
     settings: Settings = app.state.settings
     accounts = [account for account in settings.mail_accounts if account.realtime]
-    if not settings.mail_realtime or not accounts or told is None:
+    # With the app's Accounts screen, a mailbox may come later: the watch waits for it.
+    later = settings.hub_enabled and settings.accounts_in_app
+    if not settings.mail_realtime or not (accounts or later) or told is None:
         return None
     if reports_reach(settings) is None:
         return None
@@ -3000,6 +3017,7 @@ def build_agent(
     home: httpx.AsyncClient | None = None,
     hub: HubStore | None = None,
     location: HubLocation | None = None,
+    accounts: AccountsRuntime | None = None,
 ) -> Agent:
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
     check_subscription(settings)
@@ -3022,7 +3040,7 @@ def build_agent(
             else f"the API ({settings.llm_model}) for the rest",
         )
     kept = build_kept(settings, http)
-    registry = build_registry(settings, ha, http, llm, home, kept, hub, location)
+    registry = build_registry(settings, ha, http, llm, home, kept, hub, location, accounts)
     return Agent(
         llm,
         registry,
@@ -3575,6 +3593,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             proxy=settings.ha_proxy_url,
         )
     http = httpx.AsyncClient(timeout=settings.open_meteo_timeout_seconds)
+    # Every personal account (.env's and the app's), and the mailboxes they give: what the
+    # features that need one are set up from (accounts.py).
+    accounts = open_accounts(settings, http)
+    settings = accounts.effective(settings)
+    app.state.accounts = accounts
     app.state.settings = settings
     app.state.ha = ha
     app.state.http = http
@@ -3587,7 +3610,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.hub_switches = open_features(app, env) if settings.hub_enabled else None
     # Where the user is, from Lineup (docs/location.md): before the agent, for its tools.
     location = open_location(app, settings, home_today_of(settings), place_namer(settings, http))
-    app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location)
+    app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location, accounts)
     # The engine's program (Claude Code), fetched at the first start, checked at each.
     app.state.engine_program = engine_program(settings)
     if app.state.engine_program is not None:
@@ -3652,6 +3675,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.mail_watch = build_mail_watch(app, getattr(registry, "mail_told", None))
     if app.state.mail_watch is not None:
         background.append(app.state.mail_watch.run)
+        watch = app.state.mail_watch
+        accounts.listeners.append(
+            lambda: watch.update([a for a in accounts.mail_accounts() if a.realtime])
+        )
+    if app.state.hub is not None and settings.accounts_in_app:
+        app.state.hub_features.add("accounts")
     if location is not None and location.history is not None:
         background.append(location.history.purge_forever)
     # A phone on regular tracking gone quiet: one message with its last position.
@@ -3789,6 +3818,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await ha.aclose()
         if home is not None:
             await home.aclose()
+        await accounts.close()
         await http.aclose()
 
 
@@ -3825,6 +3855,7 @@ app.include_router(hub_followups_router)
 app.include_router(hub_mail_router)
 app.include_router(hub_mail_automations_router)
 app.include_router(hub_mail_send_router)
+app.include_router(hub_accounts_router)
 app.include_router(hub_portrait_router)
 app.include_router(hub_dreams_router)
 app.include_router(hub_sentinel_router)
@@ -4056,6 +4087,27 @@ async def withings_callback(
         status_code=code_status,
         media_type="text/plain; charset=utf-8",
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@app.get(GOOGLE_CALLBACK_PATH, include_in_schema=False)
+async def google_account_callback(
+    request: Request, state: str = "", code: str = "", error: str = ""
+) -> Response:
+    """Where Google sends the browser back after the web app's sign-in (hub_accounts.py):
+    only a waiting flow's single-use state lets the code in. Then on to the web app's
+    Accounts screen, which reads how the flow ended."""
+    accounts: AccountsRuntime | None = getattr(request.app.state, "accounts", None)
+    flow = await accounts.google_callback(state, code, error) if accounts and state else None
+    if flow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return Response(
+        status_code=status.HTTP_303_SEE_OTHER,
+        headers={
+            "Location": f"{WEB_RETURN_PATH}?flow={flow.id}",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        },
     )
 
 

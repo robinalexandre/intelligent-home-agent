@@ -571,6 +571,21 @@ def _message_ids(imap: imaplib.IMAP4, uids: list[str]) -> dict[str, str]:
     return found
 
 
+def login_imap(imap: imaplib.IMAP4, account: MailAccount) -> None:
+    """A password LOGIN, or XOAUTH2 (RFC 7628's SASL, as Gmail and Outlook take it) for an
+    account signed in with OAuth."""
+    try:
+        sasl = account.xoauth2()
+    except Exception as exc:
+        # The refresh token refused or the provider unreachable: a login that failed.
+        raise imaplib.IMAP4.error(f"no access token ({type(exc).__name__})") from None
+    if sasl is None:
+        assert account.password is not None
+        imap.login(account.username, account.password.get_secret_value())
+        return
+    imap.authenticate("XOAUTH2", lambda _challenge: sasl.encode())
+
+
 class ImapMailbox:
     def __init__(self, account: MailAccount) -> None:
         self.name = account.name
@@ -588,7 +603,7 @@ class ImapMailbox:
             for attempt in range(BUSY_RETRIES + 1):
                 imap = imaplib.IMAP4_SSL(acc.host, acc.port, timeout=timeout)
                 try:
-                    imap.login(acc.username, acc.password.get_secret_value())
+                    login_imap(imap, acc)
                 except imaplib.IMAP4.error as exc:
                     imap.shutdown()
                     if attempt == BUSY_RETRIES or not _BUSY.search(str(exc)):

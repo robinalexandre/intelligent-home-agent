@@ -271,6 +271,7 @@ GROUPS: tuple[Group, ...] = (
                     "Agenda y cumpleaños",
                     "日历和生日",
                 ),
+                hub=("accounts",),
                 connect=("CALDAV_URL",),
                 wizard="calendar",
                 doc="mail-calendar.md",

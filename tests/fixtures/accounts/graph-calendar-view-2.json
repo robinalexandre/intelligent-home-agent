@@ -1,0 +1,16 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('jo%40example.com')/calendars('AAMkAGI2TGuLAAA%3D')/calendarView(subject,start,end,isAllDay,location,isCancelled)",
+  "value": [
+    {
+      "@odata.etag": "W/\"ZlnW4RIAV06KYYwlrfNZvQAALfZeRS==\"",
+      "id": "AAMkAGI2TAAA3=",
+      "subject": "Weekly 1:1",
+      "type": "occurrence",
+      "isAllDay": false,
+      "isCancelled": true,
+      "start": {"dateTime": "2026-12-12T08:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-12-12T08:30:00.0000000", "timeZone": "UTC"},
+      "location": {"displayName": ""}
+    }
+  ]
+}

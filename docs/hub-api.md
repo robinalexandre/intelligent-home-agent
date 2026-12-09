@@ -207,7 +207,8 @@ Device = {
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
   (§25, the Mails screen: standing approvals on and a mailbox with write access; off
   whenever `autonomy` is), `mail_send` (§27) with `MAIL_SEND` and a mailbox that can send,
-  and `main_channels` (§20.8) whenever the
+  `accounts` (§28, with `ACCOUNTS_IN_APP`, on by default), and `main_channels` (§20.8)
+  whenever the
   hub runs (no switch: the setting is only shown with at least two chats set up).
 - The app reads it again when it comes to the foreground, after it switches a feature,
   and on a silent push whose `changed` holds `features` (§11.2).
@@ -1942,6 +1943,9 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /mail/automations/activity`, `POST /mail/automations/activity/{id}/undo` | `app` | §25 |
 | `GET /watches`, `POST /watches`, `GET`/`PATCH`/`DELETE /watches/{id}`, `POST /watches/{id}/seen` | `app` | §26 |
 | `GET /mail/send/accounts`, `PUT /mail/send/accounts/{name}`, `GET /mail/send/activity`, `POST /mail/send/holds/{id}/cancel` | `app` | §27 |
+| `GET /accounts`, `POST /accounts`, `PATCH`/`DELETE /accounts/{id}`, `POST /accounts/{id}/calendars/refresh` | `app` | §28 |
+| `POST /accounts/oauth/google/app`, `POST /accounts/oauth/google/web`, `POST /accounts/oauth/microsoft`, `GET`/`DELETE /accounts/flows/{id}` | `app` | §28 |
+| `GET /v1/accounts/google/callback` (outside `/hub/v1`) | none (the flow's `state`) | §28 |
 
 ## 14. Knowledge base
 
@@ -3111,3 +3115,131 @@ Send = {
   assistant keeps the draft, and the send is refused before it is shown.
 - **Kept** in `DATA_DIR/mail-send.json`: each mailbox's switch, and each send 30 days
   (never the text). A send held when the server stops is not sent (`cancelled`).
+
+## 28. Accounts
+
+The Lineup app's **Accounts** screen (in Settings): every personal account the assistant
+reads, in one list (`hub_accounts.py`, over `accounts.py`; [accounts.md](accounts.md)). One
+account is one sign-in at one provider (iCloud, Google, Microsoft, Fastmail, Hostinger, OVH
+or any IMAP host) and offers up to three services: **mail** (IMAP), **calendar** (CalDAV,
+Google Calendar or Microsoft Graph) and **contacts** (CardDAV birthdays). The user ticks the
+services to use, pauses or removes an account or one service, and adds more later. The
+server applies every change at once, with no restart.
+
+- **Feature detection.** Served while `GET /about` lists `accounts` (`ACCOUNTS_IN_APP`, on by
+  default with the hub). An app that does not find it shows no Accounts screen; an older app
+  never calls these routes. Off, they answer `404`.
+- **Secrets go one way.** A password or an authorization code is sent once, in a request
+  body, and kept on the server (`DATA_DIR/accounts.json`, mode 600). No answer ever holds a
+  password, an access token or a refresh token.
+- **From the settings.** Accounts set in `.env` (`MAIL_ACCOUNTS`, `CALDAV_*`, `CARDDAV_*`)
+  are listed with `"source": "server"`; their login stays in `.env`. Pausing, the services,
+  the choice of calendars and removing work on them too; removed, one is not brought back at
+  the next start unless its login in `.env` changes.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /accounts` | | `{"providers": [Provider], "accounts": [Account]}` |
+| `POST /accounts` | `{"provider", "address", "password", "username"?, "label"?, "imap"?: {"host", "port"?}, "smtp"?: {"host", "port"?}, "caldav_url"?, "carddav_url"?, "services": Choices}`; `Idempotency-Key` | `201 {"account": Account}`. The login is checked first (an IMAP login for mail, the CalDAV or CardDAV server for the others): `422 sign_in_failed` with `field: "password"` when refused, `502 upstream` when the server does not answer. `409 not_available` for a provider that takes no password here (Microsoft), `409 exists` for the same login at the same provider already listed |
+| `POST /accounts/oauth/google/app` | `{"code", "code_verifier", "redirect_uri", "services": Choices}`; `Idempotency-Key` | `201 {"account": Account}`. The Apple app's sign-in (below): the server exchanges the code itself. `409 not_available` without `GOOGLE_IOS_CLIENT_ID`, `422 sign_in_failed` when Google refuses the code |
+| `POST /accounts/oauth/google/web` | `{"services": Choices}` | `201 {"flow": Flow}` with `authorize_url`. The web app's sign-in (below). `409 not_available` without `GOOGLE_WEB_CLIENT_ID` or `PUBLIC_URL` |
+| `POST /accounts/oauth/microsoft` | `{"services": Choices}` | `201 {"flow": Flow}` with `user_code` and `verification_uri`. `409 not_available` without `MICROSOFT_CLIENT_ID` |
+| `GET /accounts/flows/{id}` | | `{"flow": Flow}`. `404` for a flow unknown or ended more than 10 minutes ago |
+| `DELETE /accounts/flows/{id}` | | `204`: the sign-in is given up |
+| `PATCH /accounts/{id}` | `{"label"?, "paused"?, "services"?: Changes}` | `{"account": Account}`. `409 reauthorize` when a service or a write needs a permission the sign-in did not give (sign in again with it), `409 not_available` for `send` while the server cannot send or a service the provider does not offer, `404` for no such account |
+| `POST /accounts/{id}/calendars/refresh` | `{}` | `{"account": Account}` with the calendars read again from the provider. `502 upstream` when it does not answer |
+| `DELETE /accounts/{id}` | | `204`, also when it is gone already. Its services stop at once; for Google the server also revokes the sign-in |
+
+```json
+Provider = {
+  "id": "icloud" | "google" | "microsoft" | "fastmail" | "hostinger" | "ovh" | "other",
+  "name": "iCloud",
+  "auth": ["password"] | ["oauth"] | ["oauth", "password"], // what this server can do
+  "services": ["mail", "calendar", "contacts"],  // what an account of it can offer
+  "password_services": ["mail"],                 // with a password, when narrower (Google)
+  "help_url": "https://account.apple.com" | null, // where to make an app password
+  "fields": ["imap", "smtp", "caldav_url", "carddav_url"], // what the form asks ("other")
+  "imap": {"host": "imap.mail.me.com", "port": 993} | null, // preset hosts
+  "smtp": {"host": "smtp.mail.me.com", "port": 587} | null,
+  "oauth": {                                     // only with "oauth" in auth
+    "kind": "pkce" | "device_code",
+    "app": {"client_id": "….apps.googleusercontent.com",
+            "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+            "redirect_uri": "com.googleusercontent.apps.…:/oauth2redirect",
+            "scopes": {"base": "openid email", "mail": "https://mail.google.com/",
+                       "calendar_read": "https://www.googleapis.com/auth/calendar.readonly",
+                       "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}
+           } | null,                             // Google with GOOGLE_IOS_CLIENT_ID
+    "web": true | false                          // POST …/google/web works here
+  } | null
+}
+Choices = {                                      // what to use, chosen before the sign-in
+  "mail": {"on": bool, "access": "read" | "write"}?,
+  "calendar": {"on": bool, "access": "read" | "write"}?,
+  "contacts": {"on": bool}?
+}
+Changes = {                                      // every key optional
+  "mail": {"on", "paused", "access", "realtime", "send"}?,
+  "calendar": {"on", "paused", "access",
+               "calendars": [{"id", "show"?, "write"?, "default"?}]}?,
+  "contacts": {"on", "paused"}?
+}
+Account = {
+  "id": "acc_3f9a1c2b",
+  "provider": "google",
+  "label": "Personal",          // the name the assistant uses for it (a mail account's name)
+  "address": "sam@example.com",
+  "auth": "password" | "oauth",
+  "source": "app" | "server",   // server: from .env, its login set there
+  "paused": false,              // the whole account: nothing is called while paused
+  "status": "ok" | "paused" | "needs_sign_in" | "error",
+  "error": "The server refused the login." | null,
+  "added_at": instant,
+  "services": {                 // null: the provider does not offer it
+    "mail": {"on": true, "paused": false, "access": "read" | "write",
+             "realtime": true,  // new mail as it arrives (MAIL_REALTIME)
+             "send": false, "send_available": false} | null,
+    "calendar": {"on": true, "paused": false, "access": "read" | "write",
+                 "calendars": [{"id": "primary", "name": "Sam", "color": "#4285f4" | null,
+                                "show": true, "write": true, "can_write": true,
+                                "default": true}]} | null,
+    "contacts": {"on": false, "paused": false} | null
+  }
+}
+Flow = {
+  "id": "f_5e2c90ab14f7",
+  "provider": "google" | "microsoft",
+  "status": "waiting" | "done" | "expired" | "declined" | "failed",
+  "expires_at": instant,
+  "authorize_url": "https://accounts.google.com/…" | null,   // Google, web app
+  "user_code": "ABCD-EFGH" | null,                           // Microsoft
+  "verification_uri": "https://microsoft.com/devicelogin" | null,
+  "interval": 5,                // seconds between two reads worth making
+  "account": Account | null,    // once done
+  "error": "…" | null
+}
+```
+
+- **Services.** `on` is the user's tick; `paused` keeps the choice and calls nothing. A
+  service runs while the account and the service are both on and not paused. A calendar's
+  `show` puts it in the agenda; `write` lets new events go there (the service's `access`
+  must be `write` and `can_write` true); one calendar among all the accounts is the
+  `default` for new events. `send` is kept for sending after approval and stays `false`
+  while `send_available` is.
+- **Google, Apple app.** The app reads `providers[].oauth.app`, builds the authorization URL
+  itself (PKCE S256, `access_type=offline`, `prompt=consent`, `include_granted_scopes=true`,
+  `base` plus the scopes of the services ticked), opens it in `ASWebAuthenticationSession`
+  with the redirect URI's scheme, and sends the `code`, its `code_verifier` and the
+  `redirect_uri` to `POST /accounts/oauth/google/app`. The server exchanges the code with
+  the iOS client id (no secret) and keeps the refresh token; the app never sees a token.
+- **Google, web app.** `POST /accounts/oauth/google/web` keeps the PKCE verifier on the
+  server and answers the `authorize_url`. The web app goes there; Google sends the browser
+  back to `PUBLIC_URL/v1/accounts/google/callback`, where the flow's single-use `state` (10
+  minutes) lets the code in, and the server then sends the browser on to
+  `/lineup/settings/accounts?flow={id}`. The web app reads `GET /accounts/flows/{id}`.
+- **Microsoft.** The OAuth 2.0 device code flow: the app shows `user_code` and opens
+  `verification_uri`; the user signs in there (on any device) and types the code. The
+  server asks Microsoft every `interval` seconds until `done`, `declined` or `expired` (15
+  minutes); the app reads the flow every few seconds meanwhile.
+- **Kept** in `DATA_DIR/accounts.json` (mode 600): the accounts, their choices and secrets,
+  and the `.env` accounts removed in the app.

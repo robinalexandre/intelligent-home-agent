@@ -8,8 +8,8 @@ source-sha256: 7c13e260696cb3ca32aa8cc34a102838c3272db7b7ea250611d8e03903c7c7aa
 | | |
 |---|---|
 | **Ce que ça fait** | Lit vos boîtes mail (IMAP), vos agendas (CalDAV) et les anniversaires de vos contacts (CardDAV), et vous signale un mail important dès qu'il arrive. Si vous l'autorisez : brouillons, drapeaux, classement des mails, nouveaux événements dans l'agenda, et un brouillon envoyé sur votre geste (SMTP). Il ne supprime jamais un mail, et n'en envoie jamais un de lui-même. |
-| **Ce qu'il vous faut** | Un fournisseur qui propose ces standards avec un mot de passe d'application : iCloud, Gmail (mail), Fastmail, Nextcloud, la plupart des hébergeurs. Pas Outlook.com, Microsoft 365 ni Google Agenda, qui demandent une connexion OAuth. |
-| **Réglages** | `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL` ; les rubriques `mail` et `calendar` de l'assistant d'installation. Tous les réglages : [settings.md](../settings.md#mail-and-calendar). |
+| **Ce qu'il vous faut** | Un fournisseur qui propose ces standards avec un mot de passe d'application : iCloud, Gmail (mail), Fastmail, Nextcloud, la plupart des hébergeurs. Outlook.com, Microsoft 365 et Google Agenda se connectent par OAuth depuis l'écran Comptes de l'app Lineup ([accounts.md](accounts.md)). |
+| **Réglages** | L'écran Comptes de l'app Lineup, ou `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL` ; les rubriques `mail` et `calendar` de l'assistant d'installation. Tous les réglages : [settings.md](../settings.md#mail-and-calendar). |
 | **Vérifier que ça marche** | `get_recent_emails` et `get_calendar_events` figurent parmi les outils du journal de démarrage ; demandez « qu'est-ce que j'ai aujourd'hui ? », « un mail de ma banque cette semaine ? ». Avec `MAIL_REALTIME`, le journal affiche `Mail watch: <account> is now idle` pour chaque boîte surveillée. Avec un compte qui peut envoyer, `send_email_draft` figure parmi les outils ; allumez l'envoi pour lui dans l'app Lineup, puis demandez « envoie ce brouillon à Sam ». |
 | **Vérifié** | Essayé sur le vrai service : iCloud (mail, agenda, contacts) et Gmail (mail). Pas essayé : Fastmail, Nextcloud et les autres serveurs ([plus bas](#ce-qui-a-été-essayé)). La surveillance des mails (IDLE) n'a tourné que contre un faux serveur IMAP, dans les tests. L'envoi (SMTP) n'a tourné que contre des serveurs SMTP et IMAP simulés, dans les tests : jamais encore chez un vrai fournisseur. |
 
@@ -22,7 +22,8 @@ en plus de l'écriture.
 
 `python3 scripts/setup.py` vous demande tout cela (les rubriques `mail` et `calendar` de
 son menu) ; les réglages sont décrits plus bas pour
-le faire à la main.
+le faire à la main. Avec l'app Lineup, son écran Comptes les ajoute, les met en pause et
+les retire aussi, et connecte les comptes Google et Microsoft par OAuth ([accounts.md](accounts.md)).
 
 ## Ce que fait l'assistant
 
@@ -121,7 +122,7 @@ IMAP.
 | Gmail | `imap.gmail.com` | [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). La validation en deux étapes doit être activée. | Indisponible pour les comptes inscrits au Programme Protection Avancée, et un administrateur Google Workspace peut désactiver les mots de passe d'application. |
 | Fastmail | `imap.fastmail.com` | Settings > Privacy & Security > App passwords > New app password, avec l'accès au mail (et aux agendas et contacts pour s'en servir aussi). | |
 | Un autre fournisseur ou votre propre serveur | son serveur IMAP | Un mot de passe d'application si le fournisseur en propose, sinon le mot de passe du compte. | Port 993 en TLS uniquement : STARTTLS sur le port 143 n'est pas pris en charge. |
-| Outlook.com, Microsoft 365 | | | Non pris en charge : ils n'acceptent que la connexion OAuth en IMAP. |
+| Outlook.com, Microsoft 365 | `outlook.office365.com` | Aucun : ils n'acceptent que OAuth. Ajoutez le compte dans l'écran Comptes de Lineup, qui se connecte chez Microsoft ([accounts.md](accounts.md#microsoft)). | Connexion par XOAUTH2. |
 
 ### Ce qui change d'un fournisseur à l'autre, et comment c'est géré
 
@@ -246,7 +247,7 @@ d'exécution qu'une tâche récurrente : elle démarre *non sûre*, les lit avec
 | iCloud Mail | oui | Mot de passe pour app, comme pour la lecture. |
 | Gmail | oui | Mot de passe d'application ; IMAP doit être activé dans les paramètres de Gmail. L'envoi immédiat propre à Gmail (Pub/Sub) demande un projet Google Cloud et OAuth : pas utilisé, IDLE donne la même minute. |
 | Fastmail, Yahoo, la plupart des hébergeurs (Dovecot, Cyrus) | oui | Mot de passe d'application. |
-| Outlook.com, Hotmail, Microsoft 365 | oui, mais | Le serveur a IDLE, mais n'accepte qu'une connexion OAuth (XOAUTH2), que l'assistant n'a pas encore : illisible pour l'instant. Les notifications de changement de Microsoft Graph demanderaient l'enregistrement d'une application, OAuth et un webhook HTTPS public. |
+| Outlook.com, Hotmail, Microsoft 365 | oui | Connecté depuis l'écran Comptes de Lineup (XOAUTH2). Les notifications de changement de Microsoft Graph ne sont pas utilisées : elles demanderaient un webhook HTTPS public. |
 | Un serveur sans `IDLE` | non | Laissé à vos tâches, comme avant. |
 
 ### Suggestions de dossier
@@ -433,7 +434,7 @@ CALDAV_DEFAULT_CALENDAR=       # where new events go, by name
 | Fastmail | `https://caldav.fastmail.com/dav/` | Un mot de passe d'application avec l'accès aux agendas. |
 | Nextcloud | `https://<your host>/remote.php/dav` | Paramètres > Sécurité > Appareils et sessions > Créer un nouveau mot de passe d'application. |
 | Un autre serveur CalDAV (Radicale, Baikal, un hébergeur…) | son adresse DAV | Le mot de passe du compte, ou un mot de passe d'application. |
-| Google Agenda, Microsoft 365 | | Non pris en charge : leurs agendas demandent une connexion OAuth. Un [connecteur](../connectors.md) peut les atteindre quand le fournisseur a un serveur MCP. |
+| Google Agenda, Outlook / Microsoft 365 | | Pas par CalDAV : ajoutez le compte dans l'écran Comptes de Lineup, qui se connecte chez Google ou Microsoft et lit leurs agendas par leurs propres API ([accounts.md](accounts.md)). |
 
 Les nouveaux événements vont dans l'agenda nommé dans `CALDAV_DEFAULT_CALENDAR`. Sans ce
 réglage, dans celui que le serveur indique comme agenda par défaut (iCloud et Fastmail le
@@ -445,6 +446,10 @@ n'en indique aucun, dans le premier agenda qui accepte des événements, parmi c
 Un événement a un titre, un début, une fin (une heure, ou une journée pour un événement
 sur la journée entière, quand aucune n'est donnée), un lieu et des notes. Les heures sont
 dans le fuseau `TIMEZONE`.
+
+Avec plusieurs comptes (l'écran Comptes de Lineup, [accounts.md](accounts.md)), l'agenda
+réunit les agendas affichés de tous ; un nouvel événement va dans l'agenda que vous
+nommez, sinon dans celui marqué par défaut.
 
 ## Anniversaires des contacts
 

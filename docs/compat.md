@@ -53,6 +53,13 @@ which an older server simply does not list. The Watches screen is one (`watches`
 [hub-api.md §26](hub-api.md#26-watches)): its routes are new, so an older app never calls
 them, and a newer app shows no Watches screen on a server without the name.
 
+Settings that an app can now change keep working from `.env` both ways too. The accounts
+(feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,
+calendars and contacts are copied into `DATA_DIR/accounts.json` at each start and never
+rewritten in `.env`, so an older server started on the same folder still reads `.env` alone
+(the accounts added in the app are then left out, not lost), and an app that does not find
+`accounts` in `GET /about` shows no Accounts screen.
+
 ## How it is checked
 
 - **The server against every past release:** each release leaves the API it served in

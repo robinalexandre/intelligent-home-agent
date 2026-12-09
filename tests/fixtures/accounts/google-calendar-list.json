@@ -1,0 +1,37 @@
+{
+  "kind": "calendar#calendarList",
+  "etag": "\"p32g9d1v2kq6ue0g\"",
+  "nextSyncToken": "CKDK2Pn_vYgDEhBzYW1AZXhhbXBsZS5jb20=",
+  "items": [
+    {
+      "kind": "calendar#calendarListEntry",
+      "id": "sam@example.com",
+      "summary": "sam@example.com",
+      "timeZone": "Europe/Paris",
+      "colorId": "14",
+      "backgroundColor": "#9fe1e7",
+      "foregroundColor": "#000000",
+      "selected": true,
+      "accessRole": "owner",
+      "primary": true,
+      "defaultReminders": [{"method": "popup", "minutes": 30}]
+    },
+    {
+      "kind": "calendar#calendarListEntry",
+      "id": "c_8f3a1e0b2d@group.calendar.google.com",
+      "summary": "Family",
+      "summaryOverride": "Family trips",
+      "timeZone": "Europe/Paris",
+      "backgroundColor": "#f83a22",
+      "accessRole": "writer"
+    },
+    {
+      "kind": "calendar#calendarListEntry",
+      "id": "en.french#holiday@group.v.calendar.google.com",
+      "summary": "Holidays in France",
+      "timeZone": "Europe/Paris",
+      "backgroundColor": "#16a765",
+      "accessRole": "reader"
+    }
+  ]
+}
