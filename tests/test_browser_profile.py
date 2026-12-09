@@ -1,6 +1,7 @@
 """Google Chrome in place of Chromium in the remote browser: the image, its policies, and
 the user's profile carried over from Chromium's (compose/browser/browser-profile.sh)."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -164,6 +165,23 @@ def test_the_browser_is_google_chrome_stable_unless_the_settings_name_another_im
     assert policies.format("/etc/opt/chrome") in volumes
     assert policies.format("/etc/chromium") in volumes
     assert os.access(SCRIPT, os.X_OK)
+
+
+def test_logins_outlive_a_restart_of_chrome_or_of_the_container():
+    """The profile is a volume, and Chrome restores its last session: the cookies a site sets
+    without an end date (no "remember me") are kept too, and nothing is cleared on exit."""
+    policies = json.loads((ROOT / "compose/browser/chrome-policies.json").read_text())
+
+    assert policies["RestoreOnStartup"] == 1
+    assert policies.get("ClearBrowsingDataOnExitList", []) == []
+    assert "browser_profile" in COMPOSE["volumes"]
+    assert (
+        "--user-data-dir=/config/chrome-profile"
+        in (COMPOSE["services"]["browser"]["environment"]["CHROME_CLI"])
+    )
+    hostinger = yaml.safe_load((ROOT / "deploy/hostinger.yml").read_text())
+    assert "browser_profile:/config" in hostinger["services"]["browser"]["volumes"]
+    assert "browser_profile" in hostinger["volumes"]
 
 
 def test_the_browser_is_healthy_when_chrome_answers_its_control_port():

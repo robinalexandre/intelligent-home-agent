@@ -1,3 +1,5 @@
 {
-  "AlwaysOpenPdfExternally": true
+  "AlwaysOpenPdfExternally": true,
+  "RestoreOnStartup": 1,
+  "ClearBrowsingDataOnExitList": []
 }
