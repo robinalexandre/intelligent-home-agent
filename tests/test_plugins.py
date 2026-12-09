@@ -115,8 +115,41 @@ def test_the_plugins_settings_are_read_and_a_wrong_one_leaves_the_plugin_out(mon
 
     monkeypatch.setenv("SAMPLE_PLUGIN_COUNT", "many")
     ctx = plugins.PluginContext("x", settings(), None, plugins.Plugins())
-    with pytest.raises(ValueError):
+    with pytest.raises(plugins.PluginError, match="SAMPLE_PLUGIN_COUNT"):
         ctx.config(Needs)
+
+
+def test_a_wrong_secret_setting_never_reaches_the_log(tmp_path, monkeypatch, caplog):
+    secret = "sk-very-secret-value-4242"
+    monkeypatch.setenv("SECRETIVE_TOKEN", secret)
+    monkeypatch.setenv("SECRETIVE_PORT", secret)
+    write(
+        tmp_path,
+        "a_config.py",
+        "from pydantic import SecretStr\n"
+        "from pydantic_settings import BaseSettings, SettingsConfigDict\n"
+        "class Conf(BaseSettings):\n"
+        "    model_config = SettingsConfigDict(env_prefix='SECRETIVE_', extra='ignore')\n"
+        "    token: SecretStr\n"
+        "    port: int\n"
+        "def setup(ctx):\n"
+        "    ctx.config(Conf)\n",
+    )
+    write(
+        tmp_path,
+        "b_own_model.py",
+        "import os\n"
+        "from pydantic import BaseModel\n"
+        "class Conf(BaseModel):\n"
+        "    port: int\n"
+        "def setup(ctx):\n"
+        "    Conf(port=os.environ['SECRETIVE_PORT'])\n",
+    )
+    assert load(plugins_dir=str(tmp_path)).names == []
+    logged = caplog.text + "".join(str(r.exc_info) for r in caplog.records if r.exc_info)
+    assert "Plugin a_config left out" in logged and "PORT" in logged
+    assert "Plugin b_own_model left out" in logged
+    assert secret not in logged
 
 
 def test_tools_install_into_the_registry_and_what_i_can_do_names_their_domain(caplog):

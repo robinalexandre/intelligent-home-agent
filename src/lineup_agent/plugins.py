@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 import httpx
 from fastapi import APIRouter, FastAPI
+from pydantic import ValidationError
 
 from lineup_agent.config import Settings
 from lineup_agent.tools.base import Tool
@@ -139,8 +140,12 @@ class PluginContext:
     def config(self, model: type[T]) -> T:
         """The plugin's own settings: ``model`` is a pydantic-settings ``BaseSettings``
         subclass, read from the environment (and ``.env`` when its ``model_config`` says
-        so). A setting that does not validate fails ``setup``: the plugin is left out."""
-        return model()
+        so). A setting that does not validate fails ``setup``: the plugin is left out, and
+        the log names the setting and the mistake, never the value (it may be a secret)."""
+        try:
+            return model()
+        except ValidationError as exc:
+            raise PluginError(_without_values(exc)) from None
 
     async def tell(self, text: str, title: str | None = None) -> None:
         """A line for the user, written by the plugin's code: in the main chats, else as a
@@ -225,6 +230,16 @@ class Plugins:
                 log.exception("a plugin's cleanup failed")
 
 
+def _without_values(exc: ValidationError) -> str:
+    """pydantic's message quotes the values it was given: only where and what is wrong."""
+    errors = exc.errors(include_input=False, include_context=False, include_url=False)
+    return "settings that can't be used: " + "; ".join(
+        f"{'.'.join(str(part) for part in error['loc']).upper() or 'settings'}: "
+        f"{error['msg'].removeprefix('Value error, ')}"
+        for error in errors
+    )
+
+
 def _setup_of(target: Any) -> Callable[[PluginContext], Any] | None:
     if isinstance(target, ModuleType):
         target = getattr(target, "setup", None)
@@ -300,6 +315,13 @@ def load_plugins(settings: Settings, http: httpx.AsyncClient) -> Plugins:
                 raise PluginError("setup must be a plain function, not async")
             ctx = PluginContext(name, settings, http, plugins)
             setup(ctx)
+        except PluginError as exc:
+            log.error("Plugin %s left out: %s", name, exc)
+            continue
+        except ValidationError as exc:
+            # A model the plugin validated itself: its message would quote the values.
+            log.error("Plugin %s left out: %s", name, _without_values(exc))
+            continue
         except Exception:
             log.exception("Plugin %s left out: it failed to load", name)
             continue
