@@ -24,6 +24,8 @@ export function fillErrorText(error: unknown): string {
       return copy.fill.originChanged;
     case 'in_frame':
       return copy.fill.inFrame;
+    case 'insecure':
+      return copy.fill.insecure;
     case 'no_field':
       return copy.fill.tapField;
     case 'no_login':
