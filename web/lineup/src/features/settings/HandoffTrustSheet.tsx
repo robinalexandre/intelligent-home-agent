@@ -1,7 +1,8 @@
 /**
  * Which computers run by themselves the handoffs the hub signs (docs/hub-api.md §6.2, level 6).
- * The app can only ask: each request shows up on its computer, which alone approves it, with the
- * line shown here. There is no Approve button anywhere in the app, on purpose.
+ * The app can only ask: each request shows up in its computer's handoff list, and that computer
+ * alone approves it. There is no Approve button anywhere in the app, on purpose, and no shell
+ * line from the server is ever shown (`trustCommands`).
  */
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -15,6 +16,7 @@ import { useToast } from '../../shared/toast';
 import { copyText } from '../sessions/queries';
 import { assistantErrorText } from './AssistantParts';
 import { featuresCopy } from './copy';
+import { SIGNER, trustCommands, validFingerprint } from './trustCommands';
 
 const ASKABLE = new Set(['none', 'refused', 'withdrawn', 'outdated']);
 
@@ -44,13 +46,33 @@ function CommandLine({ label, command }: { label: string; command: string }) {
   );
 }
 
+/**
+ * What a waiting computer is told: approve it there, from its handoff list. The lines are a
+ * convenience under it, built here from the request's id and the hub's fingerprint
+ * (`trustCommands`), never from text the server sends; either malformed, no line at all.
+ */
+function WaitingHelp({ computer, id, fingerprint }: { computer: string; id: string; fingerprint: string }) {
+  const copy = featuresCopy.trust;
+  const commands = trustCommands(id, fingerprint);
+  if (!commands) return <span className="t-footnote trust-computer__help">{copy.openHandoff(computer)}</span>;
+  return (
+    <>
+      <span className="t-footnote trust-computer__help">{copy.approveThere(computer)}</span>
+      <CommandLine label={copy.approveOn(computer)} command={commands.approve} />
+      <CommandLine label={copy.refuseOn} command={commands.refuse} />
+    </>
+  );
+}
+
 function ComputerRow({
   computer,
+  fingerprint,
   busy,
   onAsk,
   onWithdraw,
 }: {
   computer: TrustComputer;
+  fingerprint: string;
   busy: boolean;
   onAsk: () => void;
   onWithdraw: (id: string) => void;
@@ -64,10 +86,7 @@ function ComputerRow({
         <span className="t-footnote t-secondary trust-computer__status">{trustStatusText(computer)}</span>
         {!computer.published ? <span className="t-footnote t-secondary">{copy.noKey}</span> : null}
         {computer.status === 'waiting' && request ? (
-          <>
-            <CommandLine label={copy.approveOn(computer.computer)} command={request.approve} />
-            <CommandLine label={copy.refuseOn} command={request.refuse} />
-          </>
+          <WaitingHelp computer={computer.computer} id={request.id} fingerprint={fingerprint} />
         ) : null}
       </span>
       <span className="trust-computer__actions">
@@ -133,13 +152,16 @@ export function HandoffTrustSheet({ onClose }: { onClose: () => void }) {
       {trust.error ? <FieldProblem text={isHubError(trust.error) && trust.error.detail.trim() ? trust.error.detail : copy.failed} /> : null}
       {data ? (
         <>
-          <p className="t-footnote t-secondary trust-fingerprint">{copy.fingerprint(data.signer, data.fingerprint)}</p>
+          {validFingerprint(data.fingerprint) ? (
+            <p className="t-footnote t-secondary trust-fingerprint">{copy.fingerprint(SIGNER, data.fingerprint)}</p>
+          ) : null}
           {data.computers.length === 0 ? <p className="t-footnote t-secondary">{copy.empty}</p> : null}
           <div className="trust-computers">
             {data.computers.map((computer) => (
               <ComputerRow
                 key={computer.computer}
                 computer={computer}
+                fingerprint={data.fingerprint}
                 busy={busy !== null}
                 onAsk={() => void act(computer.computer, () => askComputer(hub, computer.computer), copy.asked)}
                 onWithdraw={(id) => void act(computer.computer, () => withdrawRequest(hub, id), copy.withdrawn)}

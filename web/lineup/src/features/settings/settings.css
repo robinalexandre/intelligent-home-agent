@@ -320,6 +320,9 @@
   gap: var(--space-xxs);
   flex-shrink: 0;
 }
+.trust-computer__help {
+  margin-top: var(--space-xxs);
+}
 .trust-command {
   display: flex;
   flex-direction: column;

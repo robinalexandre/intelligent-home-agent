@@ -14,9 +14,6 @@ export interface TrustRequest {
   requested_at: string | null;
   requested_by: string | null;
   closed_at: string | null;
-  /** The line the computer runs to say yes; the app only shows it. */
-  approve: string;
-  refuse: string;
 }
 
 export interface TrustComputer {
