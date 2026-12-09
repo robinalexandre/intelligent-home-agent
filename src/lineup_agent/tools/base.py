@@ -473,6 +473,9 @@ class Tool:
     already_done: DoneCheck | None = None
     # Arguments that may hold line breaks: describe shows them as ⏎.
     multiline_args: frozenset[str] = frozenset()
+    # Arguments the log and the journal never show (a login's one-time code, a key), on
+    # top of the names every tool keeps out (journal.SECRET_ARGS).
+    secret_args: frozenset[str] = frozenset()
     # Refused rather than parked once the request read others' content: run_proposals
     # itself. Every other write that needs a clean request waits for the user's go
     # instead, shown whole under the reply, so a read never forces them to write again.

@@ -378,6 +378,7 @@ def build_icloud_login_tools(login: ICloudLogin) -> list[Tool]:
                 },
             },
             handler=icloud_login,
+            secret_args=frozenset({"code"}),
         )
     ]
 

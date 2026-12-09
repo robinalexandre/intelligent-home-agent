@@ -138,6 +138,10 @@ Nothing there starts a task.
   or a reminder's title or an email's words that ask for anything are things it saw.
 - It never brings up your health or your body measurements unless you asked, nor the
   topics of `DREAMS_LEAVE_OUT`, nor what the memory says you turned down.
+- `DREAMS_LEAVE_OUT` is not the night's alone: the ideas and the portrait of
+  [foresight](foresight.md), the meals' estimates and daily advice, and every reply,
+  briefing and task report leave those topics out too, unless you bring them up. It is
+  empty by default; the app sets it in the night dreams' Configure sheet.
 - No secret, no personal data of a third party.
 - A night is marked before its calls, so a failure (a usage limit, GitHub down) is logged
   and not retried in a loop; the memory, the notes, the knowledge base, the calendar or
@@ -151,7 +155,7 @@ In `.env`:
 DREAMS_ENABLED=true
 # DREAMS_AT=04:45
 # DREAMS_TELL_BY=10:00
-# DREAMS_LEAVE_OUT=politics,my weight
+# DREAMS_LEAVE_OUT=politics,money
 # DREAMS_NOTES_REPO=you/notes
 ```
 
@@ -165,5 +169,5 @@ Heavy nightly work is best spread out: with the [nightly review](review.md) on t
 | `DREAMS_AT`, `DREAMS_TELL_BY` | `04:45`, `10:00` | When the day before is dreamt; by when a dream no briefing told goes on its own. |
 | `DREAMS_MODEL` | the agent's model | The model of the two calls. |
 | `DREAMS_FAR_EVERY` | `3` | One night in this many reads older days; `0`: never. |
-| `DREAMS_LEAVE_OUT` | unset | Topics never brought up, comma-separated. |
+| `DREAMS_LEAVE_OUT` | unset | Topics never brought up unasked, comma-separated: by the night, foresight, the meals' advice and every reply. |
 | `DREAMS_NOTES_REPO`, `DREAMS_NOTES_PATH` | unset (the notes on the server), `knowledge` | The notes whose last days the dream reads. |

@@ -1417,6 +1417,24 @@ async def test_a_proof_the_user_gave_is_not_written_to_the_log(caplog):
     assert "blue heron" not in caplog.text
 
 
+async def test_a_tools_own_secret_arguments_stay_out_of_the_log(caplog):
+    async def sign_in(args, _ctx):
+        return {"signed_in": True}
+
+    tool = Tool("sign_in", "", OBJECT, sign_in, secret_args=frozenset({"otp"}))
+    fake = FakeLLM(
+        [
+            tool_response(("t1", "sign_in", {"account": "sam", "otp": "481516"})),
+            text_response("Signed in."),
+        ]
+    )
+    with caplog.at_level("INFO"):
+        await make_agent(fake, ToolRegistry([tool])).ask(Conversation(id="c"), "Code 481516")
+
+    assert '"account": "sam"' in caplog.text and '"otp": "***"' in caplog.text
+    assert "481516" not in caplog.text
+
+
 @pytest.mark.parametrize(
     "body",
     [

@@ -99,6 +99,62 @@ def test_the_server_rules_reach_the_rule_set(tmp_path):
     assert "kb_pro_roots" not in rules.as_json()
 
 
+CONFIDENTIAL = {
+    "pro_hosts": ["git.example.com"],
+    "pro_repos": ["example-corp/billing"],
+    "pro_machines": ["work-laptop"],
+}
+
+
+@pytest.mark.parametrize(
+    ("kind", "item"),
+    [
+        ("pr", {"url": "https://git.example.com/team/app/pull/4"}),
+        ("pr", {"url": "https://ssh.git.example.com/team/app/pull/4"}),
+        ("build", {"url": "https://github.com/example-corp/billing/actions/runs/9"}),
+        ("reminder", {"title": "Answer", "body": "See git.example.com/team/app/-/issues/2"}),
+        ("handoff", {"repo": "Example-Corp/Billing", "title": "Fix the export"}),
+        ("handoff", {"title": "Pick it up", "from": "Work-Laptop"}),
+        ("task", {"for": "work-laptop"}),
+        ("chat", {"body": "Cloned git@git.example.com:team/app.git"}),
+    ],
+)
+def test_an_item_naming_a_confidential_host_repo_or_computer_is_pro(kind, item):
+    assert space_of(kind, item, **CONFIDENTIAL) == "pro"
+    assert space_of(kind, item) == "perso"
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        {"url": "https://example.com/git.example.community"},
+        {"url": "https://notgit.example.com/x/pull/1"},
+        {"repo": "example-corp/billing-docs"},
+        {"repo": "other/example-corp/billings"},
+        {"body": "lunch with the work-laptop crowd"},
+        {"space": "perso", "url": "https://git.example.com/a/b/pull/1"},
+    ],
+)
+def test_a_near_miss_or_the_notes_own_space_stays_perso(item):
+    assert space_of("handoff", item, **CONFIDENTIAL) == "perso"
+
+
+def test_the_confidential_names_are_compared_in_one_form(tmp_path):
+    rules = SpaceSettings(
+        tmp_path / "settings.json",
+        "UTC",
+        pro_hosts=["https://www.Git.Example.com:8443/path", ""],
+        pro_repos=["https://github.com/Example-Corp/Billing.git"],
+        pro_machines=[" Work-Laptop "],
+    )
+    assert rules.confidential() == {
+        "pro_hosts": ["git.example.com"],
+        "pro_repos": ["example-corp/billing"],
+        "pro_machines": ["work-laptop"],
+    }
+    assert rules.space("pr", {"url": "https://git.example.com/a/b/pull/1"}) == "pro"
+
+
 def test_the_rule_refuses_what_it_cannot_judge():
     with pytest.raises(ValueError):
         space_of("pizza", {})
@@ -184,6 +240,9 @@ def test_the_app_reads_the_rule_set(app):
         "pro_kinds": [],
         "kb_pro_topics": [],
         "kb_perso_topics": [],
+        "pro_hosts": [],
+        "pro_repos": [],
+        "pro_machines": [],
         "timezone": "Europe/Paris",
     }
 
@@ -212,6 +271,10 @@ def test_a_write_replaces_the_lists_it_sends_and_keeps_the_others(app):
         ({"pro_kinds": "handoff"}, "pro_kinds"),
         ({"kb_pro_topics": [3]}, "kb_pro_topics"),
         ({"kb_perso_topics": ["x" * 61]}, "kb_perso_topics"),
+        ({"pro_hosts": "git.example.com"}, "pro_hosts"),
+        ({"pro_hosts": ["https://"]}, "pro_hosts"),
+        ({"pro_repos": [7]}, "pro_repos"),
+        ({"pro_machines": [f"m{n}" for n in range(51)]}, "pro_machines"),
         ({"timezone": "UTC"}, "timezone"),
     ],
 )

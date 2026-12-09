@@ -1447,6 +1447,35 @@ CONFIGS: dict[str, Config] = {
         ),
         test=_test_home_assistant,
     ),
+    "dreams": Config(
+        (
+            Field(
+                "DREAMS_LEAVE_OUT",
+                "list",
+                _l(
+                    "Topics never raised on its own",
+                    "Sujets jamais abordés de lui-même",
+                    "Temas que nunca saca por su cuenta",
+                    "绝不主动提起的话题",
+                ),
+                _l(
+                    "Not in the dreams, the ideas, the meals' advice or any reply, unless you ask.",
+                    "Ni dans les rêves, les idées, les conseils des repas ou une réponse, sauf "
+                    "si tu le demandes.",
+                    "Ni en los sueños, las ideas, los consejos de las comidas ni en una "
+                    "respuesta, salvo que lo pidas.",
+                    "不会出现在梦境、想法、饮食建议或任何回复中，除非你主动问起。",
+                ),
+                placeholder="money",
+            ),
+        ),
+        _l(
+            "Optional: the topics it never raises on its own.",
+            "En option : les sujets qu'il n'aborde jamais de lui-même.",
+            "Opcional: los temas que nunca saca por su cuenta.",
+            "可选：它绝不主动提起的话题。",
+        ),
+    ),
     "outdoor": Config(
         (
             Field(

@@ -53,6 +53,10 @@ settings or ahead of time in `.env`:
   instance the name of a client;
 - `HUB_KB_PRO_TOPICS`, `HUB_KB_PERSO_TOPICS`: topics that place the notes of a knowledge
   base.
+- `HUB_PRO_HOSTS`, `HUB_PRO_REPOS`, `HUB_PRO_MACHINES`: confidential work. A PR, a run, a
+  note or a chat message that names one of these hosts (`git.example.com`, its
+  subdomains too), repositories (`example-corp/billing`) or computers (`work-laptop`) is
+  Pro, so its text never shows in a push: the lock screen gets the generic text.
 
 A note's own `space: pro` or `space: perso` line always wins. Once the app changed a list,
 it is kept in `HUB_DIR/settings.json` and the setting no longer applies to it.

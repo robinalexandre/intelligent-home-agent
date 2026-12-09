@@ -88,6 +88,8 @@ src/lineup_agent/
                     night learns after it: guesses checked, ideas, a portrait the user
                     adopts (tools/foresight.py, docs/foresight.md)
   leaks.py          keeps what a request holds out of text the model writes for the outside
+  leave_out.py      the topics never raised unasked (DREAMS_LEAVE_OUT): the sentence the
+                    system prompt and the meals' model calls carry
   journal.py        one line per request, per day, in DATA_DIR/journal
   loop_watchdog.py  a stuck event loop logs every thread's stack after 30 s and ends the
                     process after 180 s, for `restart: unless-stopped` to start it again
@@ -311,6 +313,7 @@ of the tools used stay in memory.
 | `vet` | `(args, ctx)`, sync or async: raises `ToolError` for what could never run, before it is parked. |
 | `already_done` | `async (args, ctx) -> dict \| None`: what the user already did that the write would repeat (the event in their calendar, the email already sent). Found, the write neither runs nor waits, the request counts as having read private content, and the model gets what was found. Skipped on the user's go and when the call passes `even_if_done` (`EVEN_IF_DONE`); a check that raises `ToolError` leaves the write as it was. |
 | `multiline_args` | Argument names that may hold line breaks (shown as ⏎, needs `describe`). |
+| `secret_args` | Argument names the server's log and the journal write as `***` (a login's one-time code, a key), on top of `journal.SECRET_ARGS` (`code`, `password`, `passphrase`, `secret`) that every tool's are. |
 | `own_tap` | Runs only on the user's tap on its own card or poll option, one per tap: never on words, never batched with another such write (sending an email). |
 | `card` | `async (args) -> dict`: what the apps show of the exact item approved, read by the code when parked; its `digest` is pinned in the parked arguments (`PINNED_DIGEST`) and the handler refuses when the item changed. |
 | `keeps` | A write without the flags above (a draft, a parcel note): `Tool.writes` is true, so once the user's position was read in the request (`ctx.position_words`), arguments holding it are refused. |

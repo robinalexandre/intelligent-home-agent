@@ -516,6 +516,12 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
         "回环、链路本地、多播或未指定地址",
     ),
     "a reserved address": ("une adresse réservée", "una dirección reservada", "保留地址"),
+    "a private address": ("une adresse privée", "una dirección privada", "私有地址"),
+    "The port is one of {}.": (
+        "Le port est l'un de ceux-ci : {}.",
+        "El puerto es uno de estos: {}.",
+        "端口必须是以下之一：{}。",
+    ),
     "{} resolves to a private address. If it is your own server on your local network, add "
     "{} to DEV_LOCAL_HOSTS in the server's settings and tick 'On my local network' for this "
     "account.": (

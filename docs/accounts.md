@@ -36,6 +36,13 @@ assistant uses from it:
 | Hostinger, OVHcloud | The mailbox's password | yes | no | no |
 | Another host | Its password, and its IMAP, SMTP, CalDAV or CardDAV addresses | yes | yes | yes |
 
+A server you type yourself is called only on its usual ports (IMAP 993 or 143; SMTP 465,
+587, 25 or 2525; CalDAV and CardDAV 443 or 8443) and only when every address its name
+resolves to is public: a name that leads to your server's own network (loopback, a private
+or link-local address, the cloud's metadata address) is refused when the account is added,
+so a mail server on your home network cannot be added this way. The providers' own
+addresses are not checked.
+
 A Google account you use for both is two cards: its calendar signed in with Google, its
 Gmail with an app password. Gmail over Google's sign-in needs Google's restricted mail
 scope, which a client shared by many people may only ask for after a paid yearly security

@@ -70,6 +70,27 @@ async def test_the_journal_keeps_the_text_it_is_given_instead_of_the_request(tmp
     assert "Beach" in json.dumps(fake.requests[0]["messages"][-1], ensure_ascii=False)
 
 
+async def test_secret_arguments_are_journaled_as_stars(tmp_path):
+    async def sign_in(_args, _ctx):
+        return {"signed_in": True}
+
+    fake = FakeLLM(
+        [
+            tool_response(("t1", "sign_in", {"account": "sam", "otp": "481516", "code": "1234"})),
+            text_response("Signed in."),
+        ]
+    )
+    tool = Tool("sign_in", "", {"type": "object"}, sign_in, secret_args=frozenset({"otp"}))
+    agent = make_agent(fake, ToolRegistry([tool]), Journal(tmp_path, "UTC"))
+
+    await agent.ask(Conversation(id="c"), "Sign in to my account", display="chat")
+
+    [entry] = only_day(tmp_path)
+    [call] = entry["tools"]
+    assert json.loads(call["args"]) == {"account": "sam", "otp": "***", "code": "***"}
+    assert "481516" not in json.dumps(entry) and "1234" not in json.dumps(entry)
+
+
 async def test_a_turn_that_read_others_content_keeps_no_reply_nor_arguments(tmp_path):
     async def refuse(_args, _ctx):
         raise ToolError("Waits for the user's go.")

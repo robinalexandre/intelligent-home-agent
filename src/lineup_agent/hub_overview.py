@@ -519,7 +519,7 @@ def handoff_item(
     return section, _item(
         "handoff",
         cached.id,
-        space("handoff", meta),
+        space("handoff", {**meta, "body": cached.note[1]}),
         meta.get("title") or cached.id,
         reason,
         tone,

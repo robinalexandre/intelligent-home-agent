@@ -350,6 +350,13 @@ def test_chat_display_memory_and_user_name():
     assert "What you remember" not in build_system_prompt(cfg)
 
 
+def test_topics_left_out_are_never_raised_unasked():
+    cfg = PromptConfig("Nova", "en", "UTC", leave_out=("the in-laws", "  ", "old  debts"))
+    text = build_system_prompt(cfg, display="chat")
+    assert "Never bring up the in-laws, old debts unless the user asks" in text
+    assert "Never bring up" not in build_system_prompt(PromptConfig("Nova", "en", "UTC"))
+
+
 @pytest.mark.parametrize(
     ("language", "name", "example"),
     [("es", "Spanish", "sal a las ocho"), ("zh", "Simplified Chinese", "八点二十")],

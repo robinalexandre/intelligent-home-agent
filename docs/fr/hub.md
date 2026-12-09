@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 852c7a55c812b14605a7c22b1bdec71008cb116490b8141890b35c3bf6f64f42
+source-sha256: 2d05a4dd076564a11d30b87f7543c0d81e686e3fe90888498b6d248c288ebd1c
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -61,6 +61,11 @@ les réglages de l'app, ou à l'avance dans `.env` :
   par exemple le nom d'un client ;
 - `HUB_KB_PRO_TOPICS`, `HUB_KB_PERSO_TOPICS` : les sujets qui rangent les notes d'une base
   de connaissances.
+- `HUB_PRO_HOSTS`, `HUB_PRO_REPOS`, `HUB_PRO_MACHINES` : le travail confidentiel. Une PR,
+  une exécution, une note ou un message de la discussion qui nomme l'un de ces hôtes
+  (`git.example.com`, ses sous-domaines aussi), dépôts (`example-corp/billing`) ou
+  ordinateurs (`work-laptop`) est Pro : son texte n'apparaît jamais dans une notification,
+  l'écran verrouillé reçoit le texte générique.
 
 La ligne `space: pro` ou `space: perso` d'une note l'emporte toujours. Une fois qu'une liste
 a été changée dans l'app, elle est gardée dans `HUB_DIR/settings.json` et le réglage ne

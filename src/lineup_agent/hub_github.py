@@ -20,7 +20,7 @@ import hashlib
 import json
 import logging
 import re
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -1640,6 +1640,7 @@ def pr_view(
     today: str,
     pro_kinds: Iterable[str] = (),
     me: str = "",
+    confidential: Mapping[str, Iterable[str]] | None = None,
 ) -> dict:
     entry = cached.data
     seen = entry.get("seen") or {}
@@ -1674,7 +1675,7 @@ def pr_view(
         tone = "pending"
     return {
         "id": cached.id,
-        "space": space_of("pr", entry, (), pro_kinds=pro_kinds),
+        "space": space_of("pr", entry, (), pro_kinds=pro_kinds, **(confidential or {})),
         "host": host or "github",
         "url": url,
         "repo": match["repo"] if match else "",
@@ -1720,12 +1721,17 @@ def pr_view(
     }
 
 
-def build_view(row: dict[str, Any], has_steps: bool, pro_kinds: Iterable[str] = ()) -> dict:
+def build_view(
+    row: dict[str, Any],
+    has_steps: bool,
+    pro_kinds: Iterable[str] = (),
+    confidential: Mapping[str, Iterable[str]] | None = None,
+) -> dict:
     status = row.get("status") or "failed"
     attention = status == "failed" and not row.get("stale")
     return {
         "id": build_id(row["url"]),
-        "space": space_of("build", {}, (), pro_kinds=pro_kinds),
+        "space": space_of("build", row, (), pro_kinds=pro_kinds, **(confidential or {})),
         "host": host_of(row["url"]) or "github",
         "url": row["url"],
         "repo": row.get("repo") or "",
@@ -1792,7 +1798,15 @@ def _present_pr(request: Request, github: HubGitHub, path: str, fallback: Cached
             continue
         try:
             today = _today(request, github)
-            return pr_view(candidate, acks, github.actions, today, kinds, github.host.login)
+            return pr_view(
+                candidate,
+                acks,
+                github.actions,
+                today,
+                kinds,
+                github.host.login,
+                _confidential(request),
+            )
         except Exception:
             log.exception("Hub: the PR view of %s failed after the action", candidate.path)
     raise not_found("This PR is no longer tracked.")
@@ -1806,13 +1820,19 @@ def _present_build(request: Request, github: HubGitHub, row: dict[str, Any]) -> 
         except Exception:
             log.exception("Hub: the run view of %s failed after the rerun", row["url"])
     has_steps = github.cache.file(steps_path(row["url"])) is not None
-    return build_view(row, has_steps, _pro_kinds(request))
+    return build_view(row, has_steps, _pro_kinds(request), _confidential(request))
 
 
 def _pro_kinds(request: Request) -> list[str]:
     """The kinds the user made Pro (API §3), for the views made from a record alone."""
     space = getattr(request.app.state, "hub_space", None)
     return space.pro_kinds() if space is not None else []
+
+
+def _confidential(request: Request) -> dict[str, list[str]]:
+    """The confidential hosts, repositories and computers (API §3)."""
+    space = getattr(request.app.state, "hub_space", None)
+    return space.confidential() if space is not None else {}
 
 
 def _check_id(item_id: str) -> None:

@@ -344,8 +344,13 @@ class World:
     # The space of review requests, runs and issues, by kind (``review``, ``build``,
     # ``issue``): the rule set gives one per kind.
     spaces: dict[str, str] = field(default_factory=dict)
+    # The rule itself, for one row: a row that names a confidential host or repository is
+    # Pro whatever its kind's space.
+    rule: SpaceRule | None = None
 
-    def space(self, kind: str) -> str:
+    def space(self, kind: str, item: Mapping[str, Any] | None = None) -> str:
+        if item is not None and self.rule is not None:
+            return self.rule(kind, item)
         return self.spaces.get(kind, "perso")
 
 
@@ -461,7 +466,7 @@ def _issues(data: Any) -> dict[str, IssueView]:
 
 
 def _handoff(cached: CachedFile, done: bool, space: SpaceRule) -> HandoffView:
-    meta, _ = cached.note
+    meta, body = cached.note
     return HandoffView(
         id=cached.id,
         title=_plain(meta.get("title") or cached.id, 200),
@@ -470,7 +475,7 @@ def _handoff(cached: CachedFile, done: bool, space: SpaceRule) -> HandoffView:
         run=bool(meta.get("run")),
         status=meta.get("status", "").strip().lower(),
         run_by=meta.get("run_by", "").strip() or meta.get("for", "").strip(),
-        space=space("handoff", meta),
+        space=space("handoff", {**meta, "body": body}),
     )
 
 
@@ -481,7 +486,7 @@ def _reminder(cached: CachedFile, now: datetime, space: SpaceRule) -> ReminderVi
         id=cached.id,
         title=_plain(meta.get("title") or cached.id, 200),
         details=details,
-        space=space("reminder", meta),
+        space=space("reminder", {**meta, "body": details}),
         due=bool(meta) and not expired and is_due(meta, now),
     )
 
@@ -499,7 +504,9 @@ def read_world(
     today = f"{now:%Y-%m-%d}"
     acks_file = files.get(f"{PR_WATCH}/acks.json")
     acks = _dict(acks_file.data) if acks_file else {}
-    world = World(spaces={kind: space(kind, {}) for kind in ("review", "build", "issue")})
+    world = World(
+        spaces={kind: space(kind, {}) for kind in ("review", "build", "issue")}, rule=space
+    )
     for path, cached in files.items():
         try:
             if path.startswith(f"{PR_WATCH}/") and path.endswith(".json"):
@@ -671,7 +678,7 @@ def _review_events(before: World, after: World, s: Strings) -> list[Event]:
             Event(
                 kind="review.requested",
                 item_id=place_id(url),
-                space=after.space("review"),
+                space=after.space("review", row),
                 title=s.hub_push_review_requested,
                 body=f"{author} · {ref}" if author else ref,
                 subtitle=_plain(row.get("title"), TITLE_LIMIT),
@@ -695,7 +702,7 @@ def _run_events(before: World, after: World, s: Strings) -> list[Event]:
             Event(
                 kind="run.failed",
                 item_id=run.id,
-                space=after.space("build"),
+                space=after.space("build", {"url": run.url, "repo": run.repo}),
                 title=s.hub_push_run_failed,
                 body=" · ".join(p for p in (run.repo, run.pipeline, run.branch) if p),
                 thread=f"repo:{run.repo}",
@@ -741,7 +748,7 @@ def _issue_events(before: World, after: World, s: Strings) -> list[Event]:
             Event(
                 kind="issue.updated",
                 item_id=issue.id,
-                space=after.space("issue"),
+                space=after.space("issue", {"url": url, "repo": issue.repo}),
                 title=f"{issue.repo} #{issue.number}",
                 body=body,
                 subtitle=issue.title,
@@ -948,7 +955,7 @@ def reminder_events(
                     Event(
                         kind="reminder.due",
                         item_id=cached.id,
-                        space=space("reminder", meta),
+                        space=space("reminder", {**meta, "body": details}),
                         title=_plain(meta.get("title") or cached.id, TITLE_LIMIT),
                         body=_first_line(details),
                         thread="reminders",

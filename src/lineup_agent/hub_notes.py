@@ -411,7 +411,7 @@ def reminder_item(
     return {
         "id": cached.id,
         "rev": cached.rev,
-        "space": space("reminder", meta),
+        "space": space("reminder", {**meta, "body": body}),
         "state": state,
         "title": meta.get("title") or cached.id,
         "on": meta.get("on", ""),
@@ -522,7 +522,7 @@ def handoff_item(
     return {
         "id": cached.id,
         "rev": cached.rev,
-        "space": space("handoff", meta),
+        "space": space("handoff", {**meta, "body": body}),
         "state": state,
         "title": meta.get("title") or cached.id,
         **fields,
@@ -646,7 +646,7 @@ def task_item(
     return {
         "id": cached.id,
         "rev": cached.rev,
-        "space": space("task", meta),
+        "space": space("task", {**meta, "body": body}),
         "agent": agent,
         "state": state,
         "title": meta.get("title") or cached.id,

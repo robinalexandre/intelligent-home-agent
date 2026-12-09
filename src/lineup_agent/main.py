@@ -1247,6 +1247,7 @@ def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -
         timezone=settings.timezone,
         language=settings.language,
         goal=settings.meals_goal,
+        leave_out=tuple(settings.dreams_leave_out),
     )
     if settings.meals_auto_estimate:
         model = settings.meals_estimate_model or settings.llm_model
@@ -1254,7 +1255,12 @@ def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -
         client = SubscriptionFirst(engine, llm)
         # A meal's photo too goes to the plan first (the engine reads it), the API after.
         store.estimator = llm_meal_estimator(
-            client, model, settings.language, settings.meals_goal, engine
+            client,
+            model,
+            settings.language,
+            settings.meals_goal,
+            engine,
+            settings.dreams_leave_out,
         )
         store.adviser = llm_meal_adviser(client, model)
         if guides is not None:
@@ -1507,6 +1513,7 @@ def prompt_config(settings: Settings, plugins: Plugins | None = None) -> PromptC
         browser_abroad=bool(settings.vpn_control_key and settings.browser_abroad_proxy),
         persona=read_persona(settings),
         sections=list(plugins.sections) if plugins is not None else [],
+        leave_out=tuple(settings.dreams_leave_out),
     )
 
 
@@ -3099,6 +3106,9 @@ def start_hub(
         kb_perso_topics=settings.hub_kb_perso_topics,
         kb_pro_roots=settings.hub_kb_pro_roots,
         reminder_work_fields=settings.hub_pro_reminder_fields,
+        pro_hosts=settings.hub_pro_hosts,
+        pro_repos=settings.hub_pro_repos,
+        pro_machines=settings.hub_pro_machines,
     )
     if settings.hub_sessions:
         # The coding sessions the uploaders send (hub_sessions.py, clients/session_upload):

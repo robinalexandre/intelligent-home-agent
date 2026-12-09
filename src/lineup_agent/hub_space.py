@@ -74,13 +74,22 @@ ASSISTANT_ROOTS = frozenset({"assistant", "facts"})
 # the computer it waits for (HUB_PRO_REMINDER_FIELDS).
 WORK_FIELDS = ("where", "machine")
 _NAME_WORDS = re.compile(r"[a-z0-9]+")
+# A run of characters a host name is made of, as found in a link or a remote.
+_HOST_RUN = re.compile(r"[a-z0-9.-]+")
+# The front matter keys that name a computer: where a note was written, who it is for,
+# who runs it, a reminder's own machine.
+MACHINE_KEYS = ("from", "for", "run_by", "machine")
 
 SETTINGS_FILE = "settings.json"
 GROUP_LIMIT = 80
 MAX_GROUPS = 50
 TOPIC_LIMIT = 60
 MAX_TOPICS = 100
-LISTS = ("pro_groups", "pro_kinds", "kb_pro_topics", "kb_perso_topics")
+NAME_LIMIT = 200
+MAX_NAMES = 50
+# The confidential hosts, repositories and computers: what names one is Pro.
+NAME_LISTS = ("pro_hosts", "pro_repos", "pro_machines")
+LISTS = ("pro_groups", "pro_kinds", "kb_pro_topics", "kb_perso_topics", *NAME_LISTS)
 TOPIC_LISTS = ("kb_pro_topics", "kb_perso_topics")
 
 
@@ -159,6 +168,71 @@ def note_space(
     return "pro" if pro and pro >= perso else "perso"
 
 
+def host_key(host: str) -> str:
+    """How confidential hosts compare: lower case, no scheme, port, path or ``www.``."""
+    text = folded(host).lower()
+    text = text.split("://", 1)[-1].split("/", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0]
+    return text.strip(".").removeprefix("www.")
+
+
+def repo_key(repo: str) -> str:
+    """How confidential repositories compare: ``owner/name`` in lower case, without a
+    host, a ``.git`` end or slashes around it."""
+    text = folded(repo).lower().strip().strip("/").removesuffix(".git")
+    parts = [p for p in text.split("/") if p]
+    return "/".join(parts[-2:]) if len(parts) >= 2 else text
+
+
+def _strings(item: Mapping[str, Any]) -> list[str]:
+    return [value for value in item.values() if isinstance(value, str) and value]
+
+
+def _names_host(text: str, hosts: set[str]) -> bool:
+    """A host of ``hosts``, or one of its subdomains, anywhere in the text: in a link, an
+    SSH remote (``git@ssh.example.com:org/repo``) or a bare mention."""
+    for run in _HOST_RUN.findall(text.lower()):
+        name = run.strip("._-").removeprefix("www.")
+        if any(name == host or name.endswith(f".{host}") for host in hosts):
+            return True
+    return False
+
+
+def _names_repo(text: str, repos: set[str]) -> bool:
+    lowered = text.lower()
+    for repo in repos:
+        start = lowered.find(repo)
+        while start >= 0:
+            before = lowered[start - 1] if start else " "
+            end = start + len(repo)
+            after = lowered[end] if end < len(lowered) else " "
+            if not (before.isalnum() or before in "-_.") and not (after.isalnum() or after in "-_"):
+                return True
+            start = lowered.find(repo, start + 1)
+    return False
+
+
+def confidential(
+    item: Mapping[str, Any],
+    pro_hosts: Iterable[str] = (),
+    pro_repos: Iterable[str] = (),
+    pro_machines: Iterable[str] = (),
+) -> bool:
+    """Whether the item names one of the user's confidential hosts (a link or a remote on
+    it), repositories (``owner/name``) or computers (the machine a note is from, is for or
+    runs on). Every text of the item is read, its ``body`` too when the caller adds it."""
+    hosts = {host_key(h) for h in pro_hosts} - {""}
+    repos = {repo_key(r) for r in pro_repos} - {""}
+    machines = {m.strip().lower() for m in pro_machines} - {""}
+    if not (hosts or repos or machines):
+        return False
+    texts = _strings(item)
+    if hosts and any(_names_host(text, hosts) for text in texts):
+        return True
+    if repos and any(_names_repo(text, repos) for text in texts):
+        return True
+    return any(str(item.get(key) or "").strip().lower() in machines for key in MACHINE_KEYS)
+
+
 def space_of(
     kind: str,
     item: Mapping[str, Any],
@@ -169,6 +243,9 @@ def space_of(
     perso_topics: Iterable[str] = (),
     pro_roots: Iterable[str] = (),
     work_fields: bool = False,
+    pro_hosts: Iterable[str] = (),
+    pro_repos: Iterable[str] = (),
+    pro_machines: Iterable[str] = (),
 ) -> Space:
     """The space of an item of ``kind``. First match wins (API §3):
 
@@ -177,7 +254,8 @@ def space_of(
     3. a reminder in one of the Pro groups, or, with ``work_fields``
        (``HUB_PRO_REMINDER_FIELDS``), one that names the repository folder it was written in
        or the computer it waits for (``where``, ``machine``);
-    4. anything else is Perso.
+    4. an item that names a confidential host, repository or computer (``confidential``);
+    5. anything else is Perso.
 
     A note of the knowledge base (``note``) has its own rule, ``note_space``, with the two
     topic lists and ``pro_roots``.
@@ -188,9 +266,9 @@ def space_of(
     """
     if kind not in KINDS:
         raise ValueError(f"No space rule for {kind!r} items.")
-    for named in (pro_groups, pro_kinds, pro_topics, perso_topics, pro_roots):
-        if isinstance(named, str):
-            raise TypeError("The rule set's lists are collections of names, not one string.")
+    lists = (pro_groups, pro_kinds, pro_topics, perso_topics, pro_roots)
+    if any(isinstance(named, str) for named in (*lists, pro_hosts, pro_repos, pro_machines)):
+        raise TypeError("The rule set's lists are collections of names, not one string.")
     if kind in NOTE_KINDS and (space := explicit_space(item)) is not None:
         return space
     if kind == KB_NOTE:
@@ -205,6 +283,8 @@ def space_of(
         group = item.get("group")
         if _present(group) and group_key(group) in {group_key(g) for g in pro_groups}:
             return "pro"
+    if confidential(item, pro_hosts, pro_repos, pro_machines):
+        return "pro"
     return "perso"
 
 
@@ -301,6 +381,37 @@ def topics_field(body: Mapping[str, Any], key: str) -> list[str] | None:
     return topics
 
 
+_NAME_KEYS: dict[str, Callable[[str], str]] = {
+    "pro_hosts": host_key,
+    "pro_repos": repo_key,
+    "pro_machines": lambda name: folded(name).lower(),
+}
+
+
+def names_field(body: Mapping[str, Any], key: str) -> list[str] | None:
+    """One of ``NAME_LISTS`` in a settings write, each name in its compared form, once, in
+    the order sent; None when the write leaves it out."""
+    if key not in body:
+        return None
+    values = body[key]
+    if not isinstance(values, list):
+        raise invalid(key, f"{key} must be a list of names.")
+    names: list[str] = []
+    for value in values:
+        if not isinstance(value, str):
+            raise invalid(key, "Each name must be a string.")
+        if len(value) > NAME_LIMIT:
+            raise invalid(key, f"A name has at most {NAME_LIMIT} characters.")
+        name = _NAME_KEYS[key](value)
+        if not name:
+            raise invalid(key, "A name may not be blank.")
+        if name not in names:
+            names.append(name)
+    if len(names) > MAX_NAMES:
+        raise invalid(key, f"At most {MAX_NAMES} names.")
+    return names
+
+
 # --- The rule set ------------------------------------------------------------------------
 
 
@@ -333,11 +444,27 @@ def _seeded_topics(seed: Iterable[str]) -> list[str]:
     return topics[:MAX_TOPICS]
 
 
+def _seeded_names(key: str) -> Callable[[Iterable[str]], list[str]]:
+    """``HUB_PRO_HOSTS``, ``HUB_PRO_REPOS`` or ``HUB_PRO_MACHINES`` as a list; what a write
+    would refuse is left out."""
+
+    def seeded(seed: Iterable[str]) -> list[str]:
+        names: list[str] = []
+        for value in seed:
+            name = _NAME_KEYS[key](value) if len(value) <= NAME_LIMIT else ""
+            if name and name not in names:
+                names.append(name)
+        return names[:MAX_NAMES]
+
+    return seeded
+
+
 _SEEDERS: dict[str, Callable[[Iterable[str]], list[str]]] = {
     "pro_groups": _seeded_groups,
     "pro_kinds": _seeded_kinds,
     "kb_pro_topics": _seeded_topics,
     "kb_perso_topics": _seeded_topics,
+    **{key: _seeded_names(key) for key in NAME_LISTS},
 }
 
 
@@ -371,6 +498,9 @@ class SpaceSettings:
         kb_perso_topics: Iterable[str] = (),
         kb_pro_roots: Iterable[str] = (),
         reminder_work_fields: bool = False,
+        pro_hosts: Iterable[str] = (),
+        pro_repos: Iterable[str] = (),
+        pro_machines: Iterable[str] = (),
         now: Callable[[], datetime] | None = None,
     ) -> None:
         self.path = path
@@ -387,6 +517,9 @@ class SpaceSettings:
             "pro_kinds": pro_kinds,
             "kb_pro_topics": kb_pro_topics,
             "kb_perso_topics": kb_perso_topics,
+            "pro_hosts": pro_hosts,
+            "pro_repos": pro_repos,
+            "pro_machines": pro_machines,
         }
         self._lists = {key: _SEEDERS[key](seeds[key]) for key in LISTS}
         # The lists the app wrote: they stay as written whatever the settings say.
@@ -435,6 +568,11 @@ class SpaceSettings:
         with self._lock:
             return list(self._lists["kb_pro_topics"]), list(self._lists["kb_perso_topics"])
 
+    def confidential(self) -> dict[str, list[str]]:
+        """The confidential hosts, repositories and computers, as ``space_of`` takes them."""
+        with self._lock:
+            return {key: list(self._lists[key]) for key in NAME_LISTS}
+
     def rules(self) -> dict[str, Any]:
         """The keyword arguments of ``space_of`` but ``pro_groups``."""
         pro, perso = self.kb_topics()
@@ -444,6 +582,7 @@ class SpaceSettings:
             "perso_topics": perso,
             "pro_roots": list(self.kb_pro_roots),
             "work_fields": self.reminder_work_fields,
+            **self.confidential(),
         }
 
     def space(self, kind: str, item: Mapping[str, Any]) -> Space:
@@ -522,6 +661,9 @@ async def write_settings(request: Request, me: AppDevice) -> Response:
     for key in TOPIC_LISTS:
         if (topics := topics_field(body, key)) is not None:
             changes[key] = topics
+    for key in NAME_LISTS:
+        if (names := names_field(body, key)) is not None:
+            changes[key] = names
     if "timezone" in body and body["timezone"] != settings.timezone:
         raise invalid("timezone", "The time zone is the server's TIMEZONE setting.")
     before = settings.as_json()

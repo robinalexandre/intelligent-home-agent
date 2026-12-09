@@ -37,6 +37,7 @@ from urllib.parse import urlencode
 
 import httpx
 
+from lineup_agent import dev_providers
 from lineup_agent.config import MailAccount, Settings
 from lineup_agent.mail_send import MailOutbox
 from lineup_agent.oauth import (
@@ -198,6 +199,47 @@ class AccountError(Exception):
     def __init__(self, status: int, code: str, detail: str, field: str | None = None) -> None:
         super().__init__(detail)
         self.status, self.code, self.detail, self.field = status, code, detail, field
+
+
+# --- Hosts typed in the app -------------------------------------------------------------------
+
+IMAP_PORTS = (993, 143)
+DAV_PORTS = (443, 8443)
+
+
+async def check_host(host: str, port: int, ports: tuple[int, ...], field: str) -> None:
+    """A host the user typed is called only on an allowed port and when every address it
+    resolves to is public; the error never names an address."""
+    if port not in ports:
+        allowed = ", ".join(str(p) for p in ports)
+        raise AccountError(422, "invalid", f"The port is one of {allowed}.", field)
+    try:
+        addresses = await dev_providers.resolve(host, port)
+    except OSError:
+        addresses = []
+    if not addresses:
+        raise AccountError(422, "invalid", f"{host} could not be resolved", field)
+    for address in addresses:
+        if (why := dev_providers.address_refused(address, False)) is not None:
+            raise AccountError(
+                422, "invalid", f"{host} resolves to {why}: the server never calls it", field
+            )
+
+
+async def check_typed_hosts(account: dict[str, Any], provider: Provider) -> None:
+    """The hosts and addresses of a password account that differ from the provider's
+    presets: a password account cannot point the server at its own network."""
+    imap = account.get("imap")
+    if imap and (imap["host"], imap["port"]) != provider.imap:
+        await check_host(imap["host"], imap["port"], IMAP_PORTS, "imap")
+    smtp = account.get("smtp")
+    if smtp and (smtp["host"], smtp["port"]) != provider.smtp:
+        await check_host(smtp["host"], smtp["port"], SMTP_PORTS, "smtp")
+    for name in ("caldav_url", "carddav_url"):
+        url = account.get(name)
+        if url and url != getattr(provider, name):
+            parsed = httpx.URL(url)
+            await check_host(parsed.host, parsed.port or 443, DAV_PORTS, name)
 
 
 # --- The file ---------------------------------------------------------------------------------
@@ -1180,6 +1222,7 @@ class AccountsRuntime:
         wanted = {s for s in SERVICES if (account.get(s) or {}).get("on")}
         if not wanted:
             raise AccountError(422, "invalid", "Tick at least one service.", "services")
+        await check_typed_hosts(account, provider)
         await self.check(account, password, wanted)
         if "calendar" in wanted:
             await self._list_calendars(account)

@@ -1,6 +1,6 @@
 ---
 source: docs/dreams.md
-source-sha256: c9ba5754614d97e80751f0b7c92299c4b601f509e44cfb8e7cb0f0a472559a61
+source-sha256: a47cdcb9c12df1ff30382b054d43dcd92664a61c4f99d76dfb872b2c4ea61a52
 ---
 
 # Les rêves de la nuit
@@ -157,6 +157,11 @@ Rien là ne démarre une tâche.
   que ce soit sont des choses qu'il a vues.
 - Il n'aborde jamais votre santé ni vos mesures corporelles sauf si vous l'avez demandé,
   ni les sujets de `DREAMS_LEAVE_OUT`, ni ce que la mémoire dit que vous avez refusé.
+- `DREAMS_LEAVE_OUT` ne vaut pas que pour la nuit : les idées et le portrait des
+  [prévisions](foresight.md), les estimations et le conseil du jour des repas, et chaque
+  réponse, point du matin et compte rendu de tâche laissent aussi ces sujets de côté, sauf
+  si vous les abordez. Il est vide par défaut ; l'app le règle dans la fiche Configurer des
+  rêves de la nuit.
 - Aucun secret, aucune donnée personnelle d'un tiers.
 - Une nuit est marquée avant ses appels : un échec (une limite d'usage, GitHub en panne)
   est noté dans le journal de l'agent et pas réessayé en boucle ; si la mémoire, les
@@ -171,7 +176,7 @@ Dans `.env` :
 DREAMS_ENABLED=true
 # DREAMS_AT=04:45
 # DREAMS_TELL_BY=10:00
-# DREAMS_LEAVE_OUT=politics,my weight
+# DREAMS_LEAVE_OUT=politics,money
 # DREAMS_NOTES_REPO=you/notes
 ```
 
@@ -185,5 +190,5 @@ allumée, gardez `DREAMS_AT` et `REVIEW_AT` séparés. Le journal de démarrage 
 | `DREAMS_AT`, `DREAMS_TELL_BY` | `04:45`, `10:00` | L'heure où la veille est rêvée ; l'heure avant laquelle un rêve qu'aucun point du matin n'a raconté part tout seul. |
 | `DREAMS_MODEL` | le modèle de l'assistant | Le modèle des deux appels. |
 | `DREAMS_FAR_EVERY` | `3` | Une nuit sur ce nombre lit des jours plus anciens ; `0` : jamais. |
-| `DREAMS_LEAVE_OUT` | non réglé | Des sujets jamais abordés, séparés par des virgules. |
+| `DREAMS_LEAVE_OUT` | non réglé | Des sujets jamais abordés sans qu'on les demande, séparés par des virgules : par la nuit, les prévisions, le conseil des repas et chaque réponse. |
 | `DREAMS_NOTES_REPO`, `DREAMS_NOTES_PATH` | non réglé (les notes sur le serveur), `knowledge` | Les notes dont le rêve lit les derniers jours. |

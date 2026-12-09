@@ -1,6 +1,6 @@
 ---
 source: docs/accounts.md
-source-sha256: ca3e00cb09cccccdb5a5998063e91841c39b2843d863b94fea59131d17a5e9d4
+source-sha256: 1bb661452c6cb950f2741dc80f0fe19b8ec158f3c4e4d93e57d434e2c93ab90e
 ---
 
 # Comptes : vos boîtes mail, agendas et contacts dans une seule liste
@@ -42,6 +42,13 @@ l'assistant en utilise :
 | Fastmail | Un mot de passe d'application | oui | oui | oui |
 | Hostinger, OVHcloud | Le mot de passe de la boîte | oui | non | non |
 | Un autre hébergeur | Son mot de passe, et ses adresses IMAP, SMTP, CalDAV ou CardDAV | oui | oui | oui |
+
+Un serveur que vous saisissez vous-même n'est appelé que sur ses ports habituels (IMAP 993
+ou 143 ; SMTP 465, 587, 25 ou 2525 ; CalDAV et CardDAV 443 ou 8443) et seulement quand
+toutes les adresses de son nom sont publiques : un nom qui mène au réseau de votre propre
+serveur (bouclage, adresse privée ou lien-local, adresse de métadonnées du cloud) est
+refusé à l'ajout du compte, donc un serveur de mail sur votre réseau domestique ne peut pas
+être ajouté ainsi. Les adresses des fournisseurs eux-mêmes ne sont pas vérifiées.
 
 Un compte Google utilisé pour les deux fait deux cartes : son agenda connecté avec Google,
 son Gmail avec un mot de passe d'application. Gmail par la connexion Google demande le

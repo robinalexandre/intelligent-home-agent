@@ -745,6 +745,16 @@ async def test_a_pro_chat_pushes_its_space(rig):
     assert rig.center.events[-1].space == "pro"
 
 
+async def test_a_reply_naming_a_confidential_host_is_pro(rig):
+    rig.app.state.hub_space.update({"pro_hosts": ["git.example.com"]}, "test")
+    script(rig.llm, text_response("Merged: https://git.example.com/team/app/-/merge_requests/7"))
+    await rig.say("Is it merged?")
+    assert rig.center.events[-1].space == "pro"
+    script(rig.llm, text_response("Sunny all day."))
+    await rig.say("Weather?")
+    assert rig.center.events[-1].space == "perso"
+
+
 class StubWhatsApp:
     name = "whatsapp"
     max_options = 12

@@ -32,7 +32,7 @@ from lineup_agent.hub_push import (
     router,
     silent_payload,
 )
-from lineup_agent.hub_space import SpaceSettings
+from lineup_agent.hub_space import SpaceSettings, space_of
 from lineup_agent.hub_store import HubStore
 from lineup_agent.i18n import strings
 from lineup_agent.meals import MealStore, validate_estimate, validate_meal
@@ -209,6 +209,23 @@ def test_the_minute_check_finds_the_reminders_of_that_minute():
         )
         == []
     )
+
+
+def test_a_reminder_linking_a_confidential_host_is_pro_and_its_text_stays_home():
+    text = note(title="Review the release", on="2026-11-26 15:30").replace(
+        "First line of the details.", "https://git.example.com/team/app/-/merge_requests/7"
+    )
+    cached = [CachedFile("reminders/release.md", "s", text)]
+
+    def rule(kind, item):
+        return space_of(kind, item, pro_hosts=["git.example.com"])
+
+    start = datetime(2026, 11, 26, 14, 29, tzinfo=UTC)
+    [event] = reminder_events(cached, start, start + timedelta(minutes=1), ZONE, rule)
+    assert event.space == "pro"
+    payload = alert_payload(event, "n_1", Prefs.of({}), None, EN)
+    assert "Review the release" not in json.dumps(payload)
+    assert payload["aps"]["alert"]["title"] == EN.hub_push_hidden_title
 
 
 # --- Payloads -----------------------------------------------------------------------------

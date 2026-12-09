@@ -751,7 +751,13 @@ says otherwise**. First match wins:
 2. A kind in `pro_kinds` (`reminder`, `handoff`, `task`, `note`, `pr`, `review`, `build`,
    `issue`, `session`, `guide`, `log`, `meal`, `followup`, `chat`): `pro`.
 3. A reminder whose `group` is one of `pro_groups` (case and spacing aside): `pro`.
-4. Anything else: `perso`.
+4. An item that names confidential work: a host of `pro_hosts` or one of its subdomains
+   (in a link, a git remote or a bare mention, anywhere in the item's text: a PR's or a
+   run's address, a note's front matter and body, a chat message's words), a repository
+   of `pro_repos` (`owner/name`, as a whole name), or a computer of `pro_machines` (a
+   note's `from`, `for`, `run_by` or `machine`): `pro`. Its text then never travels in a
+   push (§11.2).
+5. Anything else: `perso`.
 
 A note of the knowledge base (`note`) follows its own `space:` (passed in its node's
 `extra`), then `pro_kinds`, then its topics and the words of its name against
@@ -762,16 +768,20 @@ every one is named `assistant-…`.
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /settings` | | `{"pro_groups": ["work"], "pro_kinds": [], "kb_pro_topics": [], "kb_perso_topics": [], "timezone": "Europe/Paris"}` |
-| `PUT /settings` | any of the four lists, and `timezone` sent back unchanged | the same object |
+| `GET /settings` | | `{"pro_groups": ["work"], "pro_kinds": [], "kb_pro_topics": [], "kb_perso_topics": [], "pro_hosts": [], "pro_repos": [], "pro_machines": [], "timezone": "Europe/Paris"}` |
+| `PUT /settings` | any of the seven lists, and `timezone` sent back unchanged | the same object |
 
 - `PUT` replaces the lists it sends and keeps the others. Until the app writes one, each
   list is its setting (`HUB_PRO_GROUPS`, `HUB_PRO_KINDS`, `HUB_KB_PRO_TOPICS`,
-  `HUB_KB_PERSO_TOPICS`); once written it is kept in `HUB_DIR/settings.json`.
+  `HUB_KB_PERSO_TOPICS`, `HUB_PRO_HOSTS`, `HUB_PRO_REPOS`, `HUB_PRO_MACHINES`); once
+  written it is kept in `HUB_DIR/settings.json`.
 - A group is folded, kept once (first spelling), at most 80 characters, at most 50
   groups. A kind must be one of the list above. A topic is lower-cased, at most 60
-  characters, at most 100 per list. Anything else is `422` with the list's name in
-  `field`. `timezone` is the server's `TIMEZONE`: any other value is `422`.
+  characters, at most 100 per list. A host is kept as its lower-case name (a scheme, a
+  port, a path or `www.` dropped), a repository as `owner/name` (a host or `.git` dropped),
+  a computer in lower case; each at most 200 characters as sent, at most 50 per list.
+  Anything else is `422` with the list's name in `field`. `timezone` is the server's
+  `TIMEZONE`: any other value is `422`.
 - List routes that hold both spaces accept `?space=pro|perso|all` (default `all`).
 
 ## 4. Freshness

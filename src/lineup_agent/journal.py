@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -26,6 +27,21 @@ MAX_REPLY_CHARS = 2000
 MAX_ARGS_CHARS = 300
 MAX_ERROR_CHARS = 300
 KEEP_DAYS = 365
+# Arguments that are a proof only the user has (the code or phrase that opens a door):
+# never written to the log or the journal, whatever the tool (Tool.secret_args adds more).
+SECRET_ARGS = frozenset({"code", "password", "passphrase", "secret"})
+
+SecretArgs = Callable[[str], frozenset[str]]
+
+
+def _none(name: str) -> frozenset[str]:
+    return frozenset()
+
+
+def masked(args: dict[str, Any], secret_args: frozenset[str] = frozenset()) -> dict[str, Any]:
+    """``args`` as the log and the journal keep them: every secret argument as ``***``."""
+    hidden = SECRET_ARGS | secret_args
+    return {key: "***" if key in hidden and value else value for key, value in args.items()}
 
 
 @dataclass
@@ -48,12 +64,13 @@ class Turn:
         outcome: str,
         seconds: float,
         at: datetime,
+        secret_args: SecretArgs = _none,
     ) -> dict[str, Any]:
         entry: dict[str, Any] = {
             "at": at.isoformat(timespec="seconds"),
             "display": self.display,
             "request": self.request[:MAX_REQUEST_CHARS],
-            "tools": tool_calls(messages, with_args=not tainted),
+            "tools": tool_calls(messages, with_args=not tainted, secret_args=secret_args),
             "progress": self.progress,
             "reply_chars": len(reply),
             "seconds": round(seconds, 1),
@@ -72,7 +89,15 @@ class Turn:
         return entry
 
 
-def tool_calls(messages: list[dict[str, Any]], *, with_args: bool) -> list[dict[str, Any]]:
+def tool_calls(
+    messages: list[dict[str, Any]],
+    *,
+    with_args: bool,
+    secret_args: SecretArgs = _none,
+) -> list[dict[str, Any]]:
+    """Each call's name, its arguments when ``with_args`` (the secret ones as ``***``:
+    ``SECRET_ARGS`` and what ``secret_args`` gives for the tool), and the error it
+    returned."""
     calls: dict[str, dict[str, Any]] = {}
     unnamed: list[dict[str, Any]] = []
     for message in messages:
@@ -84,7 +109,8 @@ def tool_calls(messages: list[dict[str, Any]], *, with_args: bool) -> list[dict[
             if block.get("type") == "tool_use":
                 call: dict[str, Any] = {"name": block.get("name", "")}
                 if with_args:
-                    args = json.dumps(block.get("input") or {}, ensure_ascii=False)
+                    kept = masked(block.get("input") or {}, secret_args(call["name"]))
+                    args = json.dumps(kept, ensure_ascii=False)
                     call["args"] = args[:MAX_ARGS_CHARS]
                 if block.get("id"):
                     calls[block["id"]] = call

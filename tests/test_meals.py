@@ -15,6 +15,8 @@ from lineup_agent.meals import (
     ESTIMATES_AT_ONCE,
     MOMENTS,
     MealStore,
+    advice_prompt,
+    estimate_prompt,
     llm_meal_estimator,
     moments,
     parse_estimate,
@@ -42,6 +44,18 @@ def _data_url(data: bytes) -> str:
 
 
 MEAL = {"date": "2026-11-25", "time": "12:40", "moment": "lunch", "text": "4 eggs, 40 g parmesan"}
+
+
+def test_the_estimate_and_the_advice_leave_out_the_users_topics(tmp_path):
+    estimate = estimate_prompt(MEAL, False, "en", "", ("the in-laws",))
+    assert "Never bring up the in-laws unless the user asks" in estimate
+    assert "Never bring up" not in estimate_prompt(MEAL, False)
+    store = MealStore(tmp_path)
+    store.add(validate_meal(MEAL))
+    day = store.day("2026-11-25")
+    advice = advice_prompt(day, store.targets, None, [], "en", "", ("old debts",))
+    assert "Never bring up old debts unless the user asks" in advice
+    assert "Never bring up" not in advice_prompt(day, store.targets, None, [])
 
 
 def test_a_meal_needs_a_photo_or_words_and_a_known_moment():

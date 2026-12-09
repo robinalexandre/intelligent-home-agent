@@ -291,7 +291,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `DREAMS_AT`, `DREAMS_TELL_BY` | `04:45`, `10:00` | Local time after which the day before is dreamt; by when a dream no briefing told goes as a message of its own. |
 | `DREAMS_MODEL` | the agent's model | The model of the night's calls. |
 | `DREAMS_FAR_EVERY` | `3` | One night in this many also reads older days of the journal; `0`: never. |
-| `DREAMS_LEAVE_OUT` | unset | Topics the night never brings up, beside health and body measurements. |
+| `DREAMS_LEAVE_OUT` | unset | Topics never brought up unasked, beside health and body measurements: by the night, foresight, the meals' estimates and advice, and every reply. |
 | `DREAMS_NOTES_REPO`, `DREAMS_NOTES_PATH` | unset (the notes on the server), `knowledge` | A notes repository and its folder, whose notes of the last 7 days the dream reads. |
 | `FORESIGHT_ENABLED` | `false` | After the dream: guesses of your next day checked the night after, ideas, a weekly portrait you adopt ([foresight.md](foresight.md)). |
 
@@ -366,6 +366,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `HUB_KB_PRO_TOPICS`, `HUB_KB_PERSO_TOPICS` | empty | Topics that make a knowledge base note Pro or Perso. The four lists are the rule set until the app changes it; by default only the reminders of the group `work` are Pro. |
 | `HUB_PRO_REMINDER_FIELDS` | `false` | `true`: a reminder that names the repository folder it was written in or the computer it waits for (`where:`, `machine:`) is Pro. Not in the app's rule set. |
 | `HUB_KB_PRO_ROOTS` | empty | Knowledge base roots whose notes are all Pro, unless a note says `space:` itself: `memory-repos`, `memory-folders` (what the coding tool remembers of a repository or a folder). Not in the app's rule set. |
+| `HUB_PRO_HOSTS`, `HUB_PRO_REPOS`, `HUB_PRO_MACHINES` | empty | Confidential work: an item that names one of these hosts (a link or a git remote, its subdomains too, such as `git.example.com`), repositories (`owner/name`) or computers (where a note was written, is for or runs) is Pro, so its text never travels in a push. Part of the rule set like the lists above. |
 | `HUB_PUSH` | unset | Push notifications: `off`, `direct` (your own APNs key) or `relay` (the published app's relay). Unset: `direct` when `HUB_APNS_KEY` is set, else `relay` ([hub.md](hub.md#push-notifications)). |
 | `HUB_APNS_BUNDLE_ID` | unset | The app's bundle id, the APNs topic: needed for `direct`, optional for `relay`. With `HUB_APNS_TEAM_ID`, it also names your build in `/.well-known/apple-app-site-association` ([hub.md](hub.md#universal-links)). |
 | `HUB_APNS_KEY`, `HUB_APNS_KEY_ID`, `HUB_APNS_TEAM_ID` | unset | `direct`: your `.p8` key (PEM, or its base64 on one line), its key id and your Apple team id. |

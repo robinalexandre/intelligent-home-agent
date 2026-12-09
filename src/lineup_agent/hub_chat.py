@@ -372,7 +372,9 @@ class AppChat:
         transcribe: Transcribe | None = None,
         speaker: Speaker | None = None,
         push: Callable[[], Any] = lambda: None,
-        space: Callable[[], str] = lambda: "perso",
+        # The space of a reply, from its words: Pro when they name a confidential host,
+        # repository or computer, so they never travel in a push.
+        space: Callable[[str], str] = lambda words: "perso",
         sessions: Callable[[], dict[str, ChatSession]] = dict,
     ) -> None:
         self.log = chat_log
@@ -517,7 +519,7 @@ class AppChat:
             Event(
                 kind="chat.proposal",
                 item_id=f"{thread}-{secrets.token_hex(4)}",
-                space=self._space(),
+                space=self._space("\n".join([json.dumps(proposals, default=str), body])),
                 title=self.assistant_name or "Lineup",
                 body=body,
                 thread="chat",
@@ -762,11 +764,13 @@ class AppChat:
             said = hide_pairing_codes(said)
             body = " ".join(said.replace("*", "").split())[:PUSH_EXCERPT]
             kind = "chat.reply"
+        # Every word of the message, the waiting writes' summaries too.
+        words = json.dumps(message, ensure_ascii=False, default=str)
         center.notify(
             Event(
                 kind=kind,
                 item_id=message["id"],
-                space=self._space(),
+                space=self._space(words),
                 title=self.assistant_name or "Lineup",
                 body=body,
                 thread="chat",
@@ -1505,7 +1509,7 @@ def open_chat(
         transcribe=transcribe,
         speaker=speaker,
         push=lambda: getattr(app.state, "hub_push", None),
-        space=lambda: app.state.hub_space.space("chat", {}),
+        space=lambda words: app.state.hub_space.space("chat", {"body": words}),
         sessions=lambda: getattr(app.state, "chats", None) or {},
     )
     app.state.hub_chat = chat

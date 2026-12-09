@@ -16,7 +16,7 @@ import respx
 from test_mail_send import recorded
 from test_oauth import FIXTURES, id_token
 
-from lineup_agent import main
+from lineup_agent import dev_providers, main
 from lineup_agent.accounts import (
     ACCOUNTS_FILE,
     AccountError,
@@ -34,6 +34,19 @@ from lineup_agent.tools.calendar_google import API as GOOGLE_API
 from lineup_agent.tools.mail import login_imap
 
 PARIS = ZoneInfo("Europe/Paris")
+PUBLIC_IP = "93.184.215.14"
+
+
+@pytest.fixture(autouse=True)
+def public_names(monkeypatch):
+    """No test resolves a real name: every host typed in a test is public."""
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return [PUBLIC_IP]
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
+
+
 ICLOUD_MAIL = {
     "name": "Home",
     "host": "imap.mail.me.com",
@@ -755,3 +768,98 @@ def test_env_accounts_still_give_the_same_tools(tmp_path):
     settings = icloud(tmp_path, caldav_write=True)
     registry = main.build_registry(settings, None, None, None)
     assert {"get_calendar_events", "create_calendar_event", "get_recent_emails"} <= registry.names()
+
+
+# --- Hosts typed in the app never reach the server's own network -------------------------------
+
+
+def other(**typed) -> dict:
+    return {
+        "provider": "other",
+        "address": "jo@example.com",
+        "password": "pw",
+        "services": {"mail": {"on": True}, "calendar": {"on": True}},
+        **typed,
+    }
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "169.254.169.254",
+        "10.0.0.5",
+        "192.168.1.50",
+        "::1",
+        "::ffff:127.0.0.1",
+        "0.0.0.0",  # noqa: S104
+    ],
+)
+async def test_a_typed_host_resolving_to_the_servers_network_is_refused(
+    tmp_path, monkeypatch, address
+):
+    async def resolve(host: str, port: int) -> list[str]:
+        return [PUBLIC_IP, address] if host == "imap.inside.example" else [PUBLIC_IP]
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
+    checked: list[str] = []
+
+    async def check(account, password, services) -> None:
+        checked.append(account["id"])
+
+    runtime = open_accounts(env(tmp_path), None, check=check)
+    with pytest.raises(AccountError) as refused:
+        await runtime.add_password(other(imap={"host": "imap.inside.example"}), "d_1")
+    assert refused.value.field == "imap" and address not in refused.value.detail
+    assert checked == [] and runtime.accounts == []
+
+
+@pytest.mark.parametrize(
+    ("typed", "field"),
+    [
+        ({"imap": {"host": "imap.example.com", "port": 22}}, "imap"),
+        (
+            {
+                "imap": {"host": "imap.example.com"},
+                "smtp": {"host": "smtp.example.com", "port": 6379},
+            },
+            "smtp",
+        ),
+        (
+            {"imap": {"host": "imap.example.com"}, "caldav_url": "https://dav.example.com:2375/"},
+            "caldav_url",
+        ),
+    ],
+)
+async def test_a_typed_host_on_another_port_is_refused(tmp_path, typed, field):
+    runtime = open_accounts(env(tmp_path), None, check=no_check)
+    with pytest.raises(AccountError) as refused:
+        await runtime.add_password(other(**typed), "d_1")
+    assert refused.value.field == field and runtime.accounts == []
+
+
+async def test_a_name_that_does_not_resolve_is_refused(tmp_path, monkeypatch):
+    async def resolve(host: str, port: int) -> list[str]:
+        raise OSError("no such name")
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
+    runtime = open_accounts(env(tmp_path), None, check=no_check)
+    with pytest.raises(AccountError) as refused:
+        await runtime.add_password(other(imap={"host": "imap.nowhere.example"}), "d_1")
+    assert refused.value.code == "invalid" and refused.value.field == "imap"
+
+
+async def test_the_providers_own_hosts_are_not_resolved(tmp_path, monkeypatch):
+    async def resolve(host: str, port: int) -> list[str]:
+        raise AssertionError(f"resolved {host}")
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
+    runtime = open_accounts(env(tmp_path), None, check=no_check)
+    body = {
+        "provider": "fastmail",
+        "address": "jo@example.com",
+        "password": "pw",
+        "services": {"mail": {"on": True}},
+    }
+    account = await runtime.add_password(body, "d_1")
+    assert account["imap"]["host"] == "imap.fastmail.com"

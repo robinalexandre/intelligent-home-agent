@@ -24,6 +24,7 @@ Over time it learns how you live and work, does more before you ask and asks you
 - **What it knows of you, on one screen**: in the app, the portrait line by line, the facts it remembers with the day each was kept, the ones a night would keep and how well its guesses do; adopt, reword or forget each line with a tap. _Optional: the memory or the portrait above._ [More](hub-api.md#21-portrait) <!-- hub: portrait -->
 - **Its nights, in the app**: last night's thought and the nights before; say whether a thought or an idea was useful, which only steers the next nights, or turn it into a reminder you save; a fact it would keep goes to its memory only on your tap, and nothing needs an answer. _Optional: the night thoughts above._ [More](hub-api.md#22-dreams) <!-- hub: dreams -->
 - **What it learns stays yours**: kept in files on your own computer, never used to train an AI; the portrait is yours to read, adopt or drop, the memory a text file you can edit. _Built in._ [More](foresight.md)
+- **Topics it never raises**: name the subjects it must leave alone; the night, its ideas, the meals' advice and every reply stay off them until you bring them up. _Optional: set in the night dreams' settings._ [More](dreams.md#rules) <!-- hub: dreams -->
 
 ## It remembers, and you see it all
 
@@ -86,6 +87,7 @@ iPhone, Mac and the web: Today, reminders, handoffs, the assistant's tasks, Pro 
 - **Your devices**: which device paired which, another device paired from one already paired, a device revoked with those it paired. _Optional: the hub._ [More](hub.md#pairing-the-first-device)
 - **Today**: one screen with what matters now, sections you reorder, a sentence that sums up the day. _Optional: the hub._ [More](hub.md#today-the-overview)
 - **Pro and Perso spaces**: work and home kept apart by rules you set; a Focus filter shows only one. _Optional: the hub._ [More](hub.md#pro-and-perso)
+- **Confidential work off the lock screen**: name your work's hosts, repositories and computers; a PR, a run, a note or a reply that names one is Pro, and its text never travels in a notification. _Optional: the hub._ [More](hub.md#pro-and-perso)
 - **Reminders in the app**: added, edited, snoozed, closed, restored and deleted, never overwriting a change made on a computer. _Optional: a notes repository._ [More](hub.md#the-notes) <!-- hub: reminders -->
 - **Handoff notes in the app**: written, edited, answered, closed and restored; a run that came back asking is answered from the phone. _Optional: a notes repository._ [More](hub.md#the-notes) <!-- hub: handoffs -->
 - **The assistant's tasks**: what it will run, skipped, cancelled or moved between Pro and Perso; the tasks of your other assistants beside them. _Optional: a notes repository._ [More](hub.md#the-notes) <!-- hub: tasks -->
@@ -341,6 +343,8 @@ Enforced in the code, whatever the model is told: what it reads can't make it ac
 - **What is kept**: after reading something written by others, only your question and its answer are kept, never what was read; secrets are refused from the memory and masked in what is kept. _Built in._ [More](../README.md#security-model)
 - **Home Assistant on a leash**: only the entity domains you expose, never a denylisted one, and a service only on its own domain. _Optional: Home Assistant._ [More](../README.md#security-model)
 - **Tokens for every client**: the API needs a token compared in constant time; each paired device and each uploader has its own, stored as a hash; the few open addresses are listed. _Built in._ [More](../README.md#security-model)
+- **Codes stay out of the logs**: a one-time code, a password or any argument a tool marks secret is masked in the server's log and the journal. _Built in._ [More](../README.md#security-model)
+- **Mail servers you type stay outside**: a mail or calendar server typed in the app is called only on its usual ports and only when every address it resolves to is public, never your server's own network. _Built in._ [More](accounts.md)
 - **A per-feature table**: what each feature may and may not do, on its own page. _Built in._ [More](../README.md#security-model)
 - **Updates on your yes**: each new release proposed in your chat with what's new, in your language; installed on your tap (or by itself, if you chose), checked, and rolled back if it fails. _Optional: a server of the install script or the Hostinger link (on by default there)._ [More](updates.md)
 

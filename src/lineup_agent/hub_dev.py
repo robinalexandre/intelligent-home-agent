@@ -243,14 +243,19 @@ class Context:
     pro_groups: list[str]
     github_actions: bool
     pro_kinds: list[str] = field(default_factory=list)
+    # The confidential hosts, repositories and computers (SpaceSettings.confidential).
+    confidential: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def today(self) -> str:
         return f"{self.now.astimezone(self.zone):%Y-%m-%d}"
 
     def space(self, kind: str, item: dict[str, Any] | None = None) -> str:
-        """An item's space by the user's rule set (API §3): Pro when its kind is."""
-        return space_of(kind, item or {}, self.pro_groups, pro_kinds=self.pro_kinds)
+        """An item's space by the user's rule set (API §3): Pro when its kind is, or when
+        it names a confidential host, repository or computer."""
+        return space_of(
+            kind, item or {}, self.pro_groups, pro_kinds=self.pro_kinds, **self.confidential
+        )
 
 
 def context_of(request: Request) -> Context:
@@ -271,6 +276,7 @@ def context_of(request: Request) -> Context:
         )
         and getattr(request.app.state, "hub_github", None) is not None,
         pro_kinds=space.pro_kinds(),
+        confidential=space.confidential(),
     )
 
 
@@ -365,7 +371,7 @@ def pr_json(
 def build_json(row: dict[str, Any], ctx: Context) -> dict[str, Any]:
     return {
         "id": hub_prs.build_id(row["url"]),
-        "space": ctx.space("build"),
+        "space": ctx.space("build", row),
         "host": hub_prs.host_of(row["url"]),
         "url": row["url"],
         "repo": hub_prs.plain(row["repo"], NAME),
@@ -391,7 +397,7 @@ def review_json(row: dict[str, Any], ctx: Context) -> dict[str, Any]:
     host = hub_prs.host_of(row["url"])
     return {
         "id": hub_prs.place_id(row["url"]),
-        "space": ctx.space("review"),
+        "space": ctx.space("review", row),
         "host": host,
         "url": row["url"],
         "repo": hub_prs.plain(row["repo"], NAME),
@@ -408,7 +414,7 @@ def issue_json(row: dict[str, Any], ctx: Context) -> dict[str, Any]:
     changes = [hub_prs.issue_change(line) for line in row["changes"]]
     return {
         "id": hub_prs.place_id(row["url"]),
-        "space": ctx.space("issue"),
+        "space": ctx.space("issue", row),
         "url": row["url"],
         "owner": hub_prs.plain(match["owner"], NAME) if match else "",
         "repo": hub_prs.plain(row["repo"], NAME),
@@ -429,7 +435,7 @@ def issue_json(row: dict[str, Any], ctx: Context) -> dict[str, Any]:
 def recent_json(row: dict[str, Any], ctx: Context) -> dict[str, Any]:
     return {
         "id": row["id"],
-        "space": ctx.space("pr"),
+        "space": ctx.space("pr", row),
         "host": hub_prs.host_of(row["url"]),
         "url": row["url"],
         "repo": hub_prs.plain(row["repo"], NAME),

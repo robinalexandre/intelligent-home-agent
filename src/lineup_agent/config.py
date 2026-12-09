@@ -1011,6 +1011,12 @@ class Settings(BaseSettings):
     # the coding tool remembers of a repository or a folder).
     hub_pro_reminder_fields: bool = False
     hub_kb_pro_roots: CsvList = []
+    # Confidential work: an item that names one of these hosts (a link, a git remote; its
+    # subdomains too), repositories (owner/name) or computers (where a note was written, is
+    # for or runs) is Pro, so its text never travels in a push.
+    hub_pro_hosts: CsvList = []
+    hub_pro_repos: CsvList = []
+    hub_pro_machines: CsvList = []
     # Push notifications: off; direct (your own APNs key, for a Lineup you build and sign
     # yourself); relay (the published app, through its publisher's relay). Unset: direct
     # when HUB_APNS_KEY is set, else relay (``push_mode``).
@@ -1542,6 +1548,9 @@ class Settings(BaseSettings):
         "hub_kb_pro_topics",
         "hub_kb_perso_topics",
         "hub_kb_pro_roots",
+        "hub_pro_hosts",
+        "hub_pro_repos",
+        "hub_pro_machines",
         "wanted_features",
         "meals_protein_target_g",
         "meals_kcal_target",
