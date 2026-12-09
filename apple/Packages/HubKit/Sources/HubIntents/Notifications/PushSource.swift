@@ -131,6 +131,28 @@ extension PushPayload {
     }
 }
 
+/// The hub asking where the iPhone is now (docs/hub-api.md §15, "Asking for a position"): a silent
+/// push whose request id the answer carries back in `PUT /location`. Sent straight to Apple it is
+/// `hub.locate`; through the relay, a `ref` starting with `loc_`, from the paired hub only.
+public struct LocateRequest: Hashable, Sendable {
+    public static let prefix = "loc_"
+    public var id: String
+
+    public init(id: String) { self.id = id }
+
+    public init?(userInfo: [AnyHashable: Any], pairedRelayHub: String?) {
+        let found: String?
+        if let relayed = RelayedPush(userInfo: userInfo) {
+            guard relayed.relayHub == pairedRelayHub else { return nil }
+            found = relayed.ref
+        } else {
+            found = (userInfo["hub"] as? [String: Any])?["locate"] as? String
+        }
+        guard let found, found.hasPrefix(Self.prefix), found.count <= 64 else { return nil }
+        self.init(id: found)
+    }
+}
+
 extension SilentRefresh {
     /// A silent push: this app's own server names what changed; a relayed one from the paired
     /// hub carries nothing, so every list is fetched again; one from another hub is ignored.

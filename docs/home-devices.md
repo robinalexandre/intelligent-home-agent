@@ -601,8 +601,13 @@ The agent can also notice by itself that you left, two ways, both off by default
   Wi-Fi since the agent started. A phone whose Wi-Fi you turned off at home drops off the
   router too, so with [Lineup sharing its position](location.md) the agent then looks at
   Lineup's last word: a position or home-zone crossing from after the phone left the Wi-Fi
-  (or from the last 15 minutes) that places it at home holds the departure back. Away, too
-  old, too vague or none at all, and the Wi-Fi decides as above. Find My is not asked: its
+  (or from the last 15 minutes) that places it at home holds the departure back. Away, or
+  too vague, and the Wi-Fi decides as above. Too old or none at all: the agent first asks
+  Lineup on the phone for a fresh position, with a silent push (no banner, no sound; it needs
+  [pushes](hub.md) on), once per time off the Wi-Fi, and waits up to
+  `DEPARTURE_LOCATE_SECONDS` (60) for the answer. At home, nothing is said; away, or no
+  answer in time (a Lineup too old to answer, the phone off, location allowed only "While
+  Using"), and the Wi-Fi decides as above. Find My is not asked: its
   login lapses too often to be counted on. A Livebox that does not answer is asked once more a
   second later; out of reach for 30 minutes in those hours, the agent tells you once that
   this fallback is paused, and once more when the router answers again.
@@ -617,7 +622,8 @@ changed or deleted. The departure under way and that switch are kept in
 `DATA_DIR/departure.json`. Both ways are in Lineup's Settings > Features too
 (`leaving_home`, `leaving_home_wifi`), applied at the server's next start. Checked by the
 test suite only, against simulated devices, router and app; ported from a private
-deployment where both run daily with one router brand.
+deployment where both run daily with one router brand. The silent push asking for a
+position was not yet run against a real iPhone.
 
 ### Leaving the car
 

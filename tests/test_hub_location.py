@@ -262,6 +262,24 @@ def test_what_lineup_sends_is_kept_as_its_encoder_writes_it(located):
     assert state["transitions"][0]["zone"] == "home" and state["last"]["source"] == "region"
 
 
+def test_a_position_answering_the_hubs_request_reaches_it_once_kept(located):
+    answers = []
+
+    class Locator:
+        def answer(self, request, device, fix):
+            kept = (located.app.state.hub_location.store.read().last or {}).get("recorded_at")
+            answers.append((request, device, fix["recorded_at"], kept))
+
+    located.app.state.hub_locator = Locator()
+    body = {"latitude": 0.2, "longitude": -0.05, "recorded_at": "2026-12-09T09:30:00Z"}
+    assert located.put(f"{BASE}/location", json=body).status_code == 200
+    answered = {**body, "recorded_at": "2026-12-09T09:31:00Z", "request": "loc_ab12"}
+    put = located.put(f"{BASE}/location", json=answered)
+    assert put.status_code == 200 and "request" not in put.json()["location"]["last"]
+    device = put.json()["location"]["last"]["device"]
+    assert answers == [("loc_ab12", device, "2026-12-09T09:31:00Z", "2026-12-09T09:31:00Z")]
+
+
 def test_a_refused_position_is_logged(located, caplog):
     with caplog.at_level("WARNING", logger="lineup_agent.hub_location"):
         located.put(f"{BASE}/location", json={"latitude": "47", "longitude": 0})

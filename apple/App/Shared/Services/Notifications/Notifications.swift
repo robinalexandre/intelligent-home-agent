@@ -168,6 +168,12 @@ final class Notifications {
         await apply(refresh)
     }
 
+    /// The hub asks where the iPhone is (`LocateRequest`): one fix, sent with the request's id.
+    func locate(_ request: LocateRequest) async {
+        guard let model, case .paired = model.pairing else { return }
+        await model.location.locate(request: request.id)
+    }
+
     func apply(_ refresh: SilentRefresh) async {
         let cleared = Set(refresh.cleared)
         removeDelivered { NotificationSweep.cleared(cleared, in: $0) }

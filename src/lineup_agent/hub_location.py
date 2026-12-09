@@ -471,13 +471,18 @@ def _refused(route: str, error: HubError) -> HubError:
 async def put_location(request: Request, me: AppDevice) -> Response:
     location = _location(request)
     try:
-        fix = fix_of(await read_json(request), me.id)
+        body = await read_json(request)
+        fix = fix_of(body, me.id)
     except HubError as error:
         raise _refused("PUT /location", error) from None
     if location.record(fix):
         log.info("Position from %s (%s, recorded %s)", me.id, fix["source"], fix["recorded_at"])
     else:
         log.info("Position from %s older than the kept one, ignored", me.id)
+    # The answer to the hub's request for a fresh position (hub_locate.py), once it is kept.
+    locator = getattr(request.app.state, "hub_locator", None)
+    if locator is not None and "request" in body:
+        locator.answer(body["request"], me.id, fix)
     return respond(request, {"location": _location_for(request, me, location, fix)})
 
 

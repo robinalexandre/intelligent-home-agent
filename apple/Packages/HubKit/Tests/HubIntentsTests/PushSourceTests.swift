@@ -129,6 +129,23 @@ struct PushSourceTests {
         #expect(SilentRefresh(userInfo: own, pairedRelayHub: nil)?.lists == [.dev])
     }
 
+    @Test func theHubsRequestForAPositionIsReadBothWaysFromThePairedHubOnly() {
+        let direct: [AnyHashable: Any] = [
+            "aps": ["content-available": 1],
+            "hub": ["changed": ["location"], "cleared": [], "locate": "loc_3f9a1c2b"],
+        ]
+        #expect(LocateRequest(userInfo: direct, pairedRelayHub: nil)?.id == "loc_3f9a1c2b")
+        let relayed: [AnyHashable: Any] = ["aps": ["content-available": 1], "ref": "loc_3f9a1c2b", "relay_hub": "h_mine"]
+        #expect(LocateRequest(userInfo: relayed, pairedRelayHub: "h_mine")?.id == "loc_3f9a1c2b")
+        #expect(LocateRequest(userInfo: relayed, pairedRelayHub: "h_other") == nil)
+        // A notification's ref, a silent refresh: no request.
+        #expect(LocateRequest(userInfo: self.relayed("h_mine"), pairedRelayHub: "h_mine") == nil)
+        let refresh: [AnyHashable: Any] = ["aps": ["content-available": 1], "hub": ["changed": ["dev"], "cleared": []]]
+        #expect(LocateRequest(userInfo: refresh, pairedRelayHub: nil) == nil)
+        // An app that knows no request still answers the direct one as the lost-phone ping.
+        #expect(SilentRefresh(userInfo: direct, pairedRelayHub: nil)?.changed == ["location"])
+    }
+
     @Test func theRelayIDIsKeptWithThePairing() throws {
         let keychain = KeychainStore(storage: MemorySecretStorage())
         try keychain.saveRelayHub("h_1")

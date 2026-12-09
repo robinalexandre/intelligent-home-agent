@@ -88,6 +88,7 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | Notification categories and actions (`pr.attention` … `workout.step`, `lineup.done` …) | same identifiers; `chat.reply` and `chat.proposal` here only |
 | App Shortcut "Demande à Lineup" / "Ask Lineup" (`AskAssistantIntent`: Siri says the reply), the control "Parler à <name>", the Siri sheet, microphone permission (voice notes) | here only; the assistant's name as a Siri synonym with `LINEUP_ASSISTANT_NAME` (§6) |
 | Background refresh (`<bundle id>.refresh`) | same |
+| Silent push asking for a position (`hub.locate`, or a relayed `ref` `loc_…`): one fix sent with the request's id, iPhone with "Toujours" only, a Mac or an iPad ignoring it (hub-api.md §15) | here only |
 | URL schemes | `hub://` in both; `lineup://` here too |
 | Universal links | the earlier build always carried `applinks:` for its hub; here a build setting, default host `lineup-agent.tech`, off unless `LINEUP_UNIVERSAL_LINKS = YES` |
 

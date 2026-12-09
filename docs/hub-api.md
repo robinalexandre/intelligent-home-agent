@@ -1793,6 +1793,9 @@ sent.
   "handoffs", "tasks", "guides", "meals"], "cleared": ["n_…"]}}` with `apns-push-type: background`.
   `cleared` lists notifications to remove because the item was handled (done, closed,
   gone), at most 100. Changes within 5 seconds share one silent push.
+- **Asking for a position**: a silent push whose `hub` also holds `locate`, a request id
+  the app answers with `PUT /location` (§15, "Asking for a position"). Sent alone, at once,
+  only to the devices that share their location.
 - **Badge only**: `{"aps": {"badge": 3}}`, priority 5, collapse id `badge`, sent with a
   silent refresh to each device whose count moved. The count, in the device's `badge`
   scope: PRs needing attention, runs failed in the last day, review requests (with
@@ -1878,7 +1881,8 @@ notification's id (`n_…`, what `hub.n` holds in a direct push):
 
 A badge-only push goes as `{"aps": {"badge": 3, "content-available": 1}}`, and a silent
 refresh as `{"aps": {"content-available": 1}}`, without `hub.changed` and `hub.cleared`: the
-app refreshes every list. The relay adds `"relay_hub": "h_…"`, this hub's id; the app shows
+app refreshes every list. A request for a position is a silent push whose `ref` is the
+request id, `loc_…` (§15). The relay adds `"relay_hub": "h_…"`, this hub's id; the app shows
 a relayed push only when it is the id its hub gave (§2.4, §11.1), then fetches
 `GET /notifications/{ref}` and swaps the text in, keeping the generic one when that fails.
 The relay sees a device token, a generic alert, a kind of event, a badge count and an
@@ -2126,7 +2130,7 @@ fields.
 | `PUT /location/tasks/{id}/enabled` | `{"enabled": bool}`; `If-Match`? | `{"task": ZoneTask}`: the switch alone. Off, the file gets `paused: yes` and no crossing starts it |
 | `DELETE /location/tasks/{id}` | `If-Match`? | `204` |
 | `POST /location/tasks/{id}/run` | | `202 {"task": ZoneTask, "started_at": instant}`: the task starts now, as its crossing would start it, told it was started by hand to try it; its answer reaches the user as task reports do. `503 disabled` when the server runs no tasks (nothing reaches the user) |
-| `PUT /location` | `{"latitude", "longitude", "accuracy_m"?, "recorded_at"?: instant, "source"?: "significant" \| "region" \| "manual" \| "continuous" \| "visit", "arrived_at"?, "departed_at"?: instant (a visit), "tracking"?: "regular" \| "light", "battery"?: 0…1}` | `{"location": Location}`. Replaces the last position, unless the one kept was recorded later (iOS hands out an older, cached fix when monitoring starts, a visit comes late): that one is answered `200` and not kept as the last, but goes to the history all the same. A visit's `recorded_at` defaults to its departure, else its arrival, and the history keeps it at both. `tracking` says whether the phone's regular tracking is on (the lost-phone watch, below) and is kept per device even from an older fix; `battery` is kept with the last position |
+| `PUT /location` | `{"latitude", "longitude", "accuracy_m"?, "recorded_at"?: instant, "source"?: "significant" \| "region" \| "manual" \| "continuous" \| "visit", "arrived_at"?, "departed_at"?: instant (a visit), "tracking"?: "regular" \| "light", "battery"?: 0…1, "request"?: "loc_…"}` | `{"location": Location}`. Replaces the last position, unless the one kept was recorded later (iOS hands out an older, cached fix when monitoring starts, a visit comes late): that one is answered `200` and not kept as the last, but goes to the history all the same. A visit's `recorded_at` defaults to its departure, else its arrival, and the history keeps it at both. `tracking` says whether the phone's regular tracking is on (the lost-phone watch, below) and is kept per device even from an older fix; `battery` is kept with the last position |
 | `GET /location` | | `{"location": Location}`: the last known position and the latest crossings, « Dernière position connue ». Same rights as the history (below) |
 | `POST /location/transitions` | `{"zone": id, "kind": "enter" \| "exit", "at"?: instant, "position"?: the `PUT` body}` | `{"transition": Transition \| null, "location": Location}`. A transition repeating the zone's latest one (iOS reports an enter twice) is dropped (`null`). One whose `at` is over 30 minutes old (the app retried it after being offline) is kept, but the `on_zone` tasks do not run for it |
 | `DELETE /location` | | `204`: the last position and every kept position are deleted (the app's switch turned off) |
@@ -2176,6 +2180,30 @@ Stay = {"start": instant, "end": instant, "latitude": 0.21, "longitude": -0.06, 
   in the main chats (marked as telling positions, hidden from a browser without its passkey
   check), or by ntfy without the position. Heard again, it counts anew. The state is kept
   in `location.json` (`phones`), which `GET`/`PUT` never return.
+
+- **Asking for a position** (`hub_locate.py`): when the phone has been off the home Wi-Fi
+  long enough to count as a departure and Lineup's last word is too old to place it
+  (docs/home-devices.md, "Leaving home"), the hub asks for a fresh position before saying
+  anything. It sends one silent push (`content-available`, `apns-push-type: background`,
+  priority 5, no alert, no sound, expiring with the wait) to each device that shares its
+  location (it sent a position since the sharing was last turned off) and takes pushes:
+  - sent straight to Apple: `{"aps": {"content-available": 1}, "hub": {"changed":
+    ["location"], "cleared": [], "locate": "loc_…"}}`;
+  - through the relay (§11.4): `{"aps": {"content-available": 1}, "ref": "loc_…"}`, the
+    relay adding `relay_hub`. A `ref` starting with `loc_` is a request, never a
+    notification id.
+
+  The app answers with one fresh fix through `PUT /location`, the id in `request`, within
+  the time iOS gives a background push (about 30 seconds). The id is random, good for one
+  answer, from a device that was asked, with a fix recorded after the push (two minutes of
+  slack), until the hub stops waiting (`DEPARTURE_LOCATE_SECONDS`, 60 by default). A
+  `request` that is unknown, expired, already answered or from another device is ignored:
+  the position is kept like any other. An app that does not know the request answers nothing
+  and the hub decides as before; sent straight to Apple, `changed: ["location"]` gets an
+  older app to send a fresh position all the same (as the lost-phone ping does), which the
+  hub reads when the wait ends. Only an iPhone answers, and only with "Always" location
+  access; a Mac or an iPad ignores the push. The hub asks once per time off the Wi-Fi, never
+  sooner than 10 minutes after its last request, and 12 times a day at most.
 
 - **What is kept**: the last position and the latest 20 transitions in `location.json`;
   every position the app sends (an older fix too) in `location-history.sqlite`, one row

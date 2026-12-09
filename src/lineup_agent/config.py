@@ -556,6 +556,10 @@ class Settings(BaseSettings):
     departure_wifi_from_hour: int = Field(8, ge=0, le=23)
     departure_wifi_to_hour: int = Field(22, ge=1, le=24)
     departure_wifi_poll_seconds: int = Field(120, ge=30, le=3600)
+    # Off the Wi-Fi with no fresh Lineup position: the phone is asked for one with a silent
+    # push (hub_locate.py) and given this long to answer before the Wi-Fi decides; 0 asks
+    # nothing. Needs LOCATION_ENABLED and pushes (HUB_PUSH).
+    departure_locate_seconds: int = Field(60, ge=0, le=300)
     # Leaving the car (POST /v1/car-left): how long the car is given to report it is
     # parked and locked before it is checked.
     car_left_wait_seconds: int = Field(180, ge=0, le=900)

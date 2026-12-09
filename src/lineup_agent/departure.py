@@ -8,7 +8,9 @@ the user's phone off the home Wi-Fi for ``DEPARTURE_WIFI_MINUTES``, read on the 
 (``look_at_wifi``, tools/router.py's ``who_is_home``), in the daytime only: a sleeping phone
 drops the Wi-Fi too. So does a phone whose Wi-Fi was turned off at home: a fresh Lineup
 position or crossing that places it at home holds the departure back (``Whereabouts``); one
-away, too old or none, and the Wi-Fi decides. With either on, one
+away, and the Wi-Fi decides. One too old or none: the phone is asked for a fresh position
+first (a silent push, hub_locate.py), once per time off the Wi-Fi, and its answer counts the
+same way; no answer in time, and the Wi-Fi decides. With either on, one
 departure gives one check, however many of them see it: the next one waits until the phone
 is back on the home Wi-Fi or, without a phone to watch, until ``SAME_DEPARTURE`` has passed.
 Lineup's places show the check as a task of home that can only be turned off
@@ -192,6 +194,7 @@ class Departure:
         wifi_minutes: int = 0,
         wifi_hours: tuple[int, int] = (8, 22),
         whereabouts: Whereabouts | None = None,
+        locate: Callable[[], Awaitable[bool]] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
     ) -> None:
@@ -201,7 +204,8 @@ class Departure:
         kept; on_leaving_home: Lineup leaving the home zone is a departure; wifi_device,
         wifi_minutes, wifi_hours: the phone off the home Wi-Fi that long, between those
         hours, is one too (0 minutes: off), unless ``whereabouts`` freshly places the phone
-        at home."""
+        at home. ``locate`` asks the phone for a fresh position and waits for it (whether
+        one came), when ``whereabouts`` has nothing fresh to say."""
         self._tools = tools
         self._s = strings(language)
         self._tv = tv_name
@@ -213,6 +217,9 @@ class Departure:
         self._wifi_seconds = wifi_minutes * 60
         self._wifi_hours = wifi_hours
         self._where = whereabouts
+        self._locate = locate
+        # The time off the Wi-Fi the phone was last asked about: once per departure episode.
+        self._asked_for: datetime | None = None
         self._clock = clock
         self._sleep = sleep
         # Leaving the car, in memory: a restart during the wait loses that one check.
@@ -342,14 +349,34 @@ class Departure:
             or not self.in_wifi_hours()
         ):
             return False
-        if self._located_home(last_seen):
+        if await self._located_home(last_seen):
             return False
         return self.departed("wifi")
 
-    def _located_home(self, off_wifi_since: datetime) -> bool:
+    def _where_now(self, off_wifi_since: datetime) -> str:
+        return UNKNOWN if self._where is None else self._where.where(off_wifi_since)
+
+    async def _located_home(self, off_wifi_since: datetime) -> bool:
         """Lineup, freshly, places the phone at home: off the Wi-Fi is no departure then (its
-        Wi-Fi turned off). Away, too old or nothing said: the Wi-Fi decides."""
-        if self._where is None or self._where.where(off_wifi_since) != HOME:
+        Wi-Fi turned off). Away: the Wi-Fi decides. Too old or nothing said: the phone is
+        asked once per time off the Wi-Fi (``locate``), and what Lineup says after that
+        counts the same way; no answer, the Wi-Fi decides."""
+        place = self._where_now(off_wifi_since)
+        if place == UNKNOWN and self._locate is not None and self._asked_for != off_wifi_since:
+            self._asked_for = off_wifi_since
+            try:
+                answered = await self._locate()
+            except Exception:
+                log.warning("Departure (wifi): asking the phone where it is failed", exc_info=True)
+                answered = False
+            # Read again either way: an older app answers without the request's id.
+            place = self._where_now(off_wifi_since)
+            log.info(
+                "Departure (wifi): the phone was asked where it is: %s, Lineup says %s",
+                "answered" if answered else "no answer",
+                place,
+            )
+        if place != HOME:
             return False
         log.info(
             "Departure (wifi): off the Wi-Fi since %s, but Lineup places the phone at home",

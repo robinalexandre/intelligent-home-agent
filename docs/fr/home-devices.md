@@ -1,6 +1,6 @@
 ---
 source: docs/home-devices.md
-source-sha256: f23d46d7d43a2e703170b4b47268242b618885c8a1c67b221cf5cc4c6225352a
+source-sha256: 976349adeeecc6af67a3106d1fd4b1a639eadda22f35c47dbff598d4fed6faed
 ---
 
 # La maison : vos appareils en direct, ou par Home Assistant
@@ -665,9 +665,14 @@ L'agent peut aussi remarquer tout seul que vous êtes parti, de deux façons, to
   box : avec [Lineup qui partage sa position](location.md), l'agent regarde alors le dernier
   mot de Lineup. Une position ou un passage de la zone de la maison pris après la sortie du
   Wi-Fi (ou dans les 15 dernières minutes) qui place le téléphone à la maison retient le
-  départ. À l'extérieur, trop ancien, trop vague ou rien du tout : le Wi-Fi décide comme
-  ci-dessus. Localiser n'est pas interrogé : sa connexion expire trop souvent pour qu'on
-  compte dessus. Une Livebox qui ne répond pas est interrogée une fois de
+  départ. À l'extérieur, ou trop vague : le Wi-Fi décide comme ci-dessus. Trop ancien ou
+  rien du tout : l'agent demande d'abord une position fraîche à Lineup sur le téléphone, par
+  une notification silencieuse (ni bannière ni son ; il faut les [notifications](hub.md)),
+  une fois par sortie du Wi-Fi, et attend la réponse jusqu'à `DEPARTURE_LOCATE_SECONDS` (60).
+  À la maison, rien n'est dit ; à l'extérieur, ou sans réponse à temps (un Lineup trop
+  ancien pour répondre, le téléphone éteint, la localisation permise seulement « Lorsque
+  l'app est active »), le Wi-Fi décide comme ci-dessus. Localiser n'est pas interrogé : sa
+  connexion expire trop souvent pour qu'on compte dessus. Une Livebox qui ne répond pas est interrogée une fois de
   plus une seconde après ;
   injoignable pendant 30 minutes dans ces heures-là, l'agent vous dit une fois que ce
   secours est en pause, et une fois encore quand la box répond de nouveau.
@@ -684,7 +689,8 @@ départ en cours et cet interrupteur sont gardés dans `DATA_DIR/departure.json`
 façons sont aussi dans Réglages › Fonctionnalités de Lineup (`leaving_home`,
 `leaving_home_wifi`), appliquées au prochain démarrage du serveur. Vérifié seulement par la
 suite de tests, contre des appareils, une box et une app simulés ; repris d'une installation
-privée où les deux tournent chaque jour avec une marque de box.
+privée où les deux tournent chaque jour avec une marque de box. La notification silencieuse
+qui demande une position n'a pas encore été essayée sur un vrai iPhone.
 
 ### En quittant la voiture
 

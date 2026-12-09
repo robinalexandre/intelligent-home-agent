@@ -56,8 +56,9 @@ User Content, Contacts, Browsing and Search History, Usage Data and Diagnostics 
 collected: they go to the user's own server only, which the publisher cannot reach.
 Location includes regular tracking (a position about every 100 m in the background, with the
 battery level, `LocationService.swift`): every request goes through the paired hub's client,
-none to the publisher, the relay included. The hub's silent push that asks a quiet phone to
-report carries the word `location` only, never a position.
+none to the publisher, the relay included. The hub's silent pushes that ask the phone to
+report (a quiet phone, a departure off the Wi-Fi it is unsure of) carry the word `location`
+or a random request id (`loc_…`) only, never a position; the answer goes to the hub alone.
 
 Why declare the device ID at all: the relay keeps a hash of the token longer than serving
 one request. A hash of a push token is pseudonymous, not anonymous, so it is declared. It is

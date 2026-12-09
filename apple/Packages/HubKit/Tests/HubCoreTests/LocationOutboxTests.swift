@@ -38,6 +38,22 @@ private func fix(_ at: Date, source: LocationSource = .significant) -> LocationF
     #expect(outbox.fix?.recordedAt == afternoon.addingTimeInterval(120) && outbox.pendingCount == 1)
 }
 
+@Test func theAnswerToTheHubsRequestCarriesItsIDAndCountsAsSent() throws {
+    var answer = fix(afternoon, source: .manual)
+    answer.request = "loc_3f9a"
+    let sent = try #require(JSONSerialization.jsonObject(with: HubJSON.encoder().encode(answer)) as? [String: Any])
+    #expect(sent["request"] as? String == "loc_3f9a")
+    let plain = try #require(JSONSerialization.jsonObject(with: HubJSON.encoder().encode(fix(afternoon))) as? [String: Any])
+    #expect(plain["request"] == nil)
+
+    var outbox = LocationOutbox()
+    outbox.add(fix(afternoon.addingTimeInterval(-60)))
+    outbox.noteSent(answer)
+    #expect(outbox.isEmpty && outbox.sentFixAt == afternoon)
+    let cachedQueued = outbox.add(fix(afternoon))
+    #expect(!cachedQueued)
+}
+
 @Test func crossingsComeFromStateChangesNotFromTheFirstStateSeen() {
     var outbox = LocationOutbox()
     // Watching starts at home: nothing crossed, nothing sent.

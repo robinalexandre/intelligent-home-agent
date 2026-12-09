@@ -213,10 +213,13 @@ public struct LocationFix: Codable, Hashable, Sendable {
     public var tracking: LocationTracking?
     /// 0 to 1, as `UIDevice.batteryLevel` gives it.
     public var battery: Double?
+    /// The hub's request this fix answers (`LocateRequest`, hub-api §15); nil for any other.
+    public var request: String?
 
     public init(
         latitude: Double, longitude: Double, accuracyM: Double?, recordedAt: Date, source: LocationSource,
-        arrivedAt: Date? = nil, departedAt: Date? = nil, tracking: LocationTracking? = nil, battery: Double? = nil
+        arrivedAt: Date? = nil, departedAt: Date? = nil, tracking: LocationTracking? = nil, battery: Double? = nil,
+        request: String? = nil
     ) {
         self.latitude = latitude
         self.longitude = longitude
@@ -227,6 +230,7 @@ public struct LocationFix: Codable, Hashable, Sendable {
         self.departedAt = departedAt
         self.tracking = tracking
         self.battery = battery
+        self.request = request
     }
 
     /// The fix as a hub that takes `sources` reads it: a source it does not know becomes
@@ -241,7 +245,7 @@ public struct LocationFix: Codable, Hashable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case latitude, longitude, source, tracking, battery
+        case latitude, longitude, source, tracking, battery, request
         case accuracyM = "accuracy_m"
         case recordedAt = "recorded_at"
         case arrivedAt = "arrived_at"

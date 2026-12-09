@@ -116,6 +116,7 @@ from lineup_agent.hub_github_sync import open_github_sync
 from lineup_agent.hub_guides import router as hub_guides_router
 from lineup_agent.hub_kb import open_kb
 from lineup_agent.hub_kb import router as hub_kb_router
+from lineup_agent.hub_locate import PhoneLocator
 from lineup_agent.hub_location import HubLocation, home_name, open_location
 from lineup_agent.hub_location import router as hub_location_router
 from lineup_agent.hub_lost_phone import LostPhoneWatch
@@ -3856,7 +3857,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Home devices: the departure check and the pet supplies watch (docs/home-devices.md).
     devices = getattr(registry, "devices", {})
     app.state.departure = None
+    app.state.hub_locator = None
     if settings.departure_check and isinstance(registry, ToolRegistry):
+        locator = phone_locator(app, location)
         check = Departure(
             registry,
             language=settings.language,
@@ -3869,8 +3872,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             wifi_minutes=settings.departure_wifi_minutes,
             wifi_hours=(settings.departure_wifi_from_hour, settings.departure_wifi_to_hour),
             whereabouts=Whereabouts(location),
+            locate=locator.ask if locator is not None else None,
         )
         app.state.departure = check if check.watches_something else None
+        if check.watches_wifi and app.state.departure is not None:
+            app.state.hub_locator = locator
         if app.state.departure is not None:
             jobs += watch_departures(app, check, location, settings.departure_wifi_poll_seconds)
     if (alerts := getattr(registry, "activity_alerts", None)) is not None:
@@ -4463,6 +4469,16 @@ async def say_check(
         except NotifyError as exc:
             log.warning("%s push failed: %s", title, exc)
     return text, pushed, report
+
+
+def phone_locator(app: FastAPI, location: HubLocation | None) -> PhoneLocator | None:
+    """What asks Lineup on the phone for a fresh position before a Wi-Fi departure is told
+    (hub_locate.py): with the location and pushes on, and DEPARTURE_LOCATE_SECONDS above 0."""
+    push = getattr(app.state, "hub_push", None)
+    seconds = app.state.settings.departure_locate_seconds
+    if location is None or push is None or not push.enabled or seconds <= 0:
+        return None
+    return PhoneLocator(location, push, timeout=seconds)
 
 
 def departure_wifi_device(settings: Settings) -> str:

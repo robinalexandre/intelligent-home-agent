@@ -1112,6 +1112,19 @@ def silent_payload(changed: Iterable[str], cleared: Iterable[str]) -> dict[str, 
     }
 
 
+def locate_payload(request_id: str, relayed: bool) -> dict[str, Any]:
+    """A silent push asking for a fresh position (hub_locate.py). The relay lets only
+    ``aps`` and ``ref`` through, so the request id rides as ``ref`` there; straight to Apple
+    it is ``hub.locate``, and ``changed: ["location"]`` gets an older app to send a fresh
+    position all the same (without the id)."""
+    if relayed:
+        return relay_payload({"aps": {"content-available": 1}, "ref": request_id})
+    return {
+        "aps": {"content-available": 1},
+        "hub": {"changed": ["location"], "cleared": [], "locate": request_id},
+    }
+
+
 # --- The push center ---------------------------------------------------------------------
 
 
@@ -1415,6 +1428,23 @@ class PushCenter:
         self._changed |= changed
         self._cleared += [n for n in cleared if n not in self._cleared]
         self._silent_wake.set()
+
+    async def locate(self, device_ids: Iterable[str], request_id: str, wait_seconds: float) -> int:
+        """Asks these devices, silently, for a fresh position; back, how many pushes Apple
+        (or the relay) took. Sent at once, not queued: the caller waits for the answer."""
+        if not self.enabled:
+            return 0
+        wanted = set(device_ids)
+        payload = locate_payload(request_id, self.relayed)
+        expires = int(time.time() + wait_seconds)
+        taken = 0
+        for target in self.store.push_targets():
+            if target.device_id not in wanted:
+                continue
+            push = Push(target.token, target.environment, payload, "background", 5, None, expires)
+            result = await self._send(target.device_id, push)
+            taken += result is not None and result.ok
+        return taken
 
     def _silent_pushes(self) -> list[tuple[str, Push]]:
         changed, cleared = self._changed, self._cleared[-MAX_CLEARED:]

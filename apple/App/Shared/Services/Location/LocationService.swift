@@ -60,7 +60,12 @@ final class LocationService: NSObject {
         @ObservationIgnored private var freshPending = false
         /// Standard updates are running (regular tracking on, not paused by iOS).
         @ObservationIgnored private var updating = false
+        /// Waiting for the next fix: the hub's request for a position (`locate`).
+        @ObservationIgnored private var fixWaiters: [UUID: CheckedContinuation<LocationFix?, Never>] = [:]
     #endif
+
+    /// What iOS lets a background push run, about 30 s: the fix gets most of it, the answer the rest.
+    nonisolated static let locateFixSeconds: Double = 20
 
     /// The region that starts regular tracking again once the phone leaves where it stopped.
     nonisolated static let fenceID = "lineup.regular-tracking.fence"
@@ -155,6 +160,35 @@ final class LocationService: NSObject {
             await refreshZones()
         #endif
         await flush()
+    }
+
+    /// The hub's silent push asking where the iPhone is (a departure it is unsure of, hub_locate.py):
+    /// one fresh fix, sent at once with the request's id. Only an iPhone with sharing on and
+    /// "Toujours" answers; without them, or without a fix in time, nothing is sent and the hub
+    /// decides without it.
+    func locate(request: String) async {
+        #if os(iOS)
+            guard let model, model.settings.device.shareLocation, case .paired = model.pairing,
+                UIDevice.current.userInterfaceIdiom == .phone, manager != nil, authorization == .always
+            else { return }
+            let background = UIApplication.shared.beginBackgroundTask(withName: "location-locate")
+            defer { if background != .invalid { UIApplication.shared.endBackgroundTask(background) } }
+            guard let found = await nextFix() else { return }
+            var answer = outgoing(found)
+            answer.request = request
+            do throws(APIError) {
+                _ = try await model.repository.client.send(Routes.Location.update(answer))
+                outbox.noteSent(found)
+                save()
+                lastSentAt = model.repository.now()
+                LocationOutboxStorage.setLastSentAt(lastSentAt)
+                lastFailure = nil
+            } catch {
+                // Too late for the request now; the position still goes the usual way.
+                lastFailure = error
+                await received(found)
+            }
+        #endif
     }
 
     /// "Réessayer" in Réglages, and every chance the app gets: sends what waits, in order.
@@ -336,6 +370,29 @@ final class LocationService: NSObject {
             manager.requestLocation()
         }
 
+        /// The next fix Core Location gives after a request made now, nil when none comes within
+        /// `locateFixSeconds` (or Core Location fails).
+        private func nextFix() async -> LocationFix? {
+            let token = UUID()
+            return await withCheckedContinuation { continuation in
+                fixWaiters[token] = continuation
+                requestFresh(force: true)
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(Self.locateFixSeconds))
+                    self?.fixWaiters.removeValue(forKey: token)?.resume(returning: nil)
+                }
+            }
+        }
+
+        /// Hands a fix to whoever waits for one; whether someone did.
+        private func answerWaiters(with fix: LocationFix?) -> Bool {
+            guard !fixWaiters.isEmpty else { return false }
+            let waiting = fixWaiters.values
+            fixWaiters = [:]
+            for continuation in waiting { continuation.resume(returning: fix) }
+            return true
+        }
+
         /// The first fix after a request is its answer; any other comes from regular tracking's
         /// updates while they run, else from a significant change.
         private func source(of fix: LocationFix) -> LocationSource {
@@ -467,6 +524,8 @@ final class LocationService: NSObject {
                 var sourced = fix
                 sourced.source = self.source(of: fix)
                 if sourced.source == .significant { self.resume() }
+                // The hub's request sends this fix itself, with its id.
+                if self.answerWaiters(with: sourced) { return }
                 await self.received(sourced)
             }
         }
@@ -526,7 +585,10 @@ final class LocationService: NSObject {
             // kCLErrorLocationUnknown is transient: Core Location keeps trying by itself.
             if (error as? CLError)?.code == .locationUnknown { return }
             let message = error.localizedDescription
-            Task { @MainActor in self.lastSystemError = message }
+            Task { @MainActor in
+                self.lastSystemError = message
+                _ = self.answerWaiters(with: nil)
+            }
         }
     }
 #endif

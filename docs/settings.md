@@ -168,6 +168,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `DEPARTURE_WIFI_DEVICE` | the first of `ROUTER_PRESENCE_DEVICES` | That phone, as the router names it. |
 | `DEPARTURE_WIFI_FROM_HOUR`, `DEPARTURE_WIFI_TO_HOUR` | `8`, `22` | The hours the Wi-Fi is watched: a sleeping phone drops the Wi-Fi too. |
 | `DEPARTURE_WIFI_POLL_SECONDS` | `120` | How often the router is asked. |
+| `DEPARTURE_LOCATE_SECONDS` | `60` | Off the Wi-Fi with no fresh Lineup position, the phone is asked for one with a silent push (needs `LOCATION_ENABLED` and `HUB_PUSH`) and given this long to answer before the Wi-Fi decides; `0` asks nothing ([leaving home](home-devices.md#leaving-home)). |
 | `CAR_LEFT_WAIT_SECONDS` | `180` | How long the car is given to report it is parked and locked before `POST /v1/car-left` checks it. |
 | `ROUTER_PROVIDER`, `ROUTER_PASSWORD` | unset | The home's router, read-only: `livebox` (an Orange Livebox, unofficial) so far, and its admin password ([router](home-devices.md#router)). |
 | `ROUTER_URL`, `ROUTER_USERNAME` | the provider's | Where the router answers and its admin user (Livebox: `http://192.168.1.1`, `admin`). |

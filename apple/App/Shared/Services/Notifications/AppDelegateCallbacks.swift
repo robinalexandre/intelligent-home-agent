@@ -27,6 +27,11 @@ import HubIntents
             _ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]
         ) async -> UIBackgroundFetchResult {
             let relayHub = NotificationActionContext.pairedRelayHub()
+            // The hub asking where the iPhone is: answered within this wake-up, nothing else done.
+            if let request = LocateRequest(userInfo: userInfo, pairedRelayHub: relayHub) {
+                await SilentPushInbox.shared.locate(request)
+                return .newData
+            }
             guard let refresh = SilentRefresh(userInfo: userInfo, pairedRelayHub: relayHub) else { return .noData }
             await SilentPushInbox.shared.receive(refresh)
             return refresh.changed.isEmpty ? .noData : .newData
@@ -53,6 +58,8 @@ import HubIntents
 
         func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
             let relayHub = NotificationActionContext.pairedRelayHub()
+            // A Mac does not tell the hub where it is: the hub's request for a position is ignored.
+            if LocateRequest(userInfo: userInfo, pairedRelayHub: relayHub) != nil { return }
             guard let refresh = SilentRefresh(userInfo: userInfo, pairedRelayHub: relayHub) else { return }
             Task { await SilentPushInbox.shared.receive(refresh) }
         }
@@ -80,5 +87,14 @@ final class SilentPushInbox {
         } else {
             pending.append(refresh)
         }
+    }
+
+    /// The hub's request for a position: answered only while this wake-up lasts, so the app
+    /// coming up in the background is given a few seconds, never queued for later.
+    func locate(_ request: LocateRequest) async {
+        for _ in 0..<50 where notifications == nil {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        await notifications?.locate(request)
     }
 }

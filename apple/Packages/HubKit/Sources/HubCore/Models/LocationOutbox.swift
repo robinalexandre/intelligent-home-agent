@@ -140,6 +140,12 @@ public struct LocationOutbox: Codable, Hashable, Sendable {
         }
     }
 
+    /// A position sent outside the queue (the answer to the hub's request for one): a queued
+    /// position no newer than it is dropped, and the cached fix iOS hands later is never sent.
+    public mutating func noteSent(_ position: LocationFix) {
+        markSent(position)
+    }
+
     private mutating func markSent(_ position: LocationFix) {
         let newest = max(sentFixAt ?? .distantPast, position.recordedAt)
         sentFixAt = newest

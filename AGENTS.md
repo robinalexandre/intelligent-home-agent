@@ -144,8 +144,9 @@ src/lineup_agent/
                     app's places and the tasks waiting for a zone (docs/location.md);
                     hub_location_history.py keeps the positions of the days chosen, read
                     as stays and moves; hub_lost_phone.py tells the user when a phone on
-                    regular tracking goes quiet; tools/location.py and tools/place_names.py
-                    are its tools
+                    regular tracking goes quiet; hub_locate.py asks the phone for a fresh
+                    position with a silent push (a departure off the Wi-Fi);
+                    tools/location.py and tools/place_names.py are its tools
   hub_passkeys.py   the web app's passkeys (WebAuthn): enrolled right after pairing only,
                     the check that gives the step-up token a browser needs to read past
                     positions (docs/hub-api.md §2.7)
