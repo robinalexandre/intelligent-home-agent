@@ -483,6 +483,10 @@ class DepartureResponse(BaseModel):
     follow_up: bool | None = None
 
 
+# Longer than this, a word with no space is a message, not thanks run together.
+MAX_JOINED_CLOSING_CHARS = 64
+
+
 def closes_conversation(text: str, language: str = "en", assistant_name: str = "") -> bool:
     """True when the message only says thanks or goodbye ("no thanks", "that's all")."""
     closing = strings(language).closing_words | strings("en").closing_words
@@ -496,11 +500,15 @@ def _made_of(word: str, closing: set[str] | frozenset[str]) -> bool:
     "不用了谢谢"), closing words run together."""
     if word in closing:
         return True
-    if word.isascii():
+    if word.isascii() or len(word) > MAX_JOINED_CLOSING_CHARS:
         return False
+    longest = max(map(len, closing), default=0)
     ends = {0}
     for end in range(1, len(word) + 1):
-        if any(word[start:end] in closing for start in ends if start < end):
+        if any(
+            start in ends and word[start:end] in closing
+            for start in range(max(0, end - longest), end)
+        ):
             ends.add(end)
     return len(word) in ends
 
