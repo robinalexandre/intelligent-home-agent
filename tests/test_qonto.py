@@ -287,14 +287,23 @@ async def test_a_standing_approval_for_a_counterparty_runs_the_attach_without_a_
     async with httpx.AsyncClient() as http:
         tools = registry(http)
         tools.autonomy = autonomy
-        ctx.conversation.files["F1.pdf"] = Attachment("F1.pdf", "application/pdf", b"%PDF", "mail")
+        files = ctx.conversation.files
+        files["F1.pdf"] = Attachment("F1.pdf", "application/pdf", b"%PDF", "user")
+        files["M1.pdf"] = Attachment("M1.pdf", "application/pdf", b"%PDF", "email")
         args = {"transaction_id": "t1", "file_name": "F1.pdf"}
         other = await tools.run("bank_attach_file", args, ctx)
         autonomy.grant("bank_attach_file", {"counterparty": "example hosting"}, "app")
         done = await tools.run("bank_attach_file", args, ctx)
+        # A file an email handed over is parked even under the grant.
+        mailed = await tools.run("bank_attach_file", {**args, "file_name": "M1.pdf"}, ctx)
+        # So is the user's own file once the request read other people's content.
+        ctx.tainted = True
+        tainted = await tools.run("bank_attach_file", args, ctx)
 
     assert other["status"] == "waiting_for_the_user"
     assert done.get("attached") == "F1.pdf"
+    assert mailed["status"] == "waiting_for_the_user"
+    assert tainted["status"] in {"waiting_for_the_user", "already_waiting"}
 
 
 @respx.mock

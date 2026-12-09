@@ -446,6 +446,12 @@ class Qonto:
             raise ToolError("This runs only as the user approved it, from the list of waits.")
         await self.as_approved(args)
 
+    @staticmethod
+    def own_file(args: dict[str, Any], ctx: ToolContext) -> bool:
+        """The file is one the user gave, not one an email, a page or a drive handed over."""
+        file = ctx.conversation.files.get(str(args.get("file_name") or ""))
+        return file is not None and file.origin == "user"
+
     async def attach_pattern(self, args: dict[str, Any]) -> dict[str, str]:
         """The supplier as Qonto names the payment's counterparty, read from the transaction
         itself and never from an argument the model wrote."""
@@ -734,6 +740,7 @@ def _organisation_tools(q: Qonto, writes: bool) -> list[Tool]:
             proposable=True,
             always_propose=True,
             pattern=q.attach_pattern,
+            standing_ok=q.own_file,
         ),
         Tool(
             name=f"{p}_create_invoice_draft",
