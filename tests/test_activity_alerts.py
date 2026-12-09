@@ -288,6 +288,67 @@ async def test_the_measured_wind_is_looked_at_every_round_and_said_once_a_day(ma
     assert await alerts.check(sent) == [alert.id]
 
 
+def live_wind(direction_ok: bool):
+    async def live(spot, now):
+        reading = {
+            "source": "OpenWindMap",
+            "station": "Pioupiou #2",
+            "observed_at": "08:57",
+            "avg_knots": 18,
+            "gust_knots": 24,
+            "direction": "E",
+            "direction_ok": direction_ok,
+        }
+        return {"name": spot.name, "readings": [reading]}
+
+    return live
+
+
+async def test_an_alert_in_the_chats_is_a_choice_whose_tap_turns_it_down(make, clock):
+    alerts, sent = make(live=live_wind(True)), Sent()
+    asked: list[tuple[str, list[str]]] = []
+
+    async def ask(text, options):
+        asked.append((text, options))
+        return f"true_15550100@c.us_P{len(asked)}"
+
+    alert = alerts.add("windsurf", spot="North Beach", when="now")
+    assert await alerts.check(sent, ask) == [alert.id]
+    ((words, options),) = asked
+    assert sent == [] and words.startswith("🌬️ Windsurf · North Beach, now: 18 kn E")
+    assert options == ["👍 Thanks", "🔕 Not today", "🚫 Stop these alerts"]
+
+    assert alerts.answer("P9", ["👍 Thanks"]) is None
+    assert alerts.answer("P1", ["👍 Thanks"]) == ""
+    said = alerts.answer("P1", ["🔕 Not today"])
+    assert said == "OK, no more Windsurf alert (no. 1) today." and alert.muted_until
+    clock.now += timedelta(days=1)
+    assert await alerts.check(sent, ask) == [alert.id]
+    # Kept across a restart: a tap under the second one turns it off for good.
+    again = make(live=live_wind(True))
+    assert again.answer("P2", ["🚫 Stop these alerts"]).startswith("Understood, alert no. 1")
+    assert make().alerts[0].off
+
+
+async def test_an_alert_keeps_its_own_hours_and_may_take_any_direction(make, clock):
+    alerts, sent = make(live=live_wind(False)), Sent()
+    picky = alerts.add("windsurf", spot="North Beach", when="now")
+    any_way = alerts.add(
+        "windsurf", spot="North Beach", when="now", direction_ok=False, from_hour=6, to_hour=9
+    )
+    clock.now = clock.now.replace(hour=12)
+    # Outside its own hours, though not in the quiet hours; the other one wants a good
+    # direction, and the wind blows from a bad one.
+    assert await alerts.check(sent) == []
+    clock.now = clock.now.replace(hour=7)
+    assert await alerts.check(sent) == [any_way.id] and picky.id != any_way.id
+    assert any_way.view()["hours"] == "06:00-09:00" and any_way.view()["any_direction"]
+    with pytest.raises(ToolError, match="both"):
+        alerts.add("windsurf", spot="North Beach", when="now", from_hour=6)
+    with pytest.raises(ToolError, match="Hours run"):
+        alerts.add("windsurf", spot="North Beach", when="now", from_hour=20, to_hour=8)
+
+
 async def test_what_can_never_fire_is_refused(make):
     alerts = make(home=None, surf=())
     with pytest.raises(ToolError, match="SURF_SPOTS"):

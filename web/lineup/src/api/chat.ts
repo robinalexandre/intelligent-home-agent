@@ -123,6 +123,8 @@ export interface Choice {
   options: string[];
   multiple: boolean;
   answered: string[] | null;
+  /** Asked in another chat (whatsapp, telegram) too: the reply comes there. Absent from older hubs. */
+  thread?: string | null;
 }
 
 export interface ChatMessage {

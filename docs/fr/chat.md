@@ -1,6 +1,6 @@
 ---
 source: docs/chat.md
-source-sha256: 2425d5b8a956424be85535702270bb9a49e59a423c462d0a7071198ba5e3e681
+source-sha256: cb97d6b7c6538cfaf133d682c2bfbca7927f7663c677d9f2f55183ba0343a695
 ---
 
 # Les messageries
@@ -133,7 +133,17 @@ est dans [hub-api.md §20](../hub-api.md#20-chat).
   garde l'ISO 8601.
 - **Ce qui attend dans WhatsApp ou Telegram** peut être listé dans l'app et approuvé là
   aussi, seulement quand vous ouvrez la liste de cette discussion : le résultat part dans
-  cette discussion, comme si vous aviez coché son sondage.
+  cette discussion, comme si vous aviez coché son sondage. Tant que l'app est une
+  discussion principale à côté d'elles, une nouvelle liste là-bas met aussi à jour son
+  compte dans l'app tout de suite, avec un push (« 2 actions attendent ton accord dans
+  WhatsApp ») quand aucune app n'a la discussion ouverte.
+- **Une question que l'assistant pose dans WhatsApp ou Telegram** (`ask_in_poll`)
+  apparaît aussi dans la discussion de l'app tant que les deux sont des discussions
+  principales, en boutons à toucher, en disant où elle a été posée : un geste y répond
+  exactement comme un geste dans ce sondage, et la réponse arrive dans cette discussion. La
+  première réponse, d'un côté ou de l'autre, ferme l'autre. La copie n'envoie pas de push.
+- **Un geste sur un choix est gardé** : un geste fait juste avant un redémarrage
+  s'exécute quand même après.
 - **Les réponses** arrivent en messages entiers par un flux d'événements, avec un
   indicateur de travail et les lignes d'avancement en attendant ; vous pouvez arrêter une
   réponse en cours.

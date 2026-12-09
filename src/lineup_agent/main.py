@@ -195,7 +195,7 @@ from lineup_agent.meals import MealStore, llm_meal_adviser, llm_meal_estimator
 from lineup_agent.notes_folder import FolderNotes, FolderReader
 from lineup_agent.notify import NotifyError, Ntfy
 from lineup_agent.password_fill import Filler
-from lineup_agent.pet_alerts import PetAlerts
+from lineup_agent.pet_alerts import Ask, PetAlerts
 from lineup_agent.plugins import Plugins, load_plugins, read_persona
 from lineup_agent.progress import Tracker
 from lineup_agent.prompts import PromptConfig
@@ -1585,6 +1585,27 @@ def start_self_update(app: FastAPI, http: httpx.AsyncClient, background: list) -
     main.answers(answer)
     background.append(updates.run)
     return updates
+
+
+def ask_in_main_chats(app: FastAPI, watcher: Any) -> Ask | None:
+    """A watcher's one-tap question (the pet's bin emptied, an activity alert turned down)
+    in the main chats, its taps answered by ``watcher.answer`` with no turn of the agent.
+    None without a chat; the ask gives None while no main chat is there to take it, and
+    the watcher then says its words without a choice."""
+    main = main_chats(app)
+    if not main.chats:
+        return None
+
+    async def ask(question: str, options: list[str]) -> str | None:
+        return await main.ask(question, options) if main.first is not None else None
+
+    async def answer(
+        session: ChatSession, question_id: str, choice_id: str, selected: list[str]
+    ) -> str | None:
+        return watcher.answer(question_id, selected)
+
+    main.answers(answer)
+    return ask
 
 
 def build_pet_alerts(settings: Settings, devices: dict) -> PetAlerts | None:
@@ -4129,14 +4150,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 return False
             return True
 
-        jobs.append(asyncio.create_task(alerts.watch(send_alert)))
+        jobs.append(asyncio.create_task(alerts.watch(send_alert, ask_in_main_chats(app, alerts))))
     # Searches and prices followed across sites (docs/watches.md).
     app.state.watch_task = start_watches(app, getattr(registry, "watches", None))
     if app.state.watch_task is not None:
         jobs.append(app.state.watch_task)
     if (pets := build_pet_alerts(settings, devices)) is not None:
         title = strings(settings.language).pet_alert_title
-        jobs.append(asyncio.create_task(pets.watch(lambda text: tell_user(app, title, text))))
+        jobs.append(
+            asyncio.create_task(
+                pets.watch(lambda text: tell_user(app, title, text), ask_in_main_chats(app, pets))
+            )
+        )
     if isinstance(registry, ToolRegistry):
         # What what_i_can_do says runs by itself.
         registry.watching.update(
@@ -4175,6 +4200,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "foresight": app.state.foresight is not None,
         },
     )
+    if app_chat is not None and (resumed := app_chat.resume_answers()):
+        # Every chat's code questions are wired by now: their answers find their handler.
+        log.info("%d answer(s) taken in the app before the restart run now", resumed)
     watchdog = LoopWatchdog()
     watchdog.start()
     try:

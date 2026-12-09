@@ -345,7 +345,7 @@ private let nullable: [String: Set<String>] = [
     "thread": ["turn", "since", "progress"],
     "threads": ["turn", "since", "progress"],
     "turn": ["reply", "started_at", "finished_at"],
-    "choice": ["answered"],
+    "choice": ["answered", "thread"],
     "message": ["transcript", "turn", "device", "reply_to", "mark", "choice"],
     "items": ["note", "email", "hold", "undo_until"],
     "done": ["note"],

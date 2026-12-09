@@ -148,15 +148,19 @@ message per alert and per good day**, written by the code from the numbers:
 ```
 
 When nothing fits, nothing is sent. Nothing is sent during the quiet hours either
-(22:00 to 8:00 by default); a window found at night is announced in the morning.
+(22:00 to 8:00 by default); a window found at night is announced in the morning. An alert
+can keep its own hours instead ("only between 8 and 20"): it then speaks only within them.
 
 For a wind sport, an alert can instead watch **the wind measured at the spot**
 ("tell me when it actually blows at North Beach"): it needs a source of measured wind
-(above), is looked at every ten minutes and speaks at most once a day.
+(above), is looked at every ten minutes and speaks at most once a day. By default only
+wind from one of the spot's good directions counts; "from any direction" lifts that.
 
-**Where they go.** In your chat when one is configured (WhatsApp or Telegram,
-[chat.md](chat.md)), else as a push through ntfy (`NTFY_URL`). Without either, there are
-no alerts and the agent does not offer them.
+**Where they go.** In your main chats when there are some (WhatsApp, Telegram or the
+Lineup app, [chat.md](chat.md)), as a choice to tap: 👍 Thanks, 🔕 Not today (paused
+until tomorrow) or 🚫 Stop these alerts (off for good); the tap acts at once, without a
+turn of the assistant. Else as a push through ntfy (`NTFY_URL`), which takes no answer.
+Without either, there are no alerts and the agent does not offer them.
 
 **Setting them.**
 

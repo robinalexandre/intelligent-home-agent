@@ -537,7 +537,9 @@ With a chat channel or `NTFY_URL` set, the supplies are looked at in the daytime
 litter under `PETKIT_LITTER_ALERT_PERCENT` (50) and the food under
 `PETKIT_FOOD_ALERT_PERCENT` (45, or the feeder's own low flag when it gives no level),
 once each, again only after the level came back up; the waste bin full at once and then
-every `PETKIT_BIN_REMIND_MINUTES` (120) until the box says it is empty. Nothing is read or
+every `PETKIT_BIN_REMIND_MINUTES` (120) until the box says it is empty, or until you tap
+"✅ Emptied" under a reminder in a main chat (each reminder comes there as a one-tap
+choice; a push takes no answer). Nothing is read or
 sent between `PETKIT_QUIET_START` and `PETKIT_QUIET_END` (22 to 8 h).
 `PETKIT_ALERTS=false` turns the watch off.
 

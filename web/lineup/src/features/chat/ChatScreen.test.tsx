@@ -272,6 +272,27 @@ describe('Discussion', () => {
     await waitFor(() => expect(calls.find((c) => c.path === '/hub/v1/chat/choices/c_1')?.body).toEqual({ selected: ['Monday'] }));
   });
 
+  it('shows a question asked in WhatsApp as buttons to tap, saying where the reply comes', async () => {
+    const choice = message(7, {
+      kind: 'choice',
+      text: 'Tuesday or Thursday?',
+      choice: {
+        id: 'c_9',
+        question: 'Tuesday or Thursday?',
+        options: ['Tuesday', 'Thursday'],
+        multiple: false,
+        answered: null,
+        thread: 'whatsapp',
+      },
+    });
+    const { calls } = open({ 'POST /hub/v1/chat/choices/c_9': { status: 202, body: { turn: { id: 't_3', status: 'queued' } } } }, [
+      choice,
+    ]);
+    expect(await screen.findByText(/Demandé aussi dans WhatsApp.: la réponse arrive là-bas/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Thursday' }));
+    await waitFor(() => expect(calls.find((c) => c.path === '/hub/v1/chat/choices/c_9')?.body).toEqual({ selected: ['Thursday'] }));
+  });
+
   it('lists what waits in WhatsApp only when opened, and says where the result goes', async () => {
     const whatsapp: Thread = { id: 'whatsapp', label: 'WhatsApp', working: false, turn: null, since: null, progress: null, pending: 1 };
     signIn();

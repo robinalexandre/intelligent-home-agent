@@ -2992,6 +2992,21 @@ follow-up), the code acts. Either way it runs as a turn in the thread's order, s
 is always there. One answer per choice (`409 answered`);
 `422` for an option it does not have. A proposals card is not a choice: `404`.
 
+`choice.thread` (optional, absent from older hubs and for this thread's own questions):
+the other chat (`whatsapp`, `telegram`) a question of the assistant's was asked in, shown
+here too while `lineup` and that chat are main chats (§20.8). A tap answers that chat's
+poll: its conversation takes the answer and replies there, this thread's turn only hands
+it over. The first answer in either place closes the other (here, `answered` set and
+`409 answered` after). Such a copy sends no push. An app that does not know the field
+shows the copy as any choice; its tap works the same. `404` once that chat is no longer
+set up.
+
+An answer taken here is kept until it starts, so a restart in between runs it after all.
+
+New writes waiting in another chat publish `proposals` for that thread on the stream
+(§20.5), and push `chat.proposal` ("2 actions wait for your go in WhatsApp") while no app
+has the stream open.
+
 ### 20.7 Pushes, limits and what is kept
 
 - **Pushes** (§11), only while no app has the stream open:

@@ -51,6 +51,7 @@ QUESTIONS_FILE = "main-chat-questions.json"
 # The questions kept with their copies: far more than ever wait at once.
 KEEP_QUESTIONS = 200
 LABELS = {"lineup": "Lineup", "whatsapp": "WhatsApp", "telegram": "Telegram"}
+APP = "lineup"
 NEEDS = {
     "lineup": "HUB_ENABLED, HUB_CHAT",
     "whatsapp": "WAHA_URL, WAHA_API_KEY, WHATSAPP_CHAT_ID",
@@ -334,6 +335,53 @@ class MainChats:
             await self._close_copies(entry, session.name, selected)
         return await answer(session, str(entry["id"]), choice_id, selected)
 
+    # --- The app's chat beside a messaging app ---------------------------------------
+
+    def _app(self) -> Any:
+        """The app's chat channel while it is a main chat, else None."""
+        session = self.chats.get(APP)
+        return session.channel if session is not None and APP in self.choice.main() else None
+
+    def join_app(self) -> None:
+        """What the agent asks and leaves waiting in a messaging app shows in the app's chat
+        too, while both are main chats: a question as a choice to tap there (its answer
+        goes back to the messaging app's conversation, which replies there), and the writes
+        that wait as that chat's count, with a push while no app is open."""
+        for name, session in self.chats.items():
+            if name == APP:
+                continue
+
+            async def copy(question: dict, sent: str, name: str = name) -> None:
+                app = self._app()
+                if app is None or not hasattr(app, "copy_choice"):
+                    return
+                question["copies"] = {
+                    APP: app.copy_choice(
+                        question["question"],
+                        question["options"],
+                        bool(question.get("multiple")),
+                        thread=name,
+                        answers=sent,
+                    )
+                }
+
+            async def waiting(count: int, name: str = name) -> None:
+                app = self._app()
+                if app is not None and hasattr(app, "announce_elsewhere"):
+                    app.announce_elsewhere(name)
+
+            session.question_sent.append(copy)
+            session.question_answered.append(self._close_app_copy)
+            session.writes_sent.append(waiting)
+
+    def _close_app_copy(self, question: dict, selected: list[str]) -> None:
+        """A question answered in its own chat: its copy in the app shows that answer."""
+        session = self.chats.get(APP)
+        close = getattr(session.channel, "close_choice", None) if session is not None else None
+        for copy_id in (question.get("copies") or {}).values():
+            if close is not None:
+                close(copy_id, selected)
+
     async def _close_copies(self, entry: dict[str, Any], by: str, selected: list[str]) -> None:
         for name, copy_id in entry["copies"].items():
             other = self.chats.get(name)
@@ -399,7 +447,9 @@ def open_main_chats(settings: Settings, chats: dict[str, ChatSession], hub_on: b
         lambda: [name for name in chats if name in MAIN_CHANNELS],
     )
     questions = Questions(Path(settings.data_dir) / QUESTIONS_FILE)
-    return MainChats(chats, choice, questions, settings.language)
+    main = MainChats(chats, choice, questions, settings.language)
+    main.join_app()
+    return main
 
 
 # --- Routes --------------------------------------------------------------------------------

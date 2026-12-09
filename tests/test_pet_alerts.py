@@ -95,6 +95,52 @@ async def test_a_full_bin_is_reminded_until_the_box_says_empty(tmp_path):
     assert len(world.sent) == 3 and "(reminder)" not in world.sent[2]
 
 
+async def test_a_tap_on_emptied_in_a_chat_stops_the_bin_reminders(tmp_path):
+    world = World()
+    asked: list[tuple[str, list[str]]] = []
+
+    async def ask(text, options):
+        asked.append((text, options))
+        return f"true_15550100@c.us_P{len(asked)}"
+
+    watch = alerts(world, tmp_path, remind_minutes=120)
+    world.status["litter_boxes"][0]["waste_bin_full"] = True
+    await watch.check(world.send, ask)
+    world.now = NOON.replace(hour=14, minute=1)
+    await watch.check(world.send, ask)
+    # In a chat each reminder is a one-tap choice, nothing goes as a plain message.
+    assert world.sent == [] and [o for _, o in asked] == [["✅ Emptied"], ["✅ Emptied"]]
+
+    assert watch.answer("P9", ["✅ Emptied"]) is None  # not one of the bin's
+    # A tap under the first reminder still counts.
+    assert watch.answer("P1", ["✅ Emptied"]) == "Thanks! No more reminders for the bin of Litter."
+    assert watch.answer("P2", ["✅ Emptied"]) == ""
+    world.now = NOON.replace(hour=17)
+    await watch.check(world.send, ask)
+    assert len(asked) == 2
+    # Kept across a restart; the box saying it is empty starts over.
+    again = alerts(world, tmp_path, remind_minutes=120)
+    await again.check(world.send, ask)
+    assert len(asked) == 2
+    world.status["litter_boxes"][0]["waste_bin_full"] = False
+    await again.check(world.send, ask)
+    world.status["litter_boxes"][0]["waste_bin_full"] = True
+    await again.check(world.send, ask)
+    assert len(asked) == 3
+
+
+async def test_a_bin_reminder_no_chat_took_goes_as_a_message(tmp_path):
+    world = World()
+
+    async def nobody(text, options):
+        return None
+
+    watch = alerts(world, tmp_path)
+    world.status["litter_boxes"][0]["waste_bin_full"] = True
+    await watch.check(world.send, nobody)
+    assert world.sent == ["🗑️ Litter: the waste bin is full, it needs emptying."]
+
+
 async def test_quiet_hours_hold_everything_until_morning(tmp_path):
     world = World()
     world.now = NIGHT

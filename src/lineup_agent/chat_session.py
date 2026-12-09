@@ -200,6 +200,13 @@ class ChatSession:
         self.code_answers: list[CodeAnswer] = []
         # What the code asks once the choices of a reply went out.
         self.after_choices: list[Callable[[], Awaitable[None]]] = []
+        # Told when a question of the agent's went out as a choice (the question, the
+        # choice's id), once it is answered here (the question, the options picked), and
+        # when writes were sent as a choice for the user's go (how many): another chat
+        # (main_channels.py) shows a copy, closes it, or says what waits here.
+        self.question_sent: list[Callable[[dict, str], Awaitable[None]]] = []
+        self.question_answered: list[Callable[[dict, list[str]], None]] = []
+        self.writes_sent: list[Callable[[int], Awaitable[None]]] = []
 
     @property
     def name(self) -> str:
@@ -534,6 +541,9 @@ class ChatSession:
                 return
             for proposal, option in zip(batch, options, strict=True):
                 proposal.poll_id, proposal.option = choice_id or "", option
+        if waiting:
+            for told in self.writes_sent:
+                await self._hook(told(len(waiting)))
         for question in (q for q in conv.questions if not q["poll_id"]):
             options = question["options"]
             if _multiple(question):
@@ -546,6 +556,9 @@ class ChatSession:
                 log.warning("Could not send the question: %s", exc)
                 return
             question["poll_id"] = sent or ""
+            if sent:
+                for copy in self.question_sent:
+                    await self._hook(copy(question, sent))
         self._save(conv)
         for ask in self.after_choices:
             await ask()
@@ -588,6 +601,11 @@ class ChatSession:
         conv = self.conversation()
         if question in conv.questions:
             conv.questions.remove(question)
+        for close in self.question_answered:
+            try:
+                close(question, selected)
+            except Exception:
+                log.exception("Could not close a copy of the question (%s)", self.name)
         self.answered[_key(choice_id)] = (question, selected)
         while len(self.answered) > MAX_OPEN_QUESTIONS:
             self.answered.pop(next(iter(self.answered)))
@@ -620,6 +638,13 @@ class ChatSession:
         await self.channel.send(await self.ask(text) or "", reply_to=choice_id)
         await self.channel.mark(choice_id, DONE)
         await self.after_reply()
+
+    async def _hook(self, told: Awaitable[None]) -> None:
+        """Another chat told of something here: its failure never stops this chat."""
+        try:
+            await told
+        except Exception:
+            log.exception("Another chat could not be told (%s)", self.name)
 
     def _noted(self, result: object) -> str:
         """What a write run on the user's go says beside it (nothing to do, a read-back)."""

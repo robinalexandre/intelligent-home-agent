@@ -223,6 +223,18 @@ class Strings:
     pet_food_low_no_level: str
     pet_bin_full: str
     pet_bin_again: str
+    # The one-tap answer under a bin reminder, and what is said once tapped ({name}).
+    pet_bin_emptied: str
+    pet_bin_emptied_thanks: str
+    # An activity alert's choice in the chats, and what a tap says ({activity}, {id}).
+    activity_alert_thanks: str
+    activity_alert_not_today: str
+    activity_alert_never: str
+    activity_alert_not_today_said: str
+    activity_alert_never_said: str
+    # A push: writes wait in another chat ({channel}; {count}).
+    hub_chat_elsewhere_one: str
+    hub_chat_elsewhere_many: str
     # Activity alerts, sent by the code when a good window is coming (activity_alerts.py).
     activity_alert_title: str
     activity_alert_label: str
@@ -907,6 +919,15 @@ LANGUAGES: dict[str, Strings] = {
         pet_food_low_no_level="🍽️ {name}: the food is low, time to refill it.",
         pet_bin_full="🗑️ {name}: the waste bin is full, it needs emptying{again}.",
         pet_bin_again=" (reminder)",
+        pet_bin_emptied="✅ Emptied",
+        pet_bin_emptied_thanks="Thanks! No more reminders for the bin of {name}.",
+        activity_alert_thanks="👍 Thanks",
+        activity_alert_not_today="🔕 Not today",
+        activity_alert_never="🚫 Stop these alerts",
+        activity_alert_not_today_said="OK, no more {activity} alert (no. {id}) today.",
+        activity_alert_never_said="Understood, alert no. {id} ({activity}) is off for good.",
+        hub_chat_elsewhere_one="1 action waits for your go in {channel}",
+        hub_chat_elsewhere_many="{count} actions wait for your go in {channel}",
         activity_alert_title="Outdoor",
         activity_alert_label="Activity alert",
         activity_alert_resume_label="Activity alert back on",
@@ -1898,6 +1919,15 @@ LANGUAGES: dict[str, Strings] = {
         pet_food_low_no_level="🍽️ {name} : la réserve de croquettes est basse, pense à la remplir.",
         pet_bin_full="🗑️ {name} : le bac à déchets est plein, il faut le vider{again}.",
         pet_bin_again=" (rappel)",
+        pet_bin_emptied="✅ C'est vidé",
+        pet_bin_emptied_thanks="Merci ! Je ne te rappelle plus le bac de {name}.",
+        activity_alert_thanks="👍 Merci",
+        activity_alert_not_today="🔕 Plus aujourd'hui",
+        activity_alert_never="🚫 Ne plus m'alerter",
+        activity_alert_not_today_said="OK, plus d'alerte {activity} (n° {id}) aujourd'hui.",
+        activity_alert_never_said="Compris, l'alerte n° {id} ({activity}) est coupée.",
+        hub_chat_elsewhere_one="1 action attend ton accord dans {channel}",
+        hub_chat_elsewhere_many="{count} actions attendent ton accord dans {channel}",
         activity_alert_title="Plein air",
         activity_alert_label="Alerte activité",
         activity_alert_resume_label="Alerte activité réactivée",
@@ -2926,6 +2956,15 @@ LANGUAGES: dict[str, Strings] = {
         pet_food_low_no_level="🍽️ {name}: queda poco pienso, toca rellenarlo.",
         pet_bin_full="🗑️ {name}: el cubo de desechos está lleno, hay que vaciarlo{again}.",
         pet_bin_again=" (recordatorio)",
+        pet_bin_emptied="✅ Vaciado",
+        pet_bin_emptied_thanks="¡Gracias! No te recuerdo más el cubo de {name}.",
+        activity_alert_thanks="👍 Gracias",
+        activity_alert_not_today="🔕 Hoy no",
+        activity_alert_never="🚫 No avisarme más",
+        activity_alert_not_today_said="Vale, no más avisos de {activity} (n.º {id}) hoy.",
+        activity_alert_never_said="Entendido, el aviso n.º {id} ({activity}) está desactivado.",
+        hub_chat_elsewhere_one="1 acción espera tu aprobación en {channel}",
+        hub_chat_elsewhere_many="{count} acciones esperan tu aprobación en {channel}",
         activity_alert_title="Aire libre",
         activity_alert_label="Alerta de actividad",
         activity_alert_resume_label="Alerta de actividad reactivada",
@@ -3904,6 +3943,15 @@ LANGUAGES: dict[str, Strings] = {
         pet_food_low_no_level="🍽️ {name}：粮食不多了，该补充了。",
         pet_bin_full="🗑️ {name}：集便仓满了，需要清空{again}。",
         pet_bin_again="（再次提醒）",
+        pet_bin_emptied="✅ 已清空",
+        pet_bin_emptied_thanks="谢谢！不再提醒 {name} 的集便仓了。",
+        activity_alert_thanks="👍 谢谢",
+        activity_alert_not_today="🔕 今天不用了",
+        activity_alert_never="🚫 不再提醒",
+        activity_alert_not_today_said="好的，今天不再发送 {activity} 提醒（第 {id} 号）。",
+        activity_alert_never_said="明白，第 {id} 号提醒（{activity}）已关闭。",
+        hub_chat_elsewhere_one="{channel} 中有 1 个操作等你同意",
+        hub_chat_elsewhere_many="{channel} 中有 {count} 个操作等你同意",
         activity_alert_title="户外",
         activity_alert_label="活动提醒",
         activity_alert_resume_label="活动提醒已恢复",

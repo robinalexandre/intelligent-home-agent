@@ -1,6 +1,6 @@
 ---
 source: docs/home-devices.md
-source-sha256: c4413411a1e90947118d7b7e2a6fe4889b76a97fa1fadb655a3387fd210e4fad
+source-sha256: cbc9337ed84d3030fc17806cb01eb3d254d44a51463e34d43d142abd8eef252c
 ---
 
 # La maison : vos appareils en direct, ou par Home Assistant
@@ -597,7 +597,9 @@ faire : la litière sous `PETKIT_LITTER_ALERT_PERCENT` (50) et les croquettes so
 `PETKIT_FOOD_ALERT_PERCENT` (45, ou le signal « bas » du distributeur quand il ne donne pas
 de niveau), une fois chacune, puis de nouveau seulement après que le niveau est remonté ; le
 bac à déchets plein tout de suite, puis toutes les `PETKIT_BIN_REMIND_MINUTES` (120) jusqu'à
-ce que la litière le dise vide. Rien n'est lu ni envoyé entre `PETKIT_QUIET_START` et
+ce que la litière le dise vide, ou jusqu'à ce que vous touchiez « ✅ C'est vidé » sous un
+rappel dans une discussion principale (chaque rappel y arrive comme un choix à toucher ; un
+push ne prend pas de réponse). Rien n'est lu ni envoyé entre `PETKIT_QUIET_START` et
 `PETKIT_QUIET_END` (de 22 h à 8 h). `PETKIT_ALERTS=false` coupe la surveillance.
 
 ## En partant de la maison

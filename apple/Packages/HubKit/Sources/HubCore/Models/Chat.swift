@@ -245,13 +245,30 @@ public struct ChatChoice: Codable, Hashable, Sendable {
     public var multiple: Bool
     /// What was picked, once answered.
     public var answered: [String]?
+    /// The other chat it was asked in too (`whatsapp`, `telegram`), whose conversation takes the
+    /// tap and replies there; `nil` for a question of this thread, and from older hubs.
+    public var thread: String?
 
-    public init(id: String, question: String, options: [String], multiple: Bool = false, answered: [String]? = nil) {
+    public init(
+        id: String, question: String, options: [String], multiple: Bool = false, answered: [String]? = nil,
+        thread: String? = nil
+    ) {
         self.id = id
         self.question = question
         self.options = options
         self.multiple = multiple
         self.answered = answered
+        self.thread = thread
+    }
+
+    /// The other chat's name as its app spells it.
+    public var threadLabel: String? {
+        guard let thread else { return nil }
+        switch thread {
+        case "whatsapp": return "WhatsApp"
+        case "telegram": return "Telegram"
+        default: return thread.prefix(1).uppercased() + thread.dropFirst()
+        }
     }
 }
 

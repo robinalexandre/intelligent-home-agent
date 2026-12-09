@@ -11,11 +11,13 @@ forecast tool judges it:
 
 The code watches, not the model. Every hour it reads the forecast (Open-Meteo, the same
 numbers as the tools) and, when a daylight window of at least ``min_hours`` starts within
-``lead_hours``, sends one message (main.tell_user: the chat, else a push), once per alert
-and per day of window. A wind alert can instead watch the wind measured at the spot
-(``when: now``, tools/live_wind.py), looked at every ten minutes. Nothing is sent when
-nothing fits, nor during the quiet hours. The words are the code's: numbers, compass
-points, the spot's name.
+``lead_hours``, sends one message, once per alert and per day of window: in the main chats
+a one-tap choice ("Thanks", "Not today", "Stop these alerts") whose tap turns the alert
+down without a turn of the agent, else a push (main.tell_user). A wind alert can instead
+watch the wind measured at the spot (``when: now``, tools/live_wind.py), looked at every
+ten minutes, from the spot's good directions or any. Nothing is sent when nothing fits,
+nor outside the alert's own hours (``from_hour``-``to_hour``) or, without them, during the
+quiet hours. The words are the code's: numbers, compass points, the spot's name.
 
 No alert exists until the user asks for one (set_activity_alert) or the settings name
 some (ACTIVITY_ALERTS). Turning one down only makes the agent quieter, so it runs in any
@@ -59,7 +61,15 @@ ICONS = {"wind": "🌬️", "surf": "🌊", "weather": "☀️"}
 Reporter = Callable[[Any, datetime], Awaitable[dict[str, Any]]]
 # Sends the words to the user; falsy when nothing took them (tried again later).
 Send = Callable[[str], Awaitable[Any]]
+# Asks in the chats with one-tap options (main.ask_in_main_chats): the choice's id, or None.
+Ask = Callable[[str, list[str]], Awaitable[str | None]]
 Clock = Callable[[], datetime]
+# How many of an alert's choices a tap still answers.
+KEEP_POLLS = 10
+
+
+def _same(a: str, b: str) -> bool:
+    return bool(a) and bool(b) and a.rsplit("_", 1)[-1] == b.rsplit("_", 1)[-1]
 
 
 @dataclass
@@ -81,11 +91,18 @@ class ActivityAlert:
     gust_knots: float | None = None
     # Surf: only the windows rated good, not the fair ones.
     good_only: bool = False
+    # Wind measured now: only from one of the spot's good directions (False: any).
+    direction_ok: bool = True
+    # The hours it may speak in, local, from_hour to to_hour; None: outside the quiet hours.
+    from_hour: int | None = None
+    to_hour: int | None = None
     # Created from ACTIVITY_ALERTS rather than asked for in a request.
     from_settings: bool = False
     off: bool = False
     muted_until: str = ""  # YYYY-MM-DD: nothing sent on or before
     sent_for: list[str] = field(default_factory=list)  # days already announced
+    # The choices it was last sent with in the chats: a tap there turns it down.
+    polls: list[str] = field(default_factory=list)
 
     def view(self) -> dict[str, Any]:
         """The alert for the model: what it watches and its state, no bookkeeping."""
@@ -102,6 +119,10 @@ class ActivityAlert:
                 out[name] = getattr(self, name)
         if self.good_only:
             out["good_only"] = True
+        if self.when == "now" and not self.direction_ok:
+            out["any_direction"] = True
+        if self.from_hour is not None and self.to_hour is not None:
+            out["hours"] = f"{self.from_hour:02d}:00-{self.to_hour:02d}:00"
         out["state"] = "off" if self.off else "on"
         if self.muted_until and not self.off:
             out["state"] = f"paused until after {self.muted_until}"
@@ -234,7 +255,7 @@ class Conditions:
                     continue
                 if alert.gust_knots is not None and (gusts or 0) < alert.gust_knots:
                     continue
-                if not reading.get("direction_ok", True):
+                if alert.direction_ok and not reading.get("direction_ok", True):
                     continue
                 passing.append({**reading, "spot": spot.name})
         return passing
@@ -362,6 +383,10 @@ class ActivityAlerts:
             raise ToolError(f"lead_hours runs from 1 to {MAX_LEAD_HOURS}.")
         if not 1 <= alert.min_hours <= 12:
             raise ToolError("min_hours runs from 1 to 12.")
+        if (alert.from_hour is None) != (alert.to_hour is None):
+            raise ToolError("Give both from_hour and to_hour, or neither.")
+        if alert.from_hour is not None and not 0 <= alert.from_hour < alert.to_hour <= 24:
+            raise ToolError("Hours run from from_hour to to_hour, e.g. 8 to 20.")
         if kind == "weather":
             alert.spot = ""
             if alert.latitude is None and self.conditions.home() is None:
@@ -490,15 +515,52 @@ class ActivityAlerts:
         best = max((w for w in coming if w.day == first_day), key=lambda w: w.hours)
         return first_day, self._forecast_words(alert, best, today)
 
-    async def check(self, send: Send) -> list[int]:
+    def _speaks_now(self, alert: ActivityAlert, local: datetime) -> bool:
+        """Within the alert's own hours when it has some, else outside the quiet hours."""
+        if alert.from_hour is not None and alert.to_hour is not None:
+            return alert.from_hour <= local.hour < alert.to_hour
+        return not self.quiet_now()
+
+    def _options(self) -> list[str]:
+        s = self._s
+        return [s.activity_alert_thanks, s.activity_alert_not_today, s.activity_alert_never]
+
+    async def _say(self, alert: ActivityAlert, words: str, send: Send, ask: Ask | None) -> bool:
+        """The alert in the chats as a choice that can turn it down, else in words."""
+        if ask is not None:
+            try:
+                poll_id = await ask(words, self._options())
+            except Exception as exc:
+                log.warning("Activity alert %s: no choice sent (%s)", alert.id, exc)
+                poll_id = None
+            if poll_id:
+                alert.polls = [*alert.polls, poll_id][-KEEP_POLLS:]
+                return True
+        return bool(await send(words))
+
+    def answer(self, poll_id: str, selected: list[str]) -> str | None:
+        """A tap under an alert: what to say, or None when the choice is no alert's."""
+        alert = next((a for a in self.alerts if any(_same(p, poll_id) for p in a.polls)), None)
+        if alert is None:
+            return None
+        s, name = self._s, self._name(alert)
+        if s.activity_alert_never in selected:
+            self.turn_down(alert, forever=True)
+            return s.activity_alert_never_said.format(activity=name, id=alert.id)
+        if s.activity_alert_not_today in selected:
+            self.turn_down(alert, forever=False)
+            return s.activity_alert_not_today_said.format(activity=name, id=alert.id)
+        return ""
+
+    async def check(self, send: Send, ask: Ask | None = None) -> list[int]:
         """One look at every alert due; the ids of those sent."""
-        if self.quiet_now():
-            return []
         local = self._local()
         today = local.date().isoformat()
         sent = []
         for alert in self.alerts:
             if alert.off or (alert.muted_until and alert.muted_until >= today):
+                continue
+            if not self._speaks_now(alert, local):
                 continue
             try:
                 found = await self._look(alert, local)
@@ -508,7 +570,7 @@ class ActivityAlerts:
             if found is None:
                 continue
             day, words = found
-            if not await send(words):
+            if not await self._say(alert, words, send, ask):
                 # Nothing took it: the forecast is read again on the next round.
                 self._looked.pop(alert.id, None)
                 continue
@@ -517,10 +579,10 @@ class ActivityAlerts:
             sent.append(alert.id)
         return sent
 
-    async def watch(self, send: Send) -> None:
+    async def watch(self, send: Send, ask: Ask | None = None) -> None:
         while True:
             try:
-                await self.check(send)
+                await self.check(send, ask)
             except Exception:
                 log.exception("Activity alerts check failed")
             await asyncio.sleep(WATCH_SECONDS)
@@ -541,6 +603,9 @@ def build_activity_alert_tools(alerts: ActivityAlerts | None, *, language: str) 
             "min_knots": _float(args.get("min_knots")),
             "gust_knots": _float(args.get("gust_knots")),
             "good_only": bool(args.get("good_only")) or None,
+            "direction_ok": False if args.get("any_direction") else None,
+            "from_hour": _int(args.get("from_hour")),
+            "to_hour": _int(args.get("to_hour")),
         }
         found, _unknown = match_activities(str(args.get("activity") or ""))
         place = str(args.get("place") or "").strip()
@@ -608,6 +673,17 @@ def build_activity_alert_tools(alerts: ActivityAlerts | None, *, language: str) 
                         "type": "boolean",
                         "description": "Surf: skip the windows rated fair.",
                     },
+                    "any_direction": {
+                        "type": "boolean",
+                        "description": 'With when "now": any wind direction, not only the '
+                        "spot's good ones.",
+                    },
+                    "from_hour": {
+                        "type": "integer",
+                        "description": "With to_hour: the local hours it may write in (e.g. 8 "
+                        "to 20); omit both for any time outside the quiet hours.",
+                    },
+                    "to_hour": {"type": "integer"},
                 },
                 "required": ["activity"],
             },

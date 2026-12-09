@@ -1,6 +1,6 @@
 ---
 source: docs/outdoor.md
-source-sha256: 414645f890c23d5904633e88998da0bc1f5c7e64c8e638c972c4c1f867a51621
+source-sha256: 647654ceceab2cad9facc676b98addb9bf1073f867e111884784a673e92e8ad0
 ---
 
 # Activités de plein air
@@ -169,15 +169,22 @@ partir des chiffres :
 ```
 
 Quand rien ne convient, rien n'est envoyé. Rien n'est envoyé non plus pendant les heures
-calmes (de 22 h à 8 h par défaut) ; un créneau trouvé la nuit est annoncé le matin.
+calmes (de 22 h à 8 h par défaut) ; un créneau trouvé la nuit est annoncé le matin. Une
+alerte peut avoir ses propres heures (« seulement entre 8 h et 20 h ») : elle ne parle alors
+que dans ces heures-là.
 
 Pour un sport de vent, une alerte peut plutôt surveiller **le vent mesuré au spot** (« dis-moi
 quand ça souffle vraiment à North Beach ») : il faut une source de vent mesuré (ci-dessus), le
-vent est regardé toutes les dix minutes, et l'alerte parle une fois par jour au plus.
+vent est regardé toutes les dix minutes, et l'alerte parle une fois par jour au plus. Par
+défaut, seul un vent venant d'une bonne direction du spot compte ; « de n'importe quelle
+direction » lève cette condition.
 
-**Où elles arrivent.** Dans votre discussion quand il y en a une de configurée (WhatsApp ou
-Telegram, [chat.md](chat.md)), sinon en push via ntfy (`NTFY_URL`). Sans l'un ni l'autre, il
-n'y a pas d'alertes, et l'agent n'en propose pas.
+**Où elles arrivent.** Dans vos discussions principales quand il y en a (WhatsApp, Telegram
+ou l'app Lineup, [chat.md](chat.md)), sous forme de choix à toucher : 👍 Merci, 🔕 Plus
+aujourd'hui (en pause jusqu'à demain) ou 🚫 Ne plus m'alerter (coupée pour de bon) ; le geste
+agit tout de suite, sans tour de l'assistant. Sinon en push via ntfy (`NTFY_URL`), qui ne
+prend pas de réponse. Sans l'un ni l'autre, il n'y a pas d'alertes, et l'agent n'en propose
+pas.
 
 **Les régler.**
 

@@ -41,6 +41,21 @@ extension MockDatabase {
                 summary: words("Envoyer à Jo : « J’arrive vers 19 h, je prends le pain »"), tool: "send_message",
                 kind: .write, read: .none, message: nil, createdAt: parked,
                 expiresAt: parked.addingTimeInterval(14 * 86_400)))
+        seedQuestionFromWhatsApp()
+    }
+
+    /// A question the assistant asked in WhatsApp, shown in the app's thread too: a tap here answers it.
+    mutating func seedQuestionFromWhatsApp() {
+        let question = words("Mardi ou jeudi pour le plombier\u{202F}?")
+        let asked = clock.now.addingTimeInterval(-2 * 3600)
+        chat.messages.append(
+            ChatMessage(
+                id: "m_7c1e5a9d3b20", seq: chat.nextSeq, role: .assistant, kind: .choice, text: question,
+                createdAt: asked,
+                choice: ChatChoice(
+                    id: "c_4e8a1f6b2d90", question: question, options: [words("Mardi"), words("Jeudi")],
+                    thread: "whatsapp"),
+                read: .none))
     }
 
     /// Moves the open turns on: running at once, answered after `answerSeconds`.

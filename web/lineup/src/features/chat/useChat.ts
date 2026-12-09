@@ -89,6 +89,12 @@ export function useChat() {
           break;
         case 'proposals':
           if (event.data.thread === 'lineup') setChat((current) => ({ ...current, proposals: event.data.proposals }));
+          else
+            // What waits in another chat changed: its count above the thread follows.
+            setChat((current) => ({
+              ...current,
+              threads: current.threads.map((t) => (t.id === event.data.thread ? { ...t, pending: event.data.proposals.length } : t)),
+            }));
           break;
         case 'turn':
           if (['done', 'failed', 'cancelled'].includes(event.data.status)) void refreshThreads().catch(() => undefined);

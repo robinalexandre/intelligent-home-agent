@@ -166,6 +166,7 @@ const fr = {
   },
   choice: {
     send: 'Répondre',
+    elsewhere: (channel: string) => `Demandé aussi dans ${channel} : la réponse arrive là-bas.`,
     answered: (answers: string) => `Ta réponse : ${answers}`,
   },
   result: 'Résultat',
@@ -359,6 +360,7 @@ const en: typeof fr = {
   choice: {
     send: 'Reply',
     answered: (answers: string) => `Your answer: ${answers}`,
+    elsewhere: (channel: string) => `Also asked in ${channel}: the reply comes there.`,
   },
   result: 'Result',
   link: {
@@ -551,6 +553,7 @@ const es: typeof fr = {
   choice: {
     send: 'Responder',
     answered: (answers: string) => `Tu respuesta: ${answers}`,
+    elsewhere: (channel: string) => `También preguntado en ${channel}: la respuesta llega allí.`,
   },
   result: 'Resultado',
   link: {
@@ -737,6 +740,7 @@ const zh: typeof fr = {
   choice: {
     send: '回复',
     answered: (answers: string) => `你的回答：${answers}`,
+    elsewhere: (channel: string) => `也在 ${channel} 中提问：回复会在那里。`,
   },
   result: '结果',
   link: {

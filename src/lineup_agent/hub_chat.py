@@ -108,6 +108,9 @@ _ITEM_KEYS = {"number", "rev", "email"}
 SETTLED = "_settled"
 # Kinds of the assistant's messages that push while no app has the stream open.
 PUSHED = frozenset({"text", "voice", "report", "result", "choice", "proposals"})
+# Kept on a message for the server alone: which chat's question a copy answers, and an
+# answer taken here that has not started yet.
+HIDDEN = frozenset({"answers", "to_run"})
 
 
 def _now() -> str:
@@ -216,6 +219,15 @@ class ChatLog:
                 (ref, ref),
             ).fetchone()
         return self._row(row)
+
+    def waiting_answers(self) -> list[dict[str, Any]]:
+        """The answers taken here that never started (AppChat.take_answer)."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT seq, body FROM messages "
+                "WHERE json_extract(body, '$.to_run') IS NOT NULL ORDER BY seq"
+            ).fetchall()
+        return [m for row in rows if (m := self._row(row))]
 
     def last_seq(self) -> int:
         with self._lock:
@@ -357,8 +369,11 @@ class AppChat:
         speaker: Speaker | None = None,
         push: Callable[[], Any] = lambda: None,
         space: Callable[[], str] = lambda: "perso",
+        sessions: Callable[[], dict[str, ChatSession]] = dict,
     ) -> None:
         self.log = chat_log
+        # Every chat's session, this one's included (main.build_sessions).
+        self.sessions = sessions
         self.session: ChatSession | None = None
         self.language = language
         self._s = strings(language)
@@ -452,6 +467,106 @@ class AppChat:
         picked = [o for o in selected if o in choice["options"]]
         self.changed(self.log.update(message["id"], choice={**choice, "answered": picked}))
 
+    def copy_choice(
+        self, question: str, options: list[str], multiple: bool, *, thread: str, answers: str
+    ) -> str:
+        """A question the agent asked in another chat (``thread``: whatsapp, telegram),
+        shown here as a choice too: a tap answers that chat's own (``answers``, its id
+        there, kept out of what the apps get), and the reply comes in that chat. No push:
+        the other chat already told the user."""
+        choice_id = "c_" + secrets.token_hex(6)
+        choice = {
+            "id": choice_id,
+            "question": question,
+            "options": list(options),
+            "multiple": multiple,
+            "answered": None,
+            "thread": thread,
+        }
+        message = self.add(
+            "assistant", "choice", text=question, choice=choice, ref=choice_id, push=False
+        )
+        self.log.update(message["id"], answers={"thread": thread, "id": answers})
+        return choice_id
+
+    def announce_elsewhere(self, thread: str) -> None:
+        """New writes wait in another chat for the user's go: the apps' count of that chat
+        follows at once, and a push says so while no app has the stream open."""
+        session = self.sessions().get(thread)
+        if session is None:
+            return
+        proposals = waiting_in(self, session, thread)
+        self.publish("proposals", {"thread": thread, "proposals": proposals})
+        center = self._push()
+        if center is None or not getattr(center, "enabled", False) or not proposals:
+            return
+        center.refresh_devices({"chat"}, [])
+        if self._streams:
+            return
+        s, count, label = self._s, len(proposals), LABELS.get(thread, thread)
+        body = (
+            s.hub_chat_elsewhere_one.format(channel=label)
+            if count == 1
+            else s.hub_chat_elsewhere_many.format(count=count, channel=label)
+        )
+        center.notify(
+            Event(
+                kind="chat.proposal",
+                item_id=f"{thread}-{secrets.token_hex(4)}",
+                space=self._space(),
+                title=self.assistant_name or "Lineup",
+                body=body,
+                thread="chat",
+                url="hub://chat",
+            )
+        )
+
+    # --- Answers taken here, run once ---------------------------------------------------
+
+    def take_answer(self, message: dict[str, Any], selected: list[str], picked: list[str]) -> None:
+        """A tap on a choice: answered here before anything runs, with what is left to run
+        (``picked``) kept until it starts, so a restart in between runs it after all."""
+        choice = {**message["choice"], "answered": selected}
+        self.changed(self.log.update(message["id"], choice=choice, to_run=picked))
+
+    def running(self, message_id: str) -> None:
+        """The answer taken here starts: a restart from now on does not run it again."""
+        message = self.log.get(message_id)
+        if message is not None and message.get("to_run") is not None:
+            self.log.update(message_id, to_run=None)
+
+    def run_answer(self, message: dict[str, Any], picked: list[str], locked: bool = False) -> Turn:
+        """The answer, run as a turn of this thread, or in the background for a copy of
+        another chat's question (that chat's conversation answers it, and says so there)."""
+        sessions = self.sessions()
+        answers = message.get("answers") or {}
+        session = sessions.get(answers.get("thread", ""), self.session)
+        choice_id = answers.get("id") or message["choice"]["id"]
+        assert session is not None
+
+        async def run() -> None:
+            self.running(message["id"])
+            await session.chose(choice_id, picked)
+
+        async def aside() -> None:
+            # This thread's turn only hands it over: the other chat's conversation answers.
+            self.background(as_device(locked, run()))
+
+        work = aside if answers else run
+        return self.submit(None, lambda _t: as_device(locked, work()), counted=False)
+
+    def resume_answers(self) -> int:
+        """Answers taken here that a restart stopped before they started: run now."""
+        resumed = 0
+        for message in self.log.waiting_answers():
+            choice = message.get("choice")
+            if not choice:
+                continue
+            log.info("Running the answer to %s taken before the restart", choice["id"])
+            self.run_answer(message, list(message["to_run"]))
+            resumed += 1
+        return resumed
+
     @asynccontextmanager
     async def typing(self) -> AsyncIterator[None]:
         yield
@@ -494,6 +609,7 @@ class AppChat:
         device: str | None = None,
         ref: str | None = None,
         turn: str | None = None,
+        push: bool = True,
     ) -> dict[str, Any]:
         current = self._current
         request = request_context.get()
@@ -538,7 +654,7 @@ class AppChat:
             current.reply = message["id"]
         shown = self.shown(message)
         self.publish("message", shown, message["seq"])
-        if role == "assistant" and kind in PUSHED:
+        if role == "assistant" and kind in PUSHED and push:
             self._announce(shown)
         return shown
 
@@ -549,6 +665,7 @@ class AppChat:
     def shown(self, message: dict[str, Any]) -> dict[str, Any]:
         """A message as the apps get it: a card's items with where they stand now (one
         that no longer waits was declined, or let expire)."""
+        message = {k: v for k, v in message.items() if k not in HIDDEN}
         if "read" not in message:
             # Kept before messages said what their request read: not known, so not clean.
             unknown = "others" if message.get("role") == "assistant" else "none"
@@ -875,7 +992,11 @@ def _session(request: Request, thread: str) -> ChatSession:
 
 
 def _proposals(request: Request, chat: AppChat, thread: str) -> list[dict[str, Any]]:
-    session = _session(request, thread)
+    return waiting_in(chat, _session(request, thread), thread)
+
+
+def waiting_in(chat: AppChat, session: ChatSession, thread: str) -> list[dict[str, Any]]:
+    """What waits for the user's go in a chat's conversation, as the apps list it."""
     conv = session.conversation()
     found = []
     for p in conv.open_proposals():
@@ -1306,14 +1427,12 @@ async def answer_choice(choice_id: str, request: Request, me: AppDevice) -> Resp
         or (not choice["multiple"] and len(selected) != 1)
     ):
         raise invalid("selected", "selected holds the options picked, one for a single choice.")
-    chat.changed(chat.log.update(message["id"], choice={**choice, "answered": selected}))
-    session = chat.session
-    assert session is not None
+    answers = message.get("answers") or {}
+    if answers and answers.get("thread") not in _sessions(request):
+        raise not_found("The chat this question was asked in is no longer set up.")
     picked = [*selected, chat._s.poll_validate] if choice["multiple"] else list(selected)
-    locked = positions_locked_for(request, me)
-    turn = chat.submit(
-        None, lambda t: as_device(locked, session.chose(choice["id"], picked)), counted=False
-    )
+    chat.take_answer(message, selected, picked)
+    turn = chat.run_answer(message, picked, positions_locked_for(request, me))
     return respond(request, {"turn": turn.as_json()}, 202)
 
 
@@ -1357,6 +1476,7 @@ def open_chat(
         speaker=speaker,
         push=lambda: getattr(app.state, "hub_push", None),
         space=lambda: app.state.hub_space.space("chat", {}),
+        sessions=lambda: getattr(app.state, "chats", None) or {},
     )
     app.state.hub_chat = chat
     return chat

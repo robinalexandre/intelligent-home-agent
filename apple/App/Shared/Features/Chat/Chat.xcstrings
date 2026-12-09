@@ -2038,6 +2038,35 @@
         }
       }
     },
+    "chat.choice.elsewhere %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also asked in %@: the reply comes there."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También preguntado en %@: la respuesta llega allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandé aussi dans %@ : la réponse arrive là-bas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也在 %@ 中提问：回复会在那里。"
+          }
+        }
+      }
+    },
     "chat.choice.send" : {
       "extractionState" : "manual",
       "localizations" : {

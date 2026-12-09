@@ -113,7 +113,14 @@ iPhone shows on the Mac. Its contract is [hub-api.md §20](hub-api.md#20-chat).
   what the code writes; the API's JSON keeps ISO 8601.
 - **What waits in WhatsApp or Telegram** can be listed in the app and approved there too,
   only when you open that chat's list: the result goes to that chat, as if you had ticked
-  its poll.
+  its poll. While the app is a main chat beside them, a new list there also updates its
+  count in the app at once, with a push ("2 actions wait for your go in WhatsApp") when no
+  app has the chat open.
+- **A question the assistant asks in WhatsApp or Telegram** (`ask_in_poll`) also shows in
+  the app's chat while both are main chats, as buttons to tap, saying where it was asked:
+  one tap answers it exactly as a tap in that poll, and the reply comes in that chat. The
+  first answer, in either place, closes the other. The copy brings no push of its own.
+- **A tap on a choice is kept**: one taken just before a restart still runs after it.
 - **Replies** arrive as whole messages over an event stream, with a working indicator and
   the progress lines meanwhile; you can stop a running answer.
 - **Pushes** (`chat.reply`, `chat.proposal`) come only when no app has the chat open;

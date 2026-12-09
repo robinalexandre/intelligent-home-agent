@@ -345,6 +345,12 @@ struct ChoiceCard: View {
                         }
                     }
                 }
+                if let elsewhere = choice.threadLabel {
+                    Text(ChatCopy.text("chat.choice.elsewhere \(elsewhere)"))
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .padding(Spacing.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)

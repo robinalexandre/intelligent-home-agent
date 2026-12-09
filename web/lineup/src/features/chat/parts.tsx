@@ -128,6 +128,13 @@ function Files({ files }: { files: ChatFile[] }) {
   );
 }
 
+const THREAD_LABELS: Record<string, string> = { whatsapp: 'WhatsApp', telegram: 'Telegram' };
+
+/** The name of a chat a question was also asked in, as its app spells it. */
+export function threadLabel(thread: string): string {
+  return THREAD_LABELS[thread] ?? thread.charAt(0).toUpperCase() + thread.slice(1);
+}
+
 function ChoiceView({ message, onAnswer }: { message: ChatMessage; onAnswer: (id: string, selected: string[]) => Promise<void> }) {
   const choice = message.choice!;
   const [picked, setPicked] = useState<string[]>([]);
@@ -181,6 +188,7 @@ function ChoiceView({ message, onAnswer }: { message: ChatMessage; onAnswer: (id
         </button>
       ) : null}
       {answered ? <p className="t-caption t-secondary">{chatCopy.choice.answered(answered.join(', '))}</p> : null}
+      {choice.thread ? <p className="t-caption t-secondary">{chatCopy.choice.elsewhere(threadLabel(choice.thread))}</p> : null}
     </fieldset>
   );
 }
