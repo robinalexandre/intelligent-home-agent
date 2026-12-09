@@ -119,6 +119,35 @@ ELIGIBLE: dict[str, Eligible] = {
 }
 
 
+_REGISTERED: dict[str, Eligible] = {}
+_ORGANISATIONS: dict[str, str] = {}
+
+
+def counterparty_key(name: str) -> str:
+    """A payment's counterparty as a grant fixes it: one spelling whatever its case,
+    accents and spaces (“FREE  Mobile”, “Free mobile”), cut to SHOWN_CHARS."""
+    plain = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    folded = " ".join("".join(c if c.isprintable() else " " for c in plain).split())
+    return folded.casefold()[:SHOWN_CHARS].strip()
+
+
+def register_attach_file(tool: str, organisation: str) -> None:
+    """A bank connector's attach_file, named after its organisation (``qonto_attach_file``,
+    ``bank_attach_file``): eligible per counterparty once that connector may write."""
+    _ORGANISATIONS[tool] = organisation
+    _REGISTERED[tool] = Eligible(
+        ("counterparty",),
+        lambda s, p: s.autonomy_rule_attach.format(
+            counterparty=shown(p["counterparty"]), org=organisation
+        ),
+    )
+
+
+def eligible() -> dict[str, Eligible]:
+    """The fixed writes and the attach_file of each bank connector set up here."""
+    return {**ELIGIBLE, **_REGISTERED}
+
+
 def address_part(key: str, value: str) -> str | None:
     """A sender (one address) or a domain, in lower case; None when it is not one."""
     value = value.strip().casefold()
@@ -134,7 +163,7 @@ def normalized(tool: str, pattern: Any) -> Pattern | None:
     """The pattern as kept and compared: exactly the tool's keys, and any of its optional
     ones, each a visible, non-empty string (NFC; a sender or a domain in lower case); None
     for a tool that is not eligible or a pattern of another shape."""
-    spec = ELIGIBLE.get(tool)
+    spec = eligible().get(tool)
     if spec is None or not isinstance(pattern, dict):
         return None
     if not set(spec.keys) <= set(pattern) <= set(spec.keys) | set(spec.optional):
@@ -158,7 +187,7 @@ def normalized(tool: str, pattern: Any) -> Pattern | None:
 
 def base(tool: str, pattern: Pattern) -> Pattern:
     """The pattern without the optional keys: what a grant of the whole kind fixes."""
-    spec = ELIGIBLE[tool]
+    spec = eligible()[tool]
     return {key: pattern[key] for key in spec.keys}
 
 
@@ -250,9 +279,11 @@ class Autonomy:
         tmp.replace(self._file)
 
     def rule(self, tool: str, pattern: Pattern) -> str:
-        return ELIGIBLE[tool].rule(self._s, pattern)
+        return eligible()[tool].rule(self._s, pattern)
 
     def label(self, tool: str) -> str:
+        if tool in _ORGANISATIONS:
+            return self._s.autonomy_label_attach.format(org=_ORGANISATIONS[tool])
         return self._s.autonomy_labels.get(tool, tool)
 
     # --- Grants -------------------------------------------------------------------------
@@ -475,7 +506,7 @@ class Autonomy:
             for a in self.state["asks"]
             if not a.get("answer")
             and normalized(a.get("tool"), a.get("pattern"))
-            and set(a["pattern"]) - set(ELIGIBLE[a["tool"]].keys)
+            and set(a["pattern"]) - set(eligible()[a["tool"]].keys)
         ]
 
     def settle_offer(self, ident: str, yes: bool, source: str = "app") -> dict[str, Any] | None:
@@ -517,7 +548,7 @@ class Autonomy:
                 sender=shown(who), folder=shown(pattern["folder"])
             )
             return text[:MAX_QUESTION_CHARS]
-        rule = ELIGIBLE[ask["tool"]].rule(s, pattern)
+        rule = eligible()[ask["tool"]].rule(s, pattern)
         return s.autonomy_question.format(count=ask["count"], rule=rule)[:MAX_QUESTION_CHARS]
 
     def options(self) -> list[str]:
@@ -641,6 +672,6 @@ class Autonomy:
                     "pattern_keys": list(spec.keys),
                     "available": available(name),
                 }
-                for name, spec in ELIGIBLE.items()
+                for name, spec in eligible().items()
             ],
         }

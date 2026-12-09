@@ -46,9 +46,10 @@ def test_only_the_eligible_tools_say_what_a_grant_fixes():
             keywords = {k.arg: k.value for k in node.keywords}
             if "pattern" in keywords:
                 found.add((file.name, ast.unparse(keywords["name"])))
-                assert "always_propose" not in keywords
+                assert ("always_propose" in keywords) == (file.name == "qonto.py")
                 assert "needs_clean_turn" in keywords and "proposable" in keywords
     assert found == {
+        ("qonto.py", "f'{p}_attach_file'"),
         ("mail.py", "'move_email'"),
         ("mail.py", "'flag_email'"),
         ("reminders.py", "'complete_reminder'"),

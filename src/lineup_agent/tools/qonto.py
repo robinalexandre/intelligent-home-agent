@@ -28,6 +28,7 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlsplit
 
+from lineup_agent.autonomy import counterparty_key, register_attach_file
 from lineup_agent.conversations import Attachment
 from lineup_agent.i18n import Strings, strings
 from lineup_agent.tools.base import PINNED_DIGEST, Tool, ToolContext, ToolError
@@ -445,6 +446,15 @@ class Qonto:
             raise ToolError("This runs only as the user approved it, from the list of waits.")
         await self.as_approved(args)
 
+    async def attach_pattern(self, args: dict[str, Any]) -> dict[str, str]:
+        """The supplier as Qonto names the payment's counterparty, read from the transaction
+        itself and never from an argument the model wrote."""
+        data = await self.call_json("get_transaction", {"id": _id(args, "transaction_id")})
+        name = _find(data, "clean_counterparty_name") or _find(data, "label")
+        if not isinstance(name, str) or not counterparty_key(name):
+            raise ToolError("Qonto gives no counterparty for this payment.")
+        return {"counterparty": counterparty_key(name)}
+
     async def describe_attach(self, args: dict[str, Any]) -> str:
         return self._s.qonto_attach_summary.format(
             label=self.label,
@@ -699,6 +709,7 @@ def _organisation_tools(q: Qonto, writes: bool) -> list[Tool]:
     ]
     if not writes:
         return tools
+    register_attach_file(f"{p}_attach_file", q.label)
     return [
         *tools,
         Tool(
@@ -722,6 +733,7 @@ def _organisation_tools(q: Qonto, writes: bool) -> list[Tool]:
             needs_clean_turn=True,
             proposable=True,
             always_propose=True,
+            pattern=q.attach_pattern,
         ),
         Tool(
             name=f"{p}_create_invoice_draft",

@@ -16,6 +16,15 @@ from lineup_agent.tools import EntityPolicy, ToolContext
 
 HA_URL = "http://ha.test"
 
+
+@pytest.fixture(autouse=True)
+def _no_registered_bank_writes():
+    from lineup_agent import autonomy
+
+    autonomy._REGISTERED.clear()
+    autonomy._ORGANISATIONS.clear()
+
+
 STATES = [
     {
         "entity_id": "light.living_room",

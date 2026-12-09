@@ -23,6 +23,7 @@ Only writes that are reversible, send nothing out and stay inside your own accou
 | `move_email`: file an email | the account, the folder, the account of the folder | the email |
 | `flag_email`: flag an email | the account | the email |
 | `complete_reminder`: tick a reminder | the list | the reminder |
+| `<organisation>_attach_file` (`bank_attach_file`...): attach a receipt to a bank payment, one kind per bank connector that may write | the payment's counterparty, as the bank names it (read from the payment, case and accents ignored) | the payment and the file |
 
 Never a draft, a sending, a deletion, a payment, a connector's write, a drive, the
 memory, a task, a home device or a coding job. The list is in the code (`ELIGIBLE` in

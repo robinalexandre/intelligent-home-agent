@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from lineup_agent.autonomy import ELIGIBLE, Autonomy, normalized
+from lineup_agent.autonomy import Autonomy, eligible, normalized
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
 
@@ -27,7 +27,7 @@ def build_standing_approval_tools(autonomy: Autonomy | None, language: str = "en
             raw = {**raw, "to_account": raw.get("account")}
         pattern = normalized(tool, raw)
         if pattern is None:
-            kinds = {name: list(spec.keys) for name, spec in ELIGIBLE.items()}
+            kinds = {name: list(spec.keys) for name, spec in eligible().items()}
             raise ToolError(
                 f"Only these writes, each with exactly these pattern keys: {kinds} (move_email "
                 "may add sender, one address, or domain). Account, folder and list names as "
@@ -72,7 +72,7 @@ def build_standing_approval_tools(autonomy: Autonomy | None, language: str = "en
         tool, pattern = pattern_from(args)
         return s.autonomy_grant_summary.format(rule=autonomy.rule(tool, pattern))
 
-    kinds = ", ".join(ELIGIBLE)
+    kinds = ", ".join(eligible())
     return [
         Tool(
             name="list_standing_approvals",
@@ -115,7 +115,7 @@ def build_standing_approval_tools(autonomy: Autonomy | None, language: str = "en
             input_schema={
                 "type": "object",
                 "properties": {
-                    "tool": {"type": "string", "enum": list(ELIGIBLE)},
+                    "tool": {"type": "string", "enum": list(eligible())},
                     "pattern": {"type": "object"},
                 },
                 "required": ["tool", "pattern"],

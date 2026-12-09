@@ -478,6 +478,8 @@ class Strings:
     autonomy_rule_move_from: str  # {account}
     autonomy_rule_flag: str  # {account}
     autonomy_rule_complete: str  # {list}
+    autonomy_rule_attach: str  # {counterparty} {org}
+    autonomy_label_attach: str  # {org}
     # What the agent can do (tools/capabilities.py): each domain of tools (label, summary;
     # {name} is the assistant's name), and what runs by itself (label, what it does).
     capability_domains: dict[str, tuple[str, str]]
@@ -1314,6 +1316,8 @@ LANGUAGES: dict[str, Strings] = {
         autonomy_rule_move_from=", from {account}",
         autonomy_rule_flag="flag an email ({account})",
         autonomy_rule_complete="tick a reminder of the list “{list}”",
+        autonomy_rule_attach="attach the receipts to payments to “{counterparty}” ({org})",
+        autonomy_label_attach="Attach receipts to a supplier’s payments ({org})",
         capability_domains={
             "home": (
                 "Home",
@@ -2384,6 +2388,8 @@ LANGUAGES: dict[str, Strings] = {
         autonomy_rule_move_from=", depuis {account}",
         autonomy_rule_flag="signaler un mail ({account})",
         autonomy_rule_complete="cocher un rappel de la liste « {list} »",
+        autonomy_rule_attach="joindre les justificatifs aux paiements « {counterparty} » ({org})",
+        autonomy_label_attach="Joindre un justificatif aux paiements d’un fournisseur ({org})",
         capability_domains={
             "home": (
                 "Maison",
@@ -3461,6 +3467,8 @@ LANGUAGES: dict[str, Strings] = {
         autonomy_rule_move_from=", desde {account}",
         autonomy_rule_flag="marcar un correo ({account})",
         autonomy_rule_complete="marcar como hecho un recordatorio de la lista «{list}»",
+        autonomy_rule_attach="adjuntar los justificantes a los pagos a «{counterparty}» ({org})",
+        autonomy_label_attach="Adjuntar justificantes a los pagos de un proveedor ({org})",
         capability_domains={
             "home": (
                 "Casa",
@@ -4476,6 +4484,8 @@ LANGUAGES: dict[str, Strings] = {
         autonomy_rule_move_from="，来自 {account}",
         autonomy_rule_flag="标记邮件（{account}）",
         autonomy_rule_complete="勾选完成列表“{list}”中的提醒",
+        autonomy_rule_attach="把收据附到“{counterparty}”的付款上（{org}）",
+        autonomy_label_attach="把收据附到供应商的付款上（{org}）",
         capability_domains={
             "home": (
                 "家居",

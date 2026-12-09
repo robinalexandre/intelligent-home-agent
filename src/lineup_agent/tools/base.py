@@ -816,14 +816,15 @@ class ToolRegistry:
         if granted:
             unclean = False
         standing = None
-        if not approved and not granted and unclean:
+        if not approved and not granted and (unclean or tool.always_propose):
             standing = await self._standing(tool, args, ctx)
             if standing is not None:
                 unclean = False
         # In a scheduled task, what only the user may ask for waits for them instead.
         unasked = tool.needs_user_request and ctx.scheduled and not granted
         if not approved and (
-            tool.always_propose or (tool.parks and (unasked or (tool.needs_clean_turn and unclean)))
+            (tool.always_propose and standing is None)
+            or (tool.parks and (unasked or (tool.needs_clean_turn and unclean)))
         ):
             if ctx.repeating and ctx.private_read and not tool.proposable:
                 # A repeating task would ask the same thing at every run.
@@ -898,7 +899,9 @@ class ToolRegistry:
         request's reads alone would park, never after a hostile page or words speaking to an
         assistant, never what only the user's own message may ask for in a task, and only
         for the exact pattern granted."""
-        if self.autonomy is None or not tool.parks or tool.always_propose:
+        if self.autonomy is None or not tool.parks:
+            return None
+        if tool.always_propose and tool.pattern is None:
             return None
         if ctx.hostile_read or ctx.instructions_read:
             return None

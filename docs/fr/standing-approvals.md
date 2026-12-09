@@ -1,6 +1,6 @@
 ---
 source: docs/standing-approvals.md
-source-sha256: 230dde534d9a83e5a4fe616a1ebcecfd053a6a66644392dd478fe5063a05deee
+source-sha256: 2bf39f1fff39623121f6d4412e91067678f2efbe9b4bcf35de90913a947651ce
 ---
 
 # Accords permanents : les écritures que vous approuvez toujours, faites sans demander
@@ -29,6 +29,7 @@ vos propres comptes :
 | `move_email` : classer un mail | le compte, le dossier, le compte du dossier | le mail |
 | `flag_email` : mettre un drapeau sur un mail | le compte | le mail |
 | `complete_reminder` : cocher un rappel | la liste | le rappel |
+| `<organisation>_attach_file` (`bank_attach_file`...) : joindre un justificatif à un paiement bancaire, un genre par connecteur bancaire autorisé à écrire | le fournisseur du paiement, comme la banque le nomme (lu sur le paiement, sans tenir compte de la casse ni des accents) | le paiement et le fichier |
 
 Jamais un brouillon, un envoi, une suppression, un paiement, une écriture d'un connecteur,
 un espace de stockage, la mémoire, une tâche, un appareil de la maison ni une tâche de code.

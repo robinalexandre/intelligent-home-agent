@@ -16,11 +16,11 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from lineup_agent.autonomy import (
-    ELIGIBLE,
     MAX_THRESHOLD,
     MIN_THRESHOLD,
     VALUE_LIMIT,
     Autonomy,
+    eligible,
 )
 from lineup_agent.autonomy import normalized as normalized_pattern
 from lineup_agent.hub import (
@@ -58,8 +58,8 @@ def _available(request: Request) -> Callable[[str], bool]:
 
 def grant_form(body: dict[str, Any]) -> tuple[str, dict[str, str]]:
     tool = body.get("tool")
-    if not isinstance(tool, str) or tool not in ELIGIBLE:
-        raise invalid("tool", f"tool must be one of: {', '.join(ELIGIBLE)}.")
+    if not isinstance(tool, str) or tool not in eligible():
+        raise invalid("tool", f"tool must be one of: {', '.join(eligible())}.")
     raw = body.get("pattern", {})
     if not isinstance(raw, dict):
         raise invalid("pattern", "pattern must be an object.")
@@ -68,7 +68,7 @@ def grant_form(body: dict[str, Any]) -> tuple[str, dict[str, str]]:
         pattern["to_account"] = pattern.get("account")
     kept = normalized_pattern(tool, pattern)
     if kept is None:
-        keys = ", ".join(ELIGIBLE[tool].keys) or "no key"
+        keys = ", ".join(eligible()[tool].keys) or "no key"
         raise invalid(
             "pattern",
             f"pattern of {tool} holds exactly: {keys}, each a string of 1 to {VALUE_LIMIT} "
