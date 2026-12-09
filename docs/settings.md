@@ -164,7 +164,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `HOME_TIMEOUT_SECONDS` | `10` | How long a call to a device may take. |
 | `DEPARTURE_CHECK` | `true` | `POST /v1/departure`: what is still unlocked or on when you leave; with a car, `POST /v1/car-left` too ([leaving the car](home-devices.md#leaving-the-car)). |
 | `DEPARTURE_ON_LEAVING_HOME` | `false` | Lineup's phone leaving the home zone is a departure too (needs `LOCATION_ENABLED`); the check then shows in Lineup's places with a switch ([leaving home](home-devices.md#leaving-home)). |
-| `DEPARTURE_WIFI_MINUTES` | `0` (off) | Your phone off the home Wi-Fi this many minutes, read on the router (`ROUTER_PROVIDER`), is a departure too; with Lineup's location or Find My, only once a fresh position places the phone away from home ([leaving home](home-devices.md#leaving-home)). |
+| `DEPARTURE_WIFI_MINUTES` | `0` (off) | Your phone off the home Wi-Fi this many minutes, read on the router (`ROUTER_PROVIDER`), is a departure too, unless a fresh Lineup position places the phone at home ([leaving home](home-devices.md#leaving-home)). |
 | `DEPARTURE_WIFI_DEVICE` | the first of `ROUTER_PRESENCE_DEVICES` | That phone, as the router names it. |
 | `DEPARTURE_WIFI_FROM_HOUR`, `DEPARTURE_WIFI_TO_HOUR` | `8`, `22` | The hours the Wi-Fi is watched: a sleeping phone drops the Wi-Fi too. |
 | `DEPARTURE_WIFI_POLL_SECONDS` | `120` | How often the router is asked. |
