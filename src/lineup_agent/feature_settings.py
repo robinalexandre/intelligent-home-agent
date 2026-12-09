@@ -112,6 +112,9 @@ class Field:
     target: str | None = None
     # A secret: the fields that say where it is sent (_BOUND).
     bound: tuple[str, ...] = ()
+    # ``objects``: what an item keeps besides its fields, never served nor sent by the app (a
+    # connector's sign-in, SIGN_IN_KEYS), bound to the item's ``url``.
+    keeps: tuple[str, ...] = ()
 
     @property
     def attr(self) -> str:
@@ -124,7 +127,7 @@ class Field:
     @property
     def sensitive(self) -> bool:
         """Kept with the secrets: a secret, or a list whose items hold one."""
-        return self.secret or any(sub.secret for sub in self.fields)
+        return self.secret or bool(self.keeps) or any(sub.secret for sub in self.fields)
 
     @property
     def stored(self) -> bool:
@@ -378,6 +381,12 @@ _ERRORS: dict[str, dict[str, str]] = {
         "La dirección ha cambiado: vuelve a introducir la clave para la nueva.",
         "地址已更改：请为新地址重新输入密钥。",
     ),
+    "sign_in_again": _l(
+        "The address changed: disconnect, then sign in again at the new one.",
+        "L'adresse a changé : déconnecte, puis reconnecte-toi à la nouvelle.",
+        "La dirección ha cambiado: desconecta y vuelve a iniciar sesión en la nueva.",
+        "地址已更改：请先断开连接，再在新地址重新登录。",
+    ),
     "invalid": _l(
         "The server cannot use this value.",
         "Le serveur ne peut pas utiliser cette valeur.",
@@ -422,6 +431,21 @@ _BOUND: dict[str, tuple[str, ...]] = {
     "HOSTING_API_TOKEN": ("HOSTING_PROVIDER",),
     "token": ("url",),
 }
+
+# What a connector signed in from the app keeps in MCP_SERVERS besides the sheet's fields
+# (connector_sign_in.py), all bound to its ``url``: never served, never sent by the app, and
+# an address changed without disconnecting first is refused.
+SIGN_IN_KEYS = (
+    "token_url",
+    "client_id",
+    "client_secret",
+    "refresh_token",
+    "resource",
+    "scope",
+    "account",
+    "revocation_url",
+    "signed_in_at",
+)
 
 
 def _secret(key: str, label: dict[str, str], *, required: bool = False, **kw: Any) -> Field:
@@ -671,6 +695,20 @@ async def _test_connectors(values: Values, network: Network) -> TestResult:
     for server in servers:
         entry = server.model_dump() if isinstance(server, BaseModel) else dict(server)
         label = str(entry.get("label") or entry.get("name") or "MCP")
+        if is_set(entry.get("refresh_token")):
+            # Signed in: renewing its token here would spend a refresh token the running
+            # agent holds. Reaching the server is the test; its 401 is expected.
+            try:
+                resp = await network.client().post(str(entry.get("url")), json={})
+            except SettingError as exc:
+                return TestResult(
+                    False, {lang: exc.text(lang) for lang in ("en", "fr", "es", "zh")}
+                )
+            except httpx.HTTPError:
+                return _unreachable(label)
+            if resp.status_code >= 500:
+                return _failed(label, resp.status_code)
+            continue
         headers = {"Accept": "application/json, text/event-stream"}
         if token := _plain(entry.get("token")):
             headers["Authorization"] = f"Bearer {token}"
@@ -1372,15 +1410,15 @@ CONFIGS: dict[str, Config] = {
                 "objects",
                 _l("Connectors", "Connecteurs", "Conectores", "连接器"),
                 _l(
-                    "A service with a browser login (Qonto) is added once with "
-                    "scripts/mcp_login.py.",
-                    "Un service à connexion par navigateur (Qonto) s'ajoute une fois avec "
-                    "scripts/mcp_login.py.",
-                    "Un servicio con inicio de sesión en el navegador (Qonto) se añade una vez "
-                    "con scripts/mcp_login.py.",
-                    "需要浏览器登录的服务（如 Qonto）需用 scripts/mcp_login.py 添加一次。",
+                    "A service with a browser login (Qonto): use Sign in to a service.",
+                    "Un service à connexion par navigateur (Qonto) : utilise Se connecter à "
+                    "un service.",
+                    "Un servicio con inicio de sesión en el navegador (Qonto): usa Iniciar "
+                    "sesión en un servicio.",
+                    "需要浏览器登录的服务（如 Qonto）：请使用“登录服务”。",
                 ),
                 required=True,
+                keeps=SIGN_IN_KEYS,
                 fields=(
                     Field(
                         "name",
@@ -1428,10 +1466,10 @@ CONFIGS: dict[str, Config] = {
             ),
         ),
         _l(
-            "The service's MCP server address and its API token.",
-            "L'adresse du serveur MCP du service et son jeton d'API.",
-            "La dirección del servidor MCP del servicio y su token de API.",
-            "该服务的 MCP 服务器地址及其 API 令牌。",
+            "The service's MCP server address, and its API token or a sign-in.",
+            "L'adresse du serveur MCP du service, et son jeton d'API ou une connexion.",
+            "La dirección del servidor MCP del servicio, y su token de API o un inicio de sesión.",
+            "该服务的 MCP 服务器地址，以及其 API 令牌或登录。",
         ),
         test=_test_connectors,
     ),
@@ -1487,18 +1525,31 @@ def _public(value: Any, f: Field) -> Any:
         items = []
         for entry in value or []:
             data = entry.model_dump() if isinstance(entry, BaseModel) else dict(entry)
-            items.append(
-                {
-                    sub.key: (
-                        {"set": is_set(data.get(sub.key))}
-                        if sub.secret
-                        else _plain_json(data.get(sub.key))
-                    )
-                    for sub in f.fields
-                }
-            )
+            item = {
+                sub.key: (
+                    {"set": is_set(data.get(sub.key))}
+                    if sub.secret
+                    else _plain_json(data.get(sub.key))
+                )
+                for sub in f.fields
+            }
+            if f.keeps:
+                item["signed_in"] = signed_in(data)
+            items.append(item)
         return items
     return _plain_json(value)
+
+
+def signed_in(data: dict[str, Any]) -> dict[str, Any] | None:
+    """A connector's sign-in as the app shows it: who, and since when; never a token."""
+    if not is_set(data.get("refresh_token")):
+        return None
+    who, at = data.get("account"), data.get("signed_in_at")
+    return {
+        "account": who if isinstance(who, str) and who else None,
+        "at": at if isinstance(at, str) and at else None,
+        "revocable": bool(data.get("revocation_url")),
+    }
 
 
 def _plain_json(value: Any) -> Any:
@@ -1560,6 +1611,8 @@ def describe(
             item["item"] = f.item
         if f.kind == "objects":
             item["key_field"] = f.key_field
+            if f.keeps:
+                item["sign_in"] = True
             item["fields"] = [
                 {
                     "key": sub.key,
@@ -1759,6 +1812,13 @@ async def _objects(f: Field, value: Any, key: str, before: list[Any]) -> list[di
                 item[sub.key] = _plain(old.get(sub.key))
             elif sub.required:
                 raise SettingError(key, "required")
+        if f.keeps and isinstance(old, dict) and any(is_set(old.get(k)) for k in f.keeps):
+            # A sign-in stays with the address it was made for, as a secret does.
+            if _place(item.get("url")) != _place(old.get("url")):
+                raise SettingError(key, "sign_in_again")
+            for kept in f.keeps:
+                if is_set(old.get(kept)):
+                    item[kept] = _plain(old.get(kept))
         out.append(item)
     names = [item.get(f.key_field) for item in out]
     if len(set(names)) != len(names):

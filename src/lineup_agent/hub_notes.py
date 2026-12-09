@@ -93,6 +93,8 @@ log = logging.getLogger(__name__)
 
 PAST = "past"
 DONE = "done"
+# A request that one computer allow self-running handoffs (hub_handoff_trust.py).
+TRUST_REQUEST = "trust-request"
 # Closed reminders, done handoffs and past tasks are shown this long, as the skills keep them.
 PAST_DAYS = 60
 # How far ahead the next time of a repeating one is looked for.
@@ -824,6 +826,14 @@ async def current_file(cache: HubCache, path: str, what: str) -> RepoFile:
     if current is None:
         await resync(cache, path)
         raise not_found(f"No such {what}.")
+    if what == "handoff" and parse(current.text)[0].get("kind") == TRUST_REQUEST:
+        # Only its computer answers it (hub_handoff_trust.py); the app withdraws it there.
+        raise HubError(
+            409,
+            "trust_request",
+            "This note asks a computer to allow self-running handoffs: only that computer "
+            "answers it.",
+        )
     return current
 
 

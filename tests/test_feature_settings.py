@@ -321,6 +321,7 @@ def test_a_connector_keeps_its_token_when_edited_without_it(app, env):
             "url": "https://mcp.example.com/mcp",
             "token": {"set": True},
             "writes": "off",
+            "signed_in": None,
         }
     ]
     assert "tok-123456" not in answer.text
@@ -541,6 +542,8 @@ SCREENS = (
     "hub_accounts.py",
     "accounts.py",
     "hub_repos.py",
+    "hub_connector_sign_in.py",
+    "hub_handoff_trust.py",
 )
 ERRORS = {"HubError": 2, "AccountError": 2, "invalid": 1, "bad_request": 0, "not_found": 0}
 

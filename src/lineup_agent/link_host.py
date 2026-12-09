@@ -130,10 +130,15 @@ def applinks(app_ids: list[str], components: list[dict[str, Any]]) -> dict[str, 
 
 def shared_site_association(app_ids: list[str]) -> dict[str, Any]:
     """The shared host's apple-app-site-association: every ``/h/`` link but a pairing one.
-    Apple reads the components in order, so the exclusions come first."""
+    Apple reads the components in order, so the exclusions come first.
+
+    ``webcredentials`` too, here only: ``ASWebAuthenticationSession`` delivers an https
+    callback (a connector's sign-in, ``/h/<hub>/connectors/callback``) only to an app the
+    domain names so. The shared host keeps no passwords or passkeys; a hub's own domain,
+    whose web app has passkeys, never names the native app this way (lineup_links.py)."""
     pair = "A pairing link never opens the app from a link: it stays hub://pair."
     screen = "A screen of a hub: /h/<hub host>/<kind>/<rest>."
-    return applinks(
+    association = applinks(
         app_ids,
         [
             {"/": f"{SHARED_PREFIX}/*/pair", "exclude": True, "comment": pair},
@@ -141,6 +146,7 @@ def shared_site_association(app_ids: list[str]) -> dict[str, Any]:
             {"/": f"{SHARED_PREFIX}/*", "comment": screen},
         ],
     )
+    return {**association, "webcredentials": {"apps": list(app_ids)}}
 
 
 def app_id_list(text: str | None) -> list[str]:

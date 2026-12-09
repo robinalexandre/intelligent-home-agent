@@ -98,7 +98,9 @@ def test_the_association_hands_every_h_link_but_pairing_to_the_app(tmp_path):
     components = details["components"]
     assert [c["/"] for c in components] == ["/h/*/pair", "/h/*/pair/*", "/h/*"]
     assert [bool(c.get("exclude")) for c in components] == [True, True, False]
-    assert set(association) == {"applinks"}
+    # The connectors' sign-in callback (ASWebAuthenticationSession's https callback).
+    assert association["webcredentials"] == {"apps": [TEAM_APP]}
+    assert set(association) == {"applinks", "webcredentials"}
 
 
 def test_no_app_id_no_association_and_a_bad_one_stops_the_build(tmp_path):

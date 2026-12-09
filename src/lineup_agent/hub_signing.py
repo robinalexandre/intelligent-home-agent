@@ -235,34 +235,74 @@ class HandoffKey:
 
     def verifies(self, message: bytes, signature: str) -> bool:
         """Whether ``signature`` is this key's over ``message``."""
-        try:
-            blob = base64.b64decode(signature, validate=True)
-        except ValueError:
-            return False
-        if not blob.startswith(_MAGIC) or len(blob) < len(_MAGIC) + 4:
-            return False
-        try:
-            parts = _strings(blob[len(_MAGIC) + 4 :])
-            public, namespace, _reserved, algorithm, wrapped = parts
-            kind, raw = _strings(wrapped)
-        except (ValueError, struct.error):
-            return False
-        if public != self._blob or namespace != NAMESPACE.encode() or kind != _KEY_TYPE:
-            return False
-        if algorithm != _HASH.encode():
-            return False
-        verifier: Ed25519PublicKey = self._key.public_key()
-        try:
-            verifier.verify(raw, self._signed_data(message))
-        except InvalidSignature:
-            return False
-        return True
+        return _verifies(self._blob, message, signature)
 
     def signs(self, text: str) -> bool:
         """Whether the note ``text`` carries this key's valid signature."""
         return field(text, "signed_by") == SIGNER and self.verifies(
             canonical(text), field(text, "signature")
         )
+
+
+def _signed_data(message: bytes) -> bytes:
+    digest = hashlib.new(_HASH, message).digest()
+    return (
+        _MAGIC
+        + _string(NAMESPACE.encode())
+        + _string(b"")
+        + _string(_HASH.encode())
+        + _string(digest)
+    )
+
+
+def _verifies(public_blob: bytes, message: bytes, signature: str) -> bool:
+    """Whether ``signature`` (an SSH signature, armor dropped) is the ed25519 key
+    ``public_blob``'s over ``message``, in the ``handoff`` namespace."""
+    if Ed25519PrivateKey is None:
+        return False
+    try:
+        blob = base64.b64decode(signature, validate=True)
+    except ValueError:
+        return False
+    if not blob.startswith(_MAGIC) or len(blob) < len(_MAGIC) + 4:
+        return False
+    try:
+        parts = _strings(blob[len(_MAGIC) + 4 :])
+        public, namespace, _reserved, algorithm, wrapped = parts
+        kind, raw = _strings(wrapped)
+        key_kind, key_raw = _strings(public_blob)
+    except (ValueError, struct.error):
+        return False
+    if public != public_blob or namespace != NAMESPACE.encode() or kind != _KEY_TYPE:
+        return False
+    if algorithm != _HASH.encode() or key_kind != _KEY_TYPE or len(key_raw) != 32:
+        return False
+    try:
+        Ed25519PublicKey.from_public_bytes(key_raw).verify(raw, _signed_data(message))
+    except (InvalidSignature, ValueError):
+        return False
+    return True
+
+
+def public_blob(line: str) -> bytes | None:
+    """The key of an OpenSSH public key line (``ssh-ed25519 <base64> <comment>``), None for
+    anything else."""
+    fields = line.strip().split()
+    if len(fields) < 2 or fields[0] != _KEY_TYPE.decode():
+        return None
+    try:
+        blob = base64.b64decode(fields[1], validate=True)
+        kind, raw = _strings(blob)
+    except (ValueError, struct.error):
+        return None
+    return blob if kind == _KEY_TYPE and len(raw) == 32 else None
+
+
+def signed_by_key(text: str, line: str) -> bool:
+    """Whether the note ``text`` carries a valid signature of the key in the public key
+    ``line`` (a computer's ``machines/<name>.pub``), as ``handoff.sh sign`` makes it."""
+    blob = public_blob(line)
+    return blob is not None and _verifies(blob, canonical(text), field(text, "signature"))
 
 
 _LOADED: dict[Path, HandoffKey] = {}

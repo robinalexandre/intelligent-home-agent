@@ -63,6 +63,7 @@ from lineup_agent.coder_sessions import (
 from lineup_agent.config import MailAccount, Place, Settings, get_settings, home_on
 from lineup_agent.config_crypt import ConfigCrypt, CryptError, patterns_from_attributes
 from lineup_agent.config_crypt import available as crypt_available
+from lineup_agent.connector_sign_in import WEB_CALLBACK
 from lineup_agent.conversations import (
     Attachment,
     Conversation,
@@ -110,6 +111,7 @@ from lineup_agent.hub_cache import HubCache
 from lineup_agent.hub_cache import router as hub_cache_router
 from lineup_agent.hub_chat import LINEUP, SETTLED, AppChat, open_chat
 from lineup_agent.hub_chat import router as hub_chat_router
+from lineup_agent.hub_connector_sign_in import router as hub_connector_sign_in_router
 from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
 from lineup_agent.hub_dreams import router as hub_dreams_router
@@ -121,6 +123,7 @@ from lineup_agent.hub_github import open_github
 from lineup_agent.hub_github import router as hub_github_router
 from lineup_agent.hub_github_sync import open_github_sync
 from lineup_agent.hub_guides import router as hub_guides_router
+from lineup_agent.hub_handoff_trust import router as hub_handoff_trust_router
 from lineup_agent.hub_kb import open_kb
 from lineup_agent.hub_kb import router as hub_kb_router
 from lineup_agent.hub_locate import PhoneLocator
@@ -378,9 +381,10 @@ Notes = NotesRepo | FolderNotes
 
 class _NoLoginQuery(logging.Filter):
     """The access log keeps the login pages' paths, never their query string: it holds the
-    iCloud one-time link's state, the Withings login's code and state."""
+    iCloud one-time link's state, the Withings login's code and state, a connector's code
+    and state on the web app's callback page."""
 
-    PATHS = (ICloudLogin.PAGE_PATH, WithingsLogin.CALLBACK_PATH)
+    PATHS = (ICloudLogin.PAGE_PATH, WithingsLogin.CALLBACK_PATH, WEB_CALLBACK)
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -4172,6 +4176,8 @@ install_hub(app)
 app.include_router(hub_space_router)
 app.include_router(hub_features_router)
 app.include_router(hub_feature_settings_router)
+app.include_router(hub_connector_sign_in_router)
+app.include_router(hub_handoff_trust_router)
 app.include_router(main_channels_router)
 app.include_router(hub_cache_router)
 app.include_router(hub_notes_router)

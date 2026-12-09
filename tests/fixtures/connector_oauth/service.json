@@ -1,0 +1,49 @@
+{
+  "_about": "What an MCP server with a browser login answers, recorded in the shape of the MCP authorization spec (2025-06-18) and its RFCs, for a made-up bank at mcp.example.com whose login lives at auth.example.com/tenant. No real service, no real token.",
+  "challenge": {
+    "status": 401,
+    "headers": {
+      "WWW-Authenticate": "Bearer resource_metadata=\"https://mcp.example.com/.well-known/oauth-protected-resource/mcp\", scope=\"accounts.read invoices.read\""
+    }
+  },
+  "protected_resource": {
+    "resource": "https://mcp.example.com/mcp",
+    "authorization_servers": ["https://auth.example.com/tenant"],
+    "scopes_supported": ["accounts.read", "invoices.read", "transfers.write"],
+    "bearer_methods_supported": ["header"]
+  },
+  "authorization_server": {
+    "issuer": "https://auth.example.com/tenant",
+    "authorization_endpoint": "https://auth.example.com/tenant/oauth2/authorize",
+    "token_endpoint": "https://auth.example.com/tenant/oauth2/token",
+    "registration_endpoint": "https://auth.example.com/tenant/oauth2/register",
+    "revocation_endpoint": "https://auth.example.com/tenant/oauth2/revoke",
+    "scopes_supported": ["openid", "email", "offline_access", "accounts.read", "invoices.read"],
+    "response_types_supported": ["code"],
+    "grant_types_supported": ["authorization_code", "refresh_token"],
+    "code_challenge_methods_supported": ["S256"],
+    "token_endpoint_auth_methods_supported": ["none", "client_secret_post"]
+  },
+  "registration": {
+    "client_id": "dyn-client-7f3a",
+    "client_id_issued_at": 1765270800,
+    "client_name": "Lineup",
+    "redirect_uris": ["https://lineup-agent.tech/h/hub.example.org/connectors/callback"],
+    "grant_types": ["authorization_code", "refresh_token"],
+    "token_endpoint_auth_method": "none"
+  },
+  "token": {
+    "access_token": "at-first-0001",
+    "token_type": "Bearer",
+    "expires_in": 3600,
+    "refresh_token": "rt-first-0001",
+    "scope": "accounts.read invoices.read offline_access",
+    "id_token": "eyJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20vdGVuYW50Iiwic3ViIjoidTEyMyIsImVtYWlsIjoiYWxleEBleGFtcGxlLmNvbSJ9.c2ln"
+  },
+  "refresh": {
+    "access_token": "at-second-0002",
+    "token_type": "Bearer",
+    "expires_in": 3600,
+    "refresh_token": "rt-rotated-0002"
+  }
+}

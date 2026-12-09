@@ -268,8 +268,8 @@ class McpServer(BaseModel):
     label: str = ""
     url: str
     # How to log in: a fixed token; OAuth client credentials (client_id, client_secret,
-    # token_url); or an OAuth refresh token from scripts/mcp_login.py (client_id,
-    # refresh_token, token_url). Nothing set: no login.
+    # token_url); or an OAuth refresh token from a sign-in made in the app or with
+    # scripts/mcp_login.py (client_id, refresh_token, token_url). Nothing set: no login.
     token: SecretStr | None = None
     token_url: str | None = None
     client_id: str | None = None
@@ -277,6 +277,11 @@ class McpServer(BaseModel):
     refresh_token: SecretStr | None = None
     resource: str | None = None
     scope: str | None = None
+    # A sign-in made from the app (connector_sign_in.py): who it is, when, and where the
+    # service revokes it. Shown in the app; the agent never uses them.
+    account: str = ""
+    signed_in_at: str | None = None
+    revocation_url: str | None = None
     # off: the agent only reads. confirm: a write waits for the user's yes, shown whole.
     writes: Literal["off", "confirm"] = "off"
     # Server tools that only read, though the server doesn't flag them read-only.

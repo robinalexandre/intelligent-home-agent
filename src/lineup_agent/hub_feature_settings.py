@@ -138,19 +138,33 @@ async def change_settings(name: str, request: Request, me: AppDevice) -> Respons
         changes = await feature_settings.check(config, held.env, values, remove)
     except SettingError as exc:
         raise _invalid(exc) from None
-    if not changes:
-        return respond(
-            request,
-            {
-                "feature": _as_json(request.app, feature, request_language(request)),
-                "settings": _sheet(request, held, name, config),
-            },
-        )
+    if changes:
+        keep(request, held, name, changes, me.id)
+    return respond(request, answer(request, held, name))
+
+
+def answer(request: Request, held: FeatureSwitches, name: str) -> dict[str, Any]:
+    """The feature's state and its sheet, as a change answers them."""
+    config = feature_settings.config_of(name)
+    assert config is not None
+    return {
+        "feature": _as_json(request.app, BY_NAME[name], request_language(request)),
+        "settings": _sheet(request, held, name, config),
+    }
+
+
+def keep(
+    request: Request, held: FeatureSwitches, name: str, changes: dict[str, Any], by: str
+) -> None:
+    """Keeps checked ``changes`` of one feature's settings, applies them where the server
+    knows how (else at the next start), and tells the other devices."""
+    config = feature_settings.config_of(name)
+    assert config is not None
     overrides = {**held.settings.overrides(), **changes}
     env, refused = feature_settings.validated(held.base, overrides)
     if refused is not None:
         raise _invalid(SettingError(refused, "invalid"))
-    held.settings.update(changes, me.id)
+    held.settings.update(changes, by)
     held.env = env
     applied = _apply(request.app, name, config, held, changes)
     if not applied:
@@ -158,19 +172,12 @@ async def change_settings(name: str, request: Request, me: AppDevice) -> Respons
     log.info(
         "Settings of %s changed by %s: %s%s",
         name,
-        me.id,
+        by,
         ", ".join(sorted(attr.upper() for attr in changes)),
         "" if applied else " (at the next start)",
     )
     if (push := getattr(request.app.state, "hub_push", None)) is not None:
         push.refresh_devices({"features"}, [])
-    return respond(
-        request,
-        {
-            "feature": _as_json(request.app, feature, request_language(request)),
-            "settings": _sheet(request, held, name, config),
-        },
-    )
 
 
 def _apply(

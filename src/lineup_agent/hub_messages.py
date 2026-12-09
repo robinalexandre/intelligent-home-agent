@@ -18,6 +18,27 @@ LANGUAGES = ("fr", "es", "zh")
 
 # English -> (fr, es, zh). Keep "{}" where the English has a value.
 MESSAGES: dict[str, tuple[str, str, str]] = {
+    # Asking a computer to run what the hub signs (§6.2).
+    "for is a computer's sync name, such as mac.": (
+        "for est le nom de synchro d'un ordinateur, comme mac.",
+        "for es el nombre de sincronización de un ordenador, como mac.",
+        "for 是电脑的同步名称，例如 mac。",
+    ),
+    "{} already runs what the hub signs.": (
+        "{} lance déjà ce que le hub signe.",
+        "{} ya ejecuta lo que el hub firma.",
+        "{} 已在运行 hub 签名的内容。",
+    ),
+    "No such request waiting.": (
+        "Aucune demande de ce nom n'attend.",
+        "No hay ninguna solicitud así pendiente.",
+        "没有这样的待处理请求。",
+    ),
+    "The computer already answered this request.": (
+        "L'ordinateur a déjà répondu à cette demande.",
+        "El ordenador ya respondió a esta solicitud.",
+        "电脑已回复此请求。",
+    ),
     # The hub and the features (§2.5, §2.8).
     "The hub is off on this server (HUB_ENABLED).": (
         "Le hub est désactivé sur ce serveur (HUB_ENABLED).",

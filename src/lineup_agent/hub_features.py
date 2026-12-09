@@ -354,17 +354,21 @@ FEATURES: tuple[Feature, ...] = (
             "Un handoff se ejecuta en uno de tus ordenadores sin que nadie esté delante.",
             "交接会在你的某台电脑上自动运行，无需有人在场。",
         ),
-        paths=("/handoffs/*/launch", "/handoff-key"),
+        paths=("/handoffs/*/launch", "/handoff-key", "/handoff-trust"),
         requires=lambda s: bool(s.notes_repo or s.notes_dir),
         switch=False,
         not_in_app=_about(
-            "A signed note runs on your computers by itself: only the server's settings turn "
-            "this on, so a lost phone never can.",
-            "Une note signée se lance seule sur tes ordinateurs : seuls les réglages du "
-            "serveur l'activent, pour qu'un téléphone perdu ne le puisse jamais.",
-            "Una nota firmada se ejecuta sola en tus ordenadores: solo los ajustes del "
-            "servidor lo activan, para que un teléfono perdido nunca pueda.",
-            "签名的笔记会在你的电脑上自动运行：只能在服务器设置中开启，丢失的手机永远无法开启。",
+            "A signed note runs on your computers by itself: the server's settings turn "
+            "signing on, and each computer allows it there. From the app you can only ask, "
+            "so a lost phone never can.",
+            "Une note signée se lance seule sur tes ordinateurs : les réglages du serveur "
+            "activent la signature, et chaque ordinateur l'autorise lui-même. Depuis l'app, "
+            "tu peux seulement le demander, pour qu'un téléphone perdu ne le puisse jamais.",
+            "Una nota firmada se ejecuta sola en tus ordenadores: los ajustes del servidor "
+            "activan la firma, y cada ordenador lo autoriza él mismo. Desde la app solo "
+            "puedes pedirlo, para que un teléfono perdido nunca pueda.",
+            "签名的笔记会在你的电脑上自动运行：由服务器设置开启签名，并由每台电脑自行允许。"
+            "在应用中你只能发出请求，因此丢失的手机永远无法开启。",
         ),
     ),
     Feature(

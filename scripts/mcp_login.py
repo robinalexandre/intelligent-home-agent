@@ -7,6 +7,10 @@ Run it once on a computer with a browser. It finds the server's login endpoints,
 the agent as a client, opens the login page, and prints the entry to add to MCP_SERVERS in
 the server's .env. Standard library only. The entry holds a refresh token: treat it as a
 password. Revoke the access any time from the service's own "connected apps" page.
+
+The Lineup app signs a connector in the same way from its connectors' sheet, with the server
+keeping the tokens (src/lineup_agent/connector_sign_in.py): this script is for a server
+without the app.
 """
 
 from __future__ import annotations
