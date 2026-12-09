@@ -99,6 +99,17 @@ async def test_a_link_out_of_the_folder_is_refused(notes, tmp_path):
         await notes.text("link/secret.md")
 
 
+async def test_a_write_never_follows_a_link_out_of_the_folder(notes, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    os.symlink(outside, notes.root / "reminders")
+    with pytest.raises(ToolError):
+        await notes.put("reminders/a.md", REMINDER, "add")
+    with pytest.raises(ToolError):
+        await notes.create("reminders", "x", REMINDER, "2026-12-09")
+    assert list(outside.iterdir()) == []
+
+
 async def test_other_branches_are_read_on_github_or_not_at_all(notes):
     assert await notes.read_on("pr-cache", "pr-watch/snapshot.json") is None
 

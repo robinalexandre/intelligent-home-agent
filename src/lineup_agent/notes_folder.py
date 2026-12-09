@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -90,12 +91,15 @@ class FolderNotes:
         if parts[0] in SKIPPED_DIRS or CONFLICT in parts[-1] or parts[-1].endswith(TMP_SUFFIX):
             raise ToolError(f"Not a path of the notes folder: {path!r}")
         full = self.root.joinpath(*parts)
-        # A link inside the folder must not lead out of it.
+        self._inside(full, path)
+        return full
+
+    def _inside(self, full: Path, path: str) -> None:
+        """A link inside the folder must not lead out of it."""
         try:
             full.resolve().relative_to(self.root.resolve())
         except ValueError as exc:
             raise ToolError(f"Not a path of the notes folder: {path!r}") from exc
-        return full
 
     def _walk(
         self, folder: str = "", recursive: bool = True
@@ -238,10 +242,18 @@ class FolderNotes:
         only when no file is there yet, else ``FileExistsError``. Returns its blob sha."""
         full = self._path(path)
         data = text.encode()
-        tmp = full.with_name(f".{full.name}.{os.getpid()}{TMP_SUFFIX}")
         try:
             full.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_bytes(data)
+            # A link that appeared since the path was checked must not lead out of the folder.
+            self._inside(full.parent, path)
+            # A fresh name, made only if nothing (not even a link) is there.
+            fd, name = tempfile.mkstemp(prefix=f".{full.name}.", suffix=TMP_SUFFIX, dir=full.parent)
+        except OSError as exc:
+            raise ToolError(f"Could not write {path}: {exc.strerror}") from exc
+        tmp = Path(name)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(data)
             if new:
                 # A hard link fails when the name is taken: no other writer's file is lost.
                 os.link(tmp, full)
