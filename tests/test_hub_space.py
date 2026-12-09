@@ -14,6 +14,7 @@ from lineup_agent.hub_space import (
     SpaceSettings,
     in_scope,
     note_space,
+    repo_key,
     router,
     space_of,
 )
@@ -198,6 +199,42 @@ def test_every_text_inside_the_item_is_read():
         "seen": {"checks": [{"link": "https://ci.git.example.com/9"}]},
     }
     assert space_of("pr", item, pro_hosts=["git.example.com"]) == "pro"
+
+
+def test_a_name_kept_by_the_first_rule_set_still_matches(tmp_path, caplog):
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"pro_repos": ["_git/app", "Example-Org/Billing/App"]}))
+    with caplog.at_level("WARNING"):
+        rules = SpaceSettings(path, "UTC")
+    assert rules.confidential()["pro_repos"] == ["_git/app", "billing/app"]
+    assert "'_git/app'" in caplog.text and "no layout" in caplog.text
+    url = "https://dev.azure.com/example-org/billing/_git/app/pullrequest/3"
+    assert rules.space("pr", {"url": url}) == "pro"
+    assert rules.space("pr", {"url": url.replace("/app/", "/app-docs/")}) == "perso"
+    assert repo_key("") == "" and repo_key("_git") == "_git"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Merged dev.azure.com/example-org/billing/_git/app/pullrequest/3.",
+        "See `https://dev.azure.com/example-org/billing/_git/app`!",
+        "In billing/_git/app, the export failed.",
+        "Clone (git@ssh.dev.azure.com:v3/example-org/billing/app);",
+        "Space in the project: https://dev.azure.com/example-org/Billing%20Team/_git/app",
+    ],
+)
+def test_azure_devops_names_are_found_however_they_are_written(text):
+    repos = ["https://dev.azure.com/example-org/billing/_git/app", "billing team/app"]
+    assert space_of("chat", {"body": text}, pro_repos=repos) == "pro"
+
+
+def test_a_crafted_address_never_breaks_the_rule():
+    item = {"body": "http://[::1 and https://[zz]:99999/a/b/pull/1 then git.example.com"}
+    assert space_of("chat", item, pro_repos=["a/b"], pro_hosts=["git.example.com"]) == "pro"
+    # The address cannot be read, but the plain-text scan still finds the name in it.
+    assert space_of("chat", {"body": "http://[::1/x/y"}, pro_repos=["x/y"]) == "pro"
+    assert space_of("chat", {"body": "http://[::1/x/y"}, pro_repos=["o/z"]) == "perso"
 
 
 def test_the_rule_refuses_what_it_cannot_judge():

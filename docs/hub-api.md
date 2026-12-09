@@ -759,7 +759,10 @@ says otherwise**. First match wins:
    push (§11.2). A repository is read from its address the way its forge lays it out
    (`owner/name` on GitHub, the project's path before `/-/` on GitLab, `project/name`
    around `_git` on Azure DevOps and in its SSH remote), on both the list's side and the
-   item's. A push whose own words (title, subtitle, body, link) name confidential work is
+   item's; a name no forge rule reads keeps its last two parts (logged), so it never stops
+   matching, and `project/name` also matches `project/_git/name`. An address that cannot
+   be read is skipped while the plain-text scan still runs, and a push the rule cannot
+   judge is sent as Pro. A push whose own words (title, subtitle, body, link) name confidential work is
    Pro too, whatever its item was judged.
 5. Anything else: `perso`.
 

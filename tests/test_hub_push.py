@@ -242,6 +242,14 @@ def test_an_event_whose_own_words_name_confidential_work_is_pro():
     assert PushCenter.checked(center, plain).space == "perso"
 
 
+def test_an_event_the_rule_cannot_judge_is_sent_as_pro():
+    def broken(kind, item):
+        raise ValueError("unreadable")
+
+    event = Event("chat.reply", "m1", "perso", "Nova", "Something")
+    assert PushCenter.checked(SimpleNamespace(space=broken), event).space == "pro"
+
+
 # --- Payloads -----------------------------------------------------------------------------
 
 EVENT = Event(

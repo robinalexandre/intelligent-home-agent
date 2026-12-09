@@ -1405,9 +1405,13 @@ class PushCenter:
             "body": event.body,
             "url": event.url or "",
         }
-        if self.space(kind, words) == "pro":
-            return replace(event, space="pro")
-        return event
+        try:
+            pro = self.space(kind, words) == "pro"
+        except Exception:
+            # An event the rule cannot judge is kept off the lock screen.
+            log.exception("Hub push %s: the space rule failed, sent as Pro", event.kind)
+            pro = True
+        return replace(event, space="pro") if pro else event
 
     def notify(self, event: Event, world: World | None = None) -> str | None:
         """Queues the event for every device that wants it; answers the notification id,

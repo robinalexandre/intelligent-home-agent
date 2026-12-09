@@ -198,30 +198,63 @@ def _path_key(host: str, path: str) -> str:
     return "/".join(parts[-2:] if clone else parts[:2])
 
 
-# A repository's address in a text: a link, or an SSH remote (git@host:owner/name.git).
+# A repository's address in a text: a link, an SSH remote (git@host:owner/name.git), or a
+# host and its path written without a scheme (dev.azure.com/org/project/_git/name).
+_CHARS = r"[^\s<>\"'()\[\]{}`]"
 _ADDRESS = re.compile(
-    r"(?:https?|ssh|git)://[^\s<>\"'()\[\]{}]+|[\w.-]+@[\w.-]+:[^\s<>\"'()\[\]{}]+"
+    rf"(?:https?|ssh|git)://{_CHARS}+"
+    rf"|[\w.-]+@[\w.-]+:{_CHARS}+"
+    rf"|(?<![\w@./-])[\w-]+(?:\.[\w-]+)+/{_CHARS}+"
 )
+# What ends a sentence after an address, never part of it.
+_TRAILING = ".,;:!?*`"
 
 
 def _address_key(address: str) -> str:
-    if "://" in address:
-        parts = urlsplit(address)
-        return _path_key((parts.hostname or "").lower(), unquote(parts.path))
-    user_host, _, path = address.partition(":")
-    return _path_key(user_host.rpartition("@")[2].lower(), path)
+    """The repository key of one address, or "" when it holds none or cannot be read."""
+    address = address.rstrip(_TRAILING)
+    try:
+        if "://" in address:
+            parts = urlsplit(address)
+            return _path_key((parts.hostname or "").lower(), unquote(parts.path))
+        user_host, at, path = address.partition(":")
+        if at and "@" in user_host:
+            return _path_key(user_host.rpartition("@")[2].lower(), path)
+        host, _, path = address.partition("/")
+        return _path_key(host.lower(), path)
+    except ValueError:
+        return ""
 
 
-def repo_key(repo: str) -> str:
+def _legacy_key(text: str) -> str:
+    """A name whose layout no forge rule reads (``_git/app``): its last two parts, as the
+    first rule set kept it, so a stored name never stops matching."""
+    parts = [p for p in text.strip("/").split("/") if p]
+    return "/".join(parts[-2:]) if parts else text
+
+
+def repo_key(repo: str, *, warn: bool = False) -> str:
     """How confidential repositories compare: ``owner/name`` in lower case
     (``project/name`` on Azure DevOps), read from a repository's address the way the forge
     lays it out, or from a name typed as ``owner/name`` (``group/subgroup/name`` and
-    ``organization/project/name`` keep their last two parts)."""
+    ``organization/project/name`` keep their last two parts). A name given is never lost:
+    one no rule reads keeps its last two parts (``warn`` logs it)."""
     text = folded(repo).lower().strip()
+    if not text:
+        return ""
     if _ADDRESS.fullmatch(text):
-        return _address_key(text)
-    plain = text.strip("/").removesuffix(".git")
-    return _path_key("", f"{plain}.git") if "/" in plain else plain
+        key = _address_key(text)
+    else:
+        plain = text.strip("/").removesuffix(".git")
+        key = _path_key("", f"{plain}.git") if "/" in plain else plain
+    if key:
+        return key
+    kept = _legacy_key(text)
+    if warn:
+        log.warning(
+            "Confidential repository %r has no layout the hub reads: kept as %r", repo, kept
+        )
+    return kept
 
 
 def text_leaves(value: Any) -> list[str]:
@@ -256,14 +289,26 @@ def _names_repo(text: str, repos: set[str]) -> bool:
     if any(_address_key(address) in repos for address in _ADDRESS.findall(lowered)):
         return True
     for repo in repos:
-        start = lowered.find(repo)
-        while start >= 0:
-            before = lowered[start - 1] if start else " "
-            end = start + len(repo)
-            after = lowered[end] if end < len(lowered) else " "
-            if not (before.isalnum() or before in "-_.") and not (after.isalnum() or after in "-_"):
-                return True
-            start = lowered.find(repo, start + 1)
+        needles = [repo]
+        owner, slash, name = repo.partition("/")
+        if slash and "/" not in name and owner != "_git":
+            # An Azure DevOps project/name also shows as project/_git/name.
+            needles.append(f"{owner}/_git/{name}")
+        if any(_names_whole(lowered, needle) for needle in needles):
+            return True
+    return False
+
+
+def _names_whole(text: str, needle: str) -> bool:
+    """``needle`` in the text as a whole name: no name character right before or after."""
+    start = text.find(needle)
+    while start >= 0:
+        before = text[start - 1] if start else " "
+        end = start + len(needle)
+        after = text[end] if end < len(text) else " "
+        if not (before.isalnum() or before in "-_.") and not (after.isalnum() or after in "-_"):
+            return True
+        start = text.find(needle, start + 1)
     return False
 
 
@@ -439,7 +484,7 @@ def topics_field(body: Mapping[str, Any], key: str) -> list[str] | None:
 
 _NAME_KEYS: dict[str, Callable[[str], str]] = {
     "pro_hosts": host_key,
-    "pro_repos": repo_key,
+    "pro_repos": lambda name: repo_key(name, warn=True),
     "pro_machines": lambda name: folded(name).lower(),
 }
 
