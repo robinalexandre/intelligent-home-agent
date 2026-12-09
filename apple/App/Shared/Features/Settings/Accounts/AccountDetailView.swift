@@ -119,6 +119,9 @@ struct AccountDetailView: View {
                         AccountsCopy.string("accounts.mail.send"),
                         isOn: Binding(
                             get: { mail.send }, set: { on in change(account, mail: AccountMailChange(send: on)) { $0.services.mail?.send = on } }))
+                    if let why = mail.sendWhy {
+                        Text(why).font(.hub.rowContext).foregroundStyle(.secondary)
+                    }
                 }
                 pauseToggle(mail.paused) { paused in change(account, mail: AccountMailChange(paused: paused)) { $0.services.mail?.paused = paused } }
             }

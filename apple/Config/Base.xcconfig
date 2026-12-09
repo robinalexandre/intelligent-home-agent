@@ -30,6 +30,13 @@ LINEUP_SITE_HOST = lineup-agent.tech
 // Siri reads it from the Info.plist, so it is fixed per build; empty leaves it out.
 LINEUP_ASSISTANT_NAME =
 
+// Google Calendar sign-in (docs/accounts.md): Lineup's shared iOS OAuth client, public, no
+// secret. The hub names the client the app signs in with (GOOGLE_IOS_CLIENT_ID, this one by
+// default); its reversed id is the URL scheme Google comes back on, registered in Info.plist.
+// A build of your own with your own Google client sets both in Config/Signing.xcconfig.
+LINEUP_GOOGLE_IOS_CLIENT_ID = 814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com
+LINEUP_GOOGLE_URL_SCHEME = com.googleusercontent.apps.814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp
+
 MARKETING_VERSION = 1.0
 CURRENT_PROJECT_VERSION = 1
 

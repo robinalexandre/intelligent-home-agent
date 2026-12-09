@@ -1,5 +1,5 @@
 /**
- * The Accounts screen (docs/hub-api.md §27, `hub_accounts.py`): every personal account the
+ * The Accounts screen (docs/hub-api.md §28, `hub_accounts.py`): every personal account the
  * assistant reads (mail, calendars, contacts), added, paused and removed from the app.
  *
  * Secrets go one way: a password or a sign-in goes to the hub in one request body and never
@@ -36,6 +36,8 @@ export interface Provider {
   services: ServiceName[];
   /** With a password, when narrower than `services` (Google: mail only). */
   password_services: ServiceName[];
+  /** With the provider's sign-in (Google: the calendar; Gmail stays on an app password). */
+  oauth_services: ServiceName[];
   help_url: string | null;
   fields: ('imap' | 'smtp' | 'caldav_url' | 'carddav_url')[];
   imap: HostPort | null;
@@ -60,6 +62,8 @@ export interface MailService {
   realtime: boolean;
   send: boolean;
   send_available: boolean;
+  /** Why this mailbox can't send whatever its switch says (read-only, no SMTP...). */
+  send_why: string | null;
 }
 
 export interface CalendarService {
@@ -170,12 +174,17 @@ export function readProvider(value: unknown): Provider | null {
     : null;
   const offered = services(value.services);
   const withPassword = services(value.password_services);
+  // A hub that does not say gives the sign-in everything but Gmail's mail.
+  const signedIn = Array.isArray(value.oauth_services)
+    ? services(value.oauth_services)
+    : offered.filter((s) => value.id !== 'google' || s !== 'mail');
   return {
     id: value.id,
     name: text(value.name, value.id),
     auth: list(value.auth).filter((a): a is 'password' | 'oauth' => a === 'password' || a === 'oauth'),
     services: offered,
     password_services: withPassword.length > 0 ? withPassword : offered,
+    oauth_services: signedIn,
     help_url: safeUrl(value.help_url),
     fields: list(value.fields).filter((f): f is Provider['fields'][number] =>
       ['imap', 'smtp', 'caldav_url', 'carddav_url'].includes(f as string),
@@ -208,6 +217,7 @@ function readMail(value: unknown): MailService | null {
     realtime: flag(value.realtime, true),
     send: flag(value.send),
     send_available: flag(value.send_available),
+    send_why: typeof value.send_why === 'string' && value.send_why ? value.send_why : null,
   };
 }
 
@@ -349,6 +359,11 @@ export function removeAccount(client: HubClient, id: string) {
 export type SignInWay = 'password' | 'google' | 'microsoft';
 
 /** Every way this web app can sign in at a provider, OAuth first; none: not here. */
+/** Google's sign-in works on this hub, but only from the Apple app (no web client of its own). */
+export function signInOnAppsOnly(provider: Provider): boolean {
+  return provider.auth.includes('oauth') && provider.oauth?.kind === 'pkce' && !provider.oauth.web;
+}
+
 export function webSignIns(provider: Provider): SignInWay[] {
   const ways: SignInWay[] = [];
   if (provider.auth.includes('oauth')) {

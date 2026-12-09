@@ -1,7 +1,7 @@
 import Foundation
 import HubCore
 
-/// The Accounts screen (§27) as the mock hub plays it: a password `wrong` is refused, a Google
+/// The Accounts screen (§28) as the mock hub plays it: a password `wrong` is refused, a Google
 /// code `denied` too, a Microsoft code is typed by the flow's second read, and a calendar's
 /// write on a Google account signed in read-only asks for a new sign-in.
 extension MockServer {
@@ -27,14 +27,18 @@ extension MockServer {
             if form.password == "wrong" {
                 throw .server(status: 422, code: "sign_in_failed", detail: "The server refused the login.")
             }
-            if db.accounts.accounts.contains(where: { $0.provider.rawValue == form.provider && $0.address.caseInsensitiveCompare(address) == .orderedSame }) {
+            if db.accounts.accounts.contains(where: {
+                $0.provider.rawValue == form.provider && $0.auth == .password && $0.address.caseInsensitiveCompare(address) == .orderedSame
+            }) {
                 throw .server(status: 409, code: "exists", detail: "This account is already listed.")
             }
             let offered = provider.servicesWithPassword
+            // The hub sends mail when its mailboxes say so (the fixtures').
+            let canSend = db.accounts.accounts.contains { $0.services.mail?.sendAvailable == true }
             let account = Account(
                 id: "acc_\(db.nextHex(8))", provider: provider.id, label: form.label?.nonEmpty ?? provider.name,
                 address: address, auth: .password, source: .app, status: .ok, addedAt: db.clock.now,
-                services: Self.services(offered: offered, choices: form.services, calendars: Self.demoCalendars(for: provider.id)))
+                services: Self.services(offered: offered, choices: form.services, calendars: Self.demoCalendars(for: provider.id), canSend: canSend))
             db.accounts.accounts.append(account)
             return .json(AccountResponse(account: account), status: 201)
 
@@ -43,13 +47,16 @@ extension MockServer {
             guard let google = db.accounts.providers.first(where: { $0.id == .google }), google.signsInWithGoogle else {
                 throw .server(status: 409, code: "not_available", detail: "Google sign-in is not set up on this hub.")
             }
+            if signIn.services.mail?.on == true, !google.servicesWithSignIn.contains(.mail) {
+                throw .server(status: 409, code: "not_available", detail: "Mail from this provider takes an app password here.")
+            }
             guard signIn.code != "denied", !signIn.codeVerifier.isEmpty else {
                 throw .server(status: 422, code: "sign_in_failed", detail: "Google refused the code.")
             }
             let account = Account(
                 id: "acc_\(db.nextHex(8))", provider: .google, label: "Google", address: "sam.demo@gmail.example.com",
                 auth: .oauth, source: .app, status: .ok, addedAt: db.clock.now,
-                services: Self.services(offered: google.services, choices: signIn.services, calendars: Self.demoCalendars(for: .google)))
+                services: Self.services(offered: google.servicesWithSignIn, choices: signIn.services, calendars: Self.demoCalendars(for: .google)))
             db.accounts.accounts.append(account)
             return .json(AccountResponse(account: account), status: 201)
 
@@ -75,7 +82,7 @@ extension MockServer {
                     id: "acc_\(db.nextHex(8))", provider: entry.flow.provider, label: provider?.name ?? "Microsoft",
                     address: "sam.lee@outlook.example.com", auth: .oauth, source: .app, status: .ok, addedAt: db.clock.now,
                     services: Self.services(
-                        offered: provider?.services ?? [.mail, .calendar], choices: entry.choices,
+                        offered: provider?.servicesWithSignIn ?? [.mail, .calendar], choices: entry.choices,
                         calendars: Self.demoCalendars(for: entry.flow.provider)))
                 db.accounts.accounts.append(account)
                 entry.flow.status = .done
@@ -125,11 +132,15 @@ extension MockServer {
             if mail.send == true, !current.sendAvailable {
                 throw .server(status: 409, code: "not_available", detail: "This hub cannot send mail yet.")
             }
+            if mail.send == true, let why = current.sendWhy, mail.access != .write {
+                throw .server(status: 409, code: "cannot_send", detail: why)
+            }
             if let on = mail.on { current.on = on }
             if let paused = mail.paused { current.paused = paused }
             if let access = mail.access { current.access = access }
             if let realtime = mail.realtime { current.realtime = realtime }
             if let send = mail.send { current.send = send }
+            if current.access == .write, current.sendWhy != nil { current.sendWhy = nil }
             account.services.mail = current
         }
         if let calendar = changes.services?.calendar {
@@ -169,10 +180,10 @@ extension MockServer {
         if account.status != .needsSignIn { account.status = account.paused ? .paused : .ok }
     }
 
-    static func services(offered: [AccountService], choices: AccountChoices, calendars: [AccountCalendar]) -> AccountServices {
+    static func services(offered: [AccountService], choices: AccountChoices, calendars: [AccountCalendar], canSend: Bool = false) -> AccountServices {
         var services = AccountServices()
         if offered.contains(.mail) {
-            services.mail = AccountMail(on: choices.mail?.on ?? false, access: choices.mail?.access ?? .read)
+            services.mail = AccountMail(on: choices.mail?.on ?? false, access: choices.mail?.access ?? .read, sendAvailable: canSend)
         }
         if offered.contains(.calendar) {
             let on = choices.calendar?.on ?? false

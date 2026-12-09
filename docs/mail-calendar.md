@@ -362,7 +362,7 @@ that was sent.
 | Gmail | `smtp.gmail.com`, 587 or 465 | The same app password. Gmail saves the copy in Sent by itself: the agent does not add a second one. |
 | Fastmail | `smtp.fastmail.com`, 587 or 465 | The same app password, with access to send. |
 | Another provider | its submission server | Set `smtp_host` when its name isn't the IMAP one with `smtp.`. |
-| Outlook.com, Microsoft 365 | | Not supported: OAuth only, as for reading. |
+| Outlook.com, Microsoft 365 | | Not yet: their mailboxes sign in with OAuth (Accounts), and sending over OAuth is not supported yet. |
 
 None of these was tried against the real service yet: the tests run the whole path against
 a simulated SMTP server and a simulated IMAP server.

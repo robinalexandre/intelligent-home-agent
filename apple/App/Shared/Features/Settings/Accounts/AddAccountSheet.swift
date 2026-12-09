@@ -113,7 +113,7 @@ struct AccountSetupView: View {
     @State private var calendarOn = true
     @State private var calendarWrite = false
     @State private var contactsOn = true
-    /// Google offers both: its own page (mail and calendars), or an app password (mail only).
+    /// Google offers both: its own page for the calendars, or an app password for Gmail.
     @State private var withPassword = false
     @State private var form = PasswordFields()
     @State private var working = false
@@ -123,7 +123,7 @@ struct AccountSetupView: View {
     @State private var key = UUID().uuidString.lowercased()
 
     private var usesPassword: Bool { provider.takesPassword && (withPassword || !(provider.signsInWithGoogle || provider.signsInWithCode)) }
-    private var offered: [AccountService] { usesPassword ? provider.servicesWithPassword : provider.services }
+    private var offered: [AccountService] { usesPassword ? provider.servicesWithPassword : provider.servicesWithSignIn }
 
     var body: some View {
         Form {

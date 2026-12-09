@@ -3157,6 +3157,8 @@ Provider = {
   "auth": ["password"] | ["oauth"] | ["oauth", "password"], // what this server can do
   "services": ["mail", "calendar", "contacts"],  // what an account of it can offer
   "password_services": ["mail"],                 // with a password, when narrower (Google)
+  "oauth_services": ["calendar"],                // with the sign-in, when narrower (Google:
+                                                 // Gmail takes an app password); [] without
   "help_url": "https://account.apple.com" | null, // where to make an app password
   "fields": ["imap", "smtp", "caldav_url", "carddav_url"], // what the form asks ("other")
   "imap": {"host": "imap.mail.me.com", "port": 993} | null, // preset hosts
@@ -3166,7 +3168,7 @@ Provider = {
     "app": {"client_id": "….apps.googleusercontent.com",
             "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
             "redirect_uri": "com.googleusercontent.apps.…:/oauth2redirect",
-            "scopes": {"base": "openid email", "mail": "https://mail.google.com/",
+            "scopes": {"base": "openid email",  // "mail" only with GOOGLE_MAIL_OAUTH
                        "calendar_read": "https://www.googleapis.com/auth/calendar.readonly",
                        "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}
            } | null,                             // Google with GOOGLE_IOS_CLIENT_ID
@@ -3198,7 +3200,9 @@ Account = {
   "services": {                 // null: the provider does not offer it
     "mail": {"on": true, "paused": false, "access": "read" | "write",
              "realtime": true,  // new mail as it arrives (MAIL_REALTIME)
-             "send": false, "send_available": false} | null,
+             "send": false,     // the mailbox's send switch (§27)
+             "send_available": true,  // the server sends now
+             "send_why": "Needs \"write\": true for this mailbox." | null} | null,
     "calendar": {"on": true, "paused": false, "access": "read" | "write",
                  "calendars": [{"id": "primary", "name": "Sam", "color": "#4285f4" | null,
                                 "show": true, "write": true, "can_write": true,
@@ -3224,8 +3228,15 @@ Flow = {
   service runs while the account and the service are both on and not paused. A calendar's
   `show` puts it in the agenda; `write` lets new events go there (the service's `access`
   must be `write` and `can_write` true); one calendar among all the accounts is the
-  `default` for new events. `send` is kept for sending after approval and stays `false`
-  while `send_available` is.
+  `default` for new events.
+- **Sending** (§27). `send_available` is true while the server sends mail (`MAIL_SEND`, and
+  `mail_send` not turned off in the app); only then does the app show the switch. `send` is
+  the mailbox's own switch, the one `PUT /mail/send/accounts/{name}` sets, kept in
+  `DATA_DIR/mail-send.json`: `PATCH` with `{"services": {"mail": {"send": true}}}` turns it
+  on, `409 not_available` while the server does not send, `409 cannot_send` with the reason
+  in `detail` when the mailbox can't (`send_why`: read only, no SMTP server, signed in with
+  OAuth). Off cancels its sends still held. A mailbox that can send also lists `mail_send`
+  in `GET /about`, with no restart.
 - **Google, Apple app.** The app reads `providers[].oauth.app`, builds the authorization URL
   itself (PKCE S256, `access_type=offline`, `prompt=consent`, `include_granted_scopes=true`,
   `base` plus the scopes of the services ticked), opens it in `ASWebAuthenticationSession`
@@ -3236,7 +3247,13 @@ Flow = {
   server and answers the `authorize_url`. The web app goes there; Google sends the browser
   back to `PUBLIC_URL/v1/accounts/google/callback`, where the flow's single-use `state` (10
   minutes) lets the code in, and the server then sends the browser on to
-  `/lineup/settings/accounts?flow={id}`. The web app reads `GET /accounts/flows/{id}`.
+  `/lineup/settings/accounts?flow={id}`. The web app reads `GET /accounts/flows/{id}`. With
+  `oauth.web` false (no `GOOGLE_WEB_CLIENT_ID`: Lineup's shared Google client is an iOS
+  client), the web app offers Gmail's app password only and says to connect Google Calendar
+  from the iPhone or Mac app.
+- **Gmail** takes an app password: Google's sign-in gives the calendar only
+  (`oauth_services`), and a sign-in asking for mail answers `409 not_available` with
+  `field: "services"`. A server with `GOOGLE_MAIL_OAUTH` lists `mail` there and in the scopes.
 - **Microsoft.** The OAuth 2.0 device code flow: the app shows `user_code` and opens
   `verification_uri`; the user signs in there (on any device) and types the code. The
   server asks Microsoft every `interval` seconds until `done`, `declined` or `expired` (15

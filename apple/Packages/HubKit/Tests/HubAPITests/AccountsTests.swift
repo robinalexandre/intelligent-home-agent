@@ -4,7 +4,7 @@ import HubFixtures
 import Testing
 @testable import HubAPI
 
-@Suite("Accounts (§27)")
+@Suite("Accounts (§28)")
 struct AccountsTests {
     // MARK: PKCE and Google's page
 
@@ -41,7 +41,9 @@ struct AccountsTests {
         #expect(items["response_type"] == "code" && items["code_challenge_method"] == "S256")
         #expect(items["code_challenge"] == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
         #expect(items["access_type"] == "offline" && items["prompt"] == "consent" && items["include_granted_scopes"] == "true")
-        #expect(items["scope"] == "openid email https://mail.google.com/ https://www.googleapis.com/auth/calendar.readonly")
+        // The hub lists no mail scope: Gmail stays on an app password, even with mail ticked.
+        #expect(items["scope"] == "openid email https://www.googleapis.com/auth/calendar.readonly")
+        #expect(google.servicesWithSignIn == [.calendar] && google.servicesWithPassword == [.mail])
         #expect(items["state"] == "s1" && items["code_verifier"] == nil)
 
         let write = GoogleSignIn.scopes(app, for: AccountChoices(calendar: .init(on: true, access: .write)))
@@ -130,8 +132,13 @@ struct AccountsTests {
             Routes.Accounts.update(made.id, AccountChanges(paused: false, services: AccountServiceChanges(mail: AccountMailChange(paused: true))))
         ).account
         #expect(!mailPaused.runs(.mail) && mailPaused.runs(.calendar))
-        await #expect(throws: APIError.server(status: 409, code: "not_available", detail: "This hub cannot send mail yet.")) {
-            try await mock.send(Routes.Accounts.update(made.id, AccountChanges(services: AccountServiceChanges(mail: AccountMailChange(send: true)))))
+        // This hub sends: each mailbox has its switch, refused where the mailbox can't send.
+        let sending = try await mock.send(Routes.Accounts.update(made.id, AccountChanges(services: AccountServiceChanges(mail: AccountMailChange(send: true))))).account
+        #expect(sending.services.mail?.send == true && sending.services.mail?.sendAvailable == true)
+        let readOnly = page.accounts[2]
+        #expect(readOnly.services.mail?.sendWhy != nil)
+        await #expect(throws: APIError.server(status: 409, code: "cannot_send", detail: readOnly.services.mail?.sendWhy)) {
+            try await mock.send(Routes.Accounts.update(readOnly.id, AccountChanges(services: AccountServiceChanges(mail: AccountMailChange(send: true)))))
         }
 
         // The default for new events: one among every account's calendars.
@@ -154,14 +161,19 @@ struct AccountsTests {
     @Test("Google from the app: the code goes to the hub; a calendar write asks for a new sign-in on a read-only one")
     func google() async throws {
         let mock = fixedMock()
-        let choices = AccountChoices(mail: .init(on: true, access: .read), calendar: .init(on: true, access: .write))
+        await #expect(throws: APIError.server(status: 409, code: "not_available", detail: "Mail from this provider takes an app password here.")) {
+            try await mock.send(
+                Routes.Accounts.addGoogle(
+                    GoogleAppSignIn(code: "4/0Ab", codeVerifier: "v", redirectURI: "x:/y", services: AccountChoices(mail: .init(on: true, access: .read)))))
+        }
+        let choices = AccountChoices(calendar: .init(on: true, access: .write))
         await #expect(throws: APIError.server(status: 422, code: "sign_in_failed", detail: "Google refused the code.")) {
             try await mock.send(Routes.Accounts.addGoogle(GoogleAppSignIn(code: "denied", codeVerifier: "v", redirectURI: "x:/y", services: choices)))
         }
         let made = try await mock.send(
             Routes.Accounts.addGoogle(GoogleAppSignIn(code: "4/0Ab", codeVerifier: "v", redirectURI: "x:/y", services: choices))
         ).account
-        #expect(made.auth == .oauth && made.services.calendar?.calendars.count == 2 && made.services.contacts == nil)
+        #expect(made.auth == .oauth && made.services.calendar?.calendars.count == 2 && made.services.mail == nil && made.services.contacts == nil)
 
         // The Gmail of the fixtures was signed in read-only.
         await #expect(throws: APIError.server(status: 409, code: "reauthorize", detail: "Sign in again and allow new events.")) {

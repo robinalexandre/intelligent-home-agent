@@ -1,4 +1,4 @@
-"""The Accounts screen's routes (docs/hub-api.md §27): no answer ever holds a secret, the
+"""The Accounts screen's routes (docs/hub-api.md §28): no answer ever holds a secret, the
 sign-ins of Google (app and web) and Microsoft (device code), pause and removal."""
 
 import asyncio
@@ -21,6 +21,7 @@ from lineup_agent.accounts import (
     AccountsRuntime,
     AccountStore,
 )
+from lineup_agent.config import LINEUP_GOOGLE_IOS_CLIENT_ID
 from lineup_agent.hub import install
 from lineup_agent.hub_accounts import router
 from lineup_agent.hub_store import HubStore
@@ -125,10 +126,20 @@ async def test_the_providers_say_what_this_server_can_do(hub):
     assert answer.json()["accounts"] == []
 
 
-async def test_without_client_ids_microsoft_is_not_offered_and_google_takes_passwords(hub):
+async def test_by_default_google_signs_in_with_lineups_client_and_microsoft_is_not_offered(hub):
     hub.accounts.settings = env(Path(hub.accounts.store.path).parent)
     providers = {p["id"]: p for p in (await hub.call("GET", "/accounts")).json()["providers"]}
-    assert "microsoft" not in providers and providers["google"]["auth"] == ["password"]
+    assert "microsoft" not in providers
+    google = providers["google"]
+    assert google["auth"] == ["oauth", "password"] and google["oauth"]["web"] is False
+    assert google["oauth"]["app"]["client_id"] == LINEUP_GOOGLE_IOS_CLIENT_ID
+    assert google["oauth"]["app"]["redirect_uri"] == (
+        "com.googleusercontent.apps.814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp:/oauth2redirect"
+    )
+    # Empty turns Google sign-in off: Gmail on its app password only.
+    hub.accounts.settings = env(Path(hub.accounts.store.path).parent, google_ios_client_id="")
+    providers = {p["id"]: p for p in (await hub.call("GET", "/accounts")).json()["providers"]}
+    assert providers["google"]["auth"] == ["password"]
     answer = await hub.call(
         "POST", "/accounts/oauth/microsoft", {"services": {"mail": {"on": True}}}
     )
@@ -153,6 +164,7 @@ async def test_a_password_account_is_added_and_its_password_never_comes_back(hub
         "realtime": True,
         "send": False,
         "send_available": False,
+        "send_why": None,
     }
     assert account["services"]["contacts"]["on"] is True
     assert account["services"]["calendar"]["on"] is False
@@ -258,21 +270,32 @@ async def test_google_from_the_web_app_comes_back_through_the_server(hub):
             "access_token": "ya29.a",
             "expires_in": 3600,
             "refresh_token": "1//refresh",
-            "scope": "openid email https://mail.google.com/",
+            "scope": "openid email https://www.googleapis.com/auth/calendar.events "
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
             "id_token": id_token(email="sam@example.com"),
         },
+    )
+    respx.get(f"{GOOGLE_API}/users/me/calendarList").respond(
+        200, json=json.loads((FIXTURES / "google-calendar-list.json").read_text())
+    )
+    # Gmail takes an app password: the sign-in is for the calendar.
+    assert_error(
+        await hub.call("POST", "/accounts/oauth/google/web", {"services": {"mail": {"on": True}}}),
+        409,
+        "not_available",
+        "services",
     )
     started = await hub.call(
         "POST",
         "/accounts/oauth/google/web",
-        {"services": {"mail": {"on": True, "access": "write"}}},
+        {"services": {"calendar": {"on": True, "access": "write"}}},
     )
     assert started.status_code == 201, started.text
     flow = started.json()["flow"]
     query = parse_qs(urlsplit(flow["authorize_url"]).query)
     assert query["redirect_uri"] == ["https://agent.example.com/v1/accounts/google/callback"]
     assert query["code_challenge_method"] == ["S256"] and query["access_type"] == ["offline"]
-    assert "https://mail.google.com/" in query["scope"][0]
+    assert "calendar.events" in query["scope"][0] and "mail.google.com" not in query["scope"][0]
     state = query["state"][0]
     # A made-up state lets nothing in.
     stranger = await hub.http.get(f"{GOOGLE_CALLBACK_PATH}?state=forged&code=4/0Acode")
@@ -284,7 +307,8 @@ async def test_google_from_the_web_app_comes_back_through_the_server(hub):
     assert sent["client_secret"] == ["web-secret"] and len(sent["code_verifier"][0]) >= 43
     done = (await hub.call("GET", f"/accounts/flows/{flow['id']}")).json()["flow"]
     assert done["status"] == "done" and done["authorize_url"] is None
-    assert done["account"]["services"]["mail"]["on"] is True
+    assert done["account"]["services"]["calendar"]["on"] is True
+    assert done["account"]["services"]["mail"] is None
     # The state works once.
     again = await hub.http.get(f"{GOOGLE_CALLBACK_PATH}?state={state}&code=4/0Acode")
     assert again.status_code == 404
@@ -292,7 +316,7 @@ async def test_google_from_the_web_app_comes_back_through_the_server(hub):
 
 async def test_a_google_web_sign_in_cancelled_by_the_user(hub):
     started = await hub.call(
-        "POST", "/accounts/oauth/google/web", {"services": {"mail": {"on": True}}}
+        "POST", "/accounts/oauth/google/web", {"services": {"calendar": {"on": True}}}
     )
     flow = started.json()["flow"]
     state = parse_qs(urlsplit(flow["authorize_url"]).query)["state"][0]

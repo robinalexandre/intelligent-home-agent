@@ -1,6 +1,6 @@
 import Foundation
 
-// The Accounts screen (docs/hub-api.md §27): every personal account the assistant reads, its
+// The Accounts screen (docs/hub-api.md §28): every personal account the assistant reads, its
 // services (mail, calendar, contacts) and the sign-ins that add one. Secrets only ever go to the
 // hub, in a request body: nothing here decodes a password or a token.
 
@@ -154,6 +154,8 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
     public var services: [AccountService]
     /// With a password, when that offers fewer services than the sign-in (Google: mail only).
     public var passwordServices: [AccountService]?
+    /// With the sign-in, when narrower (Google: the calendar; Gmail stays on an app password).
+    public var oauthServices: [AccountService]?
     public var helpURL: URL?
     /// What the password form asks for: `imap`, `smtp`, `caldav_url`, `carddav_url`.
     public var fields: [String]
@@ -163,7 +165,7 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
 
     public init(
         id: AccountProviderID, name: String, auth: [AccountAuth], services: [AccountService],
-        passwordServices: [AccountService]? = nil, helpURL: URL? = nil, fields: [String] = [],
+        passwordServices: [AccountService]? = nil, oauthServices: [AccountService]? = nil, helpURL: URL? = nil, fields: [String] = [],
         imap: AccountHost? = nil, smtp: AccountHost? = nil, oauth: AccountOAuth? = nil
     ) {
         self.id = id
@@ -172,6 +174,7 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
         self.auth = auth
         self.services = services
         self.passwordServices = passwordServices
+        self.oauthServices = oauthServices
         self.helpURL = helpURL
         self.fields = fields
         self.imap = imap
@@ -187,6 +190,7 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
         auth = ((try? c.decodeIfPresent([AccountAuth].self, forKey: .auth)) ?? []).filter { $0 != .unknown }
         services = ((try? c.decodeIfPresent([AccountService].self, forKey: .services)) ?? []).filter { $0 != .unknown }
         passwordServices = (try? c.decodeIfPresent([AccountService].self, forKey: .passwordServices))?.filter { $0 != .unknown }
+        oauthServices = (try? c.decodeIfPresent([AccountService].self, forKey: .oauthServices))?.filter { $0 != .unknown }
         helpURL = url(try? c.decodeIfPresent(String.self, forKey: .helpURL))
         fields = (try? c.decodeIfPresent([String].self, forKey: .fields)) ?? []
         imap = try? c.decodeIfPresent(AccountHost.self, forKey: .imap)
@@ -201,6 +205,7 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
         try c.encode(auth, forKey: .auth)
         try c.encode(services, forKey: .services)
         try c.encodeIfPresent(passwordServices, forKey: .passwordServices)
+        try c.encodeIfPresent(oauthServices, forKey: .oauthServices)
         try c.encodeIfPresent(helpURL?.absoluteString, forKey: .helpURL)
         try c.encode(fields, forKey: .fields)
         try c.encodeIfPresent(imap, forKey: .imap)
@@ -218,10 +223,16 @@ public struct AccountProvider: Codable, Hashable, Identifiable, Sendable {
 
     /// What a password account of this provider can offer.
     public var servicesWithPassword: [AccountService] { passwordServices ?? services }
+    /// What a signed-in account of this provider can offer; a hub that does not say keeps
+    /// Gmail's mail out, as every hub does unless its own Google client opts in.
+    public var servicesWithSignIn: [AccountService] {
+        oauthServices ?? services.filter { id != .google || $0 != .mail }
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, name, auth, services, fields, imap, smtp, oauth
         case passwordServices = "password_services"
+        case oauthServices = "oauth_services"
         case helpURL = "help_url"
     }
 }
@@ -234,17 +245,20 @@ public struct AccountMail: Codable, Hashable, Sendable {
     public var access: AccountAccess
     /// New mail as it arrives.
     public var realtime: Bool
-    /// Sending after approval: kept for when the hub can send (`sendAvailable`).
+    /// Sending a draft on the user's tap: this mailbox's switch, shown while the hub can send.
     public var send: Bool
     public var sendAvailable: Bool
+    /// Why this mailbox can't send whatever its switch says (read only, no SMTP...).
+    public var sendWhy: String?
 
-    public init(on: Bool = true, paused: Bool = false, access: AccountAccess = .read, realtime: Bool = true, send: Bool = false, sendAvailable: Bool = false) {
+    public init(on: Bool = true, paused: Bool = false, access: AccountAccess = .read, realtime: Bool = true, send: Bool = false, sendAvailable: Bool = false, sendWhy: String? = nil) {
         self.on = on
         self.paused = paused
         self.access = access
         self.realtime = realtime
         self.send = send
         self.sendAvailable = sendAvailable
+        self.sendWhy = sendWhy
     }
 
     public init(from decoder: any Decoder) throws {
@@ -255,11 +269,13 @@ public struct AccountMail: Codable, Hashable, Sendable {
         realtime = (try? c.decodeIfPresent(Bool.self, forKey: .realtime)) ?? true
         send = (try? c.decodeIfPresent(Bool.self, forKey: .send)) ?? false
         sendAvailable = (try? c.decodeIfPresent(Bool.self, forKey: .sendAvailable)) ?? false
+        sendWhy = (try? c.decodeIfPresent(String.self, forKey: .sendWhy)).flatMap { $0.isEmpty ? nil : $0 }
     }
 
     enum CodingKeys: String, CodingKey {
         case on, paused, access, realtime, send
         case sendAvailable = "send_available"
+        case sendWhy = "send_why"
     }
 }
 

@@ -1055,3 +1055,37 @@ def test_sending_is_listed_and_turned_off_at_once_from_the_app(send_app):
 def test_without_a_mailbox_that_writes_there_is_no_sending(env):
     with TestClient(main.app) as test_client:
         assert "mail_send" not in about(_app(test_client))
+
+
+def test_a_mailbox_added_in_accounts_can_send_without_a_restart(env, monkeypatch):
+    monkeypatch.setenv("MAIL_REALTIME", "false")
+    get_settings.cache_clear()
+
+    async def no_check(*_args) -> None:
+        return None
+
+    with TestClient(main.app) as test_client:
+        client = _app(test_client)
+        assert "mail_send" not in about(client)
+        test_client.app.state.accounts.check = no_check
+        body = {
+            "provider": "fastmail",
+            "address": "jo@fastmail.example",
+            "password": "fm-app-password",
+            "services": {"mail": {"on": True, "access": "write"}},
+        }
+        added = client.post(f"{FEATURES_BASE}/accounts", json=body)
+        assert added.status_code == 201, added.text
+        account = added.json()["account"]
+        assert account["services"]["mail"]["send_available"] is True
+        assert "mail_send" in about(client)
+        on = client.patch(
+            f"{FEATURES_BASE}/accounts/{account['id']}",
+            json={"services": {"mail": {"send": True}}},
+        )
+        assert on.json()["account"]["services"]["mail"]["send"] is True
+        # The same switch as the sending screen's.
+        listed = client.get(f"{FEATURES_BASE}/mail/send/accounts").json()["accounts"]
+        assert [(a["name"], a["send"]) for a in listed] == [("Fastmail", True)]
+        assert client.delete(f"{FEATURES_BASE}/accounts/{account['id']}").status_code == 204
+        assert "mail_send" not in about(client)

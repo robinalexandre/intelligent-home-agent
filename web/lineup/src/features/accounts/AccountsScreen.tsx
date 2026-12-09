@@ -1,5 +1,5 @@
 /**
- * Réglages › Comptes (docs/hub-api.md §27): every account the assistant reads, what it uses of
+ * Réglages › Comptes (docs/hub-api.md §28): every account the assistant reads, what it uses of
  * each (mail, calendars, contacts), paused, changed or removed; and a sheet to add one. Labels,
  * addresses and calendar names come from the hub as text: React renders them, never as markup.
  *
@@ -197,7 +197,10 @@ function AccountCard({
               <AccessRow value={mail.access} onChange={(access) => onChange({ services: { mail: { access } } })} />
               <SwitchRow label={copy.realtime} checked={mail.realtime} onChange={(realtime) => onChange({ services: { mail: { realtime } } })} />
               {mail.send_available ? (
-                <SwitchRow label={copy.send} checked={mail.send} onChange={(send) => onChange({ services: { mail: { send } } })} />
+                <>
+                  <SwitchRow label={copy.send} checked={mail.send} onChange={(send) => onChange({ services: { mail: { send } } })} />
+                  {mail.send_why ? <p className="t-footnote t-secondary accounts__note">{mail.send_why}</p> : null}
+                </>
               ) : null}
             </>
           ) : null}

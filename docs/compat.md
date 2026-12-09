@@ -58,7 +58,9 @@ Settings that an app can now change keep working from `.env` both ways too. The 
 calendars and contacts are copied into `DATA_DIR/accounts.json` at each start and never
 rewritten in `.env`, so an older server started on the same folder still reads `.env` alone
 (the accounts added in the app are then left out, not lost), and an app that does not find
-`accounts` in `GET /about` shows no Accounts screen.
+`accounts` in `GET /about` shows no Accounts screen. A mailbox's send switch in Accounts is
+the one of the sending screen (`mail_send`, `DATA_DIR/mail-send.json`): an app with only
+one of the two screens sets the same switch.
 
 ## How it is checked
 

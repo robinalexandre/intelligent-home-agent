@@ -491,6 +491,7 @@ class Strings:
     mail_send_why_write: str
     mail_send_why_smtp: str
     mail_send_in_app: str  # {number}
+    mail_send_why_oauth: str
     # Follow-ups (followups.py): the code's question when nobody answered an email, its
     # three answers and what it says back, and how the tools' writes read.
     followup_question: str  # {who} {subject} {days}
@@ -1420,6 +1421,8 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_why_smtp="No SMTP server known for this mailbox: set smtp_host in MAIL_ACCOUNTS.",
         mail_send_in_app="✉️ {number}: this email comes from content written by others and is too "
         "long to check here. Open it in the Lineup app to read it whole and send it.",
+        mail_send_why_oauth="Sending from a mailbox signed in with Microsoft or Google is not "
+        "supported yet.",
         followup_question="📭 No answer from {who} to “{subject}” for {days}.",
         followup_one_day="1 day",
         followup_days="{days} days",
@@ -2450,6 +2453,8 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_in_app="✉️ {number} : ce mail vient d'un contenu écrit par d'autres et il est "
         "trop long pour être vérifié ici. Ouvre-le dans l'app Lineup pour le lire en entier et "
         "l'envoyer.",
+        mail_send_why_oauth="L’envoi depuis une boîte connectée avec Microsoft ou Google n’est "
+        "pas encore possible.",
         followup_question="📭 Pas de réponse de {who} à « {subject} » depuis {days}.",
         followup_one_day="1 jour",
         followup_days="{days} jours",
@@ -3457,6 +3462,8 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_in_app="✉️ {number}: este correo viene de un contenido escrito por otros y es "
         "demasiado largo para revisarlo aquí. Ábrelo en la app Lineup para leerlo entero y "
         "enviarlo.",
+        mail_send_why_oauth="Todavía no se puede enviar desde un buzón conectado con Microsoft "
+        "o Google.",
         followup_question="📭 Sin respuesta de {who} a «{subject}» desde hace {days}.",
         followup_one_day="1 día",
         followup_days="{days} días",
@@ -4386,6 +4393,7 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_why_smtp="这个邮箱没有已知的 SMTP 服务器：请在 MAIL_ACCOUNTS 中设置 smtp_host。",
         mail_send_in_app="✉️ {number}：这封邮件来自别人写的内容，太长，无法在这里核对。"
         "请在 Lineup 应用中打开它，完整阅读后再发送。",
+        mail_send_why_oauth="暂不支持从通过 Microsoft 或 Google 登录的邮箱发送邮件。",
         followup_question="📭 {who} 已经 {days}没有回复“{subject}”了。",
         followup_one_day="1 天",
         followup_days="{days} 天",

@@ -285,7 +285,7 @@ enum SettingsRoute: Hashable, Sendable {
         case spaces
         /// The hub's optional features, turned off and on for every device (hub-api.md §2.5).
         case features
-        /// Every mail, calendar and contacts account the assistant reads (hub-api.md §27).
+        /// Every mail, calendar and contacts account the assistant reads (hub-api.md §28).
         case accounts
         case notifications
         case workout

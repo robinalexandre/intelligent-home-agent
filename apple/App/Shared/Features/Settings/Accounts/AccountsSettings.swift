@@ -4,7 +4,7 @@ import HubDesign
 import Observation
 import SwiftUI
 
-/// What the Accounts screen holds: the hub's providers and accounts (docs/hub-api.md §27), read
+/// What the Accounts screen holds: the hub's providers and accounts (docs/hub-api.md §28), read
 /// once it opens and changed by each tap. A password or a code goes to the hub and is forgotten
 /// here; the hub never sends a secret back.
 @Observable @MainActor

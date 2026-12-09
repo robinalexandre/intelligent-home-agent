@@ -60,7 +60,7 @@ from lineup_agent.coder_sessions import (
     SessionWatcher,
     build_coder_session_tools,
 )
-from lineup_agent.config import Place, Settings, get_settings, home_on
+from lineup_agent.config import MailAccount, Place, Settings, get_settings, home_on
 from lineup_agent.config_crypt import ConfigCrypt, CryptError, patterns_from_attributes
 from lineup_agent.config_crypt import available as crypt_available
 from lineup_agent.conversations import (
@@ -737,16 +737,13 @@ def build_registry(
                 account, uid, ctx, registry.get, registry.run, read=read
             )
 
-    def mail_tools() -> list[Tool]:
-        return [
-            *build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest),
-            *build_draft_tools(writable, settings.language),
-        ]
-
-    registry.extend_group("mail", mail_tools())
     # Sending a draft on the user's tap, for the accounts whose switch is on (mail_send.py).
+    # With the app's Accounts, a mailbox that can send may come later: the outbox is there.
     registry.mail_outbox = None
-    if settings.mail_send and any(m.account.smtp_server for m in writable):
+    if settings.mail_send and (
+        any(m.account.smtp_server for m in writable)
+        or (settings.hub_enabled and settings.accounts_in_app)
+    ):
         registry.mail_outbox = MailOutbox(
             Path(settings.data_dir) / SEND_FILE,
             writable,
@@ -754,15 +751,37 @@ def build_registry(
             undo_seconds=settings.mail_send_undo_seconds,
             language=settings.language,
         )
-        registry.extend(build_mail_send_tools(registry.mail_outbox, settings.language))
     # The Accounts screen shows each mailbox's send switch while the server can send.
     accounts.outbox = registry.mail_outbox
+
+    def mail_tools() -> list[Tool]:
+        return [
+            *build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest),
+            *build_draft_tools(writable, settings.language),
+            *build_mail_send_tools(registry.mail_outbox, settings.language),
+        ]
+
+    registry.extend_group("mail", mail_tools())
 
     def accounts_changed() -> None:
         """The user changed their accounts in the app: the tools read them at once. The
         lists are changed in place, so what holds them (follow-ups, folder suggestions,
         mail automations) sees the new mailboxes too."""
-        mailboxes[:] = [ImapMailbox(account) for account in accounts.mail_accounts()]
+        # A mailbox whose login did not change stays the same object: a send held after its
+        # tap is tied to it (MailOutbox.may_leave) and goes on through an unrelated change.
+        before = {box.name: box for box in mailboxes}
+
+        def same_or_new(account: MailAccount) -> ImapMailbox:
+            kept = before.get(account.name)
+            if (
+                kept is not None
+                and account.oauth is None
+                and kept.account.model_dump() == account.model_dump()
+            ):
+                return kept
+            return ImapMailbox(account)
+
+        mailboxes[:] = [same_or_new(account) for account in accounts.mail_accounts()]
         writable[:] = [m for m in mailboxes if m.writable]
         for holder in (registry.folder_suggestions, getattr(registry, "mail_automations", None)):
             if holder is not None:
@@ -2719,6 +2738,11 @@ def build_hub_push(settings: Settings, app: FastAPI) -> PushCenter:
     )
 
 
+def mail_can_send(outbox: MailOutbox | None) -> bool:
+    """A mailbox may send whatever its switch says: write access and an SMTP server."""
+    return outbox is not None and any(outbox.why_not(m) is None for m in outbox.mailboxes)
+
+
 def start_hub(
     app: FastAPI, settings: Settings, http: httpx.AsyncClient, registry: object
 ) -> list[asyncio.Task]:
@@ -2792,7 +2816,7 @@ def start_hub(
         features.add("mail_folders")
     if app.state.mail_automations is not None:
         features.add("mail_automations")
-    if app.state.mail_outbox is not None:
+    if mail_can_send(app.state.mail_outbox):
         features.add("mail_send")
     if (held := switches(app)) is not None:
         held.live.update(live_switches(app, settings, registry))
@@ -3681,6 +3705,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         )
     if app.state.hub is not None and settings.accounts_in_app:
         app.state.hub_features.add("accounts")
+        outbox = app.state.mail_outbox
+
+        def sending_listed() -> None:
+            """Sending is listed while a mailbox of the list can send (after the tools'
+            listener, which gives the outbox the new mailboxes)."""
+            if mail_can_send(outbox):
+                app.state.hub_features.add("mail_send")
+            else:
+                app.state.hub_features.discard("mail_send")
+
+        if outbox is not None:
+            accounts.listeners.append(sending_listed)
     if location is not None and location.history is not None:
         background.append(location.history.purge_forever)
     # A phone on regular tracking gone quiet: one message with its last position.

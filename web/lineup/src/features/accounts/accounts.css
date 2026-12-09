@@ -75,6 +75,10 @@
 .accounts__help {
   justify-self: start;
 }
+.accounts__note {
+  margin: 0;
+  padding: 0 var(--space-m);
+}
 .accounts__host-inputs {
   display: flex;
   gap: var(--space-s);

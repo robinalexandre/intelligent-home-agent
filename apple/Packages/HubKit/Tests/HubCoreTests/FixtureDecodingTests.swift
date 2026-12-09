@@ -34,7 +34,7 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "autonomy-settings": AutonomySettings.self,
     "autonomy-grant": GrantResponse.self,
     // Written by hand from the Mails screen of docs/hub-api.md §25 (hub_mail_automations.py).
-    // Written by hand from the Accounts screen of docs/hub-api.md §27 (hub_accounts.py).
+    // Written by hand from the Accounts screen of docs/hub-api.md §28 (hub_accounts.py).
     "accounts": AccountsPage.self,
     "account": AccountResponse.self,
     "accounts-flow": SignInFlowResponse.self,

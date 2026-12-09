@@ -60,8 +60,47 @@ describe('Accounts', () => {
     expect(within(card(google!.id)).getByRole('button', { name: 'Reprendre · Agenda' })).toBeInTheDocument();
     expect(card(shop!.id).textContent).toContain('Le serveur a refusé la connexion.');
     expect(within(card(shop!.id)).getByRole('switch', { name: 'Compte actif' })).not.toBeChecked();
-    // Sending waits for a server that can send: no switch before.
+    // Each mailbox's send switch, with why one can't send whatever it says.
+    expect(within(home).getByRole('switch', { name: 'Envoyer après ton accord' })).toBeChecked();
+    expect(within(card(shop!.id)).getByRole('switch', { name: 'Envoyer après ton accord' })).not.toBeChecked();
+    expect(card(shop!.id).textContent).toContain('Il faut "write": true pour cette boîte.');
+    // A Google sign-in gives the calendar only: Gmail stays on an app password.
+    expect(within(card(google!.id)).queryByRole('switch', { name: 'Mails' })).toBeNull();
+  });
+
+  it('hides the send switch while the server cannot send', async () => {
+    const page = clone(fixtures.accounts);
+    for (const account of page.accounts) {
+      if (account.services.mail) Object.assign(account.services.mail, { send: false, send_available: false, send_why: null });
+    }
+    open({ 'GET /hub/v1/accounts': { body: page } });
+    await screen.findByTestId(`account-${icloud!.id}`);
     expect(screen.queryByRole('switch', { name: 'Envoyer après ton accord' })).toBeNull();
+  });
+
+  it('turns sending off for one mailbox', async () => {
+    const off = clone(icloud!);
+    off.services.mail!.send = false;
+    const { calls } = open({ [`PATCH /hub/v1/accounts/${icloud!.id}`]: { body: { account: off } } });
+    await screen.findByTestId(`account-${icloud!.id}`);
+    await userEvent.click(within(card(icloud!.id)).getByRole('switch', { name: 'Envoyer après ton accord' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]!.body).toEqual({ services: { mail: { send: false } } });
+    await waitFor(() => expect(within(card(icloud!.id)).getByRole('switch', { name: 'Envoyer après ton accord' })).not.toBeChecked());
+  });
+
+  it('sends to the Apple app for Google’s sign-in when the hub has no web client', async () => {
+    const page = clone(fixtures.accounts);
+    const google = page.providers.find((p: { id: string }) => p.id === 'google')!;
+    google.oauth = { kind: 'pkce', app: null, web: false };
+    open({ 'GET /hub/v1/accounts': { body: page } });
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un compte' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Google/ }));
+    expect(screen.getByText(/connecte-toi depuis l’app iPhone ou Mac/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Se connecter avec Google' })).toBeNull();
+    // Mail with an app password is still offered here.
+    expect(screen.getByRole('checkbox', { name: 'Mails' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Agenda' })).toBeNull();
   });
 
   it('pauses an account, ticks a calendar for writing, and removes an account after asking', async () => {
@@ -221,7 +260,9 @@ describe('Accounts', () => {
     expect(screen.getByRole('radio', { name: 'Se connecter avec Google' })).toBeChecked();
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter avec Google' }));
     await waitFor(() => expect(go).toHaveBeenCalledWith(fixtures.accountsFlowGoogle.flow.authorize_url));
-    expect(writes(calls)[0]!.body).toEqual({ services: { mail: { on: true, access: 'read' }, calendar: { on: true, access: 'read' } } });
+    // The sign-in asks for the calendar only: Gmail's mail takes an app password.
+    expect(screen.queryByRole('checkbox', { name: 'Mails' })).toBeNull();
+    expect(writes(calls)[0]!.body).toEqual({ services: { calendar: { on: true, access: 'read' } } });
   });
 
   it('finishes a Google sign-in when the hub sends the browser back with ?flow=', async () => {

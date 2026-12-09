@@ -26,7 +26,6 @@ import os
 import re
 import secrets
 import smtplib
-import ssl
 import time
 import unicodedata
 from collections.abc import Awaitable, Callable
@@ -43,7 +42,7 @@ from typing import Any
 from lineup_agent.config import MailAccount
 from lineup_agent.i18n import Strings, strings
 from lineup_agent.tools.base import ToolError
-from lineup_agent.tools.mail import ImapMailbox, _html_to_text
+from lineup_agent.tools.mail import ImapMailbox, _html_to_text, verified_tls
 
 log = logging.getLogger(__name__)
 
@@ -265,7 +264,7 @@ def smtp_send(
     host, port = account.smtp_server or "", account.smtp_port
     login = account.smtp_username or account.username
     password = (account.smtp_password or account.password).get_secret_value()
-    context = ssl.create_default_context()
+    context = verified_tls()
     try:
         if port == 465:
             client: smtplib.SMTP = smtplib.SMTP_SSL(
@@ -431,6 +430,8 @@ class MailOutbox:
         """Why this account can't send whatever its switch says, or None."""
         if not mailbox.writable:
             return self._s.mail_send_why_write
+        if mailbox.account.oauth is not None:
+            return self._s.mail_send_why_oauth
         if mailbox.account.smtp_server is None:
             return self._s.mail_send_why_smtp
         return None

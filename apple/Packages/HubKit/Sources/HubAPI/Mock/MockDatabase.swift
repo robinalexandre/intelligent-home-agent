@@ -61,7 +61,7 @@ struct MockDatabase: Sendable {
     static let watchFixturesNow = Instant.parse("2026-12-09T09:00:00Z") ?? Date(timeIntervalSince1970: 0)
     /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
     var mailSend = MockMailSend()
-    /// The Accounts screen (§27): the providers this hub signs in to, the accounts, and the
+    /// The Accounts screen (§28): the providers this hub signs in to, the accounts, and the
     /// sign-ins it follows (each read counted: a Microsoft code is typed by the second read).
     var accounts = AccountsPage()
     var accountFlows: [String: (flow: SignInFlow, choices: AccountChoices, reads: Int)] = [:]

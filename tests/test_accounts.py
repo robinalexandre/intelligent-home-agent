@@ -23,6 +23,7 @@ from lineup_agent.accounts import (
     open_accounts,
 )
 from lineup_agent.config import MailAccount, Settings
+from lineup_agent.mail_send import SEND_FILE, MailOutbox
 from lineup_agent.mail_watch import IdleClient, LoginRefused
 from lineup_agent.oauth import GOOGLE_TOKEN_URL, Tokens
 from lineup_agent.tools.calendar import event_ical
@@ -255,7 +256,7 @@ async def test_the_agenda_reads_the_calendars_shown_and_writes_where_asked(tmp_p
 @respx.mock
 async def test_an_oauth_mailbox_logs_in_with_xoauth2(tmp_path):
     google_token_route()
-    runtime = runtime_with(tmp_path, google_account())
+    runtime = runtime_with(tmp_path, google_account(), google_mail_oauth=True)
     (mailbox,) = runtime.mail_accounts()
     assert mailbox.oauth == "google" and mailbox.password is None
     sasl = mailbox.xoauth2()
@@ -284,7 +285,7 @@ def test_a_mailbox_with_neither_password_nor_oauth_is_refused():
 @respx.mock
 def test_a_lapsed_sign_in_is_marked_and_its_mailbox_stops(tmp_path):
     respx.post(GOOGLE_TOKEN_URL).respond(400, json={"error": "invalid_grant"})
-    runtime = runtime_with(tmp_path, google_account())
+    runtime = runtime_with(tmp_path, google_account(), google_mail_oauth=True)
     (mailbox,) = runtime.mail_accounts()
 
     class FakeImap:
@@ -395,14 +396,177 @@ async def test_a_password_account_is_checked_then_kept(tmp_path):
     assert twice.value.code == "exists"
 
 
-async def test_send_waits_for_a_server_that_sends(tmp_path):
-    runtime = runtime_with(tmp_path, google_account())
+def fastmail_account(**over) -> dict:
+    return {
+        "id": "acc_0000000f",
+        "provider": "fastmail",
+        "label": "Fastmail",
+        "address": "jo@fastmail.example",
+        "username": "jo@fastmail.example",
+        "auth": "password",
+        "secret": "fm-app-password",
+        "source": "app",
+        "paused": False,
+        "imap": {"host": "imap.fastmail.com", "port": 993},
+        "smtp": {"host": "smtp.fastmail.com", "port": 465},
+        "mail": {"on": True, "paused": False, "access": "write", "realtime": True},
+        "calendar": None,
+        "contacts": None,
+        **over,
+    }
+
+
+async def test_the_send_switch_is_the_outbox_one_and_waits_for_a_server_that_sends(tmp_path):
+    read_only = fastmail_account(
+        id="acc_0000000e",
+        label="Read",
+        address="ro@fastmail.example",
+        username="ro@fastmail.example",
+        mail={"on": True, "paused": False, "access": "read", "realtime": True},
+    )
+    runtime = runtime_with(tmp_path, fastmail_account(), read_only)
+    shown = runtime.account_json(runtime.accounts[0])["services"]["mail"]
+    assert shown["send"] is False and shown["send_available"] is False
     with pytest.raises(AccountError) as refused:
-        await runtime.update("acc_0000000a", {"services": {"mail": {"send": True}}})
+        await runtime.update("acc_0000000f", {"services": {"mail": {"send": True}}})
     assert refused.value.code == "not_available"
-    runtime.send_available = True
-    account = await runtime.update("acc_0000000a", {"services": {"mail": {"send": True}}})
-    assert runtime.account_json(account)["services"]["mail"]["send"] is True
+
+    outbox = MailOutbox(tmp_path / SEND_FILE, [])
+    runtime.outbox = outbox
+    account = await runtime.update("acc_0000000f", {"services": {"mail": {"send": True}}})
+    shown = runtime.account_json(account)["services"]["mail"]
+    assert shown == {**shown, "send": True, "send_available": True, "send_why": None}
+    # The same switch as Settings > Sending emails, kept in mail-send.json.
+    assert json.loads((tmp_path / SEND_FILE).read_text())["switches"] == {"Fastmail": True}
+    built = runtime.mail_account(account)
+    assert built is not None and built.smtp_server == "smtp.fastmail.com"
+    assert built.smtp_port == 465 and built.password is not None
+
+    with pytest.raises(AccountError) as cannot:
+        await runtime.update("acc_0000000e", {"services": {"mail": {"send": True}}})
+    assert cannot.value.code == "cannot_send"
+    assert runtime.account_json(runtime.accounts[1])["services"]["mail"]["send_why"]
+    # Writing and sending in one change: the mailbox is writable by the time it switches.
+    both = await runtime.update(
+        "acc_0000000e", {"services": {"mail": {"access": "write", "send": True}}}
+    )
+    assert runtime.account_json(both)["services"]["mail"]["send"] is True
+    outbox.enabled = False
+    assert runtime.account_json(both)["services"]["mail"]["send_available"] is False
+
+
+async def test_a_mailbox_signed_in_with_microsoft_does_not_send_yet(tmp_path):
+    microsoft = fastmail_account(
+        provider="microsoft",
+        label="Outlook",
+        auth="oauth",
+        secret="M.refresh",
+        scope="https://outlook.office.com/IMAP.AccessAsUser.All offline_access",
+        imap={"host": "outlook.office365.com", "port": 993},
+        smtp={"host": "smtp.office365.com", "port": 587},
+    )
+    runtime = runtime_with(tmp_path, microsoft, microsoft_client_id="00000000-demo")
+    runtime.outbox = MailOutbox(tmp_path / SEND_FILE, [])
+    with pytest.raises(AccountError) as refused:
+        await runtime.update("acc_0000000f", {"services": {"mail": {"send": True}}})
+    assert refused.value.code == "cannot_send" and "not supported yet" in refused.value.detail
+
+
+async def test_env_send_settings_reach_the_mailbox(tmp_path):
+    settings = icloud(
+        tmp_path,
+        mail={"send": True, "smtp_username": "sam@icloud.example", "smtp_password": "smtp-pw"},
+    )
+    runtime = open_accounts(settings, None, check=no_check)
+    (mailbox,) = runtime.mail_accounts()
+    assert mailbox.send is True and mailbox.smtp_server == "smtp.mail.me.com"
+    assert mailbox.smtp_username == "sam@icloud.example"
+    assert mailbox.smtp_password is not None
+    assert mailbox.smtp_password.get_secret_value() == "smtp-pw"
+    assert "smtp-pw" not in (tmp_path / ACCOUNTS_FILE).read_text()
+
+
+async def test_an_smtp_port_mailaccount_refuses_is_refused_when_added(tmp_path):
+    runtime = runtime_with(tmp_path)
+    body = {
+        "provider": "other",
+        "address": "jo@example.com",
+        "password": "pw",
+        "imap": {"host": "imap.example.com"},
+        "smtp": {"host": "smtp.example.com", "port": 993},
+        "services": {"mail": {"on": True}},
+    }
+    with pytest.raises(AccountError) as refused:
+        await runtime.add_password(body, "d_1")
+    assert refused.value.field == "smtp"
+    account = await runtime.add_password({**body, "smtp": {"host": "smtp.example.com"}}, "d_1")
+    assert account["smtp"] == {"host": "smtp.example.com", "port": 587}
+
+
+# --- Gmail stays on an app password ----------------------------------------------------------
+
+
+async def test_the_google_sign_in_gives_the_calendar_and_gmail_takes_an_app_password(tmp_path):
+    runtime = runtime_with(
+        tmp_path, google_account(), google_web_client_id="web", public_url="https://hub.example"
+    )
+    (google,) = [p for p in runtime.providers_json() if p["id"] == "google"]
+    assert google["oauth_services"] == ["calendar"] and google["password_services"] == ["mail"]
+    assert "mail" not in google["oauth"]["app"]["scopes"]
+    # A sign-in made with the mail scope before still reads no mail.
+    assert runtime.mail_accounts() == []
+    assert runtime.account_json(runtime.accounts[0])["services"]["mail"] is None
+    for start in (runtime.google_web, lambda body: runtime.google_app(body, "d_1")):
+        with pytest.raises(AccountError) as refused:
+            result = start({"services": {"mail": {"on": True}, "calendar": {"on": True}}})
+            if hasattr(result, "__await__"):
+                await result
+        assert refused.value.code == "not_available"
+    flow = runtime.google_web({"services": {"calendar": {"on": True}}})
+    assert "mail.google.com" not in (flow.authorize_url or "")
+
+    opted = runtime_with(tmp_path, google_account(), google_mail_oauth=True)
+    (google,) = [p for p in opted.providers_json() if p["id"] == "google"]
+    assert google["oauth_services"] == ["mail", "calendar"]
+    assert google["oauth"]["app"]["scopes"]["mail"] == "https://mail.google.com/"
+
+
+async def test_gmail_on_a_password_and_its_calendar_signed_in_are_two_accounts(tmp_path):
+    runtime = runtime_with(tmp_path)
+    gmail = await runtime.add_password(
+        {
+            "provider": "google",
+            "address": "sam@example.com",
+            "password": "gmail-app-password",
+            "services": {"mail": {"on": True}},
+        },
+        "d_1",
+    )
+    tokens = Tokens(
+        refresh_token="1//cal",
+        scope="openid email https://www.googleapis.com/auth/calendar.readonly",
+        access_token=None,
+        expires_at=0,
+        id_token=id_token(email="sam@example.com"),
+    )
+    calendar = await runtime.add_oauth("google", tokens, "ios", {}, "d_1", tokens.scope)
+    assert calendar["id"] != gmail["id"] and len(runtime.accounts) == 2
+    assert gmail["auth"] == "password" and gmail["secret"] == "gmail-app-password"
+    (mailbox,) = runtime.mail_accounts()
+    assert mailbox.password is not None and mailbox.oauth is None
+
+
+def test_an_env_gmail_on_oauth_needs_the_opt_in(tmp_path):
+    entry = {
+        "name": "Gmail",
+        "host": "imap.gmail.com",
+        "username": "sam@example.com",
+        "oauth": "google",
+    }
+    runtime = runtime_with(tmp_path, google_account(), mail_accounts=[entry])
+    assert runtime.mail_accounts() == []
+    opted = runtime_with(tmp_path, google_account(), mail_accounts=[entry], google_mail_oauth=True)
+    assert [m.name for m in opted.mail_accounts()] == ["Google", "Gmail"]
 
 
 async def test_writing_needs_the_permission_signed_in_for(tmp_path):
@@ -463,7 +627,7 @@ async def test_oauth_sign_in_lists_the_calendars_and_a_second_one_replaces_the_t
         ("Sam", True, True, True),
         ("Team", False, False, False),
     ]
-    assert runtime.account_json(account)["services"]["mail"]["on"] is False
+    assert runtime.account_json(account)["services"]["mail"] is None
     tokens.refresh_token = "1//second"
     again = await runtime.add_oauth("google", tokens, "ios", {}, "d_1", tokens.scope)
     assert again["id"] == account["id"] and len(runtime.accounts) == 1
@@ -489,7 +653,12 @@ async def test_the_tools_follow_the_accounts_without_a_restart(tmp_path, monkeyp
         "d_1",
     )
     assert {"get_recent_emails", "save_email_draft"} <= registry.names()
+    # Sending: the outbox was there from the start, and now has a mailbox that may send.
+    assert runtime.outbox is registry.mail_outbox and runtime.send_available
+    assert "send_email_draft" in registry.names()
+    assert [m.name for m in registry.mail_outbox.mailboxes] == [account["label"]]
     await runtime.update(account["id"], {"paused": True})
+    assert "send_email_draft" not in registry.names()
     assert "get_recent_emails" not in registry.names()
     await runtime.update(account["id"], {"paused": False})
     assert "get_recent_emails" in registry.names()

@@ -1,4 +1,4 @@
-"""The Accounts screen of the Lineup app (docs/hub-api.md §27, over accounts.py): every
+"""The Accounts screen of the Lineup app (docs/hub-api.md §28, over accounts.py): every
 personal account in one list, added with a password or an OAuth sign-in, its services
 ticked, paused or removed, applied at once.
 

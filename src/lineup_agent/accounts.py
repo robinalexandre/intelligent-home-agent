@@ -38,6 +38,7 @@ from urllib.parse import urlencode
 import httpx
 
 from lineup_agent.config import MailAccount, Settings
+from lineup_agent.mail_send import MailOutbox
 from lineup_agent.oauth import (
     GOOGLE_AUTHORIZE_URL,
     GOOGLE_SCOPES,
@@ -65,12 +66,14 @@ from lineup_agent.tools.calendar import (
 from lineup_agent.tools.calendar_google import GoogleCalendar
 from lineup_agent.tools.calendar_microsoft import GraphCalendar
 from lineup_agent.tools.contacts import CardDavBirthdays
-from lineup_agent.tools.mail import open_imap
+from lineup_agent.tools.mail import ImapMailbox, open_imap
 
 log = logging.getLogger(__name__)
 
 ACCOUNTS_FILE = "accounts.json"
 SERVICES = ("mail", "calendar", "contacts")
+# What MailAccount takes (config.py): 587 STARTTLS, 465 TLS.
+SMTP_PORTS = (465, 587, 25, 2525)
 GOOGLE_CALLBACK_PATH = "/v1/accounts/google/callback"
 WEB_RETURN_PATH = "/lineup/settings/accounts"
 FLOW_SECONDS = 600
@@ -361,6 +364,12 @@ def migrate_env(store: AccountStore, settings: Settings) -> None:
             "sent": entry.sent,
             "trash": entry.trash,
             "address": entry.address,
+            "send": entry.send,
+            "smtp_host": entry.smtp_host,
+            "smtp_port": entry.smtp_port,
+            "smtp_username": entry.smtp_username,
+            "smtp_password": entry.smtp_password,
+            "sent_copy": entry.sent_copy,
         }
         mail = account.get("mail") or _service(True)
         if "write" in choices:
@@ -604,8 +613,9 @@ class AccountsRuntime:
         self.calendar = LiveCalendar(self)
         self.listeners: list[Callable[[], None]] = []
         self.flows: dict[str, Flow] = {}
-        # Set by the branch that sends mail after the user's go: then "send" may be ticked.
-        self.send_available = False
+        # Sending a draft on the user's tap (mail_send.py), set by main.build_registry when
+        # MAIL_SEND is on: each mailbox's send switch is the outbox's, shown here too.
+        self.outbox: MailOutbox | None = None
         self._tokens: dict[str, TokenManager] = {}
         self._backends: dict[str, Any] = {}
         self._birthdays: dict[str, CardDavBirthdays] = {}
@@ -616,6 +626,19 @@ class AccountsRuntime:
     @property
     def accounts(self) -> list[dict[str, Any]]:
         return self.store.accounts
+
+    @property
+    def send_available(self) -> bool:
+        """Whether this server sends mail now (MAIL_SEND, and not turned off in the app)."""
+        return self.outbox is not None and self.outbox.enabled
+
+    def _send_mailbox(self, account: dict[str, Any]) -> ImapMailbox | None:
+        """The outbox's mailbox of this account (the one its held sends are tied to), else
+        one built from the account, for its switch and why it can't send."""
+        if self.outbox is not None and (live := self.outbox.mailbox(account["label"])):
+            return live
+        built = self.mail_account(account)
+        return ImapMailbox(built) if built is not None else None
 
     @staticmethod
     def running(account: dict[str, Any], service: str) -> bool:
@@ -697,42 +720,63 @@ class AccountsRuntime:
             )
         return set(table[what].split()) <= scope
 
+    def mail_account(self, account: dict[str, Any]) -> MailAccount | None:
+        """The mailbox of an account as the mail tools take it, running or not; None
+        without IMAP or a usable sign-in."""
+        mail = account.get("mail")
+        if not mail or not account.get("imap") or "mail" not in self.offered(account):
+            return None
+        env = account.get("env_mail") or {}
+        write = mail.get("access") == "write"
+        smtp = account.get("smtp") or {}
+        common: dict[str, Any] = {
+            "name": account["label"],
+            "host": account["imap"]["host"],
+            "port": int(account["imap"].get("port") or 993),
+            "username": account.get("username") or account["address"],
+            "write": write,
+            "realtime": bool(mail.get("realtime", True)),
+            "address": env.get("address") or account.get("address"),
+            "mailbox": env.get("mailbox") or "INBOX",
+            "drafts": env.get("drafts"),
+            "sent": env.get("sent"),
+            "trash": env.get("trash"),
+            # Sending (mail_send.py): the switch itself is the outbox's, set from the app.
+            "send": bool(env.get("send")) and write,
+            "smtp_host": env.get("smtp_host") or smtp.get("host"),
+            "smtp_port": int(env.get("smtp_port") or smtp.get("port") or 587),
+            "smtp_username": env.get("smtp_username"),
+            "smtp_password": env.get("smtp_password"),
+            "sent_copy": env.get("sent_copy"),
+        }
+        if account.get("auth") == "oauth":
+            manager = self._safe_tokens(account)
+            if manager is None:
+                return None
+            return MailAccount(**common, oauth=account["provider"]).use_token(
+                lambda m=manager: m.access_token_sync("mail")
+            )
+        secret = env.get("secret") if account.get("source") == "server" else None
+        return MailAccount(**common, password=secret or account.get("secret"))
+
     def mail_accounts(self) -> list[MailAccount]:
         """Every mailbox in use, as the mail tools and the mail watch take them."""
         found: list[MailAccount] = []
         for account in self.accounts:
-            if not self.running(account, "mail") or not account.get("imap"):
+            if not self.running(account, "mail"):
                 continue
-            mail = account["mail"]
-            env = account.get("env_mail") or {}
-            common = {
-                "name": account["label"],
-                "host": account["imap"]["host"],
-                "port": int(account["imap"].get("port") or 993),
-                "username": account.get("username") or account["address"],
-                "write": mail.get("access") == "write",
-                "realtime": bool(mail.get("realtime", True)),
-                "address": env.get("address") or account.get("address"),
-                "mailbox": env.get("mailbox") or "INBOX",
-                "drafts": env.get("drafts"),
-                "sent": env.get("sent"),
-                "trash": env.get("trash"),
-            }
-            if account.get("auth") == "oauth":
-                manager = self._safe_tokens(account)
-                if manager is None:
-                    continue
-                found.append(
-                    MailAccount(**common, oauth=account["provider"]).use_token(
-                        lambda m=manager: m.access_token_sync("mail")
-                    )
-                )
-            else:
-                secret = env.get("secret") if account.get("source") == "server" else None
-                found.append(MailAccount(**common, password=secret or account.get("secret")))
+            if (built := self.mail_account(account)) is not None:
+                found.append(built)
         # .env mailboxes with "oauth": the app's sign-in for that address.
         for entry in self.settings.mail_accounts:
             if entry.oauth is None:
+                continue
+            if entry.oauth == "google" and not self.settings.google_mail_oauth:
+                log.warning(
+                    "Mail account %s: Gmail over the Google sign-in needs GOOGLE_MAIL_OAUTH; "
+                    "use an app password",
+                    entry.name,
+                )
                 continue
             signed = next(
                 (
@@ -900,6 +944,14 @@ class AccountsRuntime:
 
     # --- The app's view ---------------------------------------------------------------------
 
+    def oauth_services(self, provider: Provider) -> tuple[str, ...]:
+        """What a provider's sign-in gives. Gmail over OAuth needs Google's restricted mail
+        scope, and a shared client its yearly security assessment: Gmail stays on an app
+        password unless the server's own client opts in (GOOGLE_MAIL_OAUTH)."""
+        if provider.oauth == "google" and not self.settings.google_mail_oauth:
+            return tuple(s for s in provider.services if s != "mail")
+        return provider.services
+
     def offered(self, account: dict[str, Any]) -> set[str]:
         provider = PROVIDERS.get(account["provider"], PROVIDERS["other"])
         if account.get("source") == "server":
@@ -907,6 +959,8 @@ class AccountsRuntime:
         services = set(provider.services)
         if account.get("auth") == "password" and provider.password_services is not None:
             services &= set(provider.password_services)
+        if account.get("auth") == "oauth":
+            services &= set(self.oauth_services(provider))
         if not account.get("imap"):
             services.discard("mail")
         if account.get("auth") == "password" and not account.get("caldav_url"):
@@ -930,7 +984,11 @@ class AccountsRuntime:
                         "client_id": s.google_ios_client_id,
                         "authorize_url": GOOGLE_AUTHORIZE_URL,
                         "redirect_uri": f"com.googleusercontent.apps.{prefix}:/oauth2redirect",
-                        "scopes": dict(GOOGLE_SCOPES),
+                        "scopes": {
+                            k: v
+                            for k, v in GOOGLE_SCOPES.items()
+                            if k != "mail" or s.google_mail_oauth
+                        },
                     }
                 oauth = {
                     "kind": "pkce",
@@ -951,6 +1009,7 @@ class AccountsRuntime:
                     "auth": auth,
                     "services": list(provider.services),
                     "password_services": list(provider.password_services or provider.services),
+                    "oauth_services": list(self.oauth_services(provider)) if oauth else [],
                     "help_url": provider.help_url,
                     "fields": list(provider.fields),
                     "imap": {"host": provider.imap[0], "port": provider.imap[1]}
@@ -981,9 +1040,15 @@ class AccountsRuntime:
                 shown.update(
                     access=part.get("access", "read"),
                     realtime=bool(part.get("realtime", True)),
-                    send=bool(part.get("send")) and self.send_available,
+                    send=False,
                     send_available=self.send_available,
+                    send_why=None,
                 )
+                if self.outbox is not None and self.send_available:
+                    mailbox = self._send_mailbox(account)
+                    if mailbox is not None:
+                        shown["send"] = self.outbox.is_on(mailbox)
+                        shown["send_why"] = self.outbox.why_not(mailbox)
             if name == "calendar":
                 shown["access"] = part.get("access", "read")
                 shown["calendars"] = [
@@ -1015,12 +1080,15 @@ class AccountsRuntime:
 
     # --- Changes from the app -------------------------------------------------------------
 
-    def _find_same(self, provider: str, username: str) -> dict[str, Any] | None:
+    def _find_same(self, provider: str, username: str, auth: str) -> dict[str, Any] | None:
+        """The account of this login, by the same way: a Gmail mailbox on an app password and
+        the Google sign-in of its calendar are two accounts of the list."""
         return next(
             (
                 a
                 for a in self.accounts
                 if a["provider"] == provider
+                and a.get("auth", "password") == auth
                 and (a.get("username") or a.get("address", "")).casefold() == username.casefold()
             ),
             None,
@@ -1039,7 +1107,6 @@ class AccountsRuntime:
             part.update(on=on, access=access)
             if name == "mail":
                 part.setdefault("realtime", True)
-                part.setdefault("send", False)
             if name == "calendar":
                 part.setdefault("calendars", [])
             account[name] = part
@@ -1057,16 +1124,16 @@ class AccountsRuntime:
         if not password:
             raise AccountError(422, "invalid", "A password is needed.", "password")
         username = str(body.get("username") or "").strip() or address
-        if self._find_same(provider.id, username) is not None:
+        if self._find_same(provider.id, username, "password") is not None:
             raise AccountError(409, "exists", "This account is already in the list.")
         if len(self.accounts) >= MAX_ACCOUNTS:
             raise AccountError(409, "too_many", f"{MAX_ACCOUNTS} accounts at most.")
 
-        def host(part: str, preset: tuple[str, int] | None) -> dict[str, Any] | None:
+        def host(part: str, preset: tuple[str, int] | None, port: int) -> dict[str, Any] | None:
             given = body.get(part) if isinstance(body.get(part), dict) else None
             if given and str(given.get("host") or "").strip():
-                port = int(given.get("port") or (preset[1] if preset else 993))
-                return {"host": str(given["host"]).strip(), "port": port}
+                chosen = int(given.get("port") or (preset[1] if preset else port))
+                return {"host": str(given["host"]).strip(), "port": chosen}
             return {"host": preset[0], "port": preset[1]} if preset else None
 
         def url(name: str, preset: str | None) -> str | None:
@@ -1087,14 +1154,16 @@ class AccountsRuntime:
             "paused": False,
             "added_at": _now(),
             "added_by": by,
-            "imap": host("imap", provider.imap),
-            "smtp": host("smtp", provider.smtp),
+            "imap": host("imap", provider.imap, 993),
+            "smtp": host("smtp", provider.smtp, 587),
             "caldav_url": url("caldav_url", provider.caldav_url),
             "carddav_url": url("carddav_url", provider.carddav_url),
             "mail": None,
             "calendar": None,
             "contacts": None,
         }
+        if account["smtp"] and account["smtp"]["port"] not in SMTP_PORTS:
+            raise AccountError(422, "invalid", "The SMTP port is 587, 465, 25 or 2525.", "smtp")
         choices = body.get("services") if isinstance(body.get("services"), dict) else {}
         self._apply_choices(account, choices)
         wanted = {s for s in SERVICES if (account.get(s) or {}).get("on")}
@@ -1124,7 +1193,7 @@ class AccountsRuntime:
         if not address:
             raise AccountError(422, "sign_in_failed", "The sign-in did not say which account.")
         scope = tokens.scope if provider == "google" else requested
-        account = self._find_same(provider, address)
+        account = self._find_same(provider, address, "oauth")
         fresh = account is None
         if account is None:
             if len(self.accounts) >= MAX_ACCOUNTS:
@@ -1254,6 +1323,7 @@ class AccountsRuntime:
             raise AccountError(422, "invalid", "services must be an object.", "services")
         offered = self.offered(account)
         list_again = False
+        send_to: bool | None = None
         for name, change in services.items():
             if name not in SERVICES or not isinstance(change, dict):
                 raise AccountError(422, "invalid", f"Unknown service {name}.", "services")
@@ -1282,9 +1352,11 @@ class AccountsRuntime:
                     raise AccountError(409, "reauthorize", "Sign in again and allow writing.")
                 part["access"] = change["access"]
             if "send" in change:
+                if not isinstance(change["send"], bool) or name != "mail":
+                    raise AccountError(422, "invalid", "send must be true or false.", "send")
                 if change["send"] and not self.send_available:
                     raise AccountError(409, "not_available", "This server does not send mail.")
-                part["send"] = bool(change["send"])
+                send_to = change["send"]
             if name == "calendar":
                 if "calendars" in change:
                     self._choose_calendars(account, part, change["calendars"])
@@ -1294,12 +1366,24 @@ class AccountsRuntime:
                     for item in part.get("calendars") or []:
                         item.update(write=False, default=False)
             account[name] = part
+        if send_to and self.outbox is not None:
+            built = self.mail_account(account)
+            why = self.outbox.why_not(ImapMailbox(built)) if built else "No mailbox to send from."
+            if why is not None:
+                raise AccountError(409, "cannot_send", why, "send")
         if list_again:
             try:
                 await self._list_calendars(account)
             except AccountError:
                 log.warning("Account %s: its calendars could not be listed", account_id)
         self.changed()
+        if send_to is not None and self.outbox is not None:
+            # After the change, so a mailbox just made writable is the outbox's own.
+            if (mailbox := self._send_mailbox(account)) is not None:
+                try:
+                    self.outbox.switch(mailbox, send_to)
+                except ValueError as exc:
+                    raise AccountError(409, "cannot_send", str(exc), "send") from exc
         return account
 
     def _choose_calendars(
@@ -1356,12 +1440,22 @@ class AccountsRuntime:
 
     # --- Sign-ins ---------------------------------------------------------------------------
 
-    def _choices(self, body: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+    def _choices(
+        self, body: dict[str, Any], provider: str
+    ) -> tuple[dict[str, Any], dict[str, str]]:
         choices = body.get("services") if isinstance(body.get("services"), dict) else {}
+        signed = self.oauth_services(PROVIDERS[provider])
         wanted: dict[str, str] = {}
         for name in ("mail", "calendar"):
             part = choices.get(name)
             if isinstance(part, dict) and part.get("on"):
+                if name not in signed:
+                    raise AccountError(
+                        409,
+                        "not_available",
+                        "Mail from this provider takes an app password here.",
+                        "services",
+                    )
                 wanted[name] = "write" if part.get("access") == "write" else "read"
         if not wanted:
             raise AccountError(422, "invalid", "Tick mail or the calendar.", "services")
@@ -1371,7 +1465,7 @@ class AccountsRuntime:
         s = self.settings
         if not s.google_ios_client_id:
             raise AccountError(409, "not_available", "No Google sign-in on this server.")
-        choices, _ = self._choices(body)
+        choices, _ = self._choices(body, "google")
         code = str(body.get("code") or "")
         verifier = str(body.get("code_verifier") or "")
         redirect = str(body.get("redirect_uri") or "")
@@ -1422,7 +1516,7 @@ class AccountsRuntime:
         s = self.settings
         if not (s.google_web_client_id and s.public_url):
             raise AccountError(409, "not_available", "No Google sign-in for the web app here.")
-        choices, wanted = self._choices(body)
+        choices, wanted = self._choices(body, "google")
         flow = self._flow("google", choices, FLOW_SECONDS)
         flow.verifier, challenge = pkce_pair()
         flow.state = secrets.token_urlsafe(24)
@@ -1483,7 +1577,7 @@ class AccountsRuntime:
         s = self.settings
         if not s.microsoft_client_id:
             raise AccountError(409, "not_available", "No Microsoft sign-in on this server.")
-        choices, wanted = self._choices(body)
+        choices, wanted = self._choices(body, "microsoft")
         requested = scopes_for(MICROSOFT_SCOPES, wanted)
         # The first resource's scopes come first: the token answered is for it.
         if "calendar" in wanted and "mail" in wanted:
