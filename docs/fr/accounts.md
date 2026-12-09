@@ -1,6 +1,6 @@
 ---
 source: docs/accounts.md
-source-sha256: ba9cb6618f3ca339c6c85babcb3d844955785af9a5879ee763b8c5bb80ec8e6d
+source-sha256: 8f4e54d67599fc41c71e719eb6e32f3d9910ac28781ee14c1fdb5d1cd6625cf2
 ---
 
 # Comptes : vos boîtes mail, agendas et contacts dans une seule liste
@@ -8,10 +8,10 @@ source-sha256: ba9cb6618f3ca339c6c85babcb3d844955785af9a5879ee763b8c5bb80ec8e6d
 | | |
 |---|---|
 | **Ce que ça fait** | Liste dans l'app Lineup chaque compte personnel que l'assistant lit (iCloud, Google, Outlook / Microsoft 365, Fastmail, Hostinger, OVHcloud ou tout hébergeur IMAP) : vous en ajoutez un, cochez ce qu'il faut en utiliser (mail, envoi, agendas, anniversaires des contacts), le mettez en pause ou le retirez, sans redémarrage. Google Agenda et les comptes Microsoft se connectent par OAuth ; Gmail et les autres prennent un mot de passe d'application. |
-| **Ce qu'il vous faut** | Le hub et l'app Lineup (Apple ou web). Pour Google Agenda : les identifiants de client OAuth d'un projet Google Cloud (Lineup en fournit un par défaut) ; pour Microsoft : un enregistrement d'application Entra ([plus bas](#ce-que-le-propriétaire-du-serveur-met-en-place)). Sans eux, Gmail et les fournisseurs à mot de passe d'application marchent toujours. |
+| **Ce qu'il vous faut** | Le hub et l'app Lineup (Apple ou web). Google Agenda et Microsoft se connectent par défaut avec les clients partagés de Lineup ; le propriétaire d'un serveur peut enregistrer les siens ([plus bas](#ce-que-le-propriétaire-du-serveur-met-en-place)). Sans eux, Gmail et les fournisseurs à mot de passe d'application marchent toujours. |
 | **Réglages** | `ACCOUNTS_IN_APP` (activé), `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_MAIL_OAUTH` (avancé, désactivé), `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT`. Tous les réglages : [settings.md](../settings.md#mail-and-calendar). |
 | **Vérifier que ça marche** | Lineup > Réglages > Comptes liste les comptes de votre `.env`. Ajoutez-en un et cochez son mail : « un mail de ma banque aujourd'hui ? » le lit aussitôt. Mettez-le en pause : l'assistant cesse aussitôt de le lire. |
-| **Vérifié** | Pas encore essayé contre Google ni Microsoft : les connexions, Google Agenda, Microsoft Graph et XOAUTH2 ont été testés contre leurs réponses documentées, enregistrées dans `tests/fixtures/accounts/`. La liste, la reprise du `.env`, la pause, le retrait et l'interrupteur d'envoi ont été testés contre des serveurs simulés. |
+| **Vérifié** | Pas encore essayé contre Google ni Microsoft : les connexions, Google Agenda, Microsoft Graph et XOAUTH2 (IMAP, et SMTP pour l'envoi) ont été testés contre leurs réponses documentées, enregistrées dans `tests/fixtures/accounts/`. La liste, la reprise du `.env`, la pause, le retrait et l'interrupteur d'envoi ont été testés contre des serveurs simulés. |
 
 ## En quelques mots
 
@@ -24,7 +24,8 @@ l'assistant en utilise :
   (`MAIL_SEND`). C'est le même interrupteur que Réglages > Envoi des mails : un brouillon
   de cette boîte ne part que quand vous appuyez sur Envoyer pour lui
   ([mail-calendar.md](mail-calendar.md#envoyer-un-mail)). Une boîte qui ne peut pas
-  envoyer dit pourquoi (elle est en lecture seule, ou n'a pas de serveur SMTP).
+  envoyer dit pourquoi (elle est en lecture seule, n'a pas de serveur SMTP, ou sa
+  connexion Microsoft a été faite en lecture seule).
 - **Agenda** : quels agendas apparaissent dans votre agenda, dans lesquels de nouveaux
   événements peuvent aller, et celui où ils vont quand vous n'en nommez aucun (un seul
   pour tous vos comptes).
@@ -67,7 +68,10 @@ ajouté, mis en pause ou retiré compte dès la demande suivante, sans redémarr
   XOAUTH2 (leur jeton d'accès, renouvelé à partir de la connexion), puisque Microsoft a
   supprimé les mots de passe d'application ; Gmail avec son mot de passe d'application.
   L'envoi passe par le serveur SMTP du compte (celui du fournisseur, ou celui que vous avez
-  saisi), avec le même mot de passe ; une boîte connectée par OAuth n'envoie pas encore.
+  saisi), avec le même mot de passe. Une boîte Microsoft envoie par `smtp.office365.com`
+  (587, STARTTLS) avec XOAUTH2 et son jeton d'accès, une fois TLS établi ; sa connexion ne
+  demande `SMTP.Send` que si vous cochez le mail en lecture et écriture, donc une boîte
+  connectée en lecture seule vous demande de vous reconnecter avant de pouvoir envoyer.
 - Les **agendas** : iCloud, Fastmail et les autres hébergeurs par CalDAV ; Google par l'API
   Google Agenda ; Outlook et Microsoft 365 par Microsoft Graph. Les événements récurrents
   arrivent occurrence par occurrence. Un nouvel événement va dans l'agenda que vous avez
@@ -114,20 +118,32 @@ reste de `DATA_DIR` ; qui le lit peut lire vos mails, comme avec le `.env`.
 
 ## Ce que le propriétaire du serveur met en place
 
-**Google.** Lineup fournit un client Google partagé, le `GOOGLE_IOS_CLIENT_ID` par défaut
-(`814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com`). C'est un
-**client iOS** (PKCE, sans secret, public par nature) : les apps iPhone et Mac se connectent
-avec, et l'app web demande de connecter Google Agenda depuis l'une d'elles. Il ne demande
-que les champs d'application de l'agenda. Tant que Google ne l'a pas validé, il est en
-**Test** : seuls les comptes Google ajoutés comme utilisateurs de test peuvent se
-connecter, et Google met fin à chaque connexion au bout de 7 jours. Votre propre client
+**Google.** Le client Google partagé de Lineup est utilisé par défaut : le
+`GOOGLE_IOS_CLIENT_ID` par défaut (`814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com`).
+C'est un **client iOS** (PKCE, sans secret, public par nature) : les apps iPhone et Mac se
+connectent avec, et l'app web demande de connecter Google Agenda depuis l'une d'elles. Il
+ne demande que les champs d'application de l'agenda. L'app est en mode **Test** chez Google
+tant que Google ne l'a pas validée : d'ici là, seuls les comptes Google ajoutés comme
+utilisateurs de test peuvent se connecter, et Google met fin à chaque connexion au bout de
+7 jours. Votre propre client
 (ci-dessous) le remplace : mettez son identifiant dans `GOOGLE_IOS_CLIENT_ID` (vide coupe la
 connexion Google), et pour votre propre build de l'app Apple, `LINEUP_GOOGLE_IOS_CLIENT_ID`
 et `LINEUP_GOOGLE_URL_SCHEME` dans `Config/Signing.xcconfig`. Un serveur avec son propre
 client web (`GOOGLE_WEB_CLIENT_ID`) se connecte aussi depuis l'app web.
 
-**Microsoft.** Pas encore de client partagé : chaque propriétaire de serveur crée le sien,
-une fois. C'est gratuit.
+**Microsoft.** L'app Microsoft partagée de Lineup est utilisée par défaut : le
+`MICROSOFT_CLIENT_ID` par défaut (`15b86e82-737d-44ae-9341-7222832c11a3`), avec
+`MICROSOFT_TENANT=common`. C'est un **client public** (la connexion par code, sans secret)
+pour les comptes professionnels, scolaires et personnels, avec les autorisations déléguées
+`Calendars.Read`, `Calendars.ReadWrite`, `IMAP.AccessAsUser.All`, `SMTP.Send`,
+`offline_access` et `User.Read` ; `openid`, `profile` et `email` sont demandés à la
+connexion. Chaque connexion ne demande que ce que vous avez coché : l'agenda en lecture ou
+en écriture, le mail, et `SMTP.Send` avec le mail en lecture et écriture. Si vous hébergez
+votre serveur, vous pouvez enregistrer votre propre app (ci-dessous), une fois et
+gratuitement, et mettre son identifiant dans `MICROSOFT_CLIENT_ID` ; vide coupe la
+connexion Microsoft. Certaines organisations professionnelles ou scolaires ne laissent que
+leur administrateur consentir à une app extérieure, ou coupent la connexion IMAP ou SMTP
+(SMTP AUTH) de leurs boîtes : c'est leur administrateur qui décide.
 
 ### Google
 
@@ -179,13 +195,14 @@ son propre client Google. Il ajoute `https://mail.google.com/` à la connexion :
 d'application *restreint*, que Google ne laisse demander à un client utilisé par d'autres
 qu'après validation et une évaluation de sécurité annuelle (CASA) par un laboratoire agréé,
 payante. Pour vos propres comptes en **Test** ou sans validation (100 utilisateurs au
-plus), ajoutez ce champ dans **Accès aux données**. L'envoi reste en SMTP avec un mot de
-passe d'application.
+plus), ajoutez ce champ dans **Accès aux données**. Ce champ couvre aussi SMTP : une telle
+boîte envoie avec la même connexion (XOAUTH2 sur `smtp.gmail.com`).
 
 ### Microsoft
 
-Dans le [centre d'administration Microsoft Entra](https://entra.microsoft.com/) (ou le
-portail Azure), avec n'importe quel compte Microsoft (un compte Azure gratuit suffit) :
+Seulement pour votre propre app à la place de celle partagée par Lineup. Dans le
+[centre d'administration Microsoft Entra](https://entra.microsoft.com/) (ou le portail
+Azure), avec n'importe quel compte Microsoft (un compte Azure gratuit suffit) :
 
 1. **Applications > Inscriptions d'applications > Nouvelle inscription** : n'importe quel
    nom ; **Types de comptes pris en charge** : *Comptes dans un annuaire d'organisation
@@ -197,10 +214,10 @@ portail Azure), avec n'importe quel compte Microsoft (un compte Azure gratuit su
    Oui**, puis Enregistrer : cela active la connexion par code. Ne créez ni secret ni
    certificat.
 4. **Autorisations de l'API > Ajouter une autorisation > Microsoft Graph > Déléguées** :
-   `Calendars.Read`, `Calendars.ReadWrite`, `offline_access`, `openid`, `profile`, `email`.
-   Puis **Ajouter une autorisation > API utilisées par mon organisation > Office 365
-   Exchange Online > Déléguées** : `IMAP.AccessAsUser.All` (et `SMTP.Send`, pour envoyer
-   depuis Outlook plus tard : pas encore utilisé).
+   `Calendars.Read`, `Calendars.ReadWrite`, `offline_access`, `openid`, `profile`, `email`
+   (`User.Read` y est déjà). Puis **Ajouter une autorisation > API utilisées par mon
+   organisation > Office 365 Exchange Online > Déléguées** : `IMAP.AccessAsUser.All` et
+   `SMTP.Send` (l'envoi).
 5. **Personnalisation et propriétés > Vérification de l'éditeur**, pour que des personnes
    d'autres organisations professionnelles ou scolaires puissent se connecter : Microsoft
    demande un identifiant Microsoft Partner Network (Cloud Partner Program) et un domaine
@@ -214,4 +231,5 @@ Google ou Microsoft peuvent refuser une connexion plus tard (le mot de passe a c
 l'accès a été retiré, les 7 jours de Google en mode Test). La carte indique alors **Se
 reconnecter** ; le mail et l'agenda du compte s'arrêtent jusqu'à ce que vous le fassiez,
 et vous reconnecter avec le même compte garde ses choix. Il en va de même pour demander
-qu'un agenda reçoive de nouveaux événements après une connexion en lecture seule.
+qu'un agenda reçoive de nouveaux événements, ou qu'une boîte Microsoft envoie, après une
+connexion en lecture seule.

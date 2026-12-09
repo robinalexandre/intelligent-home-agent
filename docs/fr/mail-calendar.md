@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 326a804b1318bfa05a0d4795d13fa7dd9e32d8db2036d62a0511d317a8ac8f34
+source-sha256: 894a4bf5ee13fcceb5d89dac9555b152348c7dfc206608f48d5f16d60d8e4e2b
 ---
 
 # Mails, agenda et contacts
@@ -398,7 +398,8 @@ l'éteindre aussitôt.
 
 **Comment il est envoyé.** Par la soumission SMTP : le port 587 avec STARTTLS (refusé quand
 le serveur n'en propose pas) ou 465 en TLS dès le départ, avec le mot de passe
-d'application du compte, sauf si `smtp_username` et `smtp_password` disent autre chose. Le
+d'application du compte, sauf si `smtp_username` et `smtp_password` disent autre chose, ou
+avec sa connexion OAuth (XOAUTH2) pour une boîte connectée avec Microsoft. Le
 serveur est `smtp_host`, ou le serveur IMAP avec `imap.` changé en `smtp.` ; sans l'un ni
 l'autre, le compte ne peut pas envoyer. Ensuite une copie est enregistrée dans le dossier
 Envoyés, sauf sur Gmail (reconnu à sa capacité `X-GM-EXT-1`), qui range lui-même ce que son
@@ -412,7 +413,7 @@ est parti.
 | Gmail | `smtp.gmail.com`, 587 ou 465 | Le même mot de passe d'application. Gmail garde la copie dans Envoyés lui-même : l'assistant n'en ajoute pas une seconde. |
 | Fastmail | `smtp.fastmail.com`, 587 ou 465 | Le même mot de passe d'application, avec le droit d'envoyer. |
 | Un autre fournisseur | son serveur d'envoi | Renseignez `smtp_host` quand son nom n'est pas celui du serveur IMAP avec `smtp.`. |
-| Outlook.com, Microsoft 365 | | Pas encore : leurs boîtes se connectent par OAuth (Comptes), et l'envoi par OAuth n'est pas encore pris en charge. |
+| Outlook.com, Microsoft 365 | `smtp.office365.com`, 587 | La connexion Microsoft faite dans Comptes (XOAUTH2), avec le mail en lecture et écriture : elle demande alors `SMTP.Send` ([accounts.md](accounts.md#ce-qui-change-pour-lassistant)). Une boîte professionnelle ou scolaire a besoin que son administrateur laisse SMTP AUTH activé. |
 
 Aucun n'a encore été essayé sur le vrai service : les tests font tourner tout le chemin
 contre un serveur SMTP simulé et un serveur IMAP simulé.

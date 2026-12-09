@@ -366,7 +366,7 @@ was **not run against the real service** yet, collected from the feature pages:
   against a simulated SMTP and IMAP server only; no real provider yet
   ([mail-calendar.md](docs/mail-calendar.md#sending-an-email)).
 - **Google and Microsoft accounts**: their sign-ins, Google Calendar, Microsoft Graph and
-  Outlook mail over XOAUTH2 were written from their documentation and tested against recorded answers
+  Outlook mail (IMAP, and SMTP for sending) over XOAUTH2 were written from their documentation and tested against recorded answers
   only ([accounts.md](docs/accounts.md)).
 - **Updates of the server**: the proposal, the install, the health check and the roll back
   were run against a simulated GitHub, clone, stack and Docker API only; the first real

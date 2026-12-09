@@ -21,7 +21,7 @@ from lineup_agent.accounts import (
     AccountsRuntime,
     AccountStore,
 )
-from lineup_agent.config import LINEUP_GOOGLE_IOS_CLIENT_ID
+from lineup_agent.config import LINEUP_GOOGLE_IOS_CLIENT_ID, LINEUP_MICROSOFT_CLIENT_ID
 from lineup_agent.hub import install
 from lineup_agent.hub_accounts import router
 from lineup_agent.hub_store import HubStore
@@ -126,20 +126,34 @@ async def test_the_providers_say_what_this_server_can_do(hub):
     assert answer.json()["accounts"] == []
 
 
-async def test_by_default_google_signs_in_with_lineups_client_and_microsoft_is_not_offered(hub):
+@respx.mock
+async def test_by_default_google_and_microsoft_sign_in_with_lineups_shared_clients(hub):
     hub.accounts.settings = env(Path(hub.accounts.store.path).parent)
     providers = {p["id"]: p for p in (await hub.call("GET", "/accounts")).json()["providers"]}
-    assert "microsoft" not in providers
+    assert providers["microsoft"]["auth"] == ["oauth"]
+    assert providers["microsoft"]["oauth"]["kind"] == "device_code"
+    devicecode = respx.post(f"{MS}/devicecode").respond(
+        200, json=json.loads((FIXTURES / "microsoft-devicecode.json").read_text())
+    )
+    started = await hub.call(
+        "POST", "/accounts/oauth/microsoft", {"services": {"mail": {"on": True}}}
+    )
+    assert started.status_code == 201, started.text
+    asked = parse_qs(devicecode.calls.last.request.content.decode())
+    assert asked["client_id"] == [LINEUP_MICROSOFT_CLIENT_ID]
+    await hub.call("DELETE", f"/accounts/flows/{started.json()['flow']['id']}")
     google = providers["google"]
     assert google["auth"] == ["oauth", "password"] and google["oauth"]["web"] is False
     assert google["oauth"]["app"]["client_id"] == LINEUP_GOOGLE_IOS_CLIENT_ID
     assert google["oauth"]["app"]["redirect_uri"] == (
         "com.googleusercontent.apps.814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp:/oauth2redirect"
     )
-    # Empty turns Google sign-in off: Gmail on its app password only.
-    hub.accounts.settings = env(Path(hub.accounts.store.path).parent, google_ios_client_id="")
+    # Empty turns either sign-in off: Gmail on its app password only, no Microsoft.
+    hub.accounts.settings = env(
+        Path(hub.accounts.store.path).parent, google_ios_client_id="", microsoft_client_id=""
+    )
     providers = {p["id"]: p for p in (await hub.call("GET", "/accounts")).json()["providers"]}
-    assert providers["google"]["auth"] == ["password"]
+    assert providers["google"]["auth"] == ["password"] and "microsoft" not in providers
     answer = await hub.call(
         "POST", "/accounts/oauth/microsoft", {"services": {"mail": {"on": True}}}
     )
@@ -328,7 +342,7 @@ async def test_a_google_web_sign_in_cancelled_by_the_user(hub):
 
 @respx.mock
 async def test_microsoft_signs_in_with_a_code_typed_elsewhere(hub):
-    respx.post(f"{MS}/devicecode").respond(
+    devicecode = respx.post(f"{MS}/devicecode").respond(
         200, json=json.loads((FIXTURES / "microsoft-devicecode.json").read_text())
     )
     answers = [
@@ -381,6 +395,13 @@ async def test_microsoft_signs_in_with_a_code_typed_elsewhere(hub):
     assert [c["default"] for c in account["services"]["calendar"]["calendars"]] == [True, False]
     (mailbox,) = hub.accounts.mail_accounts()
     assert mailbox.oauth == "microsoft" and mailbox.host == "outlook.office365.com"
+    # Graph first (the token answered is for it), then Outlook's IMAP and, with mail in
+    # read and write, SMTP for sending.
+    scope = parse_qs(devicecode.calls.last.request.content.decode())["scope"][0].split()
+    assert scope[0].startswith("https://graph.microsoft.com/")
+    assert "https://outlook.office.com/IMAP.AccessAsUser.All" in scope
+    assert "https://outlook.office.com/SMTP.Send" in scope
+    assert mailbox.oauth_sends and mailbox.smtp_server == "smtp.office365.com"
 
 
 @respx.mock

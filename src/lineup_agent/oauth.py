@@ -42,10 +42,13 @@ GOOGLE_SCOPES = {
 MICROSOFT_SCOPES = {
     "base": "openid profile email offline_access",
     "mail": "https://outlook.office.com/IMAP.AccessAsUser.All",
+    # Asked with mail's "write" access only: sending is never asked of a mailbox read-only.
+    "mail_send": "https://outlook.office.com/SMTP.Send",
     "calendar_read": "https://graph.microsoft.com/Calendars.Read",
     "calendar_write": "https://graph.microsoft.com/Calendars.ReadWrite",
 }
-# A Microsoft access token is for one resource: Graph for the calendar, Outlook for IMAP.
+# A Microsoft access token is for one resource: Graph for the calendar, Outlook for IMAP
+# and SMTP (one token serves both).
 MICROSOFT_RESOURCES = {
     "calendar": ("https://graph.microsoft.com/",),
     "mail": ("https://outlook.office.com/",),
@@ -96,6 +99,8 @@ def scopes_for(table: dict[str, str], services: dict[str, str]) -> str:
     words = table["base"].split()
     if "mail" in services:
         words += table["mail"].split()
+        if services["mail"] == "write":
+            words += table.get("mail_send", "").split()
     if (access := services.get("calendar")) is not None:
         words += table["calendar_write" if access == "write" else "calendar_read"].split()
     return " ".join(dict.fromkeys(words))

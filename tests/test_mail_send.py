@@ -2,6 +2,7 @@
 docs/mail-calendar.md#sending-an-email)."""
 
 import asyncio
+import base64
 import email
 import json
 import smtplib
@@ -17,6 +18,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from test_hub_chat import Center, _pair, make_session, script
 from test_mail import FakeServer
+from test_oauth import FIXTURES
 
 from lineup_agent import hub_chat, main
 from lineup_agent.agent import Agent
@@ -30,6 +32,7 @@ from lineup_agent.hub_space import SpaceSettings
 from lineup_agent.hub_store import HubStore
 from lineup_agent.i18n import strings
 from lineup_agent.mail_send import (
+    SEND_FILE,
     MailOutbox,
     SendError,
     approval_line,
@@ -38,6 +41,7 @@ from lineup_agent.mail_send import (
     smtp_send,
 )
 from lineup_agent.main import mail_sends_in_chats, with_waiting
+from lineup_agent.oauth import SignInError
 from lineup_agent.prompts import PromptConfig
 from lineup_agent.tasks import SILENT_REPLY
 from lineup_agent.tools import Tool, ToolRegistry, build_proposal_tools
@@ -760,6 +764,117 @@ def test_the_smtp_server_certificate_is_always_verified(monkeypatch, port, clien
 
     (context,) = FakeSmtpClient.contexts  # TLS from the start, or after STARTTLS
     assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+
+
+SMTP_ANSWERS = json.loads((FIXTURES / "smtp-xoauth2.json").read_text())
+
+
+class RecordedSmtp(smtplib.SMTP):
+    """smtplib's own AUTH exchange over a provider's recorded answers: what was said before
+    and after STARTTLS, and every command sent."""
+
+    answers: list = []
+    said: list = []
+
+    def __init__(self, host, port, timeout=None, context=None):
+        super().__init__(local_hostname="localhost")  # no host: nothing connects
+        self.tls = context is not None
+        self.said.append(("connect", host, port))
+
+    def __exit__(self, *exc):
+        return False
+
+    def ehlo(self, name=""):
+        self.esmtp_features = {"starttls": "", "auth": "LOGIN XOAUTH2"}
+        return 250, b"ok"
+
+    def starttls(self, context=None):
+        assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+        self.tls = True
+        return 220, b"go"
+
+    def login(self, user, password):
+        raise AssertionError("an OAuth mailbox never sends a password")
+
+    def docmd(self, cmd, args=""):
+        assert self.tls, "AUTH before TLS"
+        self.said.append((cmd, args))
+        code, text = self.answers.pop(0)
+        return code, text.encode()
+
+    def sendmail(self, sender, recipients, data):
+        self.said.append(("sendmail", sender, tuple(recipients)))
+        return {}
+
+
+def oauth_mailbox(token="EwB-token", **over) -> MailAccount:  # noqa: S107 (fictional)
+    account = MailAccount(
+        name="Outlook",
+        host="outlook.office365.com",
+        username="jo@outlook.example",
+        oauth="microsoft",
+        write=True,
+        smtp_host="smtp.office365.com",
+        **over,
+    )
+    return account.use_token(lambda: token, sends=True)
+
+
+def recorded(monkeypatch, answers: str) -> list:
+    monkeypatch.setattr(RecordedSmtp, "answers", [list(a) for a in SMTP_ANSWERS[answers]])
+    monkeypatch.setattr(RecordedSmtp, "said", [])
+    monkeypatch.setattr(smtplib, "SMTP", RecordedSmtp)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", RecordedSmtp)
+    return RecordedSmtp.said
+
+
+def test_an_oauth_mailbox_sends_with_xoauth2_once_tls_is_up(monkeypatch):
+    said = recorded(monkeypatch, "office365_accepted")
+
+    refused = smtp_send(oauth_mailbox(), "jo@outlook.example", ["max@example.com"], b"x", S)
+
+    assert refused == []
+    sasl = base64.b64encode(b"user=jo@outlook.example\x01auth=Bearer EwB-token\x01\x01").decode()
+    assert said == [
+        ("connect", "smtp.office365.com", 587),
+        ("AUTH", f"XOAUTH2 {sasl}"),
+        ("sendmail", "jo@outlook.example", ("max@example.com",)),
+    ]
+
+
+@pytest.mark.parametrize("answers", ["office365_refused", "gmail_refused"])
+def test_a_refused_token_asks_to_sign_in_again_in_one_line(monkeypatch, answers):
+    said = recorded(monkeypatch, answers)
+    account = oauth_mailbox(token="EwB-secret-token")
+
+    with pytest.raises(SendError) as raised:
+        smtp_send(account, "jo@outlook.example", ["max@example.com"], b"x", S)
+
+    assert str(raised.value) == S.mail_send_error_sign_in
+    assert "EwB-secret-token" not in str(raised.value)
+    # Gmail's challenge is answered empty, which ends the exchange with its refusal.
+    assert ("", "") in said if answers == "gmail_refused" else len(said) == 2
+    assert not any(step[0] == "sendmail" for step in said)
+
+
+def test_an_oauth_mailbox_without_a_token_sends_nothing(monkeypatch):
+    said = recorded(monkeypatch, "office365_accepted")
+
+    def lapsed() -> str:
+        raise SignInError("the provider refused (invalid_grant)", expired=True)
+
+    account = oauth_mailbox().use_token(lapsed, sends=True)
+    with pytest.raises(SendError) as raised:
+        smtp_send(account, "jo@outlook.example", ["max@example.com"], b"x", S)
+    assert str(raised.value) == S.mail_send_error_sign_in and said == []
+
+
+def test_an_oauth_mailbox_sends_only_when_its_sign_in_allows_it(tmp_path):
+    outbox = MailOutbox(tmp_path / SEND_FILE, [])
+    allowed = ImapMailbox(oauth_mailbox())
+    assert outbox.why_not(allowed) is None
+    read_only = ImapMailbox(oauth_mailbox().use_token(lambda: "t", sends=False))
+    assert outbox.why_not(read_only) == outbox._s.mail_send_why_oauth
 
 
 # --- In the app's chat: the card, its countdown and how it ended -------------------------------

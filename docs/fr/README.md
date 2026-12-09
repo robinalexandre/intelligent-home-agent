@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 4496ced41ea2632f06c331199cca98e768f158f2afcad75905f129b131aca457
+source-sha256: 5e8eb7ef7eaeb044fb93e24747864194a5d0bbcecece2b72902645b1e061d723
 ---
 
 # Lineup
@@ -403,7 +403,7 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
   corbeille n'ont tourné que face à des serveurs SMTP et IMAP simulés ; aucun vrai
   fournisseur encore ([mail-calendar.md](mail-calendar.md#envoyer-un-mail)).
 - **Comptes Google et Microsoft** : leurs connexions, Google Agenda, Microsoft Graph et le
-  mail Outlook par XOAUTH2 ont été écrits d'après leur documentation et testés seulement face à des
+  mail Outlook (IMAP, et SMTP pour l'envoi) par XOAUTH2 ont été écrits d'après leur documentation et testés seulement face à des
   réponses enregistrées ([accounts.md](accounts.md)).
 - **Mises à jour du serveur** : la proposition, l'installation, la vérification et le
   retour en arrière ont tourné seulement face à un GitHub, un clone, une pile et une API

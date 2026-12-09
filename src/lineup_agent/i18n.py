@@ -492,6 +492,7 @@ class Strings:
     mail_send_why_smtp: str
     mail_send_in_app: str  # {number}
     mail_send_why_oauth: str
+    mail_send_error_sign_in: str
     # Follow-ups (followups.py): the code's question when nobody answered an email, its
     # three answers and what it says back, and how the tools' writes read.
     followup_question: str  # {who} {subject} {days}
@@ -1421,8 +1422,10 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_why_smtp="No SMTP server known for this mailbox: set smtp_host in MAIL_ACCOUNTS.",
         mail_send_in_app="✉️ {number}: this email comes from content written by others and is too "
         "long to check here. Open it in the Lineup app to read it whole and send it.",
-        mail_send_why_oauth="Sending from a mailbox signed in with Microsoft or Google is not "
-        "supported yet.",
+        mail_send_why_oauth="This mailbox's sign-in does not allow sending yet: sign in to it "
+        "again in Accounts, with mail set to read and write.",
+        mail_send_error_sign_in="The sign-in of this mailbox was refused: sign in to it again "
+        "in Accounts.",
         followup_question="📭 No answer from {who} to “{subject}” for {days}.",
         followup_one_day="1 day",
         followup_days="{days} days",
@@ -2453,8 +2456,10 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_in_app="✉️ {number} : ce mail vient d'un contenu écrit par d'autres et il est "
         "trop long pour être vérifié ici. Ouvre-le dans l'app Lineup pour le lire en entier et "
         "l'envoyer.",
-        mail_send_why_oauth="L’envoi depuis une boîte connectée avec Microsoft ou Google n’est "
-        "pas encore possible.",
+        mail_send_why_oauth="La connexion de cette boîte ne permet pas encore d’envoyer : "
+        "reconnecte-la dans Comptes, avec le mail en lecture et écriture.",
+        mail_send_error_sign_in="La connexion de cette boîte a été refusée : reconnecte-la "
+        "dans Comptes.",
         followup_question="📭 Pas de réponse de {who} à « {subject} » depuis {days}.",
         followup_one_day="1 jour",
         followup_days="{days} jours",
@@ -3462,8 +3467,10 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_in_app="✉️ {number}: este correo viene de un contenido escrito por otros y es "
         "demasiado largo para revisarlo aquí. Ábrelo en la app Lineup para leerlo entero y "
         "enviarlo.",
-        mail_send_why_oauth="Todavía no se puede enviar desde un buzón conectado con Microsoft "
-        "o Google.",
+        mail_send_why_oauth="El inicio de sesión de este buzón aún no permite enviar: vuelve a "
+        "conectarlo en Cuentas, con el correo en lectura y escritura.",
+        mail_send_error_sign_in="Se rechazó el inicio de sesión de este buzón: vuelve a "
+        "conectarlo en Cuentas.",
         followup_question="📭 Sin respuesta de {who} a «{subject}» desde hace {days}.",
         followup_one_day="1 día",
         followup_days="{days} días",
@@ -4393,7 +4400,8 @@ LANGUAGES: dict[str, Strings] = {
         mail_send_why_smtp="这个邮箱没有已知的 SMTP 服务器：请在 MAIL_ACCOUNTS 中设置 smtp_host。",
         mail_send_in_app="✉️ {number}：这封邮件来自别人写的内容，太长，无法在这里核对。"
         "请在 Lineup 应用中打开它，完整阅读后再发送。",
-        mail_send_why_oauth="暂不支持从通过 Microsoft 或 Google 登录的邮箱发送邮件。",
+        mail_send_why_oauth="这个邮箱的登录尚未允许发送邮件：请在“账户”中重新登录，并把邮件设为读写。",
+        mail_send_error_sign_in="这个邮箱的登录被拒绝了：请在“账户”中重新登录。",
         followup_question="📭 {who} 已经 {days}没有回复“{subject}”了。",
         followup_one_day="1 天",
         followup_days="{days} 天",

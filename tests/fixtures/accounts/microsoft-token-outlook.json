@@ -1,0 +1,8 @@
+{
+  "token_type": "Bearer",
+  "scope": "https://outlook.office.com/IMAP.AccessAsUser.All https://outlook.office.com/SMTP.Send",
+  "expires_in": 3599,
+  "ext_expires_in": 3599,
+  "access_token": "EwBwA8l6BAAU_fictional_outlook_access_token",
+  "refresh_token": "M.C507_fictional_rotated_refresh_token"
+}

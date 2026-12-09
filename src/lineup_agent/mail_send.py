@@ -41,6 +41,7 @@ from typing import Any
 
 from lineup_agent.config import MailAccount
 from lineup_agent.i18n import Strings, strings
+from lineup_agent.oauth import SignInError, Unreachable
 from lineup_agent.tools.base import ToolError
 from lineup_agent.tools.mail import ImapMailbox, _html_to_text, verified_tls
 
@@ -260,10 +261,23 @@ def _brief(value: Any) -> str:
 def smtp_send(
     account: MailAccount, sender: str, recipients: list[str], data: bytes, s: Strings
 ) -> list[str]:
-    """Submit one email; the recipients the server refused while taking the others."""
+    """Submit one email; the recipients the server refused while taking the others. An
+    OAuth mailbox logs in with XOAUTH2 (its access token), only once TLS is up."""
     host, port = account.smtp_server or "", account.smtp_port
-    login = account.smtp_username or account.username
-    password = (account.smtp_password or account.password).get_secret_value()
+    sasl: str | None = None
+    if account.oauth is not None:
+        try:
+            sasl = account.xoauth2()
+        except Unreachable as exc:
+            log.info("%s: the sign-in's provider did not answer", account.name)
+            raise SendError(s.mail_send_error_unreachable.format(host=f"{host}:{port}")) from exc
+        except (SignInError, ValueError) as exc:
+            log.info("%s: no access token to send (%s)", account.name, type(exc).__name__)
+            raise SendError(s.mail_send_error_sign_in) from exc
+    else:
+        login = account.smtp_username or account.username
+        secret = account.smtp_password or account.password
+        password = secret.get_secret_value() if secret is not None else ""
     context = verified_tls()
     try:
         if port == 465:
@@ -279,12 +293,18 @@ def smtp_send(
                     raise SendError(s.mail_send_error_no_tls.format(host=host))
                 client.starttls(context=context)
                 client.ehlo()
-            client.login(login, password)
+            if sasl is not None:
+                # On a refused token the server sends a 334 challenge: an empty answer ends
+                # the exchange with its 535.
+                client.auth("XOAUTH2", lambda challenge=None: sasl if challenge is None else "")
+            else:
+                client.login(login, password)
             refused = client.sendmail(sender, recipients, data)
     except SendError:
         raise
     except smtplib.SMTPAuthenticationError as exc:
-        raise SendError(s.mail_send_error_login) from exc
+        login_refused = s.mail_send_error_sign_in if sasl is not None else s.mail_send_error_login
+        raise SendError(login_refused) from exc
     except smtplib.SMTPRecipientsRefused as exc:
         who = ", ".join(sorted(exc.recipients))
         raise SendError(s.mail_send_error_recipients.format(who=who)) from exc
@@ -430,7 +450,7 @@ class MailOutbox:
         """Why this account can't send whatever its switch says, or None."""
         if not mailbox.writable:
             return self._s.mail_send_why_write
-        if mailbox.account.oauth is not None:
+        if mailbox.account.oauth is not None and not mailbox.account.oauth_sends:
             return self._s.mail_send_why_oauth
         if mailbox.account.smtp_server is None:
             return self._s.mail_send_why_smtp

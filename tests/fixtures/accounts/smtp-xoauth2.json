@@ -1,0 +1,8 @@
+{
+  "office365_accepted": [[235, "2.7.0 Authentication successful"]],
+  "office365_refused": [[535, "5.7.3 Authentication unsuccessful [AM0PR02CA0001.eurprd02.prod.outlook.com]"]],
+  "gmail_refused": [
+    [334, "eyJzdGF0dXMiOiI0MDEiLCJzY2hlbWVzIjoiYmVhcmVyIG1hYyIsInNjb3BlIjoiaHR0cHM6Ly9tYWlsLmdvb2dsZS5jb20vIn0K"],
+    [535, "5.7.8 Username and Password not accepted. For more information, go to https://support.google.com/mail/?p=BadCredentials"]
+  ]
+}

@@ -683,9 +683,13 @@ class AccountsRuntime:
                 if self._granted(account, "calendar_write")
                 else "Calendars.Read"
             )
+            # A renewal asks only what was granted: more would be refused as a lapsed sign-in.
+            outlook = MICROSOFT_SCOPES["mail"]
+            if self._granted(account, "mail_send"):
+                outlook += f" {MICROSOFT_SCOPES['mail_send']}"
             purposes = {
                 "calendar": f"https://graph.microsoft.com/{graph} offline_access",
-                "mail": f"{MICROSOFT_SCOPES['mail']} offline_access",
+                "mail": f"{outlook} offline_access",
             }
         account_id = account["id"]
 
@@ -713,6 +717,9 @@ class AccountsRuntime:
             return True
         scope = set(str(account.get("scope") or "").split())
         table = GOOGLE_SCOPES if account["provider"] == "google" else MICROSOFT_SCOPES
+        if what == "mail_send":
+            # Google's mail scope covers SMTP; Microsoft's SMTP.Send is asked apart.
+            return set(table.get("mail_send", table["mail"]).split()) <= scope
         if what == "calendar_read":
             return bool(
                 scope & set(table["calendar_read"].split())
@@ -754,7 +761,8 @@ class AccountsRuntime:
             if manager is None:
                 return None
             return MailAccount(**common, oauth=account["provider"]).use_token(
-                lambda m=manager: m.access_token_sync("mail")
+                lambda m=manager: m.access_token_sync("mail"),
+                sends=self._granted(account, "mail_send"),
             )
         secret = env.get("secret") if account.get("source") == "server" else None
         return MailAccount(**common, password=secret or account.get("secret"))
@@ -796,7 +804,10 @@ class AccountsRuntime:
                 )
                 continue
             found.append(
-                entry.model_copy().use_token(lambda m=manager: m.access_token_sync("mail"))
+                entry.model_copy().use_token(
+                    lambda m=manager: m.access_token_sync("mail"),
+                    sends=self._granted(signed, "mail_send"),
+                )
             )
         return found
 
@@ -1228,7 +1239,8 @@ class AccountsRuntime:
             manager.seed("calendar", tokens)
             manager.seed("mail", tokens)
         if tokens.access_token and provider == "microsoft":
-            manager.seed("calendar", tokens)
+            # The token answered is for the first resource asked: Graph when the calendar is.
+            manager.seed("calendar" if "https://graph." in requested else "mail", tokens)
         if self.running(account, "calendar"):
             try:
                 await self._list_calendars(account)

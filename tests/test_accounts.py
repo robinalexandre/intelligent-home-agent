@@ -7,12 +7,14 @@ import json
 import ssl
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import parse_qs
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 import respx
-from test_oauth import id_token
+from test_mail_send import recorded
+from test_oauth import FIXTURES, id_token
 
 from lineup_agent import main
 from lineup_agent.accounts import (
@@ -22,8 +24,9 @@ from lineup_agent.accounts import (
     AccountStore,
     open_accounts,
 )
-from lineup_agent.config import MailAccount, Settings
-from lineup_agent.mail_send import SEND_FILE, MailOutbox
+from lineup_agent.config import LINEUP_MICROSOFT_CLIENT_ID, MailAccount, Settings
+from lineup_agent.i18n import strings
+from lineup_agent.mail_send import SEND_FILE, MailOutbox, smtp_send
 from lineup_agent.mail_watch import IdleClient, LoginRefused
 from lineup_agent.oauth import GOOGLE_TOKEN_URL, Tokens
 from lineup_agent.tools.calendar import event_ical
@@ -455,21 +458,103 @@ async def test_the_send_switch_is_the_outbox_one_and_waits_for_a_server_that_sen
     assert runtime.account_json(both)["services"]["mail"]["send_available"] is False
 
 
-async def test_a_mailbox_signed_in_with_microsoft_does_not_send_yet(tmp_path):
-    microsoft = fastmail_account(
+def test_the_shared_clients_are_the_default_and_empty_turns_a_sign_in_off(tmp_path, monkeypatch):
+    for name in ("GOOGLE_IOS_CLIENT_ID", "MICROSOFT_CLIENT_ID", "HOME_LATITUDE"):
+        monkeypatch.delenv(name, raising=False)
+    shared = env(tmp_path)
+    assert shared.microsoft_client_id == LINEUP_MICROSOFT_CLIENT_ID
+    assert shared.microsoft_tenant == "common" and shared.google_ios_client_id
+
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("MICROSOFT_CLIENT_ID=\nGOOGLE_IOS_CLIENT_ID=own.apps\nHOME_LATITUDE=\n")
+    values = {"agent_api_token": "t" * 40, "llm_api_key": "k"}
+    from_file = Settings(_env_file=str(dotenv), **values)
+    assert from_file.microsoft_client_id == "" and from_file.google_ios_client_id == "own.apps"
+    # Every other empty value still means "not set".
+    assert from_file.home_latitude is None
+    # The environment wins over the file, set empty or not.
+    monkeypatch.setenv("GOOGLE_IOS_CLIENT_ID", "")
+    monkeypatch.setenv("MICROSOFT_CLIENT_ID", "own-entra-app")
+    from_env = Settings(_env_file=str(dotenv), **values)
+    assert from_env.google_ios_client_id == "" and from_env.microsoft_client_id == "own-entra-app"
+
+
+OUTLOOK_IMAP = "https://outlook.office.com/IMAP.AccessAsUser.All"
+OUTLOOK_SMTP = "https://outlook.office.com/SMTP.Send"
+MS_TOKEN_URL = "https://login.microsoftonline.com/common/oauth2/v2.0/token"
+
+
+def microsoft_account(scope: str) -> dict:
+    return fastmail_account(
         provider="microsoft",
         label="Outlook",
+        address="jo@outlook.example",
+        username="jo@outlook.example",
         auth="oauth",
         secret="M.refresh",
-        scope="https://outlook.office.com/IMAP.AccessAsUser.All offline_access",
+        scope=scope,
         imap={"host": "outlook.office365.com", "port": 993},
         smtp={"host": "smtp.office365.com", "port": 587},
     )
-    runtime = runtime_with(tmp_path, microsoft, microsoft_client_id="00000000-demo")
+
+
+async def test_a_microsoft_mailbox_signed_in_read_only_must_sign_in_again_to_send(tmp_path):
+    microsoft = microsoft_account(f"openid {OUTLOOK_IMAP} offline_access")
+    runtime = runtime_with(tmp_path, microsoft)
     runtime.outbox = MailOutbox(tmp_path / SEND_FILE, [])
     with pytest.raises(AccountError) as refused:
         await runtime.update("acc_0000000f", {"services": {"mail": {"send": True}}})
-    assert refused.value.code == "cannot_send" and "not supported yet" in refused.value.detail
+    assert refused.value.code == "cannot_send" and "sign in to it again" in refused.value.detail
+    # Its renewals never ask for more than was granted.
+    assert runtime.tokens(microsoft).purposes["mail"] == f"{OUTLOOK_IMAP} offline_access"
+
+
+@respx.mock
+async def test_a_microsoft_mailbox_signed_in_to_write_sends_over_smtp_with_its_token(
+    tmp_path, monkeypatch
+):
+    renewed = respx.post(MS_TOKEN_URL).respond(
+        200, json=json.loads((FIXTURES / "microsoft-token-outlook.json").read_text())
+    )
+    microsoft = microsoft_account(f"openid {OUTLOOK_IMAP} {OUTLOOK_SMTP} offline_access")
+    runtime = runtime_with(tmp_path, microsoft)
+    assert runtime.settings.microsoft_client_id == LINEUP_MICROSOFT_CLIENT_ID
+    runtime.outbox = MailOutbox(tmp_path / SEND_FILE, [])
+    account = await runtime.update("acc_0000000f", {"services": {"mail": {"send": True}}})
+    assert runtime.account_json(account)["services"]["mail"]["send"] is True
+
+    built = runtime.mail_account(account)
+    assert built is not None and built.oauth_sends
+    said = recorded(monkeypatch, "office365_accepted")
+    assert smtp_send(built, built.address, ["max@example.com"], b"x", strings("en")) == []
+
+    form = parse_qs(renewed.calls.last.request.content.decode())
+    assert form["scope"] == [f"{OUTLOOK_IMAP} {OUTLOOK_SMTP} offline_access"]
+    assert form["client_id"] == [LINEUP_MICROSOFT_CLIENT_ID]
+    sasl = base64.b64decode(said[1][1].removeprefix("XOAUTH2 ")).decode()
+    assert sasl == (
+        "user=jo@outlook.example\x01auth=Bearer EwBwA8l6BAAU_fictional_outlook_access_token\x01\x01"
+    )
+    # Microsoft rotated the refresh token: the new one is kept.
+    assert runtime.accounts[0]["secret"] == "M.C507_fictional_rotated_refresh_token"
+
+
+async def test_a_mail_only_microsoft_sign_in_keeps_its_first_token_for_mail(tmp_path):
+    runtime = runtime_with(tmp_path)
+    tokens = Tokens(
+        refresh_token="M.refresh",
+        scope="",
+        access_token="outlook-token",
+        expires_at=0,
+        id_token=id_token(preferred_username="jo@outlook.example"),
+    )
+    requested = f"openid profile email offline_access {OUTLOOK_IMAP}"
+    choices = {"mail": {"on": True}}
+    account = await runtime.add_oauth("microsoft", tokens, "device", choices, "d_1", requested)
+    manager = runtime.tokens(account)
+    # No token endpoint is mocked: the seeded token is the one used, for mail only.
+    assert manager.access_token_sync("mail") == "outlook-token"
+    assert "calendar" not in manager._cache
 
 
 async def test_env_send_settings_reach_the_mailbox(tmp_path):

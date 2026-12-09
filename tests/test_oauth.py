@@ -77,6 +77,23 @@ def test_scopes_follow_the_services_ticked():
     assert "https://outlook.office.com/IMAP.AccessAsUser.All" in both
     assert "https://graph.microsoft.com/Calendars.ReadWrite" in both
     assert "offline_access" in both
+    assert "https://outlook.office.com/SMTP.Send" in both
+
+
+def test_sending_is_asked_only_with_mail_in_read_and_write():
+    read = scopes_for(MICROSOFT_SCOPES, {"mail": "read"}).split()
+    assert read == [
+        "openid",
+        "profile",
+        "email",
+        "offline_access",
+        "https://outlook.office.com/IMAP.AccessAsUser.All",
+    ]
+    calendar = scopes_for(MICROSOFT_SCOPES, {"calendar": "write"})
+    assert "outlook.office.com" not in calendar
+    # Google's mail scope covers SMTP itself: nothing is added.
+    google = scopes_for(GOOGLE_SCOPES, {"mail": "write"}).split()
+    assert google == ["openid", "email", "https://mail.google.com/"]
 
 
 def test_id_claims_reads_the_payload_and_survives_garbage():

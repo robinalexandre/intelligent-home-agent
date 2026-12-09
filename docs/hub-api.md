@@ -3275,7 +3275,10 @@ Flow = {
 - **Microsoft.** The OAuth 2.0 device code flow: the app shows `user_code` and opens
   `verification_uri`; the user signs in there (on any device) and types the code. The
   server asks Microsoft every `interval` seconds until `done`, `declined` or `expired` (15
-  minutes); the app reads the flow every few seconds meanwhile.
+  minutes); the app reads the flow every few seconds meanwhile. Lineup's shared Entra app
+  is the default `MICROSOFT_CLIENT_ID`. Mail in `write` adds `SMTP.Send` to the scopes, so
+  that mailbox can send (§27); a mailbox signed in read only answers `can_send: false`
+  with its `why` until it signs in again.
 - **Kept** in `DATA_DIR/accounts.json` (mode 600): the accounts, their choices and secrets,
   and the `.env` accounts removed in the app.
 

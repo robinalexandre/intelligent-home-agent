@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **What it does** | Lists every personal account the assistant reads (iCloud, Google, Outlook / Microsoft 365, Fastmail, Hostinger, OVHcloud or any IMAP host) in the Lineup app, where you add one, tick what to use from it (mail, sending, calendars, contacts' birthdays), pause or remove it, with no restart. Google Calendar and Microsoft accounts sign in with OAuth; Gmail and the others take an app password. |
-| **What you need** | The hub and the Lineup app (Apple or web). For Google Calendar: OAuth client ids of a Google Cloud project; for Microsoft: an Entra app registration ([below](#what-the-server-owner-sets-up)). Without them, Gmail and the app-password providers still work. |
+| **What you need** | The hub and the Lineup app (Apple or web). Google Calendar and Microsoft sign in with Lineup's shared clients by default; a server owner may register their own ([below](#what-the-server-owner-sets-up)). Without them, Gmail and the app-password providers still work. |
 | **Settings** | `ACCOUNTS_IN_APP` (on), `GOOGLE_IOS_CLIENT_ID`, `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET`, `GOOGLE_MAIL_OAUTH` (advanced, off), `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT`. All of them: [settings.md](settings.md#mail-and-calendar). |
 | **Check it works** | Lineup > Settings > Accounts lists the accounts of your `.env`. Add one, tick its mail: "any email from my bank today?" reads it at once. Pause it: the assistant stops reading it at once. |
-| **Verified** | Not run against Google or Microsoft yet: the sign-ins, Google Calendar, Microsoft Graph and XOAUTH2 were tested against their documented answers, recorded in `tests/fixtures/accounts/`. The list, the `.env` migration, pausing, removing and the send switch were tested against simulated servers. |
+| **Verified** | Not run against Google or Microsoft yet: the sign-ins, Google Calendar, Microsoft Graph and XOAUTH2 (IMAP, and SMTP for sending) were tested against their documented answers, recorded in `tests/fixtures/accounts/`. The list, the `.env` migration, pausing, removing and the send switch were tested against simulated servers. |
 
 ## In plain words
 
@@ -18,7 +18,8 @@ assistant uses from it:
 - **Send after your tap**: shown while your server sends mail (`MAIL_SEND`). The same
   switch as Settings > Sending emails: a draft of that mailbox leaves only when you tap
   Send on it ([mail-calendar.md](mail-calendar.md#sending-an-email)). A mailbox that can't
-  send says why (it is read only, or has no SMTP server).
+  send says why (it is read only, has no SMTP server, or its Microsoft sign-in was made
+  read only).
 - **Calendar**: which calendars show in your agenda, which ones new events may go to,
   and the one they go to when you name none (one for all your accounts).
 - **Contacts**: your contacts' birthdays in the agenda.
@@ -57,8 +58,10 @@ next request, with no restart.
 - **Mail** of every account goes through IMAP. Microsoft accounts log in with XOAUTH2 (their
   access token, renewed from the sign-in), as Microsoft removed app passwords; Gmail with
   its app password. Sending goes through the account's SMTP server (the provider's, or the
-  one you typed), with the same password; a mailbox signed in with OAuth does not send
-  yet.
+  one you typed), with the same password. A Microsoft mailbox sends over
+  `smtp.office365.com` (587, STARTTLS) with XOAUTH2 and its access token, once TLS is up;
+  its sign-in asks for `SMTP.Send` only when you tick mail in read and write, so a mailbox
+  signed in read only asks you to sign in again before it can send.
 - **Calendars**: iCloud, Fastmail and other hosts over CalDAV; Google through the Google
   Calendar API; Outlook and Microsoft 365 through Microsoft Graph. Recurring events come
   as each of their occurrences. New events go to the calendar you named, else to the
@@ -101,19 +104,28 @@ of `DATA_DIR`; anyone who reads it can read your mail, as with `.env`.
 
 ## What the server owner sets up
 
-**Google.** Lineup ships a shared Google client, the default `GOOGLE_IOS_CLIENT_ID`
-(`814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com`). It is an
-**iOS client** (PKCE, no secret, public by design): the iPhone and Mac apps sign in with it,
-and the web app asks to connect Google Calendar from one of them. It asks for the calendar
-scopes only. While Google has not verified it, it is in **Testing**: only the Google
-accounts added as its test users can sign in, and Google ends each sign-in after 7 days.
-Your own client (below) replaces it: set `GOOGLE_IOS_CLIENT_ID` to its id (empty turns
-Google sign-in off), and for your own build of the Apple app `LINEUP_GOOGLE_IOS_CLIENT_ID`
-and `LINEUP_GOOGLE_URL_SCHEME` in `Config/Signing.xcconfig`. A server with its own web
-client (`GOOGLE_WEB_CLIENT_ID`) signs in from the web app too.
+**Google.** Lineup's shared Google client is used by default: the default
+`GOOGLE_IOS_CLIENT_ID` (`814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com`).
+It is an **iOS client** (PKCE, no secret, public by design): the iPhone and Mac apps sign in
+with it, and the web app asks to connect Google Calendar from one of them. It asks for the
+calendar scopes only. The app is in Google's **Testing** mode until Google verifies it:
+until then only the Google accounts added as its test users can sign in, and Google ends
+each sign-in after 7 days. Your own client (below) replaces it: set `GOOGLE_IOS_CLIENT_ID`
+to its id (empty turns Google sign-in off), and for your own build of the Apple app
+`LINEUP_GOOGLE_IOS_CLIENT_ID` and `LINEUP_GOOGLE_URL_SCHEME` in `Config/Signing.xcconfig`.
+A server with its own web client (`GOOGLE_WEB_CLIENT_ID`) signs in from the web app too.
 
-**Microsoft.** No shared client yet: each server owner creates their own, once. It costs
-nothing.
+**Microsoft.** Lineup's shared Microsoft app is used by default: the default
+`MICROSOFT_CLIENT_ID` (`15b86e82-737d-44ae-9341-7222832c11a3`), with
+`MICROSOFT_TENANT=common`. It is a **public client** (the device code sign-in, no secret)
+for work, school and personal accounts, with the delegated permissions `Calendars.Read`,
+`Calendars.ReadWrite`, `IMAP.AccessAsUser.All`, `SMTP.Send`, `offline_access` and
+`User.Read`; `openid`, `profile` and `email` are asked at sign-in. Each sign-in asks only
+for what you ticked: the calendar to read or to write, mail, and `SMTP.Send` with mail in
+read and write. Self-hosters can register their own app (below), once and for free, and set
+`MICROSOFT_CLIENT_ID` to its id; empty turns Microsoft sign-in off. Some work or school
+organizations let only their administrator consent to an outside app, or turn IMAP or SMTP
+sign-in (SMTP AUTH) off for their mailboxes: their administrator decides.
 
 ### Google
 
@@ -158,12 +170,14 @@ instead of an app password, for a server owner with their own Google client. It 
 `https://mail.google.com/` to the sign-in: a *restricted* scope, which Google lets a client
 used by others ask for only after verification and a yearly security assessment (CASA) by
 an approved lab, paid. For your own accounts in **Testing** or unverified (at most 100
-users), add the scope under **Data access**. Sending stays on SMTP with an app password.
+users), add the scope under **Data access**. That scope covers SMTP too: such a mailbox
+sends with the same sign-in (XOAUTH2 on `smtp.gmail.com`).
 
 ### Microsoft
 
-In the [Microsoft Entra admin center](https://entra.microsoft.com/) (or the Azure portal),
-with any Microsoft account (a free Azure account works):
+Only for your own app instead of Lineup's shared one. In the
+[Microsoft Entra admin center](https://entra.microsoft.com/) (or the Azure portal), with any
+Microsoft account (a free Azure account works):
 
 1. **Applications > App registrations > New registration**: any name; **Supported account
    types**: *Accounts in any organizational directory (any Microsoft Entra ID tenant,
@@ -173,10 +187,9 @@ with any Microsoft account (a free Azure account works):
 3. **Authentication > Advanced settings > Allow public client flows: Yes**, then Save:
    this turns on the device code sign-in. Create no secret and no certificate.
 4. **API permissions > Add a permission > Microsoft Graph > Delegated**: `Calendars.Read`,
-   `Calendars.ReadWrite`, `offline_access`, `openid`, `profile`, `email`. Then **Add a
-   permission > APIs my organization uses > Office 365 Exchange Online > Delegated**:
-   `IMAP.AccessAsUser.All` (and `SMTP.Send`, for sending from Outlook later: not used
-   yet).
+   `Calendars.ReadWrite`, `offline_access`, `openid`, `profile`, `email` (`User.Read` is
+   there already). Then **Add a permission > APIs my organization uses > Office 365
+   Exchange Online > Delegated**: `IMAP.AccessAsUser.All` and `SMTP.Send` (sending).
 5. **Branding & properties > Publisher verification**, to let people of other work or school
    organizations sign in: Microsoft asks for a Microsoft Partner Network (Cloud Partner
    Program) id and a verified domain. Personal accounts and your own organization work
@@ -188,4 +201,5 @@ with any Microsoft account (a free Azure account works):
 Google or Microsoft may refuse a sign-in later (the password changed, the access was
 removed, Google's 7 days in Testing). The card then says **Sign in again**; the account's
 mail and calendar stop until you do, and signing in again with the same account keeps its
-choices. The same goes for asking a calendar to take new events after a read-only sign-in.
+choices. The same goes for asking a calendar to take new events, or a Microsoft mailbox to
+send, after a read-only sign-in.

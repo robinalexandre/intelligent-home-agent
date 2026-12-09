@@ -19,7 +19,15 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    NoDecode,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 from lineup_agent.activities import resolve
 from lineup_agent.feature_groups import DEFAULT_PUSH_RELAY_URL
@@ -46,6 +54,13 @@ RideXPId = Annotated[str, Field(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
 LINEUP_GOOGLE_IOS_CLIENT_ID = (
     "814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com"
 )
+# Lineup's shared Microsoft Entra app (public client, any tenant and personal accounts, the
+# device code flow, no secret): Graph calendars, Outlook IMAP and SMTP.
+# docs/accounts.md#what-the-server-owner-sets-up
+LINEUP_MICROSOFT_CLIENT_ID = "15b86e82-737d-44ae-9341-7222832c11a3"
+# Settings whose empty value turns a feature off where every other empty value means "not
+# set": these have Lineup's own value as default, and an owner may want none.
+EMPTY_TURNS_OFF = ("google_ios_client_id", "microsoft_client_id")
 
 # The chats what the agent says by itself and the code's questions may go to
 # (main_channels.py), in the order the app lists them; MAIN_CHANNELS also takes "both"
@@ -213,8 +228,10 @@ class MailAccount(BaseModel):
             return "smtp." + self.host[len("imap.") :]
         return None
 
-    # Where the access token of an ``oauth`` login comes from, set by accounts.py.
+    # Where the access token of an ``oauth`` login comes from, set by accounts.py, and
+    # whether that sign-in allows sending over SMTP too.
     _token: Callable[[], str] | None = PrivateAttr(default=None)
+    _token_sends: bool = PrivateAttr(default=False)
 
     @model_validator(mode="after")
     def _has_a_login(self) -> "MailAccount":
@@ -222,9 +239,15 @@ class MailAccount(BaseModel):
             raise ValueError(f"mail account {self.name}: a password or oauth is needed")
         return self
 
-    def use_token(self, token: Callable[[], str] | None) -> "MailAccount":
+    def use_token(self, token: Callable[[], str] | None, *, sends: bool = False) -> "MailAccount":
         self._token = token
+        self._token_sends = sends
         return self
+
+    @property
+    def oauth_sends(self) -> bool:
+        """An OAuth login whose sign-in allows SMTP submission (XOAUTH2)."""
+        return self.oauth is not None and self._token is not None and self._token_sends
 
     def xoauth2(self) -> str | None:
         """The SASL XOAUTH2 string of an OAuth login (blocking: it may refresh the token),
@@ -297,11 +320,55 @@ class Drive(BaseModel):
     content: bool = True
 
 
+class _EmptyTurnsOff(PydanticBaseSettingsSource):
+    """The settings of EMPTY_TURNS_OFF set empty, in the environment or else the .env file,
+    which ``env_ignore_empty`` would drop for their default."""
+
+    def __init__(self, settings_cls: type[BaseSettings], env_file: Any) -> None:
+        super().__init__(settings_cls)
+        self.sources = (
+            EnvSettingsSource(settings_cls, env_ignore_empty=False),
+            DotEnvSettingsSource(settings_cls, env_file=env_file, env_ignore_empty=False),
+        )
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, Any]:
+        found: dict[str, Any] = {}
+        for name in EMPTY_TURNS_OFF:
+            for source in self.sources:
+                if name in source.env_vars:
+                    if not (source.env_vars[name] or "").strip():
+                        found[name] = ""
+                    break
+        return found
+
+
 class Settings(BaseSettings):
-    # Empty values (HOME_LATITUDE=) mean "not set", as in .env.example.
+    # Empty values (HOME_LATITUDE=) mean "not set", as in .env.example, except for
+    # EMPTY_TURNS_OFF's, where empty turns the feature off.
     model_config = SettingsConfigDict(
         env_file=".env", extra="ignore", populate_by_name=True, env_ignore_empty=True
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        env_file = getattr(dotenv_settings, "env_file", None)
+        return (
+            init_settings,
+            _EmptyTurnsOff(settings_cls, env_file),
+            env_settings,
+            dotenv_settings,
+            file_secret_settings,
+        )
 
     # --- API exposed to clients (Siri Shortcut, Home Assistant, scheduled tasks...) ----
     agent_api_token: SecretStr = Field(description="Bearer token every client must send.")
@@ -676,8 +743,9 @@ class Settings(BaseSettings):
     # for after Google's yearly security assessment (CASA): for a server's own client.
     google_mail_oauth: bool = False
     # Microsoft sign-in (Outlook.com, Microsoft 365: mail and calendar): the application
-    # (client) id of an Entra app registration with public client flows allowed.
-    microsoft_client_id: str | None = None
+    # (client) id of an Entra app registration with public client flows allowed. Unset:
+    # Lineup's shared app; empty: no Microsoft sign-in.
+    microsoft_client_id: str | None = LINEUP_MICROSOFT_CLIENT_ID
     # common: work, school and personal accounts; organizations, consumers, or a tenant id.
     microsoft_tenant: str = "common"
 

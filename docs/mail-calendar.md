@@ -349,7 +349,8 @@ app lists it among the features (`mail_send`) and can turn it off at once.
 
 **How it is sent.** Over SMTP submission: port 587 with STARTTLS (refused when the server
 offers none) or 465 with TLS from the start, logged in with the account's own app password
-unless `smtp_username` and `smtp_password` say otherwise. The server is `smtp_host`, or the
+unless `smtp_username` and `smtp_password` say otherwise, or with its OAuth sign-in
+(XOAUTH2) for a mailbox signed in with Microsoft. The server is `smtp_host`, or the
 IMAP host with `imap.` made `smtp.`; without either, the account can't send. Then a copy is
 saved in the Sent folder, except on Gmail (found by its `X-GM-EXT-1` capability), which
 files what its SMTP server sends by itself; `"sent_copy": false` does the same for another
@@ -362,7 +363,7 @@ that was sent.
 | Gmail | `smtp.gmail.com`, 587 or 465 | The same app password. Gmail saves the copy in Sent by itself: the agent does not add a second one. |
 | Fastmail | `smtp.fastmail.com`, 587 or 465 | The same app password, with access to send. |
 | Another provider | its submission server | Set `smtp_host` when its name isn't the IMAP one with `smtp.`. |
-| Outlook.com, Microsoft 365 | | Not yet: their mailboxes sign in with OAuth (Accounts), and sending over OAuth is not supported yet. |
+| Outlook.com, Microsoft 365 | `smtp.office365.com`, 587 | The Microsoft sign-in made in Accounts (XOAUTH2), with mail in read and write: it asks for `SMTP.Send` then ([accounts.md](accounts.md#what-changes-for-the-assistant)). A work or school mailbox needs SMTP AUTH left on by its administrator. |
 
 None of these was tried against the real service yet: the tests run the whole path against
 a simulated SMTP server and a simulated IMAP server.
