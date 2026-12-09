@@ -97,6 +97,8 @@ HELPERS = frozenset(
         "tools.aqara",
         "tools.audi",
         "tools.base",
+        "tools.calendar_google",
+        "tools.calendar_microsoft",
         "tools.contacts",
         "tools.drive_trash",
         "tools.home_exit",

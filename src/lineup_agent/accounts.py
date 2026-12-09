@@ -339,7 +339,7 @@ def migrate_env(store: AccountStore, settings: Settings) -> None:
         if entry.oauth is not None:
             # Its login is a sign-in of the app's list: used from there (mail_accounts).
             continue
-        key = f"mail:{entry.host.lower()}:{entry.username.casefold()}"
+        key = f"mail:{entry.host.lower()}:{entry.username.casefold()}:{entry.name.casefold()}"
         secret = entry.password.get_secret_value() if entry.password else ""
         present.add(key)
         if still_removed(key, secret):
