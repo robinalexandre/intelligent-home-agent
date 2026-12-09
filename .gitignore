@@ -17,6 +17,9 @@ shortcuts/
 site/public/
 site/site.env
 
+# The push relay's settings (relay/, docs/relay.md).
+relay/relay.env
+
 # Lineup app (apple/): build output, the generated Xcode project and local signing.
 apple/build/
 apple/Lineup.xcodeproj/

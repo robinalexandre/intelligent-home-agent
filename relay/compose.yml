@@ -1,0 +1,59 @@
+# The push relay server (docs/relay.md): signs the pushes of hubs that run without an APNs
+# key of their own with the published app's key. Only for whoever publishes the app. A
+# stack of its own, not an overlay of the agent's, independent of any agent: behind a
+# Traefik that already runs with the Docker provider.
+#   docker compose -f relay/compose.yml --env-file relay/relay.env up -d
+name: lineup-relay
+
+services:
+  relay:
+    # The agent's published image: the relay is one module of it, started on its own.
+    image: ${RELAY_IMAGE:-ghcr.io/robinalexandre/lineup:latest}
+    command:
+      - uvicorn
+      - --factory
+      - lineup_agent.push_relay:create_app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+    restart: unless-stopped
+    environment:
+      RELAY_DIR: /app/data
+      RELAY_APNS_KEY: ${RELAY_APNS_KEY:-}
+      RELAY_APNS_KEY_ID: ${RELAY_APNS_KEY_ID:-}
+      RELAY_APNS_TEAM_ID: ${RELAY_APNS_TEAM_ID:-}
+      RELAY_APNS_BUNDLE_ID: ${RELAY_APNS_BUNDLE_ID:-}
+      RELAY_MAX_HUBS: ${RELAY_MAX_HUBS:-1000}
+      RELAY_REGISTRATIONS_PER_DAY: ${RELAY_REGISTRATIONS_PER_DAY:-5}
+      RELAY_REGISTRATIONS_PER_DAY_NETWORK: ${RELAY_REGISTRATIONS_PER_DAY_NETWORK:-10}
+      RELAY_REGISTRATIONS_PER_DAY_TOTAL: ${RELAY_REGISTRATIONS_PER_DAY_TOTAL:-100}
+      RELAY_PUSHES_PER_MINUTE: ${RELAY_PUSHES_PER_MINUTE:-60}
+      RELAY_PUSHES_PER_DAY: ${RELAY_PUSHES_PER_DAY:-2000}
+      # The proxy whose X-Forwarded-For is trusted: the registration limits count callers
+      # by their address.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    volumes:
+      - relay_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:-lineup-relay_default}
+      # Only /relay/v1 of the domain: the rest stays with the site on the same host.
+      - traefik.http.routers.lineup-relay.rule=Host(`${RELAY_DOMAIN:-lineup-agent.tech}`) && PathPrefix(`/relay/v1/`)
+      - traefik.http.routers.lineup-relay.priority=1000
+      - traefik.http.routers.lineup-relay.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.lineup-relay.tls=true
+      - traefik.http.routers.lineup-relay.tls.certresolver=${TRAEFIK_CERTRESOLVER:-letsencrypt}
+      - traefik.http.services.lineup-relay.loadbalancer.server.port=8000
+
+volumes:
+  relay_data:

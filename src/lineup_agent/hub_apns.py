@@ -14,6 +14,7 @@ import base64
 import binascii
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -39,6 +40,26 @@ GONE_REASONS = frozenset({"BadDeviceToken", "Unregistered", "DeviceTokenNotForTo
 _EXPIRED = "ExpiredProviderToken"
 # A transient failure is tried once more after this many seconds.
 RETRY_DELAY_SECONDS = 1.0
+_DEVICE_PATH = re.compile(r"/3/device/[^\s\"'?#]+")
+
+
+def _without_device_token(value: Any) -> Any:
+    text = str(value)
+    return _DEVICE_PATH.sub("/3/device/<token>", text) if "/3/device/" in text else value
+
+
+class _HideDeviceTokens(logging.Filter):
+    """httpx logs each request's URL at INFO, and an APNs URL ends with the device token:
+    it is masked, whatever level httpx's logger is set to."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = _without_device_token(record.msg)
+        if isinstance(record.args, tuple):
+            record.args = tuple(_without_device_token(arg) for arg in record.args)
+        return True
+
+
+logging.getLogger("httpx").addFilter(_HideDeviceTokens())
 
 
 class ApnsKeyError(ValueError):

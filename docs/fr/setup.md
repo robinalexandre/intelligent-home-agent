@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: 8614d1d70e293a73e6e382e42e47a83508bb4e322b77498026b99dcf248da009
+source-sha256: b133fcd7e87070266f08fdb7e32e8c02f98e6469dda2121e60db7aa6bbbf4286
 ---
 
 # L'installation, pas à pas
@@ -504,6 +504,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 |---|---|---|---|
 | Lineup sur le web | l'app du hub dans un navigateur, installable : aujourd'hui, rappels, passations, pull requests, recettes, repas, minuteurs | l'API du hub, HTTPS (étape 4) ; intégré à l'image | [lineup-web.md](lineup-web.md) |
 | Le site du projet | lineup-agent.tech : la page d'accueil et l'hôte des liens partagés qui ouvre l'app publiée pour n'importe quel hub. Seulement pour qui publie l'app ; un hub ne fait que le nommer (`LINEUP_LINK_HOST`) | un domaine et un Traefik sur un serveur | [site.md](../site.md) |
+| Le relais de push | envoie les push des hubs qui n'ont pas de clé APNs à eux, avec la clé de l'app publiée. Seulement pour qui publie l'app ; un hub ne fait que le nommer (`HUB_PUSH_RELAY_URL`) | la clé APNs de l'app, un domaine et un Traefik sur un serveur | [relay.md](../relay.md) |
 | Guides | des programmes d'entraînement, des recettes et des guides pas à pas que l'assistant écrit, suivis dans Lineup avec des minuteurs ; les séances que vous notez, relues pour faire progresser les suivantes | `GUIDES_ENABLED=true`, le hub (`HUB_ENABLED`) | [guides.md](guides.md) |
 | Journal alimentaire | des repas notés dans Lineup ou dits dans la discussion, estimés par le modèle, avec les totaux du jour face à vos objectifs et un mot sur son équilibre | `MEALS_ENABLED=true`, le hub (`HUB_ENABLED`), un modèle qui lit les images | [meals.md](meals.md) |
 | Veilles | une recherche ou un prix suivi sur plusieurs sites (un appartement, un objet, une voiture, un voyage, un hôtel), dit seulement quand quelque chose change ; chaque offre dans Lineup | `WATCHES_ENABLED=true` ; une recherche web pour « n'importe quel site » ; le hub pour l'écran | [watches.md](watches.md) |

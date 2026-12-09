@@ -106,6 +106,7 @@
         ["support", "App support", "Assistance de l'app"],
         ["app-store", "Publishing on the App Store", "Publier sur l'App Store"],
         ["site", "This site", "Ce site"],
+        ["relay", "The push relay", "Le relais de push"],
         ["compat", "Compatibility between versions", "Compatibilité entre les versions"],
         ["design-one-click-deploy", "Design: one-click deploy", "Conception : déploiement en un clic"]
       ]

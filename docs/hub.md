@@ -353,15 +353,16 @@ when `HUB_APNS_KEY` is set, and otherwise the published app's relay:
 
 - **`relay`**, for the published Lineup app. Its APNs key belongs to its publisher, so
   pushes go through the publisher's relay, free for now, at `HUB_PUSH_RELAY_URL`
-  (default `https://lineup-agent.tech/relay/v1`). The hub registers at its first start
-  (`Hub push relay: registered as h_…` in the log) and keeps the relay's secret in
-  `HUB_DIR/push-relay.json`. The relay only ever gets a device token, a generic text
+  (default `https://lineup-agent.tech/relay/v1`). The hub registers when the first phone
+  asks it for pushes, never before (`Hub push relay: registered as h_…` in the log), and
+  keeps the relay's secret in `HUB_DIR/push-relay.json`. The relay only ever gets a device token, a generic text
   ("Something new for you"), the kind of event (`reminder.due`, `pr.attention`…), a
   badge count and an opaque reference; the app fetches the real text from your hub
   (`GET /hub/v1/notifications/{n}`), so the relay never sees a title, a body or an item.
   It keeps no push: only your hub's id, a hash of its secret, the day of its last push,
   and a hash of each device token your hub registered. Your
   server's address reaches it, never your phone's: the app never talks to the relay.
+  Running the relay itself is only for whoever publishes the app ([relay.md](relay.md)).
 - **`direct`**, when you build and sign Lineup yourself: your own APNs key. In the Apple
   developer account, Keys › + › Apple Push Notifications service; download the `.p8`
   once. Set `HUB_APNS_KEY` (`base64 -i AuthKey_XXXX.p8 | tr -d '\n'`), `HUB_APNS_KEY_ID`

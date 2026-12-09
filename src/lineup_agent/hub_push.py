@@ -1558,10 +1558,21 @@ class PushCenter:
         self._tasks = [asyncio.create_task(self._sender()) for _ in range(SEND_WORKERS)]
         self._tasks.append(asyncio.create_task(self._silent()))
         self._tasks.append(asyncio.create_task(self._minutes()))
-        if isinstance(self.transport, RelayClient):
-            # At the first start, so the hub's relay id is ready before a device pairs;
-            # later starts read it from HUB_DIR and ask nothing.
+        if isinstance(self.transport, RelayClient) and self._relay_wanted(self.transport):
             self._tasks.append(asyncio.create_task(self._register_with_relay(self.transport)))
+
+    def _relay_wanted(self, relay: RelayClient) -> bool:
+        """Registered at start only when a device already asked for pushes and the
+        registration was lost: a hub no phone wants pushes from (a test run, a demo, a server
+        just installed) never registers with the relay. The first device's push
+        registration (``PUT /devices/me/push``) registers the hub otherwise."""
+        if relay.hub_id is not None:
+            return False
+        try:
+            return bool(self.store.push_targets())
+        except Exception:
+            log.exception("the hub's push devices could not be read")
+            return False
 
     @staticmethod
     async def _register_with_relay(relay: RelayClient) -> None:

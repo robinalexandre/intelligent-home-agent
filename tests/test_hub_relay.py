@@ -205,9 +205,34 @@ async def test_the_relay_s_address_may_name_its_api_root(tmp_path, url):
     assert json.loads((tmp_path / REGISTRATION_FILE).read_text())["url"] == RELAY
 
 
-async def test_the_hub_registers_with_the_relay_at_its_first_start_only(tmp_path):
+async def test_a_hub_no_device_wants_pushes_from_never_registers_with_the_relay(tmp_path):
+    """A test run, a demo or a server just installed: no phone asked for pushes, so the
+    relay never hears of it, however often it starts."""
     store = HubStore(tmp_path / "hub.sqlite")
     relay = FakeRelay()
+    try:
+        for _ in range(3):
+            center = PushCenter(store, client_for(relay, tmp_path), "UTC", relayed=True)
+            center.start()
+            await asyncio.sleep(0.05)
+            await center.aclose()
+        code = store.mint_code("app", None, "agent").code
+        store.pair(code, None, "ios", None, None, "iPhone")
+        paired = PushCenter(store, client_for(relay, tmp_path), "UTC", relayed=True)
+        paired.start()
+        await asyncio.sleep(0.05)
+        await paired.aclose()
+        assert relay.registrations == [] and not (tmp_path / REGISTRATION_FILE).exists()
+    finally:
+        store.close()
+
+
+async def test_a_hub_whose_devices_want_pushes_registers_at_start_when_it_lost_it(tmp_path):
+    store = HubStore(tmp_path / "hub.sqlite")
+    relay = FakeRelay()
+    code = store.mint_code("app", None, "agent").code
+    device, _ = store.pair(code, None, "ios", None, None, "iPhone")
+    store.set_push(device.id, TOKEN, "production", {})
     try:
         center = PushCenter(store, client_for(relay, tmp_path), "UTC", relayed=True)
         center.start()

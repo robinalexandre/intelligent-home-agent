@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 312bc6172ae8a05e9ef439376606fc5c01bbc866873f3743310cb0bd913db1d7
+source-sha256: 005a87cf9eeb23eff24445e20c44b9b0ead73e2019a64505530154384f70e990
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -396,9 +396,9 @@ propre clé APNs si `HUB_APNS_KEY` est là, sinon le relais de l'app publiée :
 
 - **`relay`**, pour l'app Lineup publiée. Sa clé APNs appartient à son éditeur : les push
   passent donc par le relais de l'éditeur, gratuit pour l'instant, à `HUB_PUSH_RELAY_URL`
-  (par défaut `https://lineup-agent.tech/relay/v1`). Le hub s'enregistre à son premier
-  démarrage (`Hub push relay: registered as h_…` dans le journal) et garde le secret du
-  relais dans `HUB_DIR/push-relay.json`. Le relais ne reçoit jamais qu'un jeton d'appareil,
+  (par défaut `https://lineup-agent.tech/relay/v1`). Le hub s'enregistre quand le premier
+  téléphone lui demande des push, jamais avant (`Hub push relay: registered as h_…` dans le
+  journal), et garde le secret du relais dans `HUB_DIR/push-relay.json`. Le relais ne reçoit jamais qu'un jeton d'appareil,
   un texte générique (« Du nouveau pour toi »), le genre d'événement (`reminder.due`,
   `pr.attention`…), un nombre pour la pastille et une référence opaque ; l'app va chercher
   le vrai texte sur votre hub (`GET /hub/v1/notifications/{n}`), si bien que le relais ne
@@ -406,7 +406,8 @@ propre clé APNs si `HUB_APNS_KEY` est là, sinon le relais de l'app publiée :
   l'identifiant de votre hub, une empreinte de son secret, le jour de son dernier push, et
   une empreinte de chaque jeton d'appareil que votre hub a enregistré. C'est l'adresse de
   votre serveur qui lui parvient, jamais celle de votre téléphone : l'app ne parle jamais
-  au relais.
+  au relais. Faire tourner le relais lui-même ne concerne que l'éditeur de l'app
+  ([relay.md](../relay.md)).
 - **`direct`**, quand vous compilez et signez Lineup vous-même : votre propre clé APNs. Dans
   le compte développeur Apple, Keys › + › Apple Push Notifications service ; téléchargez le
   `.p8`, une seule fois. Renseignez `HUB_APNS_KEY` (`base64 -i AuthKey_XXXX.p8 | tr -d '\n'`),

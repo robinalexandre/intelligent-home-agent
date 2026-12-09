@@ -43,6 +43,8 @@ ENV = {
     "LOCATION_ENABLED": "true",
     "HUB_SESSIONS": "true",
     "STANDING_APPROVALS": "true",
+    # A throwaway server: it never talks to the published app's push relay.
+    "HUB_PUSH": "off",
 }
 # Settings from the caller's shell that would reach a real service.
 CLEARED = ("GITHUB_TOKEN", "ANTHROPIC_API_KEY", "NTFY_URL", "HA_TOKEN", "NOTES_REPO", "KB_URL")

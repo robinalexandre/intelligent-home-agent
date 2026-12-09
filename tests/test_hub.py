@@ -1124,7 +1124,8 @@ def test_about_answers_without_a_token_and_with_one(client):
 
 def test_about_names_the_server_language_first_and_push_when_it_is_on(env, monkeypatch):
     monkeypatch.setenv("LANGUAGE", "fr")
-    # Nothing set about pushes: through the published relay, registered at the first start.
+    # Nothing set about pushes: through the published relay, which hears of the hub only
+    # once a phone asks for pushes, never at a start with none.
     monkeypatch.delenv("HUB_PUSH")
     get_settings.cache_clear()
     hub = {"id": "h_1", "name": "Home hub", "created_at": "2026-12-08T10:00:00Z"}
@@ -1134,12 +1135,8 @@ def test_about_names_the_server_language_first_and_push_when_it_is_on(env, monke
         )
         with TestClient(main.app) as client:
             about = client.get(f"{BASE}/about").json()
-            for _ in range(100):
-                if registered.called:
-                    break
-                time.sleep(0.01)
-    assert registered.call_count == 1
-    assert json.loads(registered.calls[0].request.content) == {"name": "Home hub"}
+            time.sleep(0.1)
+    assert registered.call_count == 0
     assert about["languages"] == ["fr", "en", "es", "zh"]
     assert about["features"] == [
         "accounts",

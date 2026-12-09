@@ -2215,9 +2215,11 @@ sent.
 
 With `HUB_PUSH=relay` the hub talks to the relay at `HUB_PUSH_RELAY_URL`:
 
-- `POST /relay/v1/hubs` with `{"name": "Home hub"}`, once: the relay answers `{"hub":
-  {"id": "h_…", …}, "secret": "relay_…"}`, kept in `HUB_DIR/push-relay.json` (mode 600)
-  and asked again only when the relay no longer knows the secret (`401`).
+- `POST /relay/v1/hubs` with `{"name": "Home hub"}`, once, when the first device registers
+  for pushes (§11.1), never before: the relay answers `{"hub": {"id": "h_…", …}, "secret":
+  "relay_…"}`, kept in `HUB_DIR/push-relay.json` (mode 600) and asked again only when the
+  relay no longer knows the secret (`401`). The relay's own side is
+  [relay.md](relay.md).
 - `POST /relay/v1/devices` with `Authorization: Bearer <secret>` and `{"device_token"}`,
   when a device registers for pushes (§11.1), and again when a push to it is refused with
   `403` (the relay pushes only to the tokens a hub registered); `DELETE /relay/v1/devices`
