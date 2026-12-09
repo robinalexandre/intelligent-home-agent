@@ -95,6 +95,7 @@ describe('deep links', () => {
       ['watches', paths.watches(), 'hub://watches'],
       ['watch', paths.watch('w_13a8c044'), 'hub://watch/w_13a8c044'],
       ['repos', paths.repos('github-github.com', 'widgets'), 'hub://repos/github-github.com?q=widgets'],
+      ['activity', paths.activity(), 'hub://activity'],
     ];
     for (const [, built, link] of cases) expect(built).toBe(webPathOf(link));
     expect(cases.map(([kind]) => kind).sort()).toEqual(Object.keys(DEEP_LINKS).sort());

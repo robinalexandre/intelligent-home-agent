@@ -53,6 +53,8 @@ export const DEEP_LINKS = {
    * `repos/<account>?q=` (an account's repositories, searched). Opens Réglages › the screen.
    */
   repos: 'repos/:id?',
+  /** Goals and this week's activity (§30). */
+  activity: 'activity',
 } as const;
 
 export type DeepLinkKind = keyof typeof DEEP_LINKS;
@@ -68,8 +70,6 @@ export const PAGES = {
   sessions: 'session',
   sport: 'sport',
   recipes: 'recipes',
-  /** Goals and this week's activity (docs/hub-api.md §30). */
-  activity: 'activity',
   guides: 'guides',
   tasks: 'tasks',
   knowledge: 'note',
