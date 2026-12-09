@@ -103,7 +103,7 @@ iPhone, Mac and the web: Today, reminders, handoffs, the assistant's tasks, Pro 
 - **Try without a hub**: a demo on sample data, every feature shown, no server needed. _Optional: the native app._ [More](../README.md#the-native-lineup-app)
 - **Lineup on the web**: the same screens in a browser, installable as a web app, served by your agent. _Optional: the hub, HTTPS._ [More](lineup-web.md)
 - **Links that open in the app**: the links the assistant sends open the right screen, through your own domain for a build you sign, or lineup-agent.tech once the app is published. _Optional: the hub._ [More](hub.md#universal-links)
-- **Features switched from the app**: Settings › Features lists everything the server can do, by category, with a search; it turns an optional feature off or on for every device, its data kept. _Optional: the hub._ [More](hub.md#turning-features-off-and-on-from-the-app)
+- **Features switched from the app**: Settings › Features lists everything the server can do, by category, with a search; it turns any feature on or off for every device, its data kept, and sets it up there: a key, a token or an address in its Configure sheet, tested before it is saved, secrets kept on the server only. _Optional: the hub._ [More](hub.md#turning-features-off-and-on-from-the-app)
 
 ## Mail & calendar
 

@@ -242,15 +242,48 @@ connected yet comes first ("3 things to connect"). Turning one off hides it ever
 app (screens, cards, widgets, shortcuts) and on every device; its data stays, so turning
 it on again brings it all back. A feature that is a plain on/off in `.env`
 (`MEALS_ENABLED`, `GUIDES_ENABLED`, `STANDING_APPROVALS`, `FOLLOW_UPS`, `SENTINEL`) can
-also be turned on from the app when nothing else is missing; one that needs a service or
-a secret (`NOTES_REPO`, `KB_URL`, a chat, coding jobs, `HUB_PUSH`) shows what to set up
-on the server instead (the setup wizard). The app's choices are kept in
-`HUB_DIR/features.json` and win over `.env`, which stays the default; delete the file to
-go back to `.env`. The same screen also switches what the assistant does with no screen
-of its own (the night dreams, the car, the cameras, spoken replies, the remote browser...):
-those changes apply at the server's next start. Some changes finish at the server's next start (the assistant's own
-tools for the meals or the guides): the app says so
-([hub-api.md](hub-api.md#25-optional-features)).
+also be turned on from the app when nothing else is missing.
+
+### Setting a feature up from the app
+
+Everything the setup offers is set up from the same screen, no wizard and no `.env`
+needed: each feature that takes settings has a **Configure** action, and turning on one that
+is not set up yet opens it. The sheet asks what that feature needs, with a short line on
+what that is: a bot token and your chat ID for Telegram, an address and a token for Home
+Assistant, an API key for the pictures or ElevenLabs, a repository and a token for the
+reminders and handoffs, the connectors' addresses and tokens, the drives, your outdoor
+activities... A mail feature points to the Accounts screen, where mailboxes are added. A
+**Test the connection** button checks a key before you save it.
+
+- **Secrets** (keys, tokens, passwords) go to the server once and stay there: the app only
+  shows "•••• set", with Replace and Remove. A secret is tied to its address: change Home
+  Assistant's address, a connector's or ntfy's, and the server asks for the key again before
+  it sends it anywhere.
+- **Addresses** are checked by the server: what it calls on the internet must be public
+  (`https`), what lives on your home network (Home Assistant, a Hue bridge, the router) may
+  be private; the server's own address and the cloud's metadata address never are. The
+  check runs again at each connection, not only when you save.
+- **Where they are kept**: `HUB_DIR/server-settings.json` and `HUB_DIR/server-secrets.json`
+  (readable by the agent's user only; the secrets file is left out of the backup). They win
+  over `.env`, which stays the default: a Docker install, whose `.env` is its environment,
+  or one whose `.env` comes from a secret manager, keeps working the same. Delete the two
+  files to go back to `.env` alone.
+- **When it applies**: the pictures and your servers apply at once, so do the switches of
+  the web pages and the investigations; the rest at the server's next start. The screen then
+  says that changes wait for a restart and, on a Docker install, offers a **Restart** button
+  (Docker starts the agent again within seconds). Elsewhere, restart it yourself.
+- **What stays on the server**: what only the server may decide (the handoffs that run by
+  themselves: a lost phone must never turn them on) and what is a container next to the
+  agent (the knowledge base, coding jobs, the remote browser and WhatsApp outside the
+  one-click install). Their row says why; the setup wizard still sets them up.
+
+The app's switches are kept in `HUB_DIR/features.json` and win over `.env`, which stays the
+default; delete the file to go back to `.env`. The same screen also switches what the
+assistant does with no screen of its own (the night dreams, the car, the cameras, spoken
+replies, the remote browser...): those changes apply at the server's next start. Some
+changes finish at the server's next start (the assistant's own tools for the meals or the
+guides): the app says so ([hub-api.md](hub-api.md#25-optional-features),
+[§2.8](hub-api.md#28-a-features-settings)).
 
 ## Push notifications
 
@@ -351,7 +384,7 @@ commit made meanwhile never leaves a ref without its objects.
 
 | In the archive | Left out, and why |
 |---|---|
-| `hub.sqlite`, `sessions.sqlite` (unless `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json`, `dev-repos.json`, `dev-provider-sync.json`; `kb-store/notes.git` (the knowledge base's notes on the server, from the `kb_store` volume) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json`: rebuilt by the server (from the notes repository, kb or GitHub), some of them decrypted. `location-history.sqlite`: a backup would keep your positions longer than the days you chose. `handoff-key`: whoever holds the archive could sign notes that run on your computers; a lost key is made again and trusted once more. `chat-files/`: the chat's files and voice notes, kept only `FILES_KEEP_DAYS`. `dev-tokens.json`: the code hosts' tokens; signing in again is safer than an archive that reads your repositories. `kb-token`: made again; kb's own volume (`kb_data`): its index and model, rebuilt. |
+| `hub.sqlite`, `sessions.sqlite` (unless `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json`, `dev-repos.json`, `dev-provider-sync.json`, `server-settings.json`; `kb-store/notes.git` (the knowledge base's notes on the server, from the `kb_store` volume) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json`: rebuilt by the server (from the notes repository, kb or GitHub), some of them decrypted. `location-history.sqlite`: a backup would keep your positions longer than the days you chose. `handoff-key`: whoever holds the archive could sign notes that run on your computers; a lost key is made again and trusted once more. `chat-files/`: the chat's files and voice notes, kept only `FILES_KEEP_DAYS`. `dev-tokens.json`: the code hosts' tokens; signing in again is safer than an archive that reads your repositories. `server-secrets.json`: the keys and tokens set in the app's Configure sheets; entered again for the same reason. `kb-token`: made again; kb's own volume (`kb_data`): its index and model, rebuilt. |
 
 ```bash
 out=$HOME/backups/hub-$(date +%F).tar.gz

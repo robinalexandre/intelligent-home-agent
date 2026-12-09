@@ -70,8 +70,9 @@ next request, with no restart.
 - **Birthdays** come from CardDAV contacts (iCloud, Fastmail, other hosts). Google and
   Microsoft contacts are not read.
 - **New mail as it arrives** (IMAP IDLE) starts and stops with each mailbox. Follow-ups,
-  folder suggestions and the Mails screen use the mailboxes of the list too; when your
-  first mailbox with writing comes from the app, they start at the server's next start.
+  folder suggestions and the Mails screen use the mailboxes of the list too; they start with
+  the first mailbox with writing added in the app, and stop with the last one removed, with
+  no restart.
 
 ## The accounts of `.env`
 

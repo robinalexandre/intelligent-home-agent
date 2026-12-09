@@ -86,7 +86,7 @@ function FieldLabel({ field, htmlFor }: { field: SettingField; htmlFor?: string 
 }
 
 function Help({ field, id }: { field: SettingField; id: string }) {
-  const parts = [field.help, field.from === 'server' ? copy().fromServer : null, field.lan ? copy().lan : null].filter(Boolean);
+  const parts = [field.help, field.from === 'server' ? copy().fromServer : null].filter(Boolean);
   if (parts.length === 0) return null;
   return (
     <span className="field__help" id={id}>

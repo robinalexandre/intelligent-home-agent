@@ -1,6 +1,6 @@
 ---
 source: docs/accounts.md
-source-sha256: 8f4e54d67599fc41c71e719eb6e32f3d9910ac28781ee14c1fdb5d1cd6625cf2
+source-sha256: ca3e00cb09cccccdb5a5998063e91841c39b2843d863b94fea59131d17a5e9d4
 ---
 
 # Comptes : vos boîtes mail, agendas et contacts dans une seule liste
@@ -81,8 +81,8 @@ ajouté, mis en pause ou retiré compte dès la demande suivante, sans redémarr
   hébergeurs). Les contacts Google et Microsoft ne sont pas lus.
 - Les **nouveaux mails dès leur arrivée** (IMAP IDLE) démarrent et s'arrêtent avec chaque
   boîte. Les relances, les suggestions de dossier et l'écran Mails utilisent aussi les
-  boîtes de la liste ; quand votre première boîte en écriture vient de l'app, ils
-  démarrent au prochain démarrage du serveur.
+  boîtes de la liste ; ils démarrent avec votre première boîte en écriture ajoutée dans
+  l'app, et s'arrêtent avec la dernière retirée, sans redémarrage.
 
 ## Les comptes du `.env`
 

@@ -104,7 +104,7 @@ iPhone, Mac et web : Aujourd'hui, rappels, passations, tâches de l'assistant, e
 - **Essayer sans hub** : une démo sur des données d'exemple, toutes les fonctions montrées, sans serveur. _En option : l'app native._ [En savoir plus](../README.md#the-native-lineup-app)
 - **Lineup sur le web** : les mêmes écrans dans un navigateur, installables comme une app web, servis par votre agent. _En option : le hub, HTTPS._ [En savoir plus](lineup-web.md)
 - **Des liens qui ouvrent l'app** : les liens que l'assistant envoie ouvrent le bon écran, via votre propre domaine pour une app que vous signez, ou lineup-agent.tech une fois l'app publiée. _En option : le hub._ [En savoir plus](hub.md#universal-links)
-- **Des fonctions allumées depuis l'app** : Réglages › Fonctionnalités liste tout ce que sait faire le serveur, par catégorie, avec une recherche ; il éteint ou rallume une fonction pour tous les appareils, ses données gardées. _En option : le hub._ [En savoir plus](hub.md#turning-features-off-and-on-from-the-app)
+- **Des fonctions allumées depuis l'app** : Réglages › Fonctionnalités liste tout ce que sait faire le serveur, par catégorie, avec une recherche ; il allume ou éteint n'importe quelle fonction pour tous les appareils, ses données gardées, et la configure sur place : une clé, un jeton ou une adresse dans sa feuille Configurer, testés avant d'être enregistrés, les secrets gardés sur le serveur seulement. _En option : le hub._ [En savoir plus](hub.md#turning-features-off-and-on-from-the-app)
 
 ## Mails et agenda
 

@@ -149,7 +149,7 @@ const fr = {
     groupCount: (total: number, on: number) =>
       `${total} ${pluralFr(total, 'fonction', 'fonctions')}, ${on} ${pluralFr(on, 'activée', 'activées')}`,
     toConnect: (n: number) => `${n} ${pluralFr(n, 'chose', 'choses')} à connecter`,
-    toConnectFooter: 'Elles se connectent sur le serveur : relance l’assistant de configuration, il les propose en premier.',
+    toConnectFooter: 'Configure-les ici, dans leur groupe ci-dessous, ou relance l’assistant de configuration sur le serveur.',
     guide: 'Guide',
     guideFor: (label: string) => `Guide : ${label}`,
     perDevice: 'Se règle dans l’app Lineup de chaque téléphone, dans Réglages › Notifications.',
@@ -206,7 +206,6 @@ const fr = {
       testing: 'Test…',
       unsupported: 'Ce réglage se change sur le serveur.',
       failed: 'Le serveur n’a pas pu charger ces réglages.',
-      lan: 'Sur ton réseau local',
     },
     restart: {
       needed: 'Des changements attendent le redémarrage du serveur.',
@@ -467,7 +466,7 @@ const en: typeof fr = {
     matches: (n: number) => `${n} ${pluralEn(n, 'result', 'results')}`,
     groupCount: (total: number, on: number) => `${total} ${pluralEn(total, 'feature', 'features')}, ${on} on`,
     toConnect: (n: number) => `${n} ${pluralEn(n, 'thing', 'things')} to connect`,
-    toConnectFooter: 'They connect on the server: run the setup assistant again, it offers them first.',
+    toConnectFooter: 'Set them up here, in their group below, or run the setup assistant on the server again.',
     guide: 'Guide',
     guideFor: (label: string) => `Guide: ${label}`,
     perDevice: 'Set in the Lineup app on each phone, in Settings › Notifications.',
@@ -523,7 +522,6 @@ const en: typeof fr = {
       testing: 'Testing…',
       unsupported: 'This setting is changed on the server.',
       failed: 'The server could not load these settings.',
-      lan: 'On your home network',
     },
     restart: {
       needed: 'Some changes wait for the server to restart.',
@@ -785,7 +783,7 @@ const es: typeof fr = {
     groupCount: (total: number, on: number) =>
       `${total} ${pluralEs(total, 'función', 'funciones')}, ${on} ${pluralEs(on, 'activada', 'activadas')}`,
     toConnect: (n: number) => `${n} ${pluralEs(n, 'cosa', 'cosas')} por conectar`,
-    toConnectFooter: 'Se conectan en el servidor: vuelve a abrir el asistente de configuración, te las propone primero.',
+    toConnectFooter: 'Configúralos aquí, en su grupo más abajo, o vuelve a abrir el asistente de configuración en el servidor.',
     guide: 'Guía',
     guideFor: (label: string) => `Guía: ${label}`,
     perDevice: 'Se ajusta en la app Lineup de cada teléfono, en Ajustes › Notificaciones.',
@@ -841,7 +839,6 @@ const es: typeof fr = {
       testing: 'Probando…',
       unsupported: 'Este ajuste se cambia en el servidor.',
       failed: 'El servidor no pudo cargar estos ajustes.',
-      lan: 'En tu red local',
     },
     restart: {
       needed: 'Algunos cambios esperan a que el servidor se reinicie.',
@@ -1101,7 +1098,7 @@ const zh: typeof fr = {
     matches: (n: number) => `${n} 个结果`,
     groupCount: (total: number, on: number) => `${total} 项功能，${on} 项已开启`,
     toConnect: (n: number) => `${n} 项待连接`,
-    toConnectFooter: '它们在服务器上连接：重新运行设置助手，它会优先列出这些项。',
+    toConnectFooter: '可以在下方对应分组中直接配置，也可以在服务器上重新运行设置助手。',
     guide: '指南',
     guideFor: (label: string) => `指南：${label}`,
     perDevice: '在每部手机的 Lineup App 中设置：设置 › 通知。',
@@ -1157,7 +1154,6 @@ const zh: typeof fr = {
       testing: '正在测试…',
       unsupported: '此设置需在服务器上更改。',
       failed: '服务器无法加载这些设置。',
-      lan: '在你的家庭网络中',
     },
     restart: {
       needed: '有些更改需等待服务器重启后生效。',

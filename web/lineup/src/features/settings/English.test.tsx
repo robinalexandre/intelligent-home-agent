@@ -97,7 +97,7 @@ describe('Settings in English', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Features' })).toBeInTheDocument();
     expect(screen.getByText('Hidden; Sam uses it until the server next starts.')).toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 2, name: '3 things to connect' })).toBeInTheDocument();
-    expect(screen.getByText('They connect on the server: run the setup assistant again, it offers them first.')).toBeInTheDocument();
+    expect(screen.getByText('Set them up here, in their group below, or run the setup assistant on the server again.')).toBeInTheDocument();
     // Served but not switchable from the app: on, never "to set up" nor a per-device sentence.
     const sentinel = row('feature-sentinel');
     expect(within(sentinel).getByText('On')).toBeInTheDocument();

@@ -145,6 +145,16 @@ const FEATURES_API = {
 // The groups start folded; `features-open` has two opened on this device, `features-search` a
 // search typed without its accents.
 const openGroups = () => window.localStorage.setItem('lineup.features.open-groups.v1', JSON.stringify(['talk', 'money']));
+const openHome = () => window.localStorage.setItem('lineup.features.open-groups.v1', JSON.stringify(['home_car']));
+const CONFIGURE_API = {
+  ...FEATURES_API,
+  'GET /hub/v1/features/home_assistant/settings': () => fixture('feature-settings-home-assistant'),
+  'GET /hub/v1/features/telegram/settings': () => fixture('feature-settings-telegram'),
+  'PUT /hub/v1/features/home_assistant/settings': () => ({
+    status: 422,
+    body: JSON.stringify({ detail: 'L’adresse a changé : saisis à nouveau la clé pour la nouvelle.', code: 'invalid', field: 'HA_TOKEN' }),
+  }),
+};
 const FEATURES_SCREENS = [
   { name: 'features', path: '/lineup/settings/features', api: FEATURES_API },
   { name: 'features-open', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups },
@@ -156,6 +166,33 @@ const FEATURES_SCREENS = [
     act: (page) => page.getByRole('searchbox').fill('notif'),
   },
   { name: 'features-compat', path: '/lineup/settings/features', api: { 'GET /hub/v1/features': () => fixture('features-compat') } },
+  // A Configure sheet (§2.8): Home Assistant set up, its token shown as set; then a new address
+  // without the token, which the hub refuses under it.
+  {
+    name: 'features-configure',
+    path: '/lineup/settings/features',
+    api: CONFIGURE_API,
+    init: openHome,
+    act: (page) => page.getByRole('button', { name: 'Configurer Home Assistant' }).click(),
+  },
+  {
+    name: 'features-configure-error',
+    path: '/lineup/settings/features',
+    api: CONFIGURE_API,
+    init: openHome,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Configurer Home Assistant' }).click();
+      await page.getByLabel('Adresse').fill('http://192.168.1.99:8123');
+      await page.getByRole('button', { name: 'Enregistrer' }).click();
+    },
+  },
+  {
+    name: 'features-configure-telegram',
+    path: '/lineup/settings/features',
+    api: CONFIGURE_API,
+    init: openGroups,
+    act: (page) => page.getByRole('switch', { name: 'Telegram' }).click({ force: true }),
+  },
 ];
 
 // Rappels and Handoffs, each with a note open beside its list.

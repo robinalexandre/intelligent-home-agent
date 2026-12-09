@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 1e2ab16524015b38f242536563245e54f4e975dee2b4d9ff4efa744b63eaee1d
+source-sha256: 7bb1aa0d5eb3506d0acfe1de86262d3f303422974557d3f396d97462d81aaf3a
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -275,16 +275,52 @@ l'avoir encore connecté vient en premier (« 3 choses à connecter »). En éte
 cache partout dans l'app (écrans, cartes, widgets, raccourcis) et sur tous les appareils ;
 ses données restent, et la rallumer ramène tout. Une fonction qui est un simple interrupteur
 dans `.env` (`MEALS_ENABLED`, `GUIDES_ENABLED`, `STANDING_APPROVALS`, `FOLLOW_UPS`,
-`SENTINEL`) peut aussi être allumée depuis l'app quand rien d'autre ne manque ; une fonction
-qui demande un service ou un secret (`NOTES_REPO`, `KB_URL`, une discussion, les tâches de
-code, `HUB_PUSH`) montre à la place ce qu'il faut configurer sur le serveur (l'assistant de
-configuration). Les choix faits dans l'app sont gardés dans `HUB_DIR/features.json` et
-l'emportent sur `.env`, qui reste la valeur par défaut ; supprimez le fichier pour revenir à
-`.env`. Le même écran règle aussi ce que fait l'assistant sans écran à lui (les rêves de la
-nuit, la voiture, les caméras, les réponses à voix haute, le navigateur à distance...) : ces
-changements s'appliquent au prochain démarrage du serveur. Certains changements ne se
-terminent qu'au prochain démarrage du serveur (les propres outils de l'assistant pour les
-repas ou les guides) : l'app le dit ([hub-api.md](../hub-api.md#25-optional-features)).
+`SENTINEL`) peut aussi être allumée depuis l'app quand rien d'autre ne manque.
+
+### Configurer une fonction depuis l'app
+
+Tout ce que propose l'installation se configure depuis ce même écran, sans assistant ni
+`.env` : chaque fonction qui a des réglages a une action **Configurer**, et allumer une
+fonction pas encore configurée l'ouvre. La feuille demande ce dont la fonction a besoin, avec
+une ligne qui le dit : un jeton de bot et votre identifiant de discussion pour Telegram, une
+adresse et un jeton pour Home Assistant, une clé d'API pour les images ou ElevenLabs, un dépôt
+et un jeton pour les rappels et les passations, l'adresse et le jeton des connecteurs, les
+espaces de stockage, vos activités en extérieur… Une fonction des mails renvoie à l'écran
+Comptes, où s'ajoutent les boîtes mail. Un bouton **Tester la connexion** vérifie une clé
+avant de l'enregistrer.
+
+- **Les secrets** (clés, jetons, mots de passe) partent une fois vers le serveur et y
+  restent : l'app affiche seulement « •••• enregistrée », avec Remplacer et Retirer. Un secret
+  reste lié à son adresse : changez celle de Home Assistant, d'un connecteur ou de ntfy, et le
+  serveur redemande la clé avant de l'envoyer où que ce soit.
+- **Les adresses** sont vérifiées par le serveur : ce qu'il appelle sur internet doit être
+  public (`https`), ce qui est sur votre réseau local (Home Assistant, un pont Hue, la box)
+  peut être privé ; l'adresse du serveur lui-même et celle des métadonnées du cloud, jamais.
+  La vérification se refait à chaque connexion, pas seulement à l'enregistrement.
+- **Où ils sont gardés** : `HUB_DIR/server-settings.json` et `HUB_DIR/server-secrets.json`
+  (lisibles par l'utilisateur de l'agent seulement ; le fichier des secrets reste hors de la
+  sauvegarde). Ils l'emportent sur `.env`, qui reste la valeur par défaut : une installation
+  Docker, dont `.env` est l'environnement, ou dont `.env` vient d'un coffre à secrets,
+  continue de marcher pareil. Supprimez les deux fichiers pour revenir à `.env` seul.
+- **Quand ça s'applique** : les images et vos serveurs tout de suite, de même que les
+  interrupteurs des pages web et des enquêtes ; le reste au prochain démarrage du serveur.
+  L'écran dit alors que des changements attendent un redémarrage et, sur une installation
+  Docker, propose un bouton **Redémarrer** (Docker relance l'agent en quelques secondes).
+  Ailleurs, redémarrez-le vous-même.
+- **Ce qui reste sur le serveur** : ce que seul le serveur peut décider (les passations qui se
+  lancent seules : un téléphone perdu ne doit jamais pouvoir les allumer) et ce qui est un
+  conteneur à côté de l'agent (la base de connaissances, les tâches de code, le navigateur à
+  distance et WhatsApp hors de l'installation en un clic). Leur ligne dit pourquoi ;
+  l'assistant de configuration les installe toujours.
+
+Les interrupteurs de l'app sont gardés dans `HUB_DIR/features.json` et l'emportent sur
+`.env`, qui reste la valeur par défaut ; supprimez le fichier pour revenir à `.env`. Le même
+écran règle aussi ce que fait l'assistant sans écran à lui (les rêves de la nuit, la voiture,
+les caméras, les réponses à voix haute, le navigateur à distance...) : ces changements
+s'appliquent au prochain démarrage du serveur. Certains changements ne se terminent qu'au
+prochain démarrage du serveur (les propres outils de l'assistant pour les repas ou les
+guides) : l'app le dit ([hub-api.md](../hub-api.md#25-optional-features),
+[§2.8](../hub-api.md#28-a-features-settings)).
 
 ## Notifications push
 
@@ -396,7 +432,7 @@ fait entre-temps ne laisse jamais une référence sans ses objets.
 
 | Dans l'archive | Laissé de côté, et pourquoi |
 |---|---|
-| `hub.sqlite`, `sessions.sqlite` (sauf avec `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json`, `dev-repos.json`, `dev-provider-sync.json` ; `kb-store/notes.git` (les notes de la base de connaissances sur le serveur, du volume `kb_store`) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json` : reconstruits par le serveur (depuis le dépôt de notes, kb ou GitHub), certains déchiffrés. `location-history.sqlite` : une sauvegarde garderait vos positions plus longtemps que les jours que vous avez choisis. `handoff-key` : quiconque détient l'archive pourrait signer des notes qui tournent sur vos ordinateurs ; une clé perdue est recréée et déclarée de confiance une nouvelle fois. `chat-files/` : les fichiers et messages vocaux de la discussion, gardés seulement `FILES_KEEP_DAYS`. `dev-tokens.json` : les jetons des hébergeurs de code ; se reconnecter est plus sûr qu'une archive qui lit vos dépôts. `kb-token` : recréé ; le volume de kb (`kb_data`) : son index et son modèle, reconstruits. |
+| `hub.sqlite`, `sessions.sqlite` (sauf avec `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json`, `dev-repos.json`, `dev-provider-sync.json`, `server-settings.json` ; `kb-store/notes.git` (les notes de la base de connaissances sur le serveur, du volume `kb_store`) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json` : reconstruits par le serveur (depuis le dépôt de notes, kb ou GitHub), certains déchiffrés. `location-history.sqlite` : une sauvegarde garderait vos positions plus longtemps que les jours que vous avez choisis. `handoff-key` : quiconque détient l'archive pourrait signer des notes qui tournent sur vos ordinateurs ; une clé perdue est recréée et déclarée de confiance une nouvelle fois. `chat-files/` : les fichiers et messages vocaux de la discussion, gardés seulement `FILES_KEEP_DAYS`. `dev-tokens.json` : les jetons des hébergeurs de code ; se reconnecter est plus sûr qu'une archive qui lit vos dépôts. `server-secrets.json` : les clés et jetons saisis dans les feuilles Configurer de l'app ; à ressaisir, pour la même raison. `kb-token` : recréé ; le volume de kb (`kb_data`) : son index et son modèle, reconstruits. |
 
 ```bash
 out=$HOME/backups/hub-$(date +%F).tar.gz
