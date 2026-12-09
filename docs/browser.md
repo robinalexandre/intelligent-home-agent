@@ -124,8 +124,10 @@ make keeps the hold. Meanwhile, before every snapshot and capture, the fields th
 were passwords, the filled fields, and any field whose value is a filled login (recognised
 by a salted fingerprint, not the value) are found again, so a "show password" toggle that
 turns a field into text or swaps in a new one changes nothing: snapshots never show their
-values and captures mask them. A click on what looks like a "show password" control is
-refused too, as a second fence. The assistant's browser tools run no script of their own
+values and captures mask them. The same goes for any text on the page that shows a filled
+login (a "show" button copying it into the page) and for open shadow roots. A click on what
+looks like a "show password" control, and any right- or double-click, is refused too, as a
+second fence. The assistant's browser tools run no script of their own
 choosing.
 
 Apple Passwords has no server API: the phone's AutoFill is the way to use it here, and

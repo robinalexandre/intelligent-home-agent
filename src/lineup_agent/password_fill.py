@@ -185,13 +185,15 @@ class Secret:
     def __bool__(self) -> bool:
         return bool(self._data)
 
-    def fingerprint(self) -> dict[str, str]:
+    def fingerprint(self) -> dict[str, str | int]:
         """A salted SHA-256 of the value, so the page's scripts' own world can recognise a
-        field holding it after a "show password" swapped the field, without the value."""
+        field or a text holding it after a "show password", without the value; its length in
+        the page's own units (UTF-16) spares hashing every word of the page."""
         salt = secrets.token_hex(16)
         digest = hashlib.sha256(salt.encode())
         digest.update(self._data)
-        return {"salt": salt, "hash": digest.hexdigest()}
+        length = len(self._data.decode("utf-8").encode("utf-16-le")) // 2
+        return {"salt": salt, "hash": digest.hexdigest(), "length": length}
 
     def wipe(self) -> None:
         for i in range(len(self._data)):

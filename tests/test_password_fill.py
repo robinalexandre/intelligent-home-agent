@@ -332,6 +332,23 @@ document.getElementById('peek').onclick = () => {
 };
 </script>
 </body></html>"""
+# A "show" button that copies the password into a span of the page, and into a field of an
+# open shadow root.
+SHOWN_PAGE = """<html><body>
+<form><input id="u" name="email"><input id="p" type="password"></form>
+<p>Your password: <span id="plain"></span></p>
+<div id="host"></div>
+<button type="button" id="reveal">·</button>
+<script>
+const root = document.getElementById('host').attachShadow({mode: 'open'});
+root.innerHTML = '<input id="deep">';
+document.getElementById('reveal').onclick = () => {
+  const value = document.getElementById('p').value;
+  document.getElementById('plain').textContent = value;
+  root.getElementById('deep').value = value;
+};
+</script>
+</body></html>"""
 
 
 @pytest.fixture
@@ -351,6 +368,8 @@ async def real():
                 if "frame.example.org" in url
                 else FORMLESS_PAGE
                 if url.endswith("/formless")
+                else SHOWN_PAGE
+                if url.endswith("/shown")
                 else LOGIN_PAGE
             )
             await route.fulfill(status=200, content_type="text/html", body=body)
@@ -437,6 +456,26 @@ async def test_real_formless_login_shown_by_the_pages_own_eye_never_reaches_the_
     assert await real.evaluate(_TAG_MASKED_JS, MASK) == 2  # the login field and the swap
     assert await real.locator(f"#shown[{MASK}]").count() == 1
     assert await real.locator(f"#u[{MASK}]").count() == 1
+
+
+async def test_real_login_copied_into_a_span_or_a_shadow_root_is_still_hidden(real):
+    from lineup_agent.tools.browser import _TAG_MASKED_JS, MASK, capture
+
+    await real.goto(f"{SHOP}/shown")
+    await real.focus("#u")
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+    await real.click("#reveal")
+    assert await real.inner_text("#plain") == PASSWORD
+    assert await real.input_value("#host >> #deep") == PASSWORD
+
+    snap = json.dumps(await _snapshot(real), ensure_ascii=False)
+    image = await capture(real, type="png")
+
+    assert PASSWORD not in snap and "Your password: ••••" in snap
+    assert image.startswith(b"\x89PNG")
+    await real.evaluate(_TAG_MASKED_JS, MASK)
+    assert await real.locator(f"#plain[{MASK}]").count() == 1
+    assert await real.locator(f"#host >> #deep[{MASK}]").count() == 1
 
 
 async def _snapshot(page):

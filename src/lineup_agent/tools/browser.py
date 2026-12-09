@@ -188,6 +188,11 @@ DOCUMENT_TYPES = (
 _PAGE_HELPERS_JS = """
   const ROW = 'tr, [role=row], li, [role=listitem]';
   const clean = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+  // A filled login the sweep found shown as text on the page (_SWEEP_JS) never leaves it.
+  const hide = (s) => {
+    for (const shown of window.__lineupShown || []) s = String(s).split(shown).join('••••');
+    return s;
+  };
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
@@ -293,11 +298,11 @@ _SNAPSHOT_JS = (
   const out = ranked.slice(0, max).map(([, , el]) => ({
     id: number(el), tag: el.tagName.toLowerCase(),
     type: el.type || el.getAttribute('role') || '',
-    text: nameOf(el),
+    text: hide(nameOf(el)),
     href: el.href || (el.tagName === 'IFRAME' ? el.src : '') || '',
   }));
-  return {title: document.title, url: location.href,
-          text: document.body ? document.body.innerText : '', elements: out,
+  return {title: hide(document.title), url: location.href,
+          text: hide(document.body ? document.body.innerText : ''), elements: out,
           more: Math.max(0, found.length - max)};
 }"""
 )
@@ -371,38 +376,73 @@ _PIN_JS = (
 # While a tab holds a login the user's passwords filled (password_fill.login_held), before
 # any snapshot or capture: every field that is a password now, or whose value is one of
 # the filled logins (by its salted fingerprint, password_fill.py), joins the fields kept
-# secret. A "show password" toggle that turns the field into text, or
-# swaps in a new text field holding the value, changes nothing: the field stays secret.
-_SWEEP_JS = """async () => {
+# secret, and so does any element whose text shows one (a "show" button copying the value
+# into a span), open shadow roots included; the text itself is kept in that world so the
+# snapshot blanks it (`hide`). A toggle that turns the field into text, or swaps in a new
+# field holding the value, changes nothing.
+_WALK_JS = """
+  const everyNode = function* (whatToShow) {
+    const roots = [document];
+    for (let i = 0; i < roots.length; i++) {
+      const walker = document.createTreeWalker(roots[i], whatToShow | NodeFilter.SHOW_ELEMENT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node.shadowRoot) roots.push(node.shadowRoot);
+        yield node;
+      }
+    }
+  };
+"""
+_SWEEP_JS = (
+    """async () => {"""
+    + _WALK_JS
+    + """
   const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
+  const shown = (window.__lineupShown = window.__lineupShown || []);
   const prints = window.__lineupPrints || [];
+  const lengths = new Set(prints.map((print) => print.length));
   const digest = async (text) => {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
   };
-  for (const field of document.querySelectorAll('input, textarea')) {
-    if (field.type === 'password') secret.add(field);
-    if (secret.has(field) || !field.value) continue;
+  const isLogin = async (text) => {
+    if (!text || !lengths.has(text.length)) return false;
     for (const print of prints) {
-      if ((await digest(print.salt + field.value)) === print.hash) secret.add(field);
+      if ((await digest(print.salt + text)) === print.hash) return true;
+    }
+    return false;
+  };
+  const found = (text, el) => {
+    if (el) secret.add(el);
+    if (!shown.includes(text)) shown.push(text);
+  };
+  for (const node of everyNode(NodeFilter.SHOW_TEXT)) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const whole = node.data.trim();
+      for (const part of new Set([whole, ...whole.split(/\\s+/)])) {
+        if (await isLogin(part)) found(part, node.parentElement);
+      }
+    } else if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') {
+      if (node.type === 'password') secret.add(node);
+      if (await isLogin(node.value)) found(node.value, node);
     }
   }
 }"""
-# Tags the secret fields with a one-off attribute so a capture can mask them, or (with
-# null) takes it off again; returns how many it tagged.
-_TAG_MASKED_JS = """(name) => {
+)
+# Tags the secret elements (shadow roots included) with a one-off attribute so a capture
+# can mask them, or (with null) takes it off again; returns how many it tagged.
+_TAG_MASKED_JS = (
+    """(name) => {"""
+    + _WALK_JS
+    + """
   const secret = window.__lineupSecret || new WeakSet();
   let count = 0;
-  for (const field of document.querySelectorAll('input, textarea')) {
-    if (name && secret.has(field)) { field.setAttribute(name, ''); count += 1; }
-  }
-  if (!name) {
-    for (const field of document.querySelectorAll('[data-lineup-mask]')) {
-      field.removeAttribute('data-lineup-mask');
-    }
+  for (const el of everyNode(0)) {
+    if (name && secret.has(el)) { el.setAttribute(name, ''); count += 1; }
+    if (!name) el.removeAttribute('data-lineup-mask');
   }
   return count;
 }"""
+)
 # Defence in depth only (what hides a login is the sweep and the mask): while a login is
 # held, a click is refused on what looks like a "show password" control.
 _CLICK_GUARD_JS = """el => {
@@ -424,7 +464,8 @@ _CLICK_GUARD_JS = """el => {
 }"""
 HOLDS_LOGIN = (
     "This page holds a login filled from the user's passwords: a control that shows a "
-    "password is never clicked, and the login's fields stay hidden in snapshots and captures."
+    "password is never clicked, nothing is right- or double-clicked, and the login stays "
+    "hidden in snapshots and captures."
 )
 MASK = "data-lineup-mask"
 
@@ -1705,7 +1746,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                     verdict = await locator.evaluate(_CLICK_GUARD_JS)
                 except Exception as exc:
                     raise ToolError(f"Couldn't check {what}: {exc}") from exc
-                if verdict != "ok":
+                if verdict != "ok" or args.get("right") or args.get("double"):
                     raise ToolError(f"{what} can't be clicked now. {HOLDS_LOGIN}")
             try:
                 if args.get("double"):

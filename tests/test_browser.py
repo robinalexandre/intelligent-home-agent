@@ -816,6 +816,9 @@ async def test_a_page_holding_a_filled_login_masks_it_and_never_clicks_a_show_pa
 
     with pytest.raises(ToolError, match="holds a login filled"):
         await click.handler({"element": "5"}, ctx)
+    for how in ({"right": True}, {"double": True}):
+        with pytest.raises(ToolError, match="holds a login filled"):
+            await click.handler({"element": "7", **how}, ctx)
     result = await click.handler({"element": "7"}, ctx)
     assert browser.fake.clicked == ["7"]
     assert isinstance(result, WithImage)
