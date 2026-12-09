@@ -4,12 +4,24 @@
  * each with its own line and one clear state (on, off, to connect, set on each phone). A switch holds for every device; the app reads `/about` again
  * right after, so what was turned off leaves the sidebar, Aujourd’hui and the palette at once.
  * Where the server's warden runs WhatsApp and the remote browser (deploy/hostinger.yml), their
- * rows also link WhatsApp (its QR code) and open the browser's page.
+ * rows also link WhatsApp (its QR code) and open the browser's page. Where root's supervisor adds
+ * a container or a part of the image (§2.9), the row offers "Add to the server": confirmed first,
+ * then its progress under the row until the server answers again.
  */
 
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { featuresQuery, restartServer, switchFeature, toConnectQuery, type FeatureState, type ToConnect } from '../../api/features';
+import {
+  addServerPart,
+  featuresQuery,
+  restartServer,
+  serverPartsQuery,
+  switchFeature,
+  toConnectQuery,
+  type FeatureState,
+  type ServerJob,
+  type ToConnect,
+} from '../../api/features';
 import { commonCopy } from '../../shared/copy';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
@@ -99,6 +111,24 @@ function BrowserDoorRow() {
         {copy.browserOpen}
       </button>
       <p className="t-footnote t-secondary">{copy.browserFooter}</p>
+    </div>
+  );
+}
+
+/** The steps a part goes through on the server, in order, for the progress bar. */
+const SERVER_STEPS = ['preparing', 'pulling', 'starting', 'checking', 'done'];
+
+/** A part being added: its step from the supervisor, or that the server is restarting. */
+export function ServerJobRow({ job, restarting }: { job: ServerJob | null; restarting: boolean }) {
+  const step = job ? Math.max(0, SERVER_STEPS.indexOf(job.state === 'building' ? 'pulling' : job.state)) : 0;
+  const failed = job?.final && job.state !== 'done';
+  const text = restarting && !job?.final ? copy.serverAdd.restarting : (job?.state_label ?? copy.serverAdd.restarting);
+  return (
+    <div className={`assistant-row feature-server-job${failed ? ' feature-server-job--failed' : ''}`} role="status" data-testid="server-job">
+      <span className="t-footnote t-secondary">{copy.serverAdd.progress}</span>
+      <span className="t-footnote feature-server-job__state">{text}</span>
+      {job?.final ? null : <progress className="feature-server-job__bar" max={SERVER_STEPS.length - 1} value={step} aria-label={text} />}
+      {failed && job?.reason_text ? <p className="t-footnote t-secondary">{job.reason_text}</p> : null}
     </div>
   );
 }
@@ -199,10 +229,15 @@ function FeatureRow({
   feature,
   onTurn,
   onConfigure,
+  onAdd,
+  serverJob,
 }: {
   feature: FeatureState;
   onTurn: (on: boolean) => void;
   onConfigure: () => void;
+  onAdd: () => void;
+  /** This row's part being added on the server, if it is. */
+  serverJob?: ReactNode;
 }) {
   const kind = featureKind(feature);
   const note = restartNote(feature);
@@ -230,13 +265,28 @@ function FeatureRow({
       lines={lines}
       trailing={<FeatureControl feature={feature} onTurn={onTurn} />}
       actions={
-        configurable(feature) ? (
-          <button type="button" className="button button--plain feature-row__configure" aria-label={copy.configure.actionFor(feature.label)} onClick={onConfigure}>
-            {copy.configure.action}
-          </button>
+        configurable(feature) || (feature.server_add && !serverJob) ? (
+          <>
+            {feature.server_add && !serverJob ? (
+              <button
+                type="button"
+                className="button button--plain feature-row__add"
+                aria-label={copy.serverAdd.actionFor(feature.label)}
+                onClick={onAdd}
+              >
+                {copy.serverAdd.action}
+              </button>
+            ) : null}
+            {configurable(feature) ? (
+              <button type="button" className="button button--plain feature-row__configure" aria-label={copy.configure.actionFor(feature.label)} onClick={onConfigure}>
+                {copy.configure.action}
+              </button>
+            ) : null}
+          </>
         ) : undefined
       }
     >
+      {serverJob}
       {feature.name === 'whatsapp' && running ? <WhatsAppLinkRow /> : null}
       {feature.name === 'browser' && running ? <BrowserDoorRow /> : null}
     </FeatureRowFrame>
@@ -380,6 +430,40 @@ export function FeaturesScreen() {
   };
   const restartState = list.data?.restart;
 
+  // "Add to the server" (§2.9): the row confirmed, then its job followed until it ends.
+  const [adding, setAdding] = useState<FeatureState | null>(null);
+  const [following, setFollowing] = useState<string | null>(null);
+  // The row whose job ended while this page was open: how it ended stays said under it.
+  const [ended, setEnded] = useState<string | null>(null);
+  const offered = (list.data?.features ?? []).some((f) => f.server_add);
+  const parts = useQuery({ ...serverPartsQuery(hub, following !== null), enabled: offered || following !== null });
+  const job = parts.data?.job ?? null;
+  // A job still under way when the page opens (a reload mid-way) is followed too.
+  const jobFeature =
+    following ??
+    (job && !job.final ? (list.data?.features.find((f) => f.server_add?.kind === job.kind && f.server_add?.name === job.name)?.name ?? null) : null);
+  useEffect(() => {
+    if (following === null || !job?.final || !job.name) return;
+    setEnded(following);
+    setFollowing(null);
+    const label = list.data?.features.find((f) => f.name === following)?.label ?? job.label ?? job.name;
+    toast.show({ text: job.state === 'done' ? copy.serverAdd.done(label) : `${job.state_label}. ${job.reason_text ?? ''}`.trim() });
+    void refreshAbout(queryClient);
+    void queryClient.invalidateQueries({ queryKey: key });
+  }, [following, job?.final, job?.id]);
+  const add = async (feature: FeatureState) => {
+    setAdding(null);
+    if (!feature.server_add) return;
+    try {
+      const started = await addServerPart(hub, feature.server_add);
+      queryClient.setQueryData(serverPartsQuery(hub, true).queryKey, (old) => (old ? { ...old, job: started } : old));
+      setEnded(null);
+      setFollowing(feature.name);
+    } catch (error) {
+      toast.show({ text: assistantErrorText(error, copy.serverAdd.failed) });
+    }
+  };
+
   const [query, setQuery] = useState('');
   // Folded while searching: reset by each new search, which opens every group it finds in.
   const [foldedInSearch, setFoldedInSearch] = useState<string[]>([]);
@@ -437,12 +521,25 @@ export function FeaturesScreen() {
               feature={feature}
               onTurn={(on) => turn(feature, on)}
               onConfigure={() => setConfiguring({ feature, turnOn: false })}
+              onAdd={() => setAdding(feature)}
+              serverJob={jobFeature === feature.name || ended === feature.name ? <ServerJobRow job={job} restarting={parts.isError} /> : undefined}
             />
           ))}
         </FeatureGroupSection>
       ))}
       {configuring ? (
         <ConfigureSheet feature={configuring.feature} onClose={() => setConfiguring(null)} onSaved={saved} />
+      ) : null}
+      {adding?.server_add ? (
+        <ConfirmDialog
+          title={copy.serverAdd.confirmTitle}
+          message={adding.server_add.confirm}
+          confirm={copy.serverAdd.confirm}
+          cancel={commonCopy.cancel}
+          destructive={false}
+          onConfirm={() => void add(adding)}
+          onCancel={() => setAdding(null)}
+        />
       ) : null}
       {confirmRestart ? (
         <ConfirmDialog

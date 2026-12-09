@@ -155,7 +155,79 @@ const CONFIGURE_API = {
     body: JSON.stringify({ detail: 'L’adresse a changé : saisis à nouveau la clé pour la nouvelle.', code: 'invalid', field: 'HA_TOKEN' }),
   }),
 };
+// "Add to the server" (§2.9): root's supervisor adds the knowledge base; its confirmation, then
+// its progress under the row while the image downloads.
+const openLearns = () => window.localStorage.setItem('lineup.features.open-groups.v1', JSON.stringify(['learns']));
+function featuresWithAdd() {
+  const answer = JSON.parse(fixture('features'));
+  const kb = answer.features.find((feature) => feature.name === 'kb');
+  kb.server_add = {
+    kind: 'brick',
+    name: 'kb',
+    label: 'la base de connaissances',
+    download_mb: 900,
+    confirm:
+      'Cela ajoute la base de connaissances à ton serveur : environ 900 Mo à télécharger, puis le serveur redémarre (quelques minutes). S’il ne répond pas ensuite, tout revient comme avant.',
+  };
+  return JSON.stringify(answer);
+}
+const serverJob = (state, label) => ({
+  id: 'a1b2c3d4e5f60718',
+  kind: 'brick',
+  name: 'kb',
+  label: 'la base de connaissances',
+  on: true,
+  state,
+  state_label: label,
+  final: false,
+  reason: null,
+  reason_text: null,
+  steps: ['preparing', state],
+  started_at: '2026-11-26T14:34:00Z',
+  at: '2026-11-26T14:35:00Z',
+});
+// No job until the page asks for one (each page starts with the list).
+let serverAsked = false;
+const SERVER_ADD_API = {
+  ...FEATURES_API,
+  'GET /hub/v1/features': () => {
+    serverAsked = false;
+    return featuresWithAdd();
+  },
+  'GET /hub/v1/server/bricks': () =>
+    JSON.stringify({
+      mode: 'supervisor',
+      available: true,
+      items: [],
+      job: serverAsked ? serverJob('pulling', 'Téléchargement') : null,
+      busy: serverAsked,
+      manual: null,
+    }),
+  'POST /hub/v1/server/bricks': () => {
+    serverAsked = true;
+    return { status: 202, body: JSON.stringify({ job: serverJob('preparing', 'Préparation') }) };
+  },
+};
 const FEATURES_SCREENS = [
+  {
+    name: 'features-server-add',
+    path: '/lineup/settings/features',
+    api: SERVER_ADD_API,
+    init: openLearns,
+    act: (page) => page.getByRole('button', { name: /Ajouter au serveur/ }).first().click(),
+  },
+  {
+    name: 'features-server-progress',
+    path: '/lineup/settings/features',
+    api: SERVER_ADD_API,
+    init: openLearns,
+    settleMs: 2500,
+    act: async (page) => {
+      await page.getByRole('button', { name: /Ajouter au serveur/ }).first().click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Ajouter' }).click();
+      await page.getByTestId('server-job').scrollIntoViewIfNeeded();
+    },
+  },
   { name: 'features', path: '/lineup/settings/features', api: FEATURES_API },
   { name: 'features-open', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups },
   { name: 'features-end', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups, scrollToEnd: true },

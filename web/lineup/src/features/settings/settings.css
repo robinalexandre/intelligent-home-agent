@@ -183,10 +183,34 @@
   gap: var(--space-xs);
   padding-top: var(--space-xxs);
 }
-.feature-row__configure {
+.feature-row__configure,
+.feature-row__add {
   margin-left: calc(-1 * var(--space-xs));
   min-height: 28px;
   font-size: var(--text-footnote);
+}
+/* A part being added on the server (§2.9): its step and a bar over the steps. */
+.feature-server-job {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-xxs) var(--space-s);
+}
+.feature-server-job__state {
+  font-weight: 600;
+}
+.feature-server-job__bar {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  accent-color: var(--tint);
+}
+.feature-server-job--failed .feature-server-job__state {
+  color: var(--status-attention-text);
+}
+.feature-server-job > p {
+  grid-column: 1 / -1;
+  margin: 0;
 }
 /* What waits for the server's next start, above the list (§2.8). */
 .feature-restart {

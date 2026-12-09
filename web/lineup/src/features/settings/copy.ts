@@ -218,6 +218,16 @@ const fr = {
       started: 'Le serveur redémarre…',
       failed: 'Le serveur n’a pas pu redémarrer.',
     },
+    serverAdd: {
+      action: 'Ajouter au serveur',
+      actionFor: (label: string) => `Ajouter au serveur : ${label}`,
+      confirmTitle: 'Ajouter au serveur ?',
+      confirm: 'Ajouter',
+      progress: 'Sur le serveur',
+      restarting: 'Le serveur redémarre…',
+      done: (label: string) => `${label} : ajouté au serveur`,
+      failed: 'Le serveur n’a pas pu l’ajouter.',
+    },
   },
 
   mainChannels: {
@@ -533,6 +543,16 @@ const en: typeof fr = {
       },
       started: 'The server is restarting…',
       failed: 'The server could not restart.',
+    },
+    serverAdd: {
+      action: 'Add to the server',
+      actionFor: (label: string) => `Add to the server: ${label}`,
+      confirmTitle: 'Add to the server?',
+      confirm: 'Add',
+      progress: 'On the server',
+      restarting: 'The server is restarting…',
+      done: (label: string) => `${label}: added to the server`,
+      failed: 'The server could not add it.',
     },
   },
 
@@ -851,6 +871,16 @@ const es: typeof fr = {
       started: 'El servidor se está reiniciando…',
       failed: 'El servidor no pudo reiniciarse.',
     },
+    serverAdd: {
+      action: 'Añadir al servidor',
+      actionFor: (label: string) => `Añadir al servidor: ${label}`,
+      confirmTitle: '¿Añadir al servidor?',
+      confirm: 'Añadir',
+      progress: 'En el servidor',
+      restarting: 'El servidor se está reiniciando…',
+      done: (label: string) => `${label}: añadido al servidor`,
+      failed: 'El servidor no pudo añadirlo.',
+    },
   },
 
   mainChannels: {
@@ -1165,6 +1195,16 @@ const zh: typeof fr = {
       },
       started: '服务器正在重启…',
       failed: '服务器无法重启。',
+    },
+    serverAdd: {
+      action: '添加到服务器',
+      actionFor: (label: string) => `添加到服务器：${label}`,
+      confirmTitle: '要添加到服务器吗？',
+      confirm: '添加',
+      progress: '服务器上',
+      restarting: '服务器正在重启…',
+      done: (label: string) => `${label}：已添加到服务器`,
+      failed: '服务器无法添加。',
     },
   },
 

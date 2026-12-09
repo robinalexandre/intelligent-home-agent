@@ -43,6 +43,79 @@ export interface FeatureState {
   configure?: FeatureConfigure | null;
   /** Why the app cannot turn it on, when it cannot (level 5). */
   not_in_app?: string | null;
+  /**
+   * What root's supervisor adds to the server for it, when it may (§2.9, level 6): a container
+   * or a part of the image. Absent from an older hub, `null` when nothing may be added here.
+   */
+  server_add?: ServerAdd | null;
+}
+
+export interface ServerAdd {
+  kind: 'brick' | 'extra';
+  name: string;
+  /** What is added, in the app's language. */
+  label: string;
+  download_mb: number;
+  /** The confirmation to show before anything is asked: what it adds, downloads and restarts. */
+  confirm: string;
+}
+
+export type ServerJobState =
+  | 'preparing'
+  | 'pulling'
+  | 'building'
+  | 'starting'
+  | 'checking'
+  | 'done'
+  | 'failed'
+  | 'rolled_back'
+  | 'broken';
+
+/** The supervisor's last job (`GET /server/bricks`), its step in the app's language. */
+export interface ServerJob {
+  id: string;
+  kind: 'brick' | 'extra' | 'stack' | null;
+  name: string | null;
+  label: string | null;
+  on: boolean;
+  state: ServerJobState | string;
+  state_label: string;
+  final: boolean;
+  reason: string | null;
+  reason_text: string | null;
+  steps: string[];
+  started_at: string | null;
+  at: string | null;
+}
+
+export interface ServerParts {
+  mode: 'supervisor' | 'unreachable' | 'one_click' | 'manual' | 'not_docker' | string;
+  available: boolean;
+  items: (ServerAdd & { on: boolean; addable: boolean; features: string[] })[];
+  job: ServerJob | null;
+  busy: boolean;
+  manual: string | null;
+}
+
+/** `GET /server/bricks`; read again every two seconds while a job runs (§2.9). */
+export function serverPartsQuery(client: HubClient, following: boolean) {
+  const lang = language();
+  return queryOptions({
+    queryKey: ['server-parts', lang] as const,
+    queryFn: () => client.request<ServerParts>('/server/bricks', { query: { lang } }),
+    retry: false,
+    refetchInterval: following ? 2000 : false,
+  });
+}
+
+/** Asks the supervisor for one part, once the owner confirmed (`202` with the job). */
+export async function addServerPart(client: HubClient, part: Pick<ServerAdd, 'kind' | 'name'>, on = true): Promise<ServerJob | null> {
+  const answer = await client.request<{ job: ServerJob | null }>('/server/bricks', {
+    method: 'POST',
+    query: { lang: language() },
+    body: { kind: part.kind, name: part.name, on, confirmed: true },
+  });
+  return answer.job;
 }
 
 export interface FeatureConfigure {
