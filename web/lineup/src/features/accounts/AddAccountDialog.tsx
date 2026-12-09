@@ -1,5 +1,5 @@
 /**
- * The sheet that adds an account (docs/hub-api.md §26): a provider, what to use from it, then
+ * The sheet that adds an account (docs/hub-api.md §27): a provider, what to use from it, then
  * the sign-in. A password goes to the hub in one request and is forgotten here at once, sent
  * or refused; Google's sign-in leaves for Google's page and comes back through the hub; with
  * Microsoft the user types a code on Microsoft's page while this sheet reads the sign-in.

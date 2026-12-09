@@ -101,6 +101,8 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     /// Emails the assistant drafted, sent on the user's tap on each one: the per-mailbox switch,
     /// the sends, the few seconds to cancel (Réglages › Assistant › Envoi des mails).
     case mailSend = "mail_send"
+    /// The Accounts screen: every mail, calendar and contacts account, added and paused from here (§27).
+    case accounts
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).
@@ -125,6 +127,7 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
         case "/mail/automations/rules": self = .mailAutomations
         case "/watches": self = .watches
         case "/mail/send/accounts": self = .mailSend
+        case "/accounts": self = .accounts
         default: return nil
         }
     }

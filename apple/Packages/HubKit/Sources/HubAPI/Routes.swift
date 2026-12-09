@@ -802,6 +802,53 @@ extension Routes {
             .send(.post, "/mail/send/holds/\(segment(id))/cancel", body: [String: String]())
         }
     }
+
+    /// The Accounts screen (§28): every account the assistant reads and its services. A password
+    /// or an authorization code goes to the hub once, in a body; no answer carries a secret.
+    public enum Accounts {
+        /// Checking a login (IMAP, CalDAV) or exchanging a code takes the hub a few round trips.
+        private static let signIn = Duration.seconds(60)
+
+        public static func list() -> Endpoint<AccountsPage> { .get("/accounts") }
+
+        /// `422 sign_in_failed` when the provider refuses the login, `409 exists` when it is listed.
+        public static func add(_ form: PasswordAccountForm, idempotencyKey: String? = nil) -> Endpoint<AccountResponse> {
+            Endpoint.send(.post, "/accounts", body: form, creating: true, timeout: signIn).reusing(idempotencyKey)
+        }
+
+        /// The code Google sent back to this app, exchanged by the hub with its iOS client id.
+        public static func addGoogle(_ signIn: GoogleAppSignIn, idempotencyKey: String? = nil) -> Endpoint<AccountResponse> {
+            Endpoint.send(.post, "/accounts/oauth/google/app", body: signIn, creating: true, timeout: Self.signIn)
+                .reusing(idempotencyKey)
+        }
+
+        /// Google's sign-in followed by the hub, for a browser (the web app's).
+        public static func startGoogleWeb(_ choices: AccountChoices) -> Endpoint<SignInFlowResponse> {
+            .send(.post, "/accounts/oauth/google/web", body: SignInFlowStart(services: choices))
+        }
+
+        /// Microsoft's device code: the hub answers the code to type and waits for it.
+        public static func startMicrosoft(_ choices: AccountChoices) -> Endpoint<SignInFlowResponse> {
+            .send(.post, "/accounts/oauth/microsoft", body: SignInFlowStart(services: choices))
+        }
+
+        public static func flow(_ id: String) -> Endpoint<SignInFlowResponse> { .get("/accounts/flows/\(segment(id))") }
+
+        /// The sign-in is given up.
+        public static func cancelFlow(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/accounts/flows/\(segment(id))") }
+
+        /// `409 reauthorize` when it needs a permission the sign-in did not give.
+        public static func update(_ id: String, _ changes: AccountChanges) -> Endpoint<AccountResponse> {
+            .send(.patch, "/accounts/\(segment(id))", body: changes)
+        }
+
+        public static func refreshCalendars(_ id: String) -> Endpoint<AccountResponse> {
+            .send(.post, "/accounts/\(segment(id))/calendars/refresh", body: [String: String](), timeout: signIn)
+        }
+
+        /// Its services stop at once. `204`, also when it is gone already.
+        public static func remove(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/accounts/\(segment(id))") }
+    }
 }
 
 // What the assistant learned about the user (§21) and what it thought about at night (§22).

@@ -34,6 +34,10 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "autonomy-settings": AutonomySettings.self,
     "autonomy-grant": GrantResponse.self,
     // Written by hand from the Mails screen of docs/hub-api.md §25 (hub_mail_automations.py).
+    // Written by hand from the Accounts screen of docs/hub-api.md §27 (hub_accounts.py).
+    "accounts": AccountsPage.self,
+    "account": AccountResponse.self,
+    "accounts-flow": SignInFlowResponse.self,
     "mail-automations-rules": MailRulesPage.self,
     "mail-automations-activity": MailActivityPage.self,
     "mail-automations-rule": MailRuleResponse.self,
@@ -313,10 +317,16 @@ private let nullable: [String: Set<String>] = [
     "items": ["note", "email", "hold", "undo_until"],
     "done": ["note"],
     "proposals": ["message", "email", "hold", "undo_until"],
-    // Sending emails (`mail_send`).
-    "accounts": ["why"],
+    // Sending emails (`mail_send`) and the Accounts screen (§28): both have "accounts".
+    "accounts": ["why", "error", "added_at"],
     "sends": ["at", "error", "sent_copy", "draft"],
     "attachments": ["size"],
+    "providers": ["password_services", "help_url", "imap", "smtp", "oauth"],
+    "account": ["error", "added_at"],
+    "calendars": ["color"],
+    "services": ["mail", "calendar", "contacts"],
+    "oauth": ["app"],
+    "flow": ["expires_at", "authorize_url", "user_code", "verification_uri", "account", "error"],
 ]
 
 private func withNulls(_ value: JSONValue, under parent: String? = nil) -> JSONValue {

@@ -1,5 +1,5 @@
 /**
- * Réglages › Comptes (docs/hub-api.md §26): every account the assistant reads, what it uses of
+ * Réglages › Comptes (docs/hub-api.md §27): every account the assistant reads, what it uses of
  * each (mail, calendars, contacts), paused, changed or removed; and a sheet to add one. Labels,
  * addresses and calendar names come from the hub as text: React renders them, never as markup.
  *

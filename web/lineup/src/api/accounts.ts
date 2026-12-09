@@ -1,5 +1,5 @@
 /**
- * The Accounts screen (docs/hub-api.md §26, `hub_accounts.py`): every personal account the
+ * The Accounts screen (docs/hub-api.md §27, `hub_accounts.py`): every personal account the
  * assistant reads (mail, calendars, contacts), added, paused and removed from the app.
  *
  * Secrets go one way: a password or a sign-in goes to the hub in one request body and never

@@ -66,6 +66,7 @@ struct SettingsSectionView: View {
             switch section {
             case .spaces: SpacesSettings()
             case .features: FeaturesSettings()
+            case .accounts: AccountsSettings()
             case .notifications: NotificationSettings()
             case .workout: WorkoutSettings()
             case .meals: MealsSettings()
@@ -201,7 +202,7 @@ struct SettingsHome: View {
                 settings.cacheBytes.map(SettingsCopy.bytes)
             }
         case .about: SettingsAppInfo.shortVersion
-        case .workout, .meals, .sessions, .assistant, .features: nil
+        case .workout, .meals, .sessions, .assistant, .features, .accounts: nil
         }
     }
 

@@ -9,6 +9,7 @@ extension SettingsRoute.Section {
         switch self {
         case .spaces: "square.split.2x1.fill"
         case .features: "switch.2"
+        case .accounts: "at"
         case .notifications: "bell.badge.fill"
         case .workout: "figure.strengthtraining.traditional"
         case .meals: "fork.knife"
@@ -26,6 +27,7 @@ extension SettingsRoute.Section {
         switch self {
         case .spaces: .hub.tint
         case .features: .teal
+        case .accounts: .cyan
         case .notifications: .hub.statusAttention
         case .workout: .hub.domainSport
         case .meals: .hub.domainMeals
@@ -39,10 +41,14 @@ extension SettingsRoute.Section {
         }
     }
 
-    /// The root's groups, as in the system's own Settings: what the app shows, what it does
-    /// for Perso, what the assistant does by herself, what keeps it safe, and the rest.
+    /// The root's groups, as in the system's own Settings: what the app shows, the accounts the
+    /// assistant reads, what it does for Perso, what the assistant does by herself, what keeps it
+    /// safe, and the rest.
     static var groups: [[Self]] {
-        [[.spaces, .features, .notifications, .appearance], [.workout, .meals, .sessions], [.assistant], [.security, .devices, .data], [.about]]
+        [
+            [.spaces, .features, .notifications, .appearance], [.accounts], [.workout, .meals, .sessions], [.assistant],
+            [.security, .devices, .data], [.about],
+        ]
     }
 
     /// The groups without the sections of a feature the hub does not serve (turned off there).

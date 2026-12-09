@@ -61,6 +61,10 @@ struct MockDatabase: Sendable {
     static let watchFixturesNow = Instant.parse("2026-12-09T09:00:00Z") ?? Date(timeIntervalSince1970: 0)
     /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
     var mailSend = MockMailSend()
+    /// The Accounts screen (§27): the providers this hub signs in to, the accounts, and the
+    /// sign-ins it follows (each read counted: a Microsoft code is typed by the second read).
+    var accounts = AccountsPage()
+    var accountFlows: [String: (flow: SignInFlow, choices: AccountChoices, reads: Int)] = [:]
     /// What the assistant learned about the user (§21) and its nights (§22).
     var portrait = PortraitPage()
     var dreams: DreamsPage
@@ -131,6 +135,7 @@ struct MockDatabase: Sendable {
         watchLimits = watchPage?.limits ?? WatchLimits()
         mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
         mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
+        accounts = load("accounts", as: AccountsPage.self) ?? AccountsPage()
         portrait = load(empty ? "portrait-empty" : "portrait", as: PortraitPage.self) ?? PortraitPage()
         dreams = load(empty ? "dreams-empty" : "dreams", as: DreamsPage.self)
             ?? DreamsPage(today: LocalDay(clock.today) ?? LocalDay(year: 2026, month: 11, day: 26))
@@ -163,6 +168,7 @@ struct MockDatabase: Sendable {
             mailRules = MailRulesPage()
             mailActivity = MailActivityPage()
             mailSend.activity = MailSendActivity()
+            accounts.accounts = []
             return
         }
 

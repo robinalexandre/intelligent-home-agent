@@ -36,7 +36,7 @@ export type HubErrorCode =
   | 'challenge_expired'
   | 'needs_domain'
   | 'needs_https'
-  // Accounts (§26).
+  // Accounts (§27).
   | 'sign_in_failed'
   | 'exists'
   | 'not_available'

@@ -1,4 +1,4 @@
-/** A failed call of the Accounts screen in words (docs/hub-api.md §26's codes first). */
+/** A failed call of the Accounts screen in words (docs/hub-api.md §27's codes first). */
 
 import { isHubError } from '../../api/errors';
 import { commonCopy, errorMessage } from '../../shared/copy';

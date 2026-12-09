@@ -201,6 +201,7 @@ extension SettingsRoute.Section {
         case .workout: .guides
         case .meals: .meals
         case .sessions: .sessions
+        case .accounts: .accounts
         default: nil
         }
     }
