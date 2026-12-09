@@ -225,7 +225,7 @@ La météo partout, le vent par spot, le surf par plage, des créneaux secs pour
 
 Un journal alimentaire à partir d'une photo, des programmes d'entraînement et leur lecteur, des recettes avec minuteurs, le poids, le sommeil, le cœur et le sport de Withings, le tout gardé sur votre serveur.
 
-- **Journal alimentaire** : des repas notés avec une photo ou quelques mots, ou dits dans la discussion, estimés par le modèle, avec les totaux du jour face à vos objectifs et un mot sur son équilibre. _En option : les repas et un modèle qui lit les images._ [En savoir plus](meals.md) <!-- tools: meals; hub: meals -->
+- **Journal alimentaire** : des repas notés avec une photo ou quelques mots, ou dits dans la discussion, estimés par le modèle, avec les totaux du jour face à vos objectifs et un mot sur son équilibre. _En option : allumé dans Fonctionnalités (éteint par défaut), et un modèle qui lit les images._ [En savoir plus](meals.md) <!-- tools: meals; hub: meals -->
 - **Des estimations que vous corrigez** : vos chiffres l'emportent ; redemandez une estimation ou un conseil, qui peut pointer vers une de vos recettes. _En option : les repas._ [En savoir plus](meals.md#estimates-and-advice) <!-- tools: meals -->
 - **Une recette en repas** : les portions mangées d'une recette notées d'un geste, estimées d'après ses ingrédients. _En option : les repas et les guides._ [En savoir plus](meals.md)
 - **Un push quand la journée est estimée** : le nombre de repas, les protéines et le titre du conseil, sur les appareils qui le demandent. _En option : les repas et les notifications._ [En savoir plus](meals.md#estimates-and-advice)

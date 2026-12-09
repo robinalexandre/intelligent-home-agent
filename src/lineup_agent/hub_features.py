@@ -22,7 +22,7 @@ import tempfile
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -431,7 +431,12 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "meals",
         "MEALS_ENABLED",
-        {"en": "Meals", "fr": "Repas", "es": "Comidas", "zh": "饮食"},
+        {
+            "en": "Food journal",
+            "fr": "Journal alimentaire",
+            "es": "Diario de comidas",
+            "zh": "饮食日志",
+        },
         _wizard(
             "Needs MEALS_ENABLED",
             "Il faut MEALS_ENABLED",
@@ -1568,6 +1573,54 @@ def with_choices(settings: Settings) -> Settings:
     if not settings.hub_enabled:
         return settings
     return _chosen(settings, _read_choices(Path(settings.hub_path) / FEATURES_FILE))
+
+
+# The food journal is opt-in. A hub that ran before it was, with MEALS_ENABLED on and no
+# switch from the app, keeps it only when a meal was noted in these last days; the choice is
+# written as a switch from the app would be, once (OPT_IN_FILE marks it done). A new server,
+# whose setup asked, keeps what .env says.
+RECENT_MEALS_DAYS = 30
+OPT_IN_FILE = "food-journal-opt-in"
+OPT_IN_BY = "food-journal-opt-in"
+
+
+def opt_in_meals(settings: Settings, now: datetime | None = None) -> bool | None:
+    """Writes the food journal's choice in ``features.json`` on a hub that ran before (its
+    ``hub.sqlite`` there) when ``.env`` turns the journal on and the app never switched it:
+    on when meals were noted in the last ``RECENT_MEALS_DAYS`` days, whatever noted them,
+    off otherwise. Returns the choice written, ``None`` when nothing changed."""
+    if not settings.hub_enabled:
+        return None
+    hub = Path(settings.hub_path)
+    marker = hub / OPT_IN_FILE
+    if marker.exists():
+        return None
+    now = now or datetime.now(UTC)
+    kept: bool | None = None
+    if settings.meals_enabled and (hub / "hub.sqlite").exists():
+        path = hub / FEATURES_FILE
+        try:
+            written = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            written = {}
+        except (OSError, ValueError):
+            # Never written over here: the settings apply, as at startup; asked again next.
+            return None
+        if isinstance(written, dict) and "meals" not in written:
+            from lineup_agent.meals import MealStore
+
+            since = now - timedelta(days=RECENT_MEALS_DAYS)
+            kept = MealStore(Path(settings.meals_path)).noted_since(since)
+            FeatureSwitches(path, settings).set("meals", kept, OPT_IN_BY)
+            log.info(
+                "Food journal %s: %s in the last %d days",
+                "kept on" if kept else "turned off",
+                "meals noted" if kept else "no meal noted",
+                RECENT_MEALS_DAYS,
+            )
+    hub.mkdir(mode=0o700, parents=True, exist_ok=True)
+    marker.write_text(iso(now) + "\n", encoding="utf-8")
+    return kept
 
 
 def _chosen(settings: Settings, choices: dict[str, bool]) -> Settings:

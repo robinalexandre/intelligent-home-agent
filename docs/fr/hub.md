@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 74d3ef8bb73a81d46e22cfd1e50842e71f2c8319f751029912fe23b395afbe5e
+source-sha256: 312bc6172ae8a05e9ef439376606fc5c01bbc866873f3743310cb0bd913db1d7
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -305,6 +305,14 @@ cache partout dans l'app (écrans, cartes, widgets, raccourcis) et sur tous les 
 ses données restent, et la rallumer ramène tout. Une fonction qui est un simple interrupteur
 dans `.env` (`MEALS_ENABLED`, `GUIDES_ENABLED`, `STANDING_APPROVALS`, `FOLLOW_UPS`,
 `SENTINEL`) peut aussi être allumée depuis l'app quand rien d'autre ne manque.
+
+Le **Journal alimentaire** est à activer : éteint sauf si l'installation l'a choisi ou si
+vous l'allumez ici. Tant qu'il est éteint, Perso et Aujourd'hui n'affichent aucune carte de
+repas, aucun conseil du jour n'est envoyé, et l'assistant n'a pas les outils des repas (dès
+son prochain démarrage). Un serveur qui avait le journal avant qu'il soit à activer le garde
+allumé si un repas a été noté ces 30 derniers jours, dans l'app ou dit à l'assistant ; sinon,
+le premier démarrage de cette version l'éteint une fois, comme le ferait l'interrupteur ici,
+et le rallumer ramène tous les repas.
 
 ### Configurer une fonction depuis l'app
 

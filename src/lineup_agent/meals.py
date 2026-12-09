@@ -796,6 +796,20 @@ class MealStore:
         days = sorted(by_day, reverse=True)[:count]
         return [{"date": d, **totals(by_day[d])} for d in days]
 
+    def noted_since(self, since: datetime) -> bool:
+        """Whether a meal was noted at ``since`` or later, or is dated on that day or later,
+        whatever noted it (the apps, the assistant's tool)."""
+        day = since.date().isoformat()
+        for meal in self._all().values():
+            if str(meal.get("date") or "") >= day:
+                return True
+            try:
+                if datetime.fromisoformat(str(meal.get("created_at"))) >= since:
+                    return True
+            except (TypeError, ValueError):
+                continue
+        return False
+
     def photo(self, name: str) -> Path | None:
         if not _PHOTO.match(name):
             return None

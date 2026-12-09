@@ -24,7 +24,9 @@ struct PersoHero: View {
         saved = await model.repository.stores.local.value
         if model.guides.state.value == nil { await model.guides.refresh() }
         let today = LocalDay.today()
-        if model.meals.state(day: today).value == nil { await model.meals.refresh(day: today) }
+        if model.capabilities.offers(HubFeature.meals), model.meals.state(day: today).value == nil {
+            await model.meals.refresh(day: today)
+        }
         if let next = makeResolver(saved).nextSessionGuideID, model.guides.guides[next]?.value == nil {
             await model.guides.load(guide: next)
         }
@@ -94,8 +96,11 @@ struct PersoHeroResolver {
             steps: guide(guideID)?.steps.count ?? summary.steps ?? 0)
     }
 
+    /// Nil while the journal is off on the hub (opt-in): no meal card, the next one shows.
     private var mealsLogged: Set<Moment>? {
-        guard let day = model.meals.state(day: LocalDay.today(now: now)).value else { return nil }
+        guard model.capabilities.offers(HubFeature.meals),
+              let day = model.meals.state(day: LocalDay.today(now: now)).value
+        else { return nil }
         return Set(day.meals.compactMap { Moment(rawValue: $0.moment.rawValue) })
     }
 

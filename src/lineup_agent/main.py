@@ -115,7 +115,7 @@ from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
 from lineup_agent.hub_dreams import router as hub_dreams_router
 from lineup_agent.hub_feature_settings import router as hub_feature_settings_router
-from lineup_agent.hub_features import open_features, switches, with_choices
+from lineup_agent.hub_features import open_features, opt_in_meals, switches, with_choices
 from lineup_agent.hub_features import router as hub_features_router
 from lineup_agent.hub_followups import router as hub_followups_router
 from lineup_agent.hub_github import open_github
@@ -3072,6 +3072,10 @@ def live_switches(
             llm = getattr(registry, "llm", None) or NoApi()
             serve_meals(app, build_meals(turned_on, llm, app.state.guides))
             app.state.hub_features.add("meals")
+        push = getattr(app.state, "hub_push", None)
+        if push is not None:
+            # Off: no meal push (the day's advice) until it is on again.
+            push.meals = app.state.meals if on else None
         return (getattr(registry, "meals", None) is not None) == on
 
     def watches(on: bool) -> bool:
@@ -3921,6 +3925,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # What the user set in the Lineup app's Configure sheets (feature_settings.py), then the
     # features they switched there (hub_features.py), win over .env.
     env = with_app_settings(base)
+    opt_in_meals(env)
     settings = with_choices(env)
     ha = None
     if settings.ha_token:

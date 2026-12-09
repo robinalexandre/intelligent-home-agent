@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { aboutStore } from '../../shared/assistant';
 import { cookingStore, savedRunStore, type SavedRun } from '../../shared/persoState';
 import { timers, timersStore, type KitchenTimer } from '../../shared/timers';
 import { fixtures } from '../../test/fixtures';
@@ -122,6 +123,16 @@ describe('the Perso hero of Aujourd’hui', () => {
     expect(card).toHaveTextContent('Rien de noté pour ce repas.');
     expect(within(card).getByRole('link', { name: /Photo du repas/ })).toHaveAttribute('href', '/lineup/meals?new=photo');
     expect(within(card).getByRole('link', { name: 'Noter un repas' })).toHaveAttribute('href', '/lineup/meals?new=text');
+  });
+
+  it('never asks for a meal while the food journal is off on the hub', async () => {
+    at(LUNCH);
+    aboutStore.set({ assistant_name: 'Sam', languages: ['fr'], features: ['guides', 'overview'] });
+    const { calls } = open({ 'GET /hub/v1/meals': { body: { ...fixtures.mealsEmpty, date: '2026-11-26' } } });
+    const card = await hero();
+    await waitFor(() => expect(card).toHaveTextContent('Séance B'));
+    expect(card.textContent).not.toContain('Déjeuner');
+    expect(calls.some((call) => call.path.includes('/hub/v1/meals'))).toBe(false);
   });
 
   it('leaves the meal out once lunch is noted', async () => {

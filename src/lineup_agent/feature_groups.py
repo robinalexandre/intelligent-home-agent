@@ -453,7 +453,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "meals",
-                _l("Food journal", "Journal des repas", "Diario de comidas", "饮食日志"),
+                _l("Food journal", "Journal alimentaire", "Diario de comidas", "饮食日志"),
                 hub=("meals",),
                 on={"MEALS_ENABLED": "true"},
                 wizard="meals",

@@ -73,6 +73,22 @@ struct FeatureGatingTests {
         #expect(overview.offered { _ in true } == overview)
     }
 
+    @Test("A hub with the food journal off (opt-in) sends no meals: no row, no meal card")
+    func foodJournalOff() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: Fixtures.data("overview")) as? [String: Any])
+        var today = try #require(json["today"] as? [String: Any])
+        today["meals"] = NSNull()
+        json["today"] = today
+        let overview = try HubJSON.decoder().decode(
+            Overview.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(overview.today.meals == nil && overview.offered { _ in true }.today.meals == nil)
+        let lunch = LocalTime(hour: 12, minute: 40)
+        let next = PersoHeroChoice.NextSession(guideID: "g", guideTitle: "Programme", session: 0, sessionName: "A")
+        // The app reads no journal while it is off: the hero goes on to the next card.
+        #expect(PersoHeroChoice.choose(.init(localTime: lunch, mealsLogged: nil, nextSession: next, now: .now)) == .nextSession(next))
+        #expect(PersoHeroChoice.choose(.init(localTime: lunch, mealsLogged: [], nextSession: next, now: .now)) == .meal(.lunch))
+    }
+
     @Test("A deep link names the feature of the screen it opens")
     func linkKinds() {
         #expect(HubFeature(linkKind: "meals") == .meals)

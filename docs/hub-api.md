@@ -245,7 +245,7 @@ FeatureState = {
   "configure": null,
   "not_in_app": null,
   "name": "meals",
-  "label": "Meals",
+  "label": "Food journal",
   "setting": "MEALS_ENABLED",
   "on": true,
   "default": true,
@@ -357,7 +357,7 @@ to `app.state.hub_features` once it runs:
 Feature(
     "meals",                                  # its name in GET /about
     "MEALS_ENABLED",                          # the setting that turns it on
-    {"en": "Meals", "fr": "Repas"},           # its name for the user
+    {"en": "Food journal", "fr": "Journal alimentaire"},  # its name for the user
     _wizard("Needs MEALS_ENABLED", "Il faut MEALS_ENABLED"),  # what to do on the server
     paths=("/meals", "/meal-photos"),         # its routes, 404 while it is off
     requires=None,                            # what else a boolean setting needs, if any

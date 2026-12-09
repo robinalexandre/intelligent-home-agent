@@ -271,6 +271,13 @@ it on again brings it all back. A feature that is a plain on/off in `.env`
 (`MEALS_ENABLED`, `GUIDES_ENABLED`, `STANDING_APPROVALS`, `FOLLOW_UPS`, `SENTINEL`) can
 also be turned on from the app when nothing else is missing.
 
+The **Food journal** is opt-in: off unless the setup chose it or you turn it on here. While
+it is off, Perso and Aujourd'hui show no meal card, no day's advice is pushed, and the
+assistant has no meal tools (from its next start). A server that ran the journal before it
+was opt-in keeps it on when a meal was noted in the last 30 days, in the app or told to the
+assistant; otherwise the first start of this version turns it off once, as a switch made
+here would, and turning it on again brings every meal back.
+
 ### Setting a feature up from the app
 
 Everything the setup offers is set up from the same screen, no wizard and no `.env`

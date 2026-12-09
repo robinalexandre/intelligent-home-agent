@@ -224,7 +224,7 @@ Weather anywhere, wind per spot, surf per beach, dry windows for a ride or a hik
 
 A food journal from a photo, workout programmes and their runner, recipes with timers, Withings weight, sleep, heart and sport, all kept on your server.
 
-- **Food journal**: meals noted with a photo or a few words, or told in the chat, estimated by the model, with the day's totals against your targets and a word on its balance. _Optional: the meals feature and a model that reads pictures._ [More](meals.md) <!-- tools: meals; hub: meals -->
+- **Food journal**: meals noted with a photo or a few words, or told in the chat, estimated by the model, with the day's totals against your targets and a word on its balance. _Optional: turned on in Features (off by default), and a model that reads pictures._ [More](meals.md) <!-- tools: meals; hub: meals -->
 - **Estimates you can correct**: your own figures win; ask again for an estimate or for advice, which may point to one of your recipes. _Optional: the meals feature._ [More](meals.md#estimates-and-advice) <!-- tools: meals -->
 - **A recipe as a meal**: the portions you ate of a recipe noted in one tap, estimated from its ingredients. _Optional: the meals and guides features._ [More](meals.md)
 - **A push when the day is estimated**: the count, the protein and the advice's headline, on the devices that ask for it. _Optional: the meals feature and notifications._ [More](meals.md#estimates-and-advice)

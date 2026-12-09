@@ -4,11 +4,14 @@ switches of GET /features and PUT /features/{name}, kept in features.json."""
 import json
 import logging
 import re
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from lineup_agent import (
+    feature_groups,
     hub_assistant,
     hub_autonomy,
     hub_dev,
@@ -31,8 +34,11 @@ from lineup_agent import (
     main,
 )
 from lineup_agent.config import Settings, get_settings
+from lineup_agent.conversations import Conversation
 from lineup_agent.hub import ROUTE
 from lineup_agent.hub_features import BY_NAME, FEATURES, feature_of, with_choices
+from lineup_agent.meals import MealStore
+from lineup_agent.tools import ToolContext, ToolRegistry, build_meal_tools
 from tests.test_hub_guides import AGENT_TOKEN, BASE, _pair, assert_error
 
 MEAL = {"date": "2026-11-25", "time": "12:40", "moment": "lunch", "text": "4 eggs"}
@@ -288,7 +294,7 @@ def test_the_features_say_on_switchable_and_what_is_missing(app):
         "not_in_app": None,
         "server_add": None,
         "name": "meals",
-        "label": "Meals",
+        "label": "Food journal",
         "setting": "MEALS_ENABLED",
         "on": True,
         "default": True,
@@ -331,13 +337,14 @@ def test_the_features_say_where_each_is_switched_and_where_it_belongs(app):
 
 def test_the_features_speak_the_callers_language(app):
     state = features(app, **{"Accept-Language": "fr-FR,fr;q=0.9"})
-    assert state["meals"]["label"] == "Repas"
+    assert state["meals"]["label"] == "Journal alimentaire"
     assert state["meals"]["group_label"] == "Santé, sport, dehors"
     assert state["meals"]["description"].startswith("Tes repas")
     assert "assistant de configuration" in state["kb"]["missing"]
     answer = app.get(f"{BASE}/features?lang=fr", headers={"Accept-Language": "en"})
     assert answer.json()["features"][0]["label"] == "Notifications"
-    assert {f["name"]: f for f in answer.json()["features"]}["meals"]["label"] == "Repas"
+    listed = {f["name"]: f for f in answer.json()["features"]}
+    assert listed["meals"]["label"] == "Journal alimentaire"
 
 
 @pytest.mark.parametrize(
@@ -382,6 +389,116 @@ def test_turning_a_feature_off_hides_it_and_keeps_its_data(app, caplog):
     assert "meals" in about(app)
     meals = app.get(f"{BASE}/meals?date=2026-11-25").json()["meals"]
     assert [m["text"] for m in meals] == ["4 eggs"]
+
+
+NOW = datetime(2026, 12, 9, 9, 0, tzinfo=UTC)
+
+
+def _ran_before(env, meals: dict | None = None, choices: dict | None = None) -> None:
+    """A hub that ran before the journal was opt-in: its store, and maybe meals and choices."""
+    (env / "hub").mkdir(parents=True, exist_ok=True)
+    (env / "hub" / "hub.sqlite").write_bytes(b"")
+    if meals is not None:
+        (env / "meals").mkdir(parents=True, exist_ok=True)
+        (env / "meals" / "meals.json").write_text(json.dumps(meals))
+    if choices is not None:
+        (env / "hub" / "features.json").write_text(json.dumps(choices))
+
+
+def _meal(day: str, created: str) -> dict:
+    return {**MEAL, "id": "a1b2c3d4e5f6", "date": day, "created_at": created, "estimate": None}
+
+
+def test_the_food_journal_is_off_for_a_new_setup():
+    assert Settings.model_fields["meals_enabled"].default is False
+    item = next(i for g in feature_groups.GROUPS for i in g.items if i.key == "meals")
+    assert item.default is False
+    assert BY_NAME["meals"].label["fr"] == "Journal alimentaire"
+
+
+def test_a_new_hub_keeps_what_its_setup_chose(env):
+    # MEALS_ENABLED from the setup, nothing noted yet: the journal stays on, at every start.
+    assert hub_features.opt_in_meals(Settings(), NOW) is None
+    assert (env / "hub" / hub_features.OPT_IN_FILE).exists()
+    _ran_before(env)
+    assert hub_features.opt_in_meals(Settings(), NOW) is None
+    assert not (env / "hub" / "features.json").exists()
+    assert with_choices(Settings()).meals_enabled is True
+
+
+def test_a_hub_with_meals_noted_this_month_keeps_the_journal(env):
+    _ran_before(env, {"a1b2c3d4e5f6": _meal("2026-11-20", "2026-11-20T12:00:00+00:00")})
+    assert hub_features.opt_in_meals(Settings(), NOW) is True
+    saved = json.loads((env / "hub" / "features.json").read_text())
+    assert saved["meals"] is True and saved["updated_by"] == hub_features.OPT_IN_BY
+    assert with_choices(Settings()).meals_enabled is True
+
+
+def test_a_hub_with_no_recent_meal_turns_the_journal_off_once(env, caplog):
+    _ran_before(
+        env,
+        {"a1b2c3d4e5f6": _meal("2026-10-01", "2026-10-01T12:00:00+00:00")},
+        {"guides": True},
+    )
+    with caplog.at_level(logging.INFO):
+        assert hub_features.opt_in_meals(Settings(), NOW) is False
+    assert "Food journal turned off" in caplog.text
+    saved = json.loads((env / "hub" / "features.json").read_text())
+    assert saved["meals"] is False and saved["guides"] is True
+    assert with_choices(Settings()).meals_enabled is False
+    # Turned on again from the app, it stays on whatever is noted.
+    hub_features.FeatureSwitches(env / "hub" / "features.json", Settings()).set(
+        "meals", True, "d_1"
+    )
+    assert hub_features.opt_in_meals(Settings(), NOW) is None
+    assert with_choices(Settings()).meals_enabled is True
+
+
+def test_the_opt_in_never_overrides_a_switch_nor_an_unreadable_file(env):
+    _ran_before(env, choices={"meals": True})
+    assert hub_features.opt_in_meals(Settings(), NOW) is None
+    assert json.loads((env / "hub" / "features.json").read_text()) == {"meals": True}
+    (env / "hub" / hub_features.OPT_IN_FILE).unlink()
+    (env / "hub" / "features.json").write_text("{not json")
+    assert hub_features.opt_in_meals(Settings(), NOW) is None
+    assert not (env / "hub" / hub_features.OPT_IN_FILE).exists()
+
+
+async def test_meals_told_to_the_assistant_keep_the_journal(env):
+    _ran_before(env)
+    registry = ToolRegistry()
+    store = MealStore(Path(Settings().meals_path))
+    registry.extend(build_meal_tools(store, "https://agent.example.com", "UTC"))
+    told = {"date": "2026-12-08", "moment": "dinner", "time": "20:00", "text": "Pasta"}
+    added = await registry.run("add_meal", told, ToolContext(Conversation(id="t", turn=1)))
+    assert added["result"] == "added"
+    assert hub_features.opt_in_meals(Settings(), NOW) is True
+
+
+def test_a_journal_off_at_startup_has_no_card_no_advice_and_no_tools(env):
+    _ran_before(env)
+    get_settings.cache_clear()
+    with TestClient(main.app) as client:
+        client = _app(client)
+        assert client.app.state.settings.meals_enabled is False
+        assert client.app.state.meals is None and client.app.state.hub_push.meals is None
+        assert client.app.state.agent.tools.get("add_meal") is None
+        assert "meals" not in about(client)
+        assert client.get(f"{BASE}/overview").json()["today"]["meals"] is None
+        state = features(client)["meals"]
+        assert state["on"] is False and state["switchable"] is True
+        # On again from Features: the card and the journal come back.
+        switch(client, "meals", True)
+        assert client.get(f"{BASE}/overview").json()["today"]["meals"] is not None
+
+
+def test_a_journal_turned_off_leaves_the_overview_and_the_pushes_at_once(app):
+    assert app.get(f"{BASE}/overview").json()["today"]["meals"] is not None
+    switch(app, "meals", False)
+    assert app.get(f"{BASE}/overview").json()["today"]["meals"] is None
+    assert app.app.state.hub_push.meals is None
+    switch(app, "meals", True)
+    assert app.app.state.hub_push.meals is app.app.state.meals
 
 
 def test_the_choice_is_kept_in_the_hub_folder_and_survives_a_restart(env):

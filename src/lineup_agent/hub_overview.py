@@ -24,6 +24,7 @@ from lineup_agent import hub_notes, hub_prs
 from lineup_agent.hub import APP_AUTHOR, ROUTE, AppDevice, respond
 from lineup_agent.hub_cache import CachedFile, HubCache
 from lineup_agent.hub_dev import Context, DevView, context_of, dev_view
+from lineup_agent.hub_features import BY_NAME, is_off, switches
 from lineup_agent.hub_sessions import Filters
 from lineup_agent.hub_space import SpaceScope, in_scope, space_settings
 from lineup_agent.hub_store import iso
@@ -536,9 +537,14 @@ def _newest(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(items, key=lambda item: item["at"] or "", reverse=True)
 
 
+def _switched_off(request: Request, name: str) -> bool:
+    """Turned off in the app while its store still runs (until the next start)."""
+    return switches(request.app) is not None and is_off(request.app, BY_NAME[name])
+
+
 def _meals(request: Request, ctx: Context) -> dict[str, Any] | None:
     meals = getattr(request.app.state, "meals", None)
-    if meals is None:
+    if meals is None or _switched_off(request, "meals"):
         return None
     day = meals.day(ctx.today)
     totals = day["totals"]
