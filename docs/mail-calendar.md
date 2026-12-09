@@ -316,11 +316,13 @@ app lists it among the features (`mail_send`) and can turn it off at once.
 - **Shown whole, or not at all.** Every recipient as a bare address (a display name could
   pass for someone else) with their count, the whole text, each file's name, type and
   size. A draft that can't be shown whole is never proposed: more than 50 recipients, a
-  text over 2000 characters, an HTML version that says something else than the text,
-  characters that reorder how a text shows (bidi overrides), or a part that is neither the
-  text nor a file (an inline picture). You send those from your mail app. In the line a
-  chat shows, others' words lose their line breaks, hidden characters and quotes, so none
-  can fake another line.
+  text over 2000 characters, an HTML version that says something else than the text, an
+  invisible character anywhere in the sender, an address, the subject, the text or a
+  file's name (zero-width characters, bidi overrides that reorder a text, line
+  separators; an emoji joined with a zero-width joiner counts too), or a part that is
+  neither the text nor a file (an inline picture). You send those from your mail app.
+  Nothing is cleaned up for display: quotes and tabs show as they are, so what you approve
+  is exactly what goes out.
 - **A few seconds to cancel.** After your tap the email waits `MAIL_SEND_UNDO_SECONDS`
   (10): the app's card counts down with a **Cancel** button; in WhatsApp and Telegram a
   choice "Cancel sending / Send it now" comes under it. A cancel after it left says so.

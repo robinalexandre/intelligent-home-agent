@@ -43,7 +43,7 @@ from typing import Any
 from lineup_agent.config import MailAccount
 from lineup_agent.i18n import Strings, strings
 from lineup_agent.tools.base import ToolError
-from lineup_agent.tools.mail import ImapMailbox, _html_to_text, draft_files
+from lineup_agent.tools.mail import ImapMailbox, _html_to_text
 
 log = logging.getLogger(__name__)
 
@@ -71,49 +71,36 @@ def _people(value: Any) -> list[tuple[str, str]]:
     return [(name, addr) for name, addr in getaddresses([str(value or "")]) if addr]
 
 
-_QUOTES = frozenset('«»‹›"“”„‟')
-# Control and format characters (bidi overrides included) and line or paragraph separators.
+# Characters nobody sees: control and format characters (zero-width ones, bidi overrides
+# that reorder a text), private and unassigned ones, line and paragraph separators.
 _HIDDEN = frozenset({"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"})
 
 
-def safe_text(value: Any) -> str:
-    """Words others wrote, as one plain line for what the user approves: whitespace
-    collapsed, control and format characters (bidi overrides) and quotes left out, so
-    nothing can fake another line, reorder the text or pass for the line's end."""
-    kept = "".join(
-        " " if c.isspace() else c
-        for c in str(value or "")
-        if c.isspace() or (unicodedata.category(c) not in _HIDDEN and c not in _QUOTES)
-    )
-    return " ".join(kept.split())
+def hidden_in(value: str, *, lines: bool = False) -> str | None:
+    """The first character of value a reader would not see as it is, or None. A text of
+    several lines (``lines``) may hold line breaks and tabs, nothing else of the kind."""
+    allowed = "\n\t" if lines else ""
+    return next((c for c in value if unicodedata.category(c) in _HIDDEN and c not in allowed), None)
 
 
-def _one_line(value: Any) -> str:
-    return safe_text(value)
-
-
-def _shown_lines(text: str) -> str:
-    """A text kept on its lines, each line as safe_text makes it but its quotes: the apps
-    show it as a block of its own."""
-    return "\n".join(
-        " ".join(
-            "".join(
-                " " if c.isspace() else c
-                for c in line
-                if c.isspace() or unicodedata.category(c) not in _HIDDEN
-            ).split()
+def _refuse_hidden(what: str, value: str, *, lines: bool = False) -> str:
+    """value as it is, or a refusal: what is shown is what is sent, nothing taken out."""
+    if (found := hidden_in(value, lines=lines)) is not None:
+        raise ToolError(
+            f"This draft's {what} holds an invisible character (U+{ord(found):04X}), so what "
+            "the user would approve is not what would be read: it can't be sent from here. "
+            "Write it again without it, or the user sends it from their mail app."
         )
-        for line in text.split("\n")
-    )
-
-
-# Characters that reorder what is shown (bidi embeddings, overrides, isolates): a draft
-# holding one is refused, as what the user would read is not what goes out.
-_BIDI = re.compile("[‪-‮⁦-⁩‎‏؜]")
+    return value
 
 
 def _words(text: str) -> str:
     return " ".join(text.split())
+
+
+def _files(message: EmailMessage) -> list[Any]:
+    # A file shown as one: an inline part (a picture in an HTML body) is not.
+    return [p for p in message.iter_attachments() if p.get_content_disposition() == "attachment"]
 
 
 def _body(message: EmailMessage) -> str:
@@ -122,9 +109,7 @@ def _body(message: EmailMessage) -> str:
     else than the text, or a text longer than an approval shows."""
     plain = message.get_body(preferencelist=("plain",))
     html = message.get_body(preferencelist=("html",))
-    # A file shown as one: an inline part (a picture in an HTML body) is not.
-    files = [p for p in message.iter_attachments() if p.get_content_disposition() == "attachment"]
-    shown = [p for p in (plain, html, *files) if p is not None]
+    shown = [p for p in (plain, html, *_files(message)) if p is not None]
     if any(
         not part.is_multipart() and all(part is not s for s in shown) for part in message.walk()
     ):
@@ -137,7 +122,9 @@ def _body(message: EmailMessage) -> str:
             "This draft has only an HTML version, which can't be shown as it would look: it "
             "can't be sent from here. Save it as plain text, or the user sends it themselves."
         )
-    text = "\n".join(line.rstrip() for line in str(plain.get_content()).splitlines()).strip()
+    # Only the line endings made one and the last line break dropped: the rest as it is.
+    text = str(plain.get_content()).replace("\r\n", "\n").rstrip("\n")
+    _refuse_hidden("text", text, lines=True)
     if html is not None and _words(_html_to_text(str(html.get_content()))) != _words(text):
         raise ToolError(
             "This draft's HTML version says something else than its text, so what would be "
@@ -170,57 +157,48 @@ def email_card(account: str, raw: bytes) -> dict[str, Any]:
             f"This draft has more than {MAX_RECIPIENTS} recipients, more than an approval "
             "shows whole: it can't be sent from here. The user sends it from their mail app."
         )
-    if bad := [a for a in recipients if not _ADDRESS.fullmatch(a) or safe_text(a) != a]:
+    if bad := [a for a in recipients if not _ADDRESS.fullmatch(a) or hidden_in(a)]:
         raise ToolError(f"These recipients are not email addresses: {bad}. Fix the draft first.")
     text = _body(message)
-    files = [f for f in draft_files(message) if f.filename]
-    names = [str(message["from"] or ""), str(message["subject"] or ""), text]
-    if any(_BIDI.search(n) for n in [*names, *(f"{f.filename} {f.mimetype}" for f in files)]):
-        raise ToolError(
-            "This draft holds characters that reorder how its text is shown, so what would "
-            "be approved is not what would be read: it can't be sent from here."
-        )
+    files = []
+    for part in _files(message):
+        name = _refuse_hidden("file name", str(part.get_filename() or ""))
+        data = part.get_payload(decode=True) or b""
+        files.append({"name": name, "type": part.get_content_type(), "size": len(data)})
     return {
         "account": account,
-        "from": _one_line(message["from"]),
+        "from": _refuse_hidden("sender", str(message["from"] or "")),
         "to": to,
         "cc": cc,
         "bcc": bcc,
         "recipients": len(set(a.casefold() for a in recipients)),
-        "subject": _one_line(message["subject"]),
-        "preview": _shown_lines(text),
-        "attachments": [
-            {"name": safe_text(f.filename), "type": safe_text(f.mimetype), "size": len(f.data)}
-            for f in files
-        ],
+        "subject": _refuse_hidden("subject", str(message["subject"] or "")),
+        "preview": text,
+        "attachments": files,
         "digest": digest_of(raw),
     }
 
 
 def approval_line(card: dict[str, Any], s: Strings) -> str:
     """The line a chat shows for the user's go: every address, the count, the whole text
-    (line breaks as ⏎) and each file; nothing cut. Every word others could write goes
-    through safe_text, so none fakes another line or passes for the line's end."""
-
-    def people(key: str) -> str:
-        return ", ".join(safe_text(a) for a in card[key])
-
-    what = [s.draft_to.format(to=people("to"))]
+    (its line breaks shown as ⏎, a tab as a space) and each file's name, type and size,
+    each exactly as it will go: nothing cut, nothing taken out. The card was refused if
+    any of it held a character nobody would see."""
+    what = [s.draft_to.format(to=", ".join(card["to"]))]
     if card["cc"]:
-        what.append(s.draft_cc.format(cc=people("cc")))
+        what.append(s.draft_cc.format(cc=", ".join(card["cc"])))
     if card["bcc"]:
-        what.append(s.mail_send_bcc.format(bcc=people("bcc")))
+        what.append(s.mail_send_bcc.format(bcc=", ".join(card["bcc"])))
     what.append(s.mail_send_count.format(count=card["recipients"]))
-    what.append(s.draft_subject.format(subject=safe_text(card["subject"])))
-    lines = (safe_text(line) for line in str(card["preview"]).splitlines())
-    what.append(s.draft_text.format(text=" ⏎ ".join(line for line in lines if line)))
+    what.append(s.draft_subject.format(subject=card["subject"]))
+    text = str(card["preview"]).replace("\t", " ").replace("\n", " ⏎ ")
+    what.append(s.draft_text.format(text=text))
     if files := [
-        f"{safe_text(a['name'])} ({safe_text(a['type'])}, {_size(int(a['size']))})"
-        for a in card["attachments"]
+        f"{a['name']} ({a['type']}, {_size(int(a['size']))})" for a in card["attachments"]
     ]:
         what.append(s.draft_attach.format(files=", ".join(files)))
     return s.mail_send_summary.format(
-        account=safe_text(card["account"]), sender=safe_text(card["from"]), what="; ".join(what)
+        account=card["account"], sender=card["from"], what="; ".join(what)
     )
 
 

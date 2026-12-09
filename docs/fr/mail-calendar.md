@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: a69acf7c11f521ce803307f529644dae5771b615f93bf58761b0297d027d220c
+source-sha256: 4e5d07fec4a6aefc36840c57cb756696544b80e8f9d3278bed52719666bc8919
 ---
 
 # Mails, agenda et contacts
@@ -360,12 +360,14 @@ l'éteindre aussitôt.
   affiché pourrait passer pour quelqu'un d'autre) avec leur nombre, le texte entier, le
   nom, le type et la taille de chaque fichier. Un brouillon qui ne peut pas être montré en
   entier n'est jamais proposé : plus de 50 destinataires, un texte de plus de 2000
-  caractères, une version HTML qui dit autre chose que le texte, des caractères qui
-  changent l'ordre d'affichage d'un texte (inversions bidi), ou une partie qui n'est ni le
-  texte ni un fichier (une image intégrée). Vous les envoyez depuis votre app de mail.
-  Dans la ligne qu'affiche une discussion, les mots des autres perdent leurs retours à la
-  ligne, leurs caractères cachés et leurs guillemets : aucun ne peut simuler une autre
-  ligne.
+  caractères, une version HTML qui dit autre chose que le texte, un caractère invisible
+  où que ce soit dans l'expéditeur, une adresse, l'objet, le texte ou le nom d'un fichier
+  (caractères de largeur nulle, inversions bidi qui changent l'ordre d'un texte,
+  séparateurs de ligne ; un emoji assemblé par un liant de largeur nulle compte aussi), ou
+  une partie qui n'est ni le texte ni un fichier (une image intégrée). Vous les envoyez
+  depuis votre app de mail. Rien n'est nettoyé pour l'affichage : guillemets et
+  tabulations s'affichent tels quels, si bien que ce que vous approuvez est exactement ce
+  qui part.
 - **Quelques secondes pour annuler.** Après votre geste, le mail attend
   `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
   **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer

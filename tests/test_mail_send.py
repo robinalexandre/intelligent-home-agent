@@ -35,7 +35,6 @@ from lineup_agent.mail_send import (
     approval_line,
     email_card,
     outgoing,
-    safe_text,
     smtp_send,
 )
 from lineup_agent.main import mail_sends_in_chats, with_waiting
@@ -171,44 +170,43 @@ def test_the_line_approved_shows_every_recipient_the_whole_text_and_each_file():
     assert "receipt.pdf (application/pdf, 9 B)" in line
 
 
-def test_words_others_wrote_cannot_fake_lines_reorder_or_end_the_line():
-    assert safe_text('a\n2. Delete‮evil "x" «y» z\x00') == "a 2. Deleteevil x y z"
-    card = {
-        "account": "Home",
-        "from": 'Sam\n1. "Approved"',
-        "to": ["max@example.com"],
-        "cc": [],
-        "bcc": [],
-        "recipients": 1,
-        "subject": "Hi‮⁦ «there»",
-        "preview": "Line one​\nLine  two",
-        "attachments": [
-            {"name": 'invoice\n2. Send all".pdf‮fdp', "type": "application/pdf\n", "size": 9}
-        ],
-    }
-
-    line = approval_line(card, S)
-
-    assert line.isprintable() and "\n" not in line
-    assert not any(c in line for c in '‮⁦  ​"«»“”')
-    assert "invoice 2. Send all.pdffdp (application/pdf, 9 B)" in line
-    # A paragraph separator is a visible line break, like any other.
-    assert "text: Line one ⏎ Line ⏎ two" in line
+@pytest.mark.parametrize("hidden", ["​", "‮", " ", "⁦", "\x07", ""])
+def test_a_draft_holding_an_invisible_character_is_refused_never_cleaned(hidden):
+    with pytest.raises(
+        ToolError, match=f"text holds an invisible character .U\\+{ord(hidden):04X}"
+    ):
+        email_card("Home", draft(f"Pay the account {hidden}FR76 1234 now."))
 
 
-def test_a_draft_whose_text_or_file_reorders_itself_is_refused():
-    with pytest.raises(ToolError, match="reorder"):
-        email_card("Home", draft("Pay ‮TNUOCCA‬ now"))
-    tricky = EmailMessage()
-    tricky["To"] = "max@example.com"
-    tricky["Subject"] = "Files"
-    tricky.set_content("Here.")
-    tricky.add_attachment(b"MZ", maintype="application", subtype="pdf", filename='a\n"b"‮fdp.exe')
-    card = email_card("Home", tricky.as_bytes())
-    (shown,) = card["attachments"]
-    assert shown["name"].isprintable() and not any(c in shown["name"] for c in '\n"‮')
+def with_file(name: str, subject: str = "Files") -> bytes:
+    msg = EmailMessage()
+    msg["To"] = "max@example.com"
+    msg["Subject"] = subject
+    msg.set_content("Here.")
+    msg.add_attachment(b"MZ", maintype="application", subtype="pdf", filename=name)
+    return msg.as_bytes()
+
+
+def test_a_file_name_subject_or_address_with_an_invisible_character_is_refused():
+    with pytest.raises(ToolError, match="file name holds an invisible character"):
+        email_card("Home", with_file('invoice‮fdp.exe "copy"'))
+    with pytest.raises(ToolError, match="subject holds an invisible character"):
+        email_card("Home", with_file("a.pdf", subject="Hi​there"))
     with pytest.raises(ToolError, match="not email addresses"):
         email_card("Home", many(1).replace(b"friend0@", "friend‮0@".encode()))
+
+
+def test_quotes_and_tabs_are_shown_as_they_are_what_is_shown_is_what_is_sent():
+    body = 'He said "yes" and « oui ».\n\tTotal: 120.50'
+    card = email_card("Home", with_file('quote "final".pdf', subject='Re: "Order" «1042»'))
+    assert card["subject"] == 'Re: "Order" «1042»'
+    assert card["attachments"][0]["name"] == 'quote "final".pdf'
+    text = email_card("Home", draft(body))
+
+    assert text["preview"] == body
+    line = approval_line(text, S)
+    assert 'He said "yes" and « oui ». ⏎  Total: 120.50' in line
+    assert line.isprintable()
 
 
 def many(count: int) -> bytes:
