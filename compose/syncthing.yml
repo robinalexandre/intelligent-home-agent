@@ -1,0 +1,93 @@
+# The notes as a folder Syncthing keeps in step with your computers: the config sync of
+# claude-code-kit in syncthing mode (its default). See docs/tasks.md, "The notes folder".
+#
+#   COMPOSE_FILE=docker-compose.yml:compose/kb.yml:compose/syncthing.yml
+#
+# It needs compose/kb.yml, whose kb then indexes the folder. Its sync port (22000, TCP and
+# UDP) is open to every interface: it is how your computers reach the server, each
+# connection encrypted and only from the devices you paired.
+#
+# Syncthing runs as the agent's user, so both read and write the folder. Its web page is on
+# the server's loopback only: ssh -L 8384:127.0.0.1:8384 <server>, then http://127.0.0.1:8384
+# to pair your computers and share their ~/.claude-sync as the folder "claude-sync" here. Its
+# keys stay in their own volume, out of the agent's reach.
+#
+# A computer that can't run Syncthing (a work computer whose IT forbids it) can stay on git:
+# the "bridge" profile keeps the folder and your git repository in step both ways
+# (COMPOSE_PROFILES=bridge, with NOTES_REPO, GITHUB_TOKEN allowed to write it, and
+# NOTES_CRYPT_KEY when it encrypts folders with git-crypt).
+services:
+  # A new volume belongs to root: it is given to the agent's user once, before anyone writes.
+  notes-init:
+    image: busybox:1.37
+    command: chown 10001:10001 /notes
+    volumes:
+      - notes:/notes
+
+  syncthing:
+    image: ${SYNCTHING_IMAGE:-syncthing/syncthing:2}
+    restart: unless-stopped
+    depends_on:
+      notes-init:
+        condition: service_completed_successfully
+    hostname: ${SYNCTHING_NAME:-lineup}
+    environment:
+      PUID: "10001"
+      PGID: "10001"
+      STGUIADDRESS: 0.0.0.0:8384
+    volumes:
+      - syncthing_config:/var/syncthing/config
+      - notes:/var/syncthing/claude-sync
+    ports:
+      - "127.0.0.1:8384:8384"
+      - "${SYNCTHING_PORT:-22000}:22000/tcp"
+      - "${SYNCTHING_PORT:-22000}:22000/udp"
+
+  agent:
+    depends_on:
+      notes-init:
+        condition: service_completed_successfully
+    environment:
+      NOTES_DIR: /notes
+    volumes:
+      - notes:/notes
+
+  kb:
+    environment:
+      # The folders of the notes folder it indexes, again every KB_PULL_SECONDS.
+      KB_NOTES: ${KB_NOTES:-/notes/knowledge:/notes/assistant/facts}
+    volumes:
+      - notes:/notes:ro
+    command:
+      - sh
+      - -c
+      - |
+        until [ -n "$$KB_TOKEN" ]; do
+          if [ -s /store/kb-token ]; then KB_TOKEN="$$(cat /store/kb-token)"; else echo "kb: waiting for the agent's token"; sleep 5; fi
+        done
+        export KB_NOTES KB_TOKEN
+        exec kb serve --host 0.0.0.0 --port 8800
+
+  bridge:
+    profiles: [bridge]
+    build: ./compose/syncthing-bridge
+    restart: unless-stopped
+    depends_on:
+      notes-init:
+        condition: service_completed_successfully
+    environment:
+      BRIDGE_DIR: /notes
+      # Checked by bridge.sh when it starts: the profile is off unless asked for.
+      NOTES_REPO: ${NOTES_REPO:-}
+      BRIDGE_GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      BRIDGE_CRYPT_KEY: ${NOTES_CRYPT_KEY:-}
+      BRIDGE_MACHINE: ${BRIDGE_MACHINE:-server}
+      BRIDGE_GIT_NAME: ${BRIDGE_GIT_NAME:-}
+      BRIDGE_GIT_EMAIL: ${BRIDGE_GIT_EMAIL:-}
+    volumes:
+      - notes:/notes
+
+volumes:
+  syncthing_config:
+  # The notes folder: written by Syncthing, the agent and the bridge, read by kb.
+  notes:

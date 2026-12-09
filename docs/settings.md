@@ -335,6 +335,9 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `ASSISTANT_REMINDERS_PATH`, `HANDOFFS_PATH` | `reminders`, `handoffs` | Its two folders. |
 | `NOTES_WRITE` | `false` | Let the agent leave reminders and handoff notes there and close reminders. |
 | `NOTES_CRYPT_KEY` | `MEMORY_CRYPT_KEY` when the same repository | The git-crypt key of that repository. |
+| `NOTES_DIR` | unset | The same notes as a folder of the server: your config sync folder that Syncthing keeps in step, read and written as plain files instead of through GitHub ([tasks.md](tasks.md#the-notes-folder)). `NOTES_REPO` and `GITHUB_TOKEN` then only serve what lives on GitHub alone (pr-watch's shared snapshot). |
+| `NOTES_DIR_PRIVATE` | `false` | The folder never goes to a git host: every folder of it may hold the memory's notes. Off: only the folders its `.gitattributes` encrypts. |
+| `NOTES_DIR_POLL_SECONDS` | `5` | How often the hub looks for files Syncthing brought. |
 
 ### The hub for the Lineup app
 

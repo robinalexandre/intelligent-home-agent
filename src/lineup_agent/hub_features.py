@@ -164,7 +164,7 @@ def _sentinel_ready(settings: Settings) -> bool:
 def _memory_notes_ready(settings: Settings) -> bool:
     """The memory on, and somewhere to write its notes: this server's (kb_store.py) or a
     notes repository."""
-    where = kb_store.on_server(settings) or bool(settings.notes_repo and settings.github_token)
+    where = kb_store.on_server(settings) or settings.notes_on
     return where and settings.memory_store != "off"
 
 
@@ -336,7 +336,7 @@ FEATURES: tuple[Feature, ...] = (
             "交接会在你的某台电脑上自动运行，无需有人在场。",
         ),
         paths=("/handoffs/*/launch", "/handoff-key"),
-        requires=lambda s: bool(s.notes_repo),
+        requires=lambda s: bool(s.notes_repo or s.notes_dir),
         switch=False,
     ),
     Feature(
@@ -490,7 +490,7 @@ FEATURES: tuple[Feature, ...] = (
             "等你处理的拉取请求、审查和流水线。",
         ),
         paths=("/dev", "/github"),
-        requires=lambda s: bool(s.notes_repo and s.github_token),
+        requires=lambda s: bool(s.github_token and (s.notes_repo or s.notes_dir)),
     ),
     Feature(
         "autonomy",

@@ -141,6 +141,12 @@ def patterns_from_attributes(text: str) -> list[str]:
     return out
 
 
+def encrypted_by(path: str, patterns: list[str]) -> bool:
+    """Whether one of the git-crypt ``patterns`` covers ``path``."""
+    path = path.strip("/")
+    return any(_matches(path, pattern) for pattern in patterns)
+
+
 def _skip_fields(data: bytes, pos: int) -> int:
     while True:
         (field,) = struct.unpack(">I", data[pos : pos + 4])

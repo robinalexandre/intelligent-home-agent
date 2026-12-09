@@ -213,6 +213,43 @@ NOTES_CRYPT_KEY=<git-crypt export-key, base64, one line>
 - Without a key, an encrypted file is left out, never shown as noise. With a key that
   can't be used, the notes tools and the repository's tasks are off, and the log says so.
 
+## The notes folder
+
+The same notes can be a folder of the server instead of a repository on GitHub: the
+config sync folder of claude-code-kit in its Syncthing mode (the kit's default), which
+[Syncthing](https://syncthing.net) keeps the same on your computers and on the server, in
+seconds and with no git host. The agent then reads and writes plain files there.
+
+```bash
+COMPOSE_FILE=docker-compose.yml:compose/kb.yml:compose/syncthing.yml
+# sets NOTES_DIR=/notes for the agent; NOTES_WRITE and TASKS_STORE=github work as above
+```
+
+`compose/syncthing.yml` adds a Syncthing container, running as the agent's user, whose web
+page stays on the server's loopback (`ssh -L 8384:127.0.0.1:8384 <server>`, then
+`http://127.0.0.1:8384`): pair your computers there and share their `~/.claude-sync` with
+the folder ID `claude-sync`. The knowledge base indexes the folder's `knowledge/` and
+`assistant/facts/` from it, again every `KB_PULL_SECONDS`.
+
+- Every folder, file and rule of the table above is the same, minus the commits: a note is
+  a file written at once (never half of it), and a write made against a version of a file
+  (a reminder done, a handoff moved, a pr-watch record) is refused when the file changed
+  meanwhile, as GitHub refuses it.
+- The hub looks for what Syncthing brought every `NOTES_DIR_POLL_SECONDS` (5): one look at
+  each file's size and date, a read only of what changed. The app sees a change from one of
+  your computers within seconds.
+- The files are in clear on the server, as on your computers. The memory's notes go only
+  to a folder that stays private: one the folder's `.gitattributes` encrypts for its git
+  copy, or any folder with `NOTES_DIR_PRIVATE=true` when it never goes to a git host.
+- `NOTES_REPO` and `GITHUB_TOKEN`, when set too, still serve what lives on GitHub alone:
+  pr-watch's shared snapshot, on its own branch.
+- A computer that can't run Syncthing (a work computer whose IT forbids it) can stay on
+  git: `COMPOSE_PROFILES=bridge` starts the config sync's bridge, which clones `NOTES_REPO`
+  into the folder (unlocked with `NOTES_CRYPT_KEY` when it encrypts folders), then every
+  minute commits what Syncthing brought, merges what the git computers pushed and pushes the
+  result. `GITHUB_TOKEN` must be allowed to write that repository. Start it before you add
+  the folder in Syncthing, so the folder begins as the repository's copy.
+
 ## What is not there
 
 - No task without a chat channel or a push channel (`NTFY_URL`), and no answer to a

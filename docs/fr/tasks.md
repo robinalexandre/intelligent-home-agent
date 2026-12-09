@@ -236,6 +236,46 @@ NOTES_CRYPT_KEY=<git-crypt export-key, base64, one line>
   clé inutilisable, les outils de notes et les tâches du dépôt sont éteints, et le journal
   le dit.
 
+## Le dossier de notes
+
+Les mêmes notes peuvent être un dossier du serveur plutôt qu'un dépôt sur GitHub : le
+dossier de la synchro de config de claude-code-kit en mode Syncthing (son mode par défaut),
+que [Syncthing](https://syncthing.net) garde identique sur vos ordinateurs et sur le
+serveur, en quelques secondes et sans hébergeur git. L'agent y lit et écrit de simples
+fichiers.
+
+```bash
+COMPOSE_FILE=docker-compose.yml:compose/kb.yml:compose/syncthing.yml
+# donne NOTES_DIR=/notes à l'agent ; NOTES_WRITE et TASKS_STORE=github marchent comme plus haut
+```
+
+`compose/syncthing.yml` ajoute un conteneur Syncthing, sous l'utilisateur de l'agent, dont
+la page reste sur la boucle locale du serveur (`ssh -L 8384:127.0.0.1:8384 <serveur>`, puis
+`http://127.0.0.1:8384`) : appairez-y vos ordinateurs et partagez leur `~/.claude-sync`
+avec l'identifiant de dossier `claude-sync`. La base de connaissances indexe ses dossiers
+`knowledge/` et `assistant/facts/`, de nouveau tous les `KB_PULL_SECONDS`.
+
+- Dossiers, fichiers et règles du tableau plus haut restent les mêmes, sans les commits :
+  une note est un fichier écrit d'un coup (jamais à moitié), et une écriture faite sur une
+  version d'un fichier (un rappel fait, un handoff déplacé, une fiche pr-watch) est refusée
+  quand le fichier a changé entre-temps, comme GitHub la refuse.
+- Le hub cherche ce que Syncthing a apporté toutes les `NOTES_DIR_POLL_SECONDS` (5) : un
+  regard sur la taille et la date de chaque fichier, une lecture seulement de ce qui a
+  changé. L'app voit le changement d'un de vos ordinateurs en quelques secondes.
+- Les fichiers sont en clair sur le serveur, comme sur vos ordinateurs. Les notes de la
+  mémoire ne vont que dans un dossier qui reste privé : un dossier que le `.gitattributes`
+  du dossier chiffre pour sa copie git, ou n'importe lequel avec `NOTES_DIR_PRIVATE=true`
+  quand il ne va jamais chez un hébergeur git.
+- `NOTES_REPO` et `GITHUB_TOKEN`, s'ils sont aussi réglés, servent encore ce qui ne vit que
+  sur GitHub : l'instantané partagé de pr-watch, sur sa propre branche.
+- Un ordinateur qui ne peut pas faire tourner Syncthing (un poste de travail dont la DSI
+  l'interdit) peut rester sur git : `COMPOSE_PROFILES=bridge` lance le pont de la synchro,
+  qui clone `NOTES_REPO` dans le dossier (déverrouillé avec `NOTES_CRYPT_KEY` s'il chiffre
+  des dossiers), puis chaque minute committe ce que Syncthing a apporté, fusionne ce que les
+  ordinateurs git ont poussé et pousse le résultat. `GITHUB_TOKEN` doit pouvoir écrire ce
+  dépôt. Lancez-le avant d'ajouter le dossier dans Syncthing, pour que le dossier parte de
+  la copie du dépôt.
+
 ## Ce qui n'existe pas
 
 - Pas de tâche sans canal de discussion ni canal push (`NTFY_URL`), et pas de réponse à un

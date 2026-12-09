@@ -656,6 +656,17 @@ class Settings(BaseSettings):
     # (git-crypt export-key), as one base64 line. Empty: MEMORY_CRYPT_KEY when the memory
     # is in the same repository.
     notes_crypt_key: SecretStr | None = None
+    # The same notes as a folder of this server, the user's config sync folder that
+    # Syncthing keeps the same on their computers (docs/tasks.md, "The notes folder"): read
+    # and written as plain files, in place of NOTES_REPO through GitHub. NOTES_REPO and
+    # GITHUB_TOKEN, when set too, still serve what lives on GitHub only (pr-watch's shared
+    # snapshot). Empty: the notes come from NOTES_REPO.
+    notes_dir: str | None = None
+    # The folder never goes to a git host: every folder of it counts as private (where the
+    # memory's notes may go). Off: only the folders its .gitattributes encrypts.
+    notes_dir_private: bool = False
+    # How often the hub looks for files Syncthing brought: one stat per file.
+    notes_dir_poll_seconds: float = Field(5, gt=0)
 
     # --- Tasks the agent runs by itself (docs/tasks.md) ---------------------------------
     # They need a way to reach the user (a chat, or NTFY_URL); without one, there are none.
@@ -1409,9 +1420,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _tasks_are_usable(self) -> "Settings":
-        if self.tasks_store == "github" and not (self.github_token and self.notes_repo):
-            raise ValueError("TASKS_STORE=github needs GITHUB_TOKEN and NOTES_REPO")
+        if self.tasks_store == "github" and not self.notes_on:
+            raise ValueError("TASKS_STORE=github needs NOTES_DIR, or GITHUB_TOKEN and NOTES_REPO")
         return self
+
+    @property
+    def notes_on(self) -> bool:
+        """The notes can be read: from NOTES_DIR, or from NOTES_REPO through GitHub."""
+        return bool(self.notes_dir or (self.github_token and self.notes_repo))
 
     @property
     def push_relay_url(self) -> str | None:
@@ -1456,8 +1472,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _memory_is_usable(self) -> "Settings":
-        if self.memory_store == "github" and not (self.github_token and self.memory_repo):
-            raise ValueError("MEMORY_STORE=github needs GITHUB_TOKEN and MEMORY_REPO")
+        # The notes folder (NOTES_DIR) stands for the notes repository, the memory's too.
+        in_folder = self.notes_dir and self.memory_repo in (None, "", self.notes_repo)
+        if (
+            self.memory_store == "github"
+            and not in_folder
+            and not (self.github_token and self.memory_repo)
+        ):
+            raise ValueError("MEMORY_STORE=github needs GITHUB_TOKEN and MEMORY_REPO, or NOTES_DIR")
         return self
 
     @model_validator(mode="after")

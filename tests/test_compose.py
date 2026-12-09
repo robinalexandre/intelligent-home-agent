@@ -28,6 +28,7 @@ NEEDS = {
     "compose/browser-home.yml": ["compose/browser.yml"],
     "compose/deploy-http.yml": ["compose/deploy.yml"],
     "compose/deploy-tailscale.yml": ["compose/deploy.yml"],
+    "compose/syncthing.yml": ["compose/kb.yml"],
 }
 # Everything the wizard can put together at once, per way of reaching the agent.
 TOGETHER = [
@@ -191,10 +192,14 @@ def test_fixed_subnets_are_used_once_and_ports_stay_on_this_machine():
         for service_name, service in (doc.get("services") or {}).items():
             ports = service.get("ports") or []
             for port in ports.value if isinstance(ports, Override) else ports:
-                # Only Caddy, which is there to be reached from outside, opens ports to
-                # every interface; the agent's own follows AGENT_BIND, 127.0.0.1 unless set.
+                # Only Caddy and Syncthing's sync port, which are there to be reached from
+                # outside, open ports to every interface; the agent's own follows AGENT_BIND,
+                # 127.0.0.1 unless set.
                 local = port.startswith(("127.0.0.1:", "${AGENT_BIND:-127.0.0.1}:"))
-                assert local or service_name == "caddy", f"{name}: {service_name} opens {port}"
+                public = service_name == "caddy" or (
+                    service_name == "syncthing" and port.endswith((":22000/tcp", ":22000/udp"))
+                )
+                assert local or public, f"{name}: {service_name} opens {port}"
     assert len(subnets) == len(set(subnets))
 
 

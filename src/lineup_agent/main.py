@@ -168,6 +168,7 @@ from lineup_agent.mail_watch import Arrival, MailTold, MailWatch, new_mail_reque
 from lineup_agent.main_channels import MainChats, MainReports, open_main_chats
 from lineup_agent.main_channels import router as main_channels_router
 from lineup_agent.meals import MealStore, llm_meal_adviser, llm_meal_estimator
+from lineup_agent.notes_folder import FolderNotes, FolderReader
 from lineup_agent.notify import NotifyError, Ntfy
 from lineup_agent.pet_alerts import PetAlerts
 from lineup_agent.progress import Tracker
@@ -349,6 +350,9 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 # token: neither belongs in the log. Tool calls are logged anyway.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger(__name__)
+
+# The notes' writer: GitHub's repository, or the local folder that stands for it.
+Notes = NotesRepo | FolderNotes
 
 
 class _NoLoginQuery(logging.Filter):
@@ -1500,6 +1504,16 @@ def memory_paths(settings: Settings) -> tuple[str, str]:
     )
 
 
+def memory_in_notes_dir(settings: Settings) -> bool:
+    """The memory is kept in the notes repository, and that repository is the notes folder
+    here (NOTES_DIR): its files are read and written there, not through GitHub."""
+    return bool(
+        settings.notes_dir
+        and settings.memory_store == "github"
+        and settings.memory_repo in (None, "", settings.notes_repo)
+    )
+
+
 def tasks_path(settings: Settings) -> str:
     """Where the tasks are: a folder of DATA_DIR, or of the notes repository, there in a
     folder named after the assistant."""
@@ -1516,7 +1530,7 @@ def memory_notes_folder(settings: Settings) -> str | None:
         return None
     if kb_store.on_server(settings):
         return kb_store.memory_folder(settings)
-    if not (settings.notes_repo and settings.github_token):
+    if not settings.notes_on:
         return None
     default = default_notes_folder(folder_name(settings.assistant_name))
     return settings.memory_notes_path.strip("/") or default
@@ -1526,8 +1540,10 @@ def _crypt_repos(settings: Settings) -> dict[str, tuple[SecretStr, list[str]]]:
     """Each repository the agent has a git-crypt key for, with the paths it writes there."""
     repos: dict[str, tuple[SecretStr, list[str]]] = {}
     if settings.memory_store == "github" and settings.memory_repo and settings.memory_crypt_key:
-        repos[settings.memory_repo] = (settings.memory_crypt_key, list(memory_paths(settings)))
-    if settings.notes_repo:
+        if not memory_in_notes_dir(settings):
+            repos[settings.memory_repo] = (settings.memory_crypt_key, list(memory_paths(settings)))
+    # The notes folder (NOTES_DIR) holds clear text: no key is used to read it.
+    if settings.notes_repo and not settings.notes_dir:
         key = settings.notes_crypt_key
         if key is None and settings.notes_repo in repos:
             key = repos[settings.notes_repo][0]
@@ -1617,6 +1633,10 @@ def build_kept(settings: Settings, http: httpx.AsyncClient) -> Kept:
     if settings.memory_store == "local":
         kept.memory = Memory(LocalFile(Path(memory_path)), timezone, name)
         kept.procedures = Memory(LocalFile(Path(procedures_path)), timezone, name)
+    elif memory_in_notes_dir(settings):
+        notes = Path(settings.notes_dir or "")
+        kept.memory = Memory(LocalFile(notes / memory_path), timezone, name)
+        kept.procedures = Memory(LocalFile(notes / procedures_path), timezone, name)
     elif settings.memory_store == "github" and settings.github_token and settings.memory_repo:
         crypt = build_crypt(settings)
         if settings.memory_crypt_key and crypt is None:
@@ -1653,8 +1673,14 @@ def add_notes(
         log.error("the notes repository is off: its git-crypt key cannot be used")
         repo = None
     repos = Repositories(http, token, repo, crypt=crypt) if settings.github_repositories else None
-    if repo:
+    reminders: ReminderRepo | FolderReader | None = None
+    if settings.notes_dir:
+        folder = shared_notes_repo(registry, settings, http)
+        if isinstance(folder, FolderNotes):
+            reminders = FolderReader(folder, settings.assistant_reminders_path)
+    elif repo:
         reminders = ReminderRepo(http, token, repo, settings.assistant_reminders_path, crypt=crypt)
+    if reminders is not None:
         registry.extend(build_assistant_reminder_tools(reminders, settings.timezone))
         if settings.notes_write:
             notes = shared_notes_repo(registry, settings, http)
@@ -1695,21 +1721,36 @@ def add_notes(
         registry.extend(build_vulnerability_tools(registry.vulnerabilities))
 
 
-def notes_repo(settings: Settings, http: httpx.AsyncClient) -> NotesRepo | None:
-    if not (settings.github_token and settings.notes_repo):
-        return None
-    return NotesRepo(
-        http,
-        settings.github_token.get_secret_value(),
-        settings.notes_repo,
-        crypt=build_crypt(settings, settings.notes_repo),
-        author=folder_name(settings.assistant_name),
-    )
+def notes_repo(settings: Settings, http: httpx.AsyncClient) -> Notes | None:
+    """The notes' writer: the local folder (NOTES_DIR), else the repository on GitHub."""
+    github = None
+    if settings.github_token and settings.notes_repo:
+        github = NotesRepo(
+            http,
+            settings.github_token.get_secret_value(),
+            settings.notes_repo,
+            crypt=build_crypt(settings, settings.notes_repo),
+            author=folder_name(settings.assistant_name),
+        )
+    if settings.notes_dir:
+        return FolderNotes(
+            Path(settings.notes_dir),
+            folder_name(settings.assistant_name),
+            private=settings.notes_dir_private,
+            remote=github,
+        )
+    return github
+
+
+def in_notes_dir(settings: Settings, repo: str | None) -> bool:
+    """``repo`` (a setting naming the repository some notes go to) is the notes repository,
+    kept here as the notes folder (NOTES_DIR)."""
+    return bool(settings.notes_dir and repo and repo == settings.notes_repo)
 
 
 def shared_notes_repo(
     registry: ToolRegistry, settings: Settings, http: httpx.AsyncClient
-) -> NotesRepo | None:
+) -> Notes | None:
     """One writer of the notes repository for the tools and the hub, so what the agent
     writes shows in the hub's copy at once (hub_cache.py)."""
     if getattr(registry, "notes", None) is None:
@@ -2042,8 +2083,10 @@ def start_dreams(app: FastAPI, http: httpx.AsyncClient, background: list) -> Dre
         log.warning("night dreams: off, nothing carries them to you (a chat or NTFY_URL)")
         return None
     s = strings(settings.language)
-    notes: NotesRepo | kb_store.NotesStore | None = None
-    if settings.dreams_notes_repo and settings.github_token:
+    notes: Notes | kb_store.NotesStore | None = None
+    if in_notes_dir(settings, settings.dreams_notes_repo):
+        notes = notes_repo(settings, http)
+    elif settings.dreams_notes_repo and settings.github_token:
         notes = NotesRepo(
             http,
             settings.github_token.get_secret_value(),
@@ -2092,8 +2135,10 @@ async def curate_review(app: FastAPI, job: Job, text: str) -> None:
     settings: Settings = app.state.settings
     day = reviewed_day(job)
     repo = settings.review_lessons_repo
-    notes: NotesRepo | kb_store.NotesStore | None = None
-    if repo and settings.github_token:
+    notes: Notes | kb_store.NotesStore | None = None
+    if in_notes_dir(settings, repo):
+        notes = notes_repo(settings, app.state.http)
+    elif repo and settings.github_token:
         notes = NotesRepo(
             app.state.http,
             settings.github_token.get_secret_value(),
@@ -2322,6 +2367,8 @@ def build_task_folder(settings: Settings, http: httpx.AsyncClient) -> NoteFolder
     repo = notes_repo(settings, http) if settings.tasks_store == "github" else None
     if repo is None:
         return None
+    if isinstance(repo, FolderNotes):
+        return RepoFolder(repo, FolderReader(repo, tasks_path(settings)), tasks_path(settings))
     crypt = build_crypt(settings, settings.notes_repo)
     if crypt is None and settings.notes_repo in _crypt_repos(settings):
         log_error_once("tasks are off: the notes repository's git-crypt key cannot be used")
@@ -2731,7 +2778,12 @@ def start_hub(
             )
             cache.load()
             app.state.hub_cache = cache
-            tasks.append(asyncio.create_task(cache.run()))
+            if isinstance(writer, FolderNotes):
+                # Syncthing writes into the folder with no webhook: a cheap look every few
+                # seconds finds what it brought.
+                tasks.append(asyncio.create_task(cache.run(settings.notes_dir_poll_seconds)))
+            else:
+                tasks.append(asyncio.create_task(cache.run()))
     app.state.hub_push = build_hub_push(settings, app)
     app.state.hub_push.start()
     tasks.extend(start_dev(app, settings, http, registry))

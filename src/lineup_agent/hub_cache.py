@@ -510,7 +510,10 @@ class HubCache:
             )
 
     async def _after(self, changes: list[Change], why: str) -> None:
-        await self.save()
+        # A poll that found nothing new leaves the file as it is: a notes folder is polled
+        # every few seconds.
+        if changes or why != "poll":
+            await self.save()
         if not changes:
             return
         for listener in self._listeners:
