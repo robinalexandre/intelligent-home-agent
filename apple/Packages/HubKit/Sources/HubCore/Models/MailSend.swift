@@ -24,8 +24,12 @@ public struct ChatEmailAttachment: Codable, Hashable, Sendable {
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = try c.decode(String.self, forKey: .name)
-        type = (try? c.decodeIfPresent(String.self, forKey: .type)) ?? ""
-        size = try? c.decodeIfPresent(Int.self, forKey: .size)
+        type = try c.decode(String.self, forKey: .type)
+        let size = try c.decode(Int.self, forKey: .size)
+        guard size >= 0 else {
+            throw DecodingError.dataCorruptedError(forKey: .size, in: c, debugDescription: "A size is not negative.")
+        }
+        self.size = size
     }
 }
 
@@ -71,27 +75,28 @@ public struct ChatEmail: Codable, Hashable, Sendable {
         case account, from, to, cc, bcc, recipients, subject, preview, attachments, digest
     }
 
-    /// Who it is from, who it goes to, its subject, every file and the digest the go names are what
-    /// the tap approves: missing one, the email is not drawn at all and can only be declined. A
-    /// file left out would be a file sent unseen. The rest is read leniently.
+    /// Everything the digest covers is what the tap approves, so every field is read strictly: one
+    /// missing or of another shape and the email is not drawn at all, so it can only be declined.
+    /// A field shown empty, or a file left out, would be approved unseen. Only the count, which
+    /// the lists shown give anyway, may be missing.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        account = try c.decode(String.self, forKey: .account)
         from = try c.decode(String.self, forKey: .from)
         to = try c.decode([String].self, forKey: .to)
-        subject = try c.decode(String.self, forKey: .subject)
-        guard !to.isEmpty else {
+        cc = try c.decode([String].self, forKey: .cc)
+        bcc = try c.decode([String].self, forKey: .bcc)
+        guard !(to.isEmpty && cc.isEmpty && bcc.isEmpty) else {
             throw DecodingError.dataCorruptedError(forKey: .to, in: c, debugDescription: "An email goes to someone.")
         }
+        recipients = try c.decodeIfPresent(Int.self, forKey: .recipients)
+        subject = try c.decode(String.self, forKey: .subject)
+        preview = try c.decode(String.self, forKey: .preview)
+        attachments = try c.decode([ChatEmailAttachment].self, forKey: .attachments)
         digest = try c.decode(String.self, forKey: .digest)
         guard Self.isDigest(digest) else {
             throw DecodingError.dataCorruptedError(forKey: .digest, in: c, debugDescription: "Not a card digest.")
         }
-        attachments = try c.decodeIfPresent([ChatEmailAttachment].self, forKey: .attachments) ?? []
-        account = (try? c.decodeIfPresent(String.self, forKey: .account)) ?? ""
-        cc = (try? c.decodeIfPresent([String].self, forKey: .cc)) ?? []
-        bcc = (try? c.decodeIfPresent([String].self, forKey: .bcc)) ?? []
-        recipients = try? c.decodeIfPresent(Int.self, forKey: .recipients)
-        preview = (try? c.decodeIfPresent(String.self, forKey: .preview)) ?? ""
     }
 
     /// 64 lowercase hex digits.

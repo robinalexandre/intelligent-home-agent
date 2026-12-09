@@ -3090,7 +3090,10 @@ Send = {
   send of it still held; one already leaving goes on. The cancel route answers whatever
   a mailbox's switch says.
 - **Fail closed.** An app that can't draw the card (a missing or malformed `email`) offers
-  no approve for it: only decline, and a pointer to the web app. The go names the card's
+  no approve for it: only decline, and a pointer to the web app. Every field the digest
+  covers is read strictly: one missing or of another shape (a `cc` that is not a list, a
+  file without its `type` or `size`) means no card, never an empty field; only
+  `recipients` may be missing. The go names the card's
   `digest` as `email` in its item; without it the server answers `409 card_unseen` and
   nothing runs, so an app older than the card never sends an email it did not show.
 - **The tap.** `POST /chat/proposals/approve` with that item alone (§20.5). Its outcome is

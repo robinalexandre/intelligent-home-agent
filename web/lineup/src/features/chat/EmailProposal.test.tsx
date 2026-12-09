@@ -265,11 +265,21 @@ describe('an email of a shape this app does not know', () => {
     expect(emailOf({ email: { ...email, digest: 'abc' } })).toBeNull();
     expect(emailOf({ email: { ...email, attachments: [{ size: 3 }, { name: 'a.txt' }] } })).toBeNull();
     expect(emailOf({ email: { ...email, attachments: 'a.txt' } })).toBeNull();
-    // Optional parts may be missing.
-    const lean = emailOf({ email: { ...email, cc: undefined, bcc: undefined, account: undefined, attachments: [{ name: 'a.txt' }], later: 1 } });
-    expect(lean).toMatchObject({ cc: [], bcc: [], account: null, attachments: [{ name: 'a.txt', type: null, size: null }] });
+    // Every field the digest covers, missing or of another shape: shown empty it would be
+    // approved unseen, so there is no card (a malformed cc must not read as no cc).
+    for (const key of ['account', 'from', 'to', 'cc', 'bcc', 'subject', 'preview', 'attachments', 'digest']) {
+      for (const value of [undefined, null, 7]) expect(emailOf({ email: { ...email, [key]: value } }), `${key}: ${value}`).toBeNull();
+    }
+    expect(emailOf({ email: { ...email, cc: ['kim@example.com', 4] } })).toBeNull();
+    expect(emailOf({ email: { ...email, cc: 'kim@example.com' } })).toBeNull();
+    for (const file of [{ name: 'a.txt' }, { name: 'a.txt', type: 'text/plain' }, { name: 'a.txt', type: 'text/plain', size: -1 }, { name: 'a.txt', type: 7, size: 3 }]) {
+      expect(emailOf({ email: { ...email, attachments: [file] } }), JSON.stringify(file)).toBeNull();
+    }
+    for (const recipients of ['4', 0, 2.5, null]) expect(emailOf({ email: { ...email, recipients } }), `${recipients}`).toBeNull();
+    // Only the count may be missing, and an unknown key is ignored.
     expect(emailOf({ email })!.recipients).toBe(4);
-    for (const recipients of [undefined, '4', 0, 2.5]) expect(emailOf({ email: { ...email, recipients } })!.recipients).toBeNull();
+    expect(emailOf({ email: { ...email, recipients: undefined, later: 1 } })).toMatchObject({ recipients: null, cc: email.cc });
+    expect(emailOf({ email: { ...email, attachments: [] } })!.attachments).toEqual([]);
   });
 
   it('names a file’s kind from its type', () => {

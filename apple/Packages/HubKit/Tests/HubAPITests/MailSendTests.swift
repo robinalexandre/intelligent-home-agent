@@ -42,22 +42,35 @@ struct MailSendTests {
 
     @Test("An email this build cannot draw whole is left out, so it can only be declined; the item still asks for its own tap")
     func malformedEmail() throws {
-        let fine = #""from": "Sam", "to": ["a@b"], "subject": "x""#
-        let digest = #""digest": "\#(Self.digest)""#
-        let cases = [
-            #""a string""#, #"[1, 2]"#,
-            #"{"from": "Sam", "to": [], "subject": "x", \#(digest)}"#,
-            #"{"to": ["a@b"], "subject": "x", \#(digest)}"#,
-            // No digest, or one that is not 64 lowercase hex digits.
-            #"{\#(fine)}"#,
-            #"{\#(fine), "digest": "abc"}"#,
-            #"{\#(fine), "digest": "\#(Self.digest.uppercased())"}"#,
-            #"{\#(fine), "digest": "\#(Self.digest)0"}"#,
-            #"{\#(fine), "digest": 7}"#,
-            // A file it cannot read would be a file sent unseen.
-            #"{\#(fine), \#(digest), "attachments": [{"name": "a.pdf"}, {"size": 3}]}"#,
-            #"{\#(fine), \#(digest), "attachments": [{"name": 4}]}"#,
-            #"{\#(fine), \#(digest), "attachments": "a.pdf"}"#,
+        let file = #"{"name": "a.pdf", "type": "application/pdf", "size": 3}"#
+        let whole: [String: String] = [
+            "account": #""Home""#, "from": #""Sam <sam@example.com>""#, "to": #"["a@b.org"]"#,
+            "cc": #"["kim@b.org"]"#, "bcc": "[]", "recipients": "2", "subject": #""x""#,
+            "preview": #""Hello""#, "attachments": "[\(file)]", "digest": #""\#(Self.digest)""#,
+        ]
+        func email(_ changes: [String: String?]) -> String {
+            var fields = whole
+            for (key, value) in changes { fields[key] = value }
+            return "{" + fields.sorted { $0.key < $1.key }.map { #""\#($0.key)": \#($0.value)"# }.joined(separator: ", ") + "}"
+        }
+        let drawn = try HubJSON.decode(ChatItem.self, from: Data(#"{"number": 1, "rev": "r", "summary": "s", "status": "pending", "email": \#(email([:]))}"#.utf8))
+        #expect(drawn.email?.cc == ["kim@b.org"])
+        #expect(try HubJSON.decode(ChatEmail.self, from: Data(email(["recipients": nil]).utf8)).recipientCount == 2)
+        var cases = [#""a string""#, #"[1, 2]"#, email(["to": "[]", "cc": "[]", "bcc": "[]"])]
+        // Every field the digest covers, missing or of another shape: shown empty, it would be
+        // approved unseen (a malformed cc must not read as no cc).
+        for key in ["account", "from", "to", "cc", "bcc", "subject", "preview", "attachments", "digest"] {
+            cases.append(email([key: nil]))
+            cases.append(email([key: "7"]))
+        }
+        cases += [
+            email(["cc": #"["kim@b.org", 4]"#]), email(["cc": "null"]), email(["recipients": #""2""#]),
+            // A digest that is not 64 lowercase hex digits.
+            email(["digest": #""abc""#]), email(["digest": #""\#(Self.digest.uppercased())""#]), email(["digest": #""\#(Self.digest)0""#]),
+            // A file it cannot read whole would be a file sent unseen.
+            email(["attachments": #"[\#(file), {"size": 3}]"#]), email(["attachments": #"[{"name": 4}]"#]),
+            email(["attachments": #"[{"name": "a.pdf"}]"#]), email(["attachments": #"[{"name": "a.pdf", "type": "x", "size": -1}]"#]),
+            email(["attachments": #""a.pdf""#]),
         ]
         for email in cases {
             let json = #"{"number": 1, "rev": "r", "summary": "s", "status": "pending", "email": \#(email), "hold": 7, "undo_until": "soon"}"#
@@ -143,7 +156,10 @@ struct MailSendTests {
     @Test("The go on an email names its card's digest; a decline and any other action never do")
     func approveNamesTheCard() throws {
         let drawn = try HubJSON.decode(
-            ChatEmail.self, from: Data(#"{"from": "Sam", "to": ["a@b"], "subject": "x", "attachments": null, "digest": "\#(Self.digest)"}"#.utf8))
+            ChatEmail.self,
+            from: Data(
+                #"{"account": "Home", "from": "Sam", "to": ["a@b"], "cc": [], "bcc": [], "subject": "x", "preview": "", "attachments": [], "digest": "\#(Self.digest)"}"#
+                    .utf8))
         #expect(drawn.attachments.isEmpty && drawn.digest == Self.digest)
         let email = ChatItem(number: 4, rev: "r4", summary: "Send", status: .pending, email: drawn)
         let plain = ChatItem(number: 5, rev: "r5", summary: "File", status: .pending)

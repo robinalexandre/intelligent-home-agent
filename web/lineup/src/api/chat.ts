@@ -72,16 +72,16 @@ export function isEmailItem(item: Pick<CardItem, 'email'>): boolean {
 }
 
 const strings = (value: unknown): string[] | null =>
-  value === undefined || value === null
-    ? []
-    : Array.isArray(value) && value.every((entry) => typeof entry === 'string')
-      ? (value as string[])
-      : null;
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? (value as string[]) : null;
+
+const count = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 /**
- * The email of a card item, or null when there is none or this app can't draw all of it: a
- * missing field, a file it can't read, no digest. Such an item is never approved here
- * (`isEmailItem`), only declined (docs/hub-api.md §26).
+ * The email of a card item, or null when there is none or this app can't draw all of it. Every
+ * field the digest covers is read strictly: one missing or of another shape (a cc that is not a
+ * list, a file without its type or size, no digest) and there is no card, since a field shown
+ * empty would be approved unseen. Such an item is never approved here (`isEmailItem`), only
+ * declined (docs/hub-api.md §26). Only the count may be missing: the lists shown give it.
  */
 export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
   const raw = item.email;
@@ -90,30 +90,26 @@ export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
   const to = strings(email.to);
   const cc = strings(email.cc);
   const bcc = strings(email.bcc);
-  if (typeof email.from !== 'string' || typeof email.subject !== 'string' || typeof email.preview !== 'string') return null;
+  if (typeof email.account !== 'string' || typeof email.from !== 'string') return null;
+  if (typeof email.subject !== 'string' || typeof email.preview !== 'string') return null;
   if (!to || !cc || !bcc || to.length + cc.length + bcc.length === 0) return null;
   if (typeof email.digest !== 'string' || !DIGEST.test(email.digest)) return null;
-  if (email.attachments !== undefined && email.attachments !== null && !Array.isArray(email.attachments)) return null;
-  const files: unknown[] = Array.isArray(email.attachments) ? email.attachments : [];
+  if (email.recipients !== undefined && !(count(email.recipients) && email.recipients > 0)) return null;
+  if (!Array.isArray(email.attachments)) return null;
   const attachments: EmailAttachment[] = [];
-  for (const entry of files) {
-    // A file left out would be a file sent unseen.
-    if (!entry || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') return null;
-    const { name, type, size } = entry as { name: string; type?: unknown; size?: unknown };
-    attachments.push({
-      name,
-      type: typeof type === 'string' ? type : null,
-      size: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
-    });
+  for (const entry of email.attachments as unknown[]) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+    const { name, type, size } = entry as { name?: unknown; type?: unknown; size?: unknown };
+    if (typeof name !== 'string' || typeof type !== 'string' || !count(size)) return null;
+    attachments.push({ name, type, size });
   }
   return {
-    account: typeof email.account === 'string' ? email.account : null,
+    account: email.account,
     from: email.from,
     to,
     cc,
     bcc,
-    recipients:
-      typeof email.recipients === 'number' && Number.isInteger(email.recipients) && email.recipients > 0 ? email.recipients : null,
+    recipients: count(email.recipients) ? email.recipients : null,
     subject: email.subject,
     preview: email.preview,
     attachments,
