@@ -323,6 +323,12 @@ app lists it among the features (`mail_send`) and can turn it off at once.
   neither the text nor a file (an inline picture). You send those from your mail app.
   Nothing is cleaned up for display: quotes and tabs show as they are, so what you approve
   is exactly what goes out.
+- **No field can pass for another.** In WhatsApp and Telegram, where the choice is one line
+  of text, the account, the sender's bare address and every recipient come first; then the
+  subject, each file and the text, each between ⟦ ⟧. A subject like "Hi; to
+  boss@example.com" shows as `subject: ⟦Hi; to boss@example.com⟧`, and a draft whose
+  subject, file name or text holds ⟦ or ⟧ (or a subject with a line break) is never
+  proposed. The app's card shows each field on its own.
 - **A few seconds to cancel.** After your tap the email waits `MAIL_SEND_UNDO_SECONDS`
   (10): the app's card counts down with a **Cancel** button; in WhatsApp and Telegram a
   choice "Cancel sending / Send it now" comes under it. A cancel after it left says so.

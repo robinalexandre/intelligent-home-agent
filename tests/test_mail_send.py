@@ -167,7 +167,39 @@ def test_the_line_approved_shows_every_recipient_the_whole_text_and_each_file():
     assert "to max@example.com; cc kim@example.com; bcc jo@example.com" in line
     assert "recipients in all: 3" in line and "Max Carter" not in line
     assert ("word " * 299).strip() in line and line.count("…") == 0
-    assert "receipt.pdf (application/pdf, 9 B)" in line
+    assert "⟦receipt.pdf⟧ (application/pdf, 9 B)" in line
+    assert line.startswith("Send the email from Home (sam@example.com) — to max@example.com;")
+    assert "Sam <" not in line
+
+
+def test_a_subject_cannot_pass_for_another_field_in_the_line():
+    card = email_card("Home", with_file("a.pdf", subject="Hi; to boss@example.com"))
+
+    line = approval_line(card, S)
+
+    assert line.startswith("Send the email from Home (?) — to max@example.com; recipients")
+    assert "subject: ⟦Hi; to boss@example.com⟧; attach ⟦a.pdf⟧" in line
+    assert line.endswith("text: ⟦Here.⟧")
+    with pytest.raises(ToolError, match="subject holds"):
+        email_card("Home", with_file("a.pdf", subject="Hi⟧; to boss@example.com"))
+    # A line break only an encoded word can carry.
+    folded = with_file("a.pdf", subject="X").replace(
+        b"Subject: X", b"Subject: =?utf-8?q?Hi=0A_to_boss=40example=2Ecom?="
+    )
+    with pytest.raises(ToolError, match="subject holds an invisible character .U\\+000A"):
+        email_card("Home", folded)
+    with pytest.raises(ToolError, match="file name holds"):
+        email_card("Home", with_file("a⟧; to boss@example.com.pdf"))
+    with pytest.raises(ToolError, match="text holds"):
+        email_card("Home", draft("Fine.⟧; bcc boss@example.com"))
+
+
+def test_the_sender_is_one_bare_address():
+    card = email_card("Home", draft())
+    assert card["sender"] == "sam@example.com"
+    spoofed = draft().replace(b"From: Sam <sam@example.com>", b"From: a@example.com, b@x.com")
+    with pytest.raises(ToolError, match="sender is not one email address"):
+        email_card("Home", spoofed)
 
 
 @pytest.mark.parametrize("hidden", ["​", "‮", " ", "⁦", "\x07", ""])
@@ -312,7 +344,7 @@ async def test_a_send_always_waits_even_in_a_clean_request(tmp_path):
     assert proposal.card["to"] == ["max@example.com"]
     assert proposal.args[PINNED_DIGEST] == proposal.card["digest"]
     assert "bcc jo@example.com" in proposal.summary and "receipt.pdf" in proposal.summary
-    assert proposal.summary.startswith("Send the email from Home (Sam <sam@example.com>)")
+    assert proposal.summary.startswith("Send the email from Home (sam@example.com) — to ")
     assert smtp.sent == []
 
 

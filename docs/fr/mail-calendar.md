@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 4e5d07fec4a6aefc36840c57cb756696544b80e8f9d3278bed52719666bc8919
+source-sha256: e6b9e463a9da18a533066dcf70c0615f3c0337a7cd1a4e2cdba8e458fc9fa6de
 ---
 
 # Mails, agenda et contacts
@@ -368,6 +368,13 @@ l'éteindre aussitôt.
   depuis votre app de mail. Rien n'est nettoyé pour l'affichage : guillemets et
   tabulations s'affichent tels quels, si bien que ce que vous approuvez est exactement ce
   qui part.
+- **Aucun champ ne peut passer pour un autre.** Dans WhatsApp et Telegram, où le choix
+  tient en une ligne de texte, le compte, l'adresse seule de l'expéditeur et chaque
+  destinataire viennent d'abord ; puis l'objet, chaque fichier et le texte, chacun entre
+  ⟦ ⟧. Un objet comme « Hi; to boss@example.com » s'affiche
+  `subject: ⟦Hi; to boss@example.com⟧`, et un brouillon dont l'objet, un nom de fichier
+  ou le texte contient ⟦ ou ⟧ (ou un objet avec un saut de ligne) n'est jamais proposé.
+  La carte de l'app montre chaque champ à part.
 - **Quelques secondes pour annuler.** Après votre geste, le mail attend
   `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
   **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer

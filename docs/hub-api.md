@@ -3055,7 +3055,8 @@ days, and the cancel of a send still held after the tap.
 ```json
 Email = {
   "account": "Home",
-  "from": "Sam <sam@example.com>",
+  "from": "Sam <sam@example.com>",                    // the header as it is
+  "sender": "sam@example.com",                        // its bare address ("" when none)
   "to": ["max@example.com"], "cc": ["kim@example.com"], "bcc": [],  // bare addresses, all
   "recipients": 2,                                    // how many, duplicates counted once
   "subject": "Order 1042 at the bookshop",

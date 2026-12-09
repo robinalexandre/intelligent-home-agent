@@ -94,6 +94,26 @@ def _refuse_hidden(what: str, value: str, *, lines: bool = False) -> str:
     return value
 
 
+# Around each free text of an approval line (subject, file names, the text), so none of
+# them can pass for another field ("Hi; to boss@example.com"). Rare in an email, unlike
+# quotes or « », and refused in what they wrap.
+OPEN, CLOSE = "⟦", "⟧"
+
+
+def _refuse_delimiters(what: str, value: str) -> str:
+    if OPEN in value or CLOSE in value:
+        raise ToolError(
+            f"This draft's {what} holds {OPEN} or {CLOSE}, which the approval uses to mark "
+            "where it starts and ends: it can't be sent from here. Write it without them, "
+            "or the user sends it from their mail app."
+        )
+    return value
+
+
+def _quoted(value: str) -> str:
+    return f"{OPEN}{value}{CLOSE}"
+
+
 def _words(text: str) -> str:
     return " ".join(text.split())
 
@@ -125,6 +145,7 @@ def _body(message: EmailMessage) -> str:
     # Only the line endings made one and the last line break dropped: the rest as it is.
     text = str(plain.get_content()).replace("\r\n", "\n").rstrip("\n")
     _refuse_hidden("text", text, lines=True)
+    _refuse_delimiters("text", text)
     if html is not None and _words(_html_to_text(str(html.get_content()))) != _words(text):
         raise ToolError(
             "This draft's HTML version says something else than its text, so what would be "
@@ -159,20 +180,33 @@ def email_card(account: str, raw: bytes) -> dict[str, Any]:
         )
     if bad := [a for a in recipients if not _ADDRESS.fullmatch(a) or hidden_in(a)]:
         raise ToolError(f"These recipients are not email addresses: {bad}. Fix the draft first.")
+    senders = [a for _, a in _people(message["from"])]
+    if len(senders) > 1 or any(not _ADDRESS.fullmatch(a) or hidden_in(a) for a in senders):
+        raise ToolError(
+            f"This draft's sender is not one email address: {senders}. Fix the draft first."
+        )
     text = _body(message)
     files = []
     for part in _files(message):
         name = _refuse_hidden("file name", str(part.get_filename() or ""))
         data = part.get_payload(decode=True) or b""
-        files.append({"name": name, "type": part.get_content_type(), "size": len(data)})
+        files.append(
+            {
+                "name": _refuse_delimiters("file name", name),
+                "type": part.get_content_type(),
+                "size": len(data),
+            }
+        )
+    subject = _refuse_hidden("subject", str(message["subject"] or ""))
     return {
         "account": account,
         "from": _refuse_hidden("sender", str(message["from"] or "")),
+        "sender": senders[0] if senders else "",
         "to": to,
         "cc": cc,
         "bcc": bcc,
         "recipients": len(set(a.casefold() for a in recipients)),
-        "subject": _refuse_hidden("subject", str(message["subject"] or "")),
+        "subject": _refuse_delimiters("subject", subject),
         "preview": text,
         "attachments": files,
         "digest": digest_of(raw),
@@ -180,25 +214,26 @@ def email_card(account: str, raw: bytes) -> dict[str, Any]:
 
 
 def approval_line(card: dict[str, Any], s: Strings) -> str:
-    """The line a chat shows for the user's go: every address, the count, the whole text
-    (its line breaks shown as ⏎, a tab as a space) and each file's name, type and size,
-    each exactly as it will go: nothing cut, nothing taken out. The card was refused if
-    any of it held a character nobody would see."""
+    """The line a chat shows for the user's go. The account, the sender's and every
+    recipient's bare address and their count come first; then the subject, each file
+    (name, type, size) and the whole text (its line breaks shown as ⏎, a tab as a space),
+    each between ⟦ ⟧ so none can pass for another field. Nothing cut, nothing taken out:
+    the card was refused if any of it held a character nobody would see or a ⟦ ⟧."""
     what = [s.draft_to.format(to=", ".join(card["to"]))]
     if card["cc"]:
         what.append(s.draft_cc.format(cc=", ".join(card["cc"])))
     if card["bcc"]:
         what.append(s.mail_send_bcc.format(bcc=", ".join(card["bcc"])))
     what.append(s.mail_send_count.format(count=card["recipients"]))
-    what.append(s.draft_subject.format(subject=card["subject"]))
-    text = str(card["preview"]).replace("\t", " ").replace("\n", " ⏎ ")
-    what.append(s.draft_text.format(text=text))
+    what.append(s.draft_subject.format(subject=_quoted(card["subject"])))
     if files := [
-        f"{a['name']} ({a['type']}, {_size(int(a['size']))})" for a in card["attachments"]
+        f"{_quoted(a['name'])} ({a['type']}, {_size(int(a['size']))})" for a in card["attachments"]
     ]:
         what.append(s.draft_attach.format(files=", ".join(files)))
+    text = str(card["preview"]).replace("\t", " ").replace("\n", " ⏎ ")
+    what.append(s.draft_text.format(text=_quoted(text)))
     return s.mail_send_summary.format(
-        account=card["account"], sender=card["from"], what="; ".join(what)
+        account=card["account"], sender=card.get("sender") or "?", what="; ".join(what)
     )
 
 
