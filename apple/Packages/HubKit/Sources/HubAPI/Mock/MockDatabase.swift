@@ -5,6 +5,8 @@ import HubFixtures
 /// Everything the mock hub holds, decoded from the fixtures and changed by writes.
 struct MockDatabase: Sendable {
     let clock: MockClock
+    /// The demo's language: every fixture and sentence of the mock goes through it.
+    let words: MockWords
     var reminders: [Reminder] = []
     var reminderGroups: [String] = []
     var handoffs: [Handoff] = []
@@ -83,15 +85,17 @@ struct MockDatabase: Sendable {
         defaultMain: ["whatsapp", "lineup"])
 
     let targets = MealTargets(proteinG: Band(low: 100, high: 125), kcal: Band(low: 2300, high: 2500))
-    let moments: [String: String] = [
-        "breakfast": "Petit-déjeuner", "lunch": "Déjeuner", "snack": "Goûter", "aperitif": "Apéritif", "dinner": "Dîner",
-    ]
+    var moments: [String: String] {
+        ["breakfast": "Petit-déjeuner", "lunch": "Déjeuner", "snack": "Goûter", "aperitif": "Apéritif", "dinner": "Dîner"]
+            .mapValues { words($0) }
+    }
 
-    init(clock: MockClock, empty: Bool) {
+    init(clock: MockClock, empty: Bool, words: MockWords = .asWritten) {
         self.clock = clock
+        self.words = words
         func load<T: Decodable>(_ name: String, as type: T.Type) -> T? {
             guard let data = try? Fixtures.data(name), let text = String(data: data, encoding: .utf8) else { return nil }
-            let shifted = clock.shift(json: text)
+            let shifted = words.json(clock.shift(json: text))
             do {
                 return try HubJSON.decoder().decode(type, from: Data(shifted.utf8))
             } catch {
@@ -135,6 +139,9 @@ struct MockDatabase: Sendable {
         let reminderList = load("reminders", as: RemindersResponse.self)
         notesSource = reminderList?.sources.notes
             ?? SourceFreshness(refreshedAt: clock.now, refreshedBy: "startup", stale: false)
+        for index in mainChannels.channels.indices {
+            mainChannels.channels[index].missing = mainChannels.channels[index].missing.map { words($0) }
+        }
 
         guard !empty else {
             dev.prs = []
@@ -179,14 +186,15 @@ struct MockDatabase: Sendable {
         guides = ["guide-workout", "guide-recipe", "guide-steps"].compactMap { load($0, as: GuideResponse.self)?.guide }
         graph = load("kb-graph", as: KBGraphResponse.self)
         noteDetail = load("kb-note", as: KBNoteDetail.self)
-        logs = Self.seedLogs(guides: guides, clock: clock)
-        meals = Self.seedMeals(clock: clock)
+        logs = Self.seedLogs(guides: guides, clock: clock, words: words)
+        meals = Self.seedMeals(clock: clock, words: words)
         settleOnNow()
         estimating = meals.filter { $0.estimate == nil && $0.date.description == clock.today }
             .reduce(into: [:]) { $0[$1.id] = Date() }
         seedAdvice()
         seedChat { name in
-            (try? Fixtures.data(name)).flatMap { String(data: $0, encoding: .utf8) }.map { Data(clock.shift(json: $0).utf8) }
+            (try? Fixtures.data(name)).flatMap { String(data: $0, encoding: .utf8) }
+                .map { Data(words.json(clock.shift(json: $0)).utf8) }
         }
     }
 
@@ -256,7 +264,7 @@ private struct PushPayloadIDs: Decodable {
 // MARK: Seeds: eight weeks of workouts and ten days of meals, the same on every run
 
 extension MockDatabase {
-    static func seedLogs(guides: [Guide], clock: MockClock) -> [WorkoutLog] {
+    static func seedLogs(guides: [Guide], clock: MockClock, words: MockWords = .asWritten) -> [WorkoutLog] {
         guard let workout = guides.first(where: { $0.kind == .workout }), !workout.sessions.isEmpty else { return [] }
         let sessions = workout.sessions
         // Days back from today on which a session was done, newest first: about 2.5 a week.
@@ -278,7 +286,7 @@ extension MockDatabase {
                         let efforts = circuit.rounds > 1
                             ? (1...done).map { round in
                                 LogEffort(round: round, rpe: min(10, 5 + round + (index % 3) - 1),
-                                       note: round == done && index % 4 == 0 ? "dernier tour difficile" : "")
+                                       note: round == done && index % 4 == 0 ? words("dernier tour difficile") : "")
                             }
                             : []
                         return LogExercise(
@@ -294,7 +302,7 @@ extension MockDatabase {
                     "started_at": Instant.format(start),
                     "finished_at": Instant.format(start.addingTimeInterval(TimeInterval(duration))),
                     "duration_seconds": duration, "completed": index % 6 != 4, "feeling": feeling,
-                    "notes": index == 0 ? "Bonne énergie, charge à monter sur le squat." : "",
+                    "notes": index == 0 ? words("Bonne énergie, charge à monter sur le squat.") : "",
                     "circuits": (try? JSONSerialization.jsonObject(with: HubJSON.encoder().encode(circuits))) ?? [],
                     "logged_at": Instant.format(start.addingTimeInterval(TimeInterval(duration + 60))),
                     "day": day, "time": startHour, "space": "perso",
@@ -304,7 +312,7 @@ extension MockDatabase {
         return logs
     }
 
-    static func seedMeals(clock: MockClock) -> [Meal] {
+    static func seedMeals(clock: MockClock, words: MockWords = .asWritten) -> [Meal] {
         let photos = [
             "lunch": "ff1ca948ad686740fc3d717d2f61f3a68f5b89bc9a765c058ed69bffd24a45d8.jpg",
             "breakfast": "c35f0bd153c48d8c40e7d027e8981eb4c885faebf63ae8bd60a3558538a836af.jpg",
@@ -337,7 +345,7 @@ extension MockDatabase {
             } else if estimated {
                 estimate = [
                     "protein_g": seed.protein, "kcal": seed.kcal, "fat_g": (seed.kcal * 0.3 / 9).rounded(),
-                    "carbs_g": (seed.kcal * 0.45 / 4).rounded(), "comment": "Portion moyenne estimée.",
+                    "carbs_g": (seed.kcal * 0.45 / 4).rounded(), "comment": words("Portion moyenne estimée."),
                     "at": Instant.format(created.addingTimeInterval(240)), "by": "assistant",
                 ]
             }
@@ -345,7 +353,7 @@ extension MockDatabase {
                 Meal.self,
                 [
                     "id": String(format: "%012x", 0x5EED_0000_0000 + index * 104_729),
-                    "date": day, "time": seed.time, "moment": seed.moment, "text": seed.text,
+                    "date": day, "time": seed.time, "moment": seed.moment, "text": words(seed.text),
                     "photo": seed.photo ?? "", "estimate": estimate,
                     "created_at": Instant.format(created), "space": "perso",
                 ])
@@ -373,13 +381,13 @@ extension MockDatabase {
             estimating[id] = nil
             guard let index = meals.firstIndex(where: { $0.id == id }) else { continue }
             days.insert(meals[index].date)
-            let length = Double(max(12, meals[index].text.count))
+            let length = Double(max(12, words.original(of: meals[index].text).count))
             meals[index].estimate = Self.make(
                 MealEstimate.self,
                 [
                     "protein_g": (length * 0.35).rounded(), "kcal": (length * 6.5).rounded(),
                     "fat_g": (length * 0.25).rounded(), "carbs_g": (length * 0.8).rounded(),
-                    "comment": "Estimation à partir de la description.", "at": Instant.format(clock.now), "by": "assistant",
+                    "comment": words("Estimation à partir de la description."), "at": Instant.format(clock.now), "by": "assistant",
                 ])
         }
         for day in days { mealsChanged(on: day) }
@@ -433,13 +441,13 @@ extension MockDatabase {
         }
     }
 
-    /// A plausible French advice from the day's figures and what its meals say.
+    /// A plausible advice from the day's figures and what its meals say, in the demo's language.
     func makeAdvice(for dayMeals: [Meal], on day: LocalDay, at: Date) -> MealAdvice {
         let protein = dayMeals.compactMap(\.estimate).reduce(0) { $0 + $1.proteinG }
         let kcal = dayMeals.compactMap(\.estimate).reduce(0) { $0 + $1.kcal }
-        let words = dayMeals.map { $0.text.lowercased() }.joined(separator: " ")
+        let said = dayMeals.map { self.words.original(of: $0.text).lowercased() }.joined(separator: " ")
         let vegetables = ["légume", "haricot", "brocoli", "salade", "carotte", "courgette", "tomate", "crudité"]
-            .filter { words.contains($0) }.count
+            .filter { said.contains($0) }.count
         let isToday = day.description == clock.today
         let missing = max(0, targets.proteinG.low - protein)
         let recipe = guides.first { $0.kind == .recipe }
@@ -448,39 +456,39 @@ extension MockDatabase {
 
         if missing <= 5, kcal <= targets.kcal.high, vegetables >= 2 {
             return MealAdvice(
-                balanced: true, headline: "Journée équilibrée",
-                summary: "Les protéines sont dans la cible, avec des légumes à plusieurs repas et des féculents complets. Rien à changer.",
+                balanced: true, headline: words("Journée équilibrée"),
+                summary: words("Les protéines sont dans la cible, avec des légumes à plusieurs repas et des féculents complets. Rien à changer."),
                 at: at)
         }
         if isToday {
             return MealAdvice(
                 balanced: false,
-                headline: "Il manque encore \(MockDatabase.grams(missing)) de protéines",
-                summary: "Le petit-déjeuner et le déjeuner sont solides. Pour finir dans la cible, mise sur un dîner riche en protéines avec des légumes.",
+                headline: words("Il manque encore %@ de protéines", MockDatabase.grams(missing)),
+                summary: words("Le petit-déjeuner et le déjeuner sont solides. Pour finir dans la cible, mise sur un dîner riche en protéines avec des légumes."),
                 suggestions: [
-                    Suggestion(text: "Un skyr ou un fromage blanc à la collation, environ 15 g de protéines"),
-                    Suggestion(text: "Une belle portion de légumes verts au dîner"),
-                    recipe.map { Suggestion(text: "Ce soir, une portion de \($0.title.lowercased())", recipe: $0) },
+                    Suggestion(text: words("Un skyr ou un fromage blanc à la collation, environ 15 g de protéines")),
+                    Suggestion(text: words("Une belle portion de légumes verts au dîner")),
+                    recipe.map { Suggestion(text: words("Ce soir, une portion de %@", $0.title.lowercased()), recipe: $0) },
                 ].compactMap { $0 },
                 at: at)
         }
         if kcal > targets.kcal.high {
             return MealAdvice(
-                balanced: false, headline: "Un peu au-dessus en énergie",
-                summary: "Les protéines suivent, mais le dîner et l’apéritif ont fait monter les calories.",
+                balanced: false, headline: words("Un peu au-dessus en énergie"),
+                summary: words("Les protéines suivent, mais le dîner et l’apéritif ont fait monter les calories."),
                 suggestions: [
-                    Suggestion(text: "Des crudités à la place des biscuits apéritifs"),
-                    Suggestion(text: "Une demi-portion de féculents au dîner"),
+                    Suggestion(text: words("Des crudités à la place des biscuits apéritifs")),
+                    Suggestion(text: words("Une demi-portion de féculents au dîner")),
                 ],
                 at: at)
         }
         return MealAdvice(
-            balanced: false, headline: vegetables >= 2 ? "Un peu juste en protéines" : "Peu de légumes et des protéines un peu justes",
-            summary: "La journée reste sous les \(MockDatabase.grams(targets.proteinG.low)) de protéines. Le petit-déjeuner pouvait en apporter davantage.",
+            balanced: false, headline: words(vegetables >= 2 ? "Un peu juste en protéines" : "Peu de légumes et des protéines un peu justes"),
+            summary: words("La journée reste sous les %@ de protéines. Le petit-déjeuner pouvait en apporter davantage.", MockDatabase.grams(targets.proteinG.low)),
             suggestions: [
-                Suggestion(text: "Deux œufs ou un skyr au petit-déjeuner"),
-                vegetables >= 2 ? nil : Suggestion(text: "Des légumes au déjeuner et au dîner"),
-                recipe.map { Suggestion(text: "Une portion de \($0.title.lowercased()) au déjeuner", recipe: $0) },
+                Suggestion(text: words("Deux œufs ou un skyr au petit-déjeuner")),
+                vegetables >= 2 ? nil : Suggestion(text: words("Des légumes au déjeuner et au dîner")),
+                recipe.map { Suggestion(text: words("Une portion de %@ au déjeuner", $0.title.lowercased()), recipe: $0) },
             ].compactMap { $0 },
             at: at)
     }

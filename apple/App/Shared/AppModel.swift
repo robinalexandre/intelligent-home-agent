@@ -406,7 +406,8 @@ final class AppModel {
     static func launch(
         arguments: [String] = ProcessInfo.processInfo.arguments, defaults: UserDefaults = .standard
     ) -> AppModel {
-        let mode = DemoMode.launchMode(arguments: arguments, defaults: defaults)
+        var mode = DemoMode.launchMode(arguments: arguments, defaults: defaults)
+        if case .mock(let options) = mode { mode = .mock(options.resolvingLanguage()) }
         switch mode {
         case .mock(let options):
             let model = mock(options, mode: mode)

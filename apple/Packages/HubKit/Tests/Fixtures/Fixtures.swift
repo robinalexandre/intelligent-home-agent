@@ -49,6 +49,18 @@ public enum Fixtures {
         try file(sha256, in: "chat-files")
     }
 
+    /// The demo's words in a language (`demo-words/<language>.json`): every fixture string and
+    /// the mock's own sentences, as that language says them. Nil for a language without a table.
+    public static func demoWords(_ language: String) -> Data? {
+        try? file("\(language).json", in: "demo-words")
+    }
+
+    /// The languages `demoWords` has a table for.
+    public static var demoLanguages: [String] {
+        let urls = Bundle.module.urls(forResourcesWithExtension: "json", subdirectory: "demo-words") ?? []
+        return urls.map { $0.deletingPathExtension().lastPathComponent }.sorted()
+    }
+
     private static func file(_ name: String, in folder: String) throws -> Data {
         let url = Bundle.module.resourceURL?.appending(path: folder).appending(path: name)
         guard let url, FileManager.default.fileExists(atPath: url.path) else {

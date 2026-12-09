@@ -96,12 +96,12 @@ extension MockServer {
         let features = Self.demoFeatures
         switch (request.method, parts.count) {
         case ("GET", 1):
-            return .json(FeatureList(features: features))
+            return spoken(.json(FeatureList(features: features)))
         case ("PUT", 2):
             guard var feature = features.first(where: { $0.name == parts[1] }) else { throw .notFound }
             feature.on = try request.decode(FeatureSwitch.self).on
             feature.served = feature.on
-            return .json(FeatureAnswer(feature: feature))
+            return spoken(.json(FeatureAnswer(feature: feature)))
         default:
             throw .notFound
         }
@@ -141,7 +141,15 @@ extension MockServer {
     /// `GET /to-connect`: what the hub's fixture leaves to connect (mail, calendar, drives).
     func toConnectRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
         guard request.method == "GET", parts.count == 1 else { throw .notFound }
-        return .json(Self.demoToConnect)
+        return spoken(.json(Self.demoToConnect))
+    }
+
+    /// A fixture the mock serves as it is, in the demo's language.
+    func spoken(_ response: MockResponse) -> MockResponse {
+        guard !db.words.isAsWritten else { return response }
+        var copy = response
+        copy.body = Data(db.words.json(String(decoding: response.body, as: UTF8.self)).utf8)
+        return copy
     }
 
     /// The hub's own `GET /features` (Fixtures "features"), with every screen the demo shows on:

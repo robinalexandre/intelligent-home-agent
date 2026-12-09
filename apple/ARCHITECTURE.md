@@ -861,6 +861,13 @@ an optional API code or bare status per pattern:
 (no code means `502 upstream`; an injected `changed_elsewhere` carries the item as it is
 now). An unknown mock value, a key with no value and a key in the wrong case
 (`-hubmock`) are logged and ignored.
+The fixtures are written part in French, part in English, as the tests read them.
+`-HubMockLanguage fr|en|es|zh-Hans` serves them in one language, and `-HubMockLanguage app`
+in the app's own, which is what the App Store screenshots and the demo a person chooses
+use: each shown string is swapped for its line in `Tests/Fixtures/demo-words/<language>.json`,
+ids and API values stay as written. A string added to the fixtures, or a sentence the mock
+writes itself (`words("…")`), needs its line in every table; `MockWordsTests` checks that
+the tables agree.
 
 ### 9.3 Folded and unfolded on the iPhone Duo simulator
 

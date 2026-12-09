@@ -438,7 +438,7 @@ batterie pleine), et gardées sur la branche
 | Plateforme | Taille | Demandé | Fichiers |
 |---|---|---|---|
 | iPhone 6,9" | 1320 × 2868 portrait | Oui, de 1 à 10 ; les iPhone plus petits les reprennent | `iphone-6.9/<langue>/01-today.png` … `07-places.png` (7) |
-| iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `07-session.png` (7) |
+| iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `07-recipe.png` (7) |
 | iPad | | Non : l'app est pour iPhone seulement | |
 | Mac | 2560 × 1600 | Oui, pour la plateforme Mac | `mac/<langue>/01-today.png` … `05-knowledge.png` (5) |
 

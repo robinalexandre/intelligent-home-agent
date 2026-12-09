@@ -443,14 +443,14 @@ extension MockServer {
     }
 
     private func draft(for request: HandoffDraftRequest) throws(APIError) -> HandoffDraft {
-        var title = "Reprendre le travail"
+        var title = db.words("Reprendre le travail")
         var repo: String?
         var branch: String?
         var stands = ""
         switch request.about.kind {
         case .pr:
             guard let pr = db.dev.prs.first(where: { $0.id == request.about.id }) else { throw .notFound }
-            title = request.mode == .fix ? "Réparer \(pr.repo) #\(pr.number)" : "Relire \(pr.repo) #\(pr.number)"
+            title = db.words(request.mode == .fix ? "Réparer %@ #%@" : "Relire %@ #%@", pr.repo, "\(pr.number)")
             repo = pr.host == .github ? "acme/\(pr.repo)" : pr.repo
             branch = pr.source
             stands = "The PR waits for \(pr.waiting). CI: \(pr.ci)."
@@ -459,13 +459,13 @@ extension MockServer {
             }
         case .build:
             guard let build = db.dev.builds.first(where: { $0.id == request.about.id }) else { throw .notFound }
-            title = "Diagnostiquer \(build.pipeline) \(build.number)"
+            title = db.words("Diagnostiquer %@ %@", build.pipeline, "\(build.number)")
             repo = build.repo
             branch = build.branch
             stands = "The run ended as \(build.status.rawValue)."
         case .review:
             guard let review = db.dev.reviews.first(where: { $0.id == request.about.id }) else { throw .notFound }
-            title = "Relire \(review.repo) #\(review.number)"
+            title = db.words("Relire %@ #%@", review.repo, "\(review.number)")
             repo = review.repo
         case .reminder:
             guard let reminder = db.reminders.first(where: { $0.id == request.about.id }) else { throw .notFound }
@@ -473,7 +473,7 @@ extension MockServer {
             stands = reminder.details
         case .session:
             guard let session = db.sessions.first(where: { $0.id == request.about.id }) else { throw .notFound }
-            title = "Continuer : \(session.title ?? session.lastPrompt ?? "la session")"
+            title = db.words("Continuer : %@", session.title ?? session.lastPrompt ?? db.words("la session"))
             repo = session.repo
             branch = session.branch
             stands = "Last prompt: \(session.lastPrompt ?? "")"

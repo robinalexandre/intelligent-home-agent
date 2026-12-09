@@ -30,7 +30,9 @@ let package = Package(
             dependencies: ["HubCore"],
             path: "Tests/Fixtures",
             exclude: ["make_fixtures.py"],
-            resources: [.copy("responses"), .copy("images"), .copy("meal-photos"), .copy("chat-files")]
+            resources: [
+                .copy("responses"), .copy("images"), .copy("meal-photos"), .copy("chat-files"), .copy("demo-words"),
+            ]
         ),
         .target(name: "HubAPI", dependencies: ["HubCore", "HubFixtures"]),
         .target(name: "HubStore", dependencies: ["HubCore", "HubAPI"]),

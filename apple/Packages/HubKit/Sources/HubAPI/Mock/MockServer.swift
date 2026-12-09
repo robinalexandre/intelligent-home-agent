@@ -34,7 +34,8 @@ public actor MockServer: HubTransport {
         self.options = options
         self.offline = options.scenario == .offline
         self.unpaired = options.scenario == .unpaired
-        self.db = MockDatabase(clock: MockClock(options.clock), empty: options.scenario == .empty)
+        self.db = MockDatabase(
+            clock: MockClock(options.clock), empty: options.scenario == .empty, words: MockWords(language: options.language))
         failures = options.failures
         if options.scenario == .failing {
             failures.append(MockFailure("GET *"))

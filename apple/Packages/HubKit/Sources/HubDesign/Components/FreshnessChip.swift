@@ -1,3 +1,4 @@
+import HubCore
 import SwiftUI
 
 /// "GitHub · il y a 4 min" in list headers and footers, one per source (DESIGN §4.4).
@@ -17,7 +18,7 @@ public struct FreshnessChip: View {
     public var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             HStack(spacing: Spacing.s) {
-                chip(now: context.date)
+                chip(now: HubClock.now(after: context.date))
                 if !freshness.errors.isEmpty { errorChip }
             }
         }

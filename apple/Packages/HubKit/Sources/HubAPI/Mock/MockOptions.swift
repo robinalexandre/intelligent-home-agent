@@ -37,16 +37,31 @@ public struct MockOptions: Sendable, Hashable {
     /// The demo a person chose on the first screen ("Essayer la démo"), as opposed to the
     /// `-HubMock 1` of screenshots and tests: the app labels it and offers a way out.
     public var isDemo: Bool
+    /// The language the demo content speaks (`MockWords`): `fr`, `en`, `es`, `zh-Hans`. Nil serves
+    /// the fixtures as written, which tests and previews read.
+    public var language: String?
 
     public init(
         scenario: Scenario = .standard, latency: Duration = .zero, clock: Clock = .live, failures: [MockFailure] = [],
-        isDemo: Bool = false
+        isDemo: Bool = false, language: String? = nil
     ) {
         self.scenario = scenario
         self.latency = latency
         self.clock = clock
         self.failures = failures
         self.isDemo = isDemo
+        self.language = language
+    }
+
+    /// The app's own language (`Bundle.main`), the one its screens are shown in.
+    public static var appLanguage: String? { Bundle.main.preferredLocalizations.first }
+
+    /// What the app runs: the demo the person chose speaks the app's language, and so does
+    /// `-HubMockLanguage app`.
+    public func resolvingLanguage(app: String? = MockOptions.appLanguage) -> MockOptions {
+        var options = self
+        if language == "app" || (language == nil && isDemo) { options.language = app }
+        return options
     }
 
     /// For tests: the fixtures as written, no latency.
@@ -124,7 +139,8 @@ public enum HubMode: Sendable, Hashable {
     /// `-HubMock 1` starts on the mock. Optional, in mock mode only:
     /// `-HubMockScenario standard|empty|offline|failing|unpaired` (any case), `-HubMockLatency <ms>`,
     /// `-HubMockClock live|fixed`, `-HubMockFail "GET /dev,PUT /reminders/*=changed_elsewhere,POST /meals=413"`
-    /// (see `MockFailure(rule:)`). Screenshots meant to be compared use `-HubMockClock fixed`: with the
+    /// (see `MockFailure(rule:)`), `-HubMockLanguage fr|en|es|zh-Hans|app` (the demo content in that
+    /// language, `app` for the app's own; unset, as written). Screenshots meant to be compared use `-HubMockClock fixed`: with the
     /// live clock they depend on the hour of the run. A value the mock does not know, a key with no
     /// value and a key in the wrong case (keys are case-sensitive) are logged and ignored.
     public static func from(arguments: [String]) -> HubMode {
@@ -133,7 +149,7 @@ public enum HubMode: Sendable, Hashable {
         return mode
     }
 
-    static let keys = ["HubMock", "HubMockScenario", "HubMockLatency", "HubMockClock", "HubMockFail"]
+    static let keys = ["HubMock", "HubMockScenario", "HubMockLatency", "HubMockClock", "HubMockFail", "HubMockLanguage"]
 
     /// `from(arguments:)` with the warnings it logs, for tests.
     static func resolve(arguments: [String]) -> (mode: HubMode, warnings: [String]) {
@@ -188,6 +204,9 @@ public enum HubMode: Sendable, Hashable {
                     warnings.append("-HubMockFail \(rule): unknown code, ignored (known: \(known), or a status 400-599)")
                 }
             }
+        }
+        if let raw = value("HubMockLanguage", in: arguments) {
+            options.language = raw
         }
         return (.mock(options), warnings)
     }

@@ -420,7 +420,7 @@ battery), and kept on the branch
 | Platform | Size | Needed | Files |
 |---|---|---|---|
 | iPhone 6.9" | 1320 × 2868 portrait | Yes, 1 to 10; smaller iPhones reuse them | `iphone-6.9/<language>/01-today.png` … `07-places.png` (7) |
-| iPhone Duo | 2853 × 2007, the inner display in landscape | Optional until April 2027, then required for builds made with the iOS 27.1 SDK or later; with them the store page shows the "Made for iPhone Duo" badge | `iphone-duo/<language>/01-today.png` … `07-session.png` (7) |
+| iPhone Duo | 2853 × 2007, the inner display in landscape | Optional until April 2027, then required for builds made with the iOS 27.1 SDK or later; with them the store page shows the "Made for iPhone Duo" badge | `iphone-duo/<language>/01-today.png` … `07-recipe.png` (7) |
 | iPad | | No: the app is iPhone only | |
 | Mac | 2560 × 1600 | Yes, for the Mac platform | `mac/<language>/01-today.png` … `05-knowledge.png` (5) |
 

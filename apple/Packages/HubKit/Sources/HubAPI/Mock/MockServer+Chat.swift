@@ -38,7 +38,7 @@ extension MockDatabase {
         chat.proposals.append(
             ChatProposal(
                 thread: "whatsapp", number: 1, rev: "5a0d7c2e9f41",
-                summary: "Envoyer à Jo : « J’arrive vers 19 h, je prends le pain »", tool: "send_message",
+                summary: words("Envoyer à Jo : « J’arrive vers 19 h, je prends le pain »"), tool: "send_message",
                 kind: .write, read: .none, message: nil, createdAt: parked,
                 expiresAt: parked.addingTimeInterval(14 * 86_400)))
     }
@@ -52,22 +52,22 @@ extension MockDatabase {
                 entry.turn.status = .running
                 entry.turn.startedAt = clock.now
                 chat.turns[entry.turn.id] = entry.turn
-                appendChat(role: .assistant, kind: .progress, text: Self.chatProgress(for: entry), turn: entry.turn.id)
+                appendChat(role: .assistant, kind: .progress, text: chatProgress(for: entry), turn: entry.turn.id)
             }
             guard wall.timeIntervalSince(entry.sent) >= chat.answerSeconds else {
                 still.append(entry)
                 continue
             }
             if entry.hasVoice, let index = chat.messages.firstIndex(where: { $0.id == entry.turn.message }) {
-                chat.messages[index].transcript = Self.demoTranscript
+                chat.messages[index].transcript = words(Self.demoTranscript)
             }
             let reply: ChatMessage
             if entry.hasVoice, let note = Self.demoVoiceReply {
                 reply = appendChat(
-                    role: .assistant, kind: .voice, text: "", files: [note], transcript: Self.chatReply(for: entry),
+                    role: .assistant, kind: .voice, text: "", files: [note], transcript: chatReply(for: entry),
                     turn: entry.turn.id)
             } else {
-                reply = appendChat(role: .assistant, kind: .text, text: Self.chatReply(for: entry), turn: entry.turn.id)
+                reply = appendChat(role: .assistant, kind: .text, text: chatReply(for: entry), turn: entry.turn.id)
             }
             entry.turn.status = .done
             entry.turn.reply = reply.id
@@ -99,19 +99,19 @@ extension MockDatabase {
         return ChatFile(name: "reponse.ogg", mimetype: "audio/ogg", size: data.count, sha256: sha)
     }
 
-    static func chatProgress(for entry: MockChat.OpenTurn) -> String {
-        if entry.hasVoice { return "J’écoute ton message vocal" }
-        return entry.hasFiles ? "Je regarde ce que tu m’as envoyé" : "Je réfléchis"
+    func chatProgress(for entry: MockChat.OpenTurn) -> String {
+        if entry.hasVoice { return words("J’écoute ton message vocal") }
+        return words(entry.hasFiles ? "Je regarde ce que tu m’as envoyé" : "Je réfléchis")
     }
 
-    static func chatReply(for entry: MockChat.OpenTurn) -> String {
+    func chatReply(for entry: MockChat.OpenTurn) -> String {
         if entry.hasVoice {
-            return "J’ai bien entendu ton message. En démo, je réponds avec des exemples : appaire ton hub pour me parler pour de vrai."
+            return words("J’ai bien entendu ton message. En démo, je réponds avec des exemples : appaire ton hub pour me parler pour de vrai.")
         }
         if entry.hasFiles {
-            return "J’ai bien reçu ton fichier. En démo, je ne le lis pas : appaire ton hub et je m’en occupe."
+            return words("J’ai bien reçu ton fichier. En démo, je ne le lis pas : appaire ton hub et je m’en occupe.")
         }
-        return "C’est noté. En démo, je réponds avec des exemples : appaire ton hub pour me parler pour de vrai."
+        return words("C’est noté. En démo, je réponds avec des exemples : appaire ton hub pour me parler pour de vrai.")
     }
 }
 
@@ -152,7 +152,7 @@ extension MockServer {
                 turn.finishedAt = db.clock.now
                 db.chat.turns[turn.id] = turn
                 db.chat.open.removeAll { $0.turn.id == turn.id }
-                db.appendChat(role: .assistant, kind: .notice, text: "Réponse annulée.", turn: turn.id)
+                db.appendChat(role: .assistant, kind: .notice, text: db.words("Réponse annulée."), turn: turn.id)
             }
             return .json(ChatTurnResponse(turn: turn))
 
@@ -265,8 +265,8 @@ extension MockServer {
         }
         let text =
             approve
-            ? (chosen.count == 1 ? "Fait : \(chosen[0].summary)." : "Fait : \(chosen.count) actions.")
-            : (chosen.count == 1 ? "Refusé : \(chosen[0].summary)." : "Refusé : \(chosen.count) actions.")
+            ? (chosen.count == 1 ? db.words("Fait : %@.", chosen[0].summary) : db.words("Fait : %@ actions.", "\(chosen.count)"))
+            : (chosen.count == 1 ? db.words("Refusé : %@.", chosen[0].summary) : db.words("Refusé : %@ actions.", "\(chosen.count)"))
         outcome.message = db.appendChat(role: .assistant, kind: .result, text: text, replyTo: cardID, mark: approve ? .done : nil)
         return .json(ChatOutcomeResponse(outcome: outcome))
     }
