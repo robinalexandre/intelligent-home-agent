@@ -474,6 +474,7 @@ _BOUND: dict[str, tuple[str, ...]] = {
     "HUE_APP_KEY": ("HUE_BRIDGE_URL",),
     "HOSTING_API_TOKEN": ("HOSTING_PROVIDER",),
     "token": ("url",),
+    "wake_token": ("host",),
     "BITWARDEN_CLIENT_SECRET": ("BITWARDEN_URL",),
     "BITWARDEN_PASSWORD": ("BITWARDEN_URL", "BITWARDEN_EMAIL"),
 }
@@ -1606,6 +1607,178 @@ CONFIGS: dict[str, Config] = {
             "该服务的 MCP 服务器地址，以及其 API 令牌或登录。",
         ),
         test=_test_connectors,
+    ),
+    "wake": Config(
+        (
+            Field(
+                "WAKE_DEVICES",
+                "objects",
+                _l("Computers", "Ordinateurs", "Ordenadores", "电脑"),
+                _l(
+                    "Wake-on-LAN from this server needs it on your home network; from "
+                    "elsewhere, use Home Assistant or a sleep proxy.",
+                    "Le Wake-on-LAN depuis ce serveur exige qu'il soit sur ton réseau local ; "
+                    "d'ailleurs, passe par Home Assistant ou un proxy de veille.",
+                    "El Wake-on-LAN desde este servidor necesita que esté en tu red local; "
+                    "desde fuera, usa Home Assistant o un proxy de reposo.",
+                    "从本服务器发送网络唤醒需要它在你的家庭网络中；在其他地方请使用 "
+                    "Home Assistant 或睡眠代理。",
+                ),
+                required=True,
+                fields=(
+                    Field(
+                        "name",
+                        "text",
+                        _l("Short name", "Nom court", "Nombre corto", "简称"),
+                        required=True,
+                        placeholder="desktop",
+                        pattern=r"[a-z][a-z0-9_-]{0,19}",
+                    ),
+                    Field(
+                        "label",
+                        "text",
+                        _l("Shown as", "Affiché comme", "Se muestra como", "显示名称"),
+                    ),
+                    Field(
+                        "machine",
+                        "text",
+                        _l(
+                            "Its name in the handoff notes",
+                            "Son nom dans les notes de passation",
+                            "Su nombre en las notas de handoff",
+                            "它在交接笔记中的名称",
+                        ),
+                        placeholder="desktop",
+                        pattern=r"[a-z0-9][a-z0-9._-]{0,39}",
+                    ),
+                    Field(
+                        "method",
+                        "choice",
+                        _l("How", "Comment", "Cómo", "方式"),
+                        required=True,
+                        choices=("wol", "home_assistant", "sleep_proxy"),
+                        choice_labels={
+                            "wol": _l(
+                                "Wake-on-LAN from this server",
+                                "Wake-on-LAN depuis ce serveur",
+                                "Wake-on-LAN desde este servidor",
+                                "从本服务器网络唤醒",
+                            ),
+                            "home_assistant": _l(
+                                "Wake-on-LAN through Home Assistant",
+                                "Wake-on-LAN par Home Assistant",
+                                "Wake-on-LAN a través de Home Assistant",
+                                "通过 Home Assistant 网络唤醒",
+                            ),
+                            "sleep_proxy": _l(
+                                "A Mac, through a sleep proxy",
+                                "Un Mac, par un proxy de veille",
+                                "Un Mac, a través de un proxy de reposo",
+                                "Mac，通过睡眠代理",
+                            ),
+                        },
+                    ),
+                    Field(
+                        "mac",
+                        "text",
+                        _l("MAC address", "Adresse MAC", "Dirección MAC", "MAC 地址"),
+                        placeholder="00:00:5e:00:53:01",
+                        pattern=r"[0-9A-Fa-f]{2}([:-]?)(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}",
+                    ),
+                    Field(
+                        "broadcast",
+                        "text",
+                        _l(
+                            "Broadcast address (optional)",
+                            "Adresse de diffusion (facultatif)",
+                            "Dirección de difusión (opcional)",
+                            "广播地址（可选）",
+                        ),
+                        placeholder="192.168.1.255",
+                        pattern=r"\d{1,3}(\.\d{1,3}){3}",
+                    ),
+                    Field(
+                        "host",
+                        "host",
+                        _l(
+                            "Its fixed address at home",
+                            "Son adresse fixe à la maison",
+                            "Su dirección fija en casa",
+                            "它在家中的固定地址",
+                        ),
+                        _l(
+                            "How the server tells it woke; needed for a sleep proxy.",
+                            "Ce qui dit au serveur qu'il s'est réveillé ; nécessaire pour un "
+                            "proxy de veille.",
+                            "Cómo sabe el servidor que se despertó; necesaria con un proxy de "
+                            "reposo.",
+                            "服务器借此判断它已唤醒；使用睡眠代理时必填。",
+                        ),
+                        lan=True,
+                        placeholder="192.168.1.50",
+                    ),
+                    Field(
+                        "port",
+                        "number",
+                        _l(
+                            "A port it answers on",
+                            "Un port où il répond",
+                            "Un puerto en el que responde",
+                            "它响应的端口",
+                        ),
+                        minimum=1,
+                        maximum=65535,
+                        placeholder="22",
+                    ),
+                    Field(
+                        "wake_port",
+                        "number",
+                        _l(
+                            "Wake service port (optional)",
+                            "Port du service de réveil (facultatif)",
+                            "Puerto del servicio de despertar (opcional)",
+                            "唤醒服务端口（可选）",
+                        ),
+                        minimum=1,
+                        maximum=65535,
+                        placeholder="8932",
+                    ),
+                    _secret(
+                        "wake_token",
+                        _l(
+                            "Wake service token",
+                            "Jeton du service de réveil",
+                            "Token del servicio de despertar",
+                            "唤醒服务令牌",
+                        ),
+                        help=_l(
+                            "The token scripts/wake_service_setup.sh wrote on the computer.",
+                            "Le jeton que scripts/wake_service_setup.sh a écrit sur l'ordinateur.",
+                            "El token que scripts/wake_service_setup.sh escribió en el ordenador.",
+                            "scripts/wake_service_setup.sh 在电脑上写入的令牌。",
+                        ),
+                    ),
+                    Field(
+                        "connector",
+                        "text",
+                        _l(
+                            "Connector that runs on it (optional)",
+                            "Connecteur qui tourne dessus (facultatif)",
+                            "Conector que se ejecuta en él (opcional)",
+                            "在其上运行的连接器（可选）",
+                        ),
+                        placeholder="bridge",
+                        pattern=r"[a-z][a-z0-9_]{0,19}",
+                    ),
+                ),
+            ),
+        ),
+        _l(
+            "Each computer to wake: its MAC address or its address at home.",
+            "Chaque ordinateur à réveiller : son adresse MAC ou son adresse à la maison.",
+            "Cada ordenador que despertar: su dirección MAC o su dirección en casa.",
+            "每台要唤醒的电脑：它的 MAC 地址或在家中的地址。",
+        ),
     ),
     "vault_bitwarden": Config(
         (

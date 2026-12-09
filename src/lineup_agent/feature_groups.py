@@ -581,6 +581,19 @@ GROUPS: tuple[Group, ...] = (
                 doc="hub.md",
             ),
             Item(
+                "wake",
+                _l(
+                    "Wake your computers",
+                    "Réveiller vos ordinateurs",
+                    "Despertar tus ordenadores",
+                    "唤醒你的电脑",
+                ),
+                hub=("wake",),
+                connect=("WAKE_DEVICES",),
+                wizard="wake",
+                doc="wake.md",
+            ),
+            Item(
                 "jobs",
                 _l("Coding jobs", "Tâches de code", "Trabajos de código", "编程任务"),
                 hub=("jobs",),

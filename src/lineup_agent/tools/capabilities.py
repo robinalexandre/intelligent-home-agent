@@ -72,6 +72,7 @@ DOMAINS: dict[str, tuple[str, ...]] = {
         "tools.assistant_reminders",
         "tools.handoff_runs",
     ),
+    "wake": ("tools.wake",),
     "hosting": ("tools.hosting",),
     "investments": ("tools.trade_republic",),
     "startups": ("tools.startups",),
@@ -132,6 +133,7 @@ WATCHERS = (
     "mail_realtime",
     "sentinel",
     "watches",
+    "handoff_wakes",
 )
 
 MAX_DOES_CHARS = 180

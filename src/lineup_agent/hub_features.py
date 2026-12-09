@@ -373,6 +373,31 @@ FEATURES: tuple[Feature, ...] = (
         ),
     ),
     Feature(
+        "wake",
+        "WAKE_DEVICES",
+        {
+            "en": "Wake your computers",
+            "fr": "Réveiller tes ordinateurs",
+            "es": "Despertar tus ordenadores",
+            "zh": "唤醒你的电脑",
+        },
+        _wizard(
+            "Needs the computers to wake (WAKE_DEVICES)",
+            "Il faut les ordinateurs à réveiller (WAKE_DEVICES)",
+            "Necesita los ordenadores que despertar (WAKE_DEVICES)",
+            "需要要唤醒的电脑（WAKE_DEVICES）",
+        ),
+        _about(
+            "A computer at home is woken when a handoff or its browser waits for it.",
+            "Un ordinateur à la maison est réveillé quand une passation ou son navigateur "
+            "l'attend.",
+            "Un ordenador en casa se despierta cuando un handoff o su navegador lo espera.",
+            "有交接或其浏览器在等待时，唤醒家里的电脑。",
+        ),
+        runs=lambda s: bool(s.wake_devices),
+        off={"wake_devices": []},
+    ),
+    Feature(
         "kb",
         "KB_URL",
         {

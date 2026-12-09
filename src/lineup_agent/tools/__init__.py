@@ -213,6 +213,7 @@ from lineup_agent.tools.vulnerabilities import (  # noqa: E402
     Vulnerabilities,
     build_vulnerability_tools,
 )
+from lineup_agent.tools.wake import build_wake_tools  # noqa: E402
 
 __all__ += [
     "LocalFolder",
@@ -225,6 +226,7 @@ __all__ += [
     "build_repository_tools",
     "build_task_tools",
     "build_vulnerability_tools",
+    "build_wake_tools",
     "HostingApi",
     "Car",
     "CarAccount",

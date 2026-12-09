@@ -502,6 +502,37 @@ def test_servers_at_a_hosting_provider():
     assert set(setup.HOSTING) == set(PROVIDERS)
 
 
+def test_a_computer_to_wake():
+    import json
+
+    from lineup_agent.config import WAKE_METHODS, WakeDevice
+
+    read, queue = scripted(["desktop", "", "wol", "00:00:5e:00:53:01", "192.168.1.50"])
+    env = {}
+    setup.ask_wake(setup.Prompter(read, lambda _: "wake-secret", lambda _: None), env)
+    assert queue == []
+    [device] = json.loads(env["WAKE_DEVICES"])
+    assert device == {
+        "name": "desktop",
+        "method": "wol",
+        "mac": "00:00:5e:00:53:01",
+        "host": "192.168.1.50",
+        "wake_port": 8932,
+        "wake_token": "wake-secret",
+    }
+    assert WakeDevice(**device).machine_name == "desktop"
+    assert "WAKE_DEVICES" in setup.SECRET_KEYS and set(setup.WAKE_METHODS) == set(WAKE_METHODS)
+
+    # A Mac behind a sleep proxy: no MAC address asked.
+    read, queue = scripted(["mac", "", "sleep_proxy", "192.168.1.51"])
+    env = {}
+    setup.ask_wake(setup.Prompter(read, lambda _: "", lambda _: None), env)
+    assert queue == []
+    assert json.loads(env["WAKE_DEVICES"]) == [
+        {"name": "mac", "method": "sleep_proxy", "host": "192.168.1.51"}
+    ]
+
+
 def test_investments_at_trade_republic():
     from cryptography.fernet import Fernet
 

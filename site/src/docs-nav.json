@@ -84,6 +84,7 @@
         ["connectors", "Connectors", "Connecteurs"],
         ["plugins", "Plugins", "Plugins"],
         ["hosting", "Your servers", "Vos serveurs"],
+        ["wake", "Waking your computers", "Réveiller vos ordinateurs"],
         ["investments", "Investments", "Placements"],
         ["startup-reviews", "Startup reviews", "Analyses de startups"]
       ]

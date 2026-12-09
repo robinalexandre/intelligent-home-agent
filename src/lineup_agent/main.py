@@ -76,6 +76,7 @@ from lineup_agent.departure import CAR_NOTE, Departure, Report, Whereabouts
 from lineup_agent.departure import NOTE as DEPARTURE_NOTE
 from lineup_agent.departure import record as record_departure
 from lineup_agent.dev_provider_sync import open_provider_sync
+from lineup_agent.device_wake import HandoffWakes, Wakers, WakingClient, build_wakers
 from lineup_agent.dreams import Complete, DreamBook, Dreamer
 from lineup_agent.drive_content import (
     build_drive_content_tools,
@@ -369,6 +370,7 @@ from lineup_agent.tools.vulnerabilities import (
     build_security_bump_tools,
     build_vulnerability_tools,
 )
+from lineup_agent.tools.wake import build_wake_tools
 from lineup_agent.tools.whatsapp_chats import build_whatsapp_chat_tools
 from lineup_agent.tools.withings import (
     Withings,
@@ -901,9 +903,17 @@ def build_registry(
         registry.extend(
             build_location_tools(location, settings.timezone, home_name(settings), location.namer)
         )
+    # The user's computers the agent may wake (device_wake.py): before the connectors, as
+    # one that runs on such a computer (the private bridge) wakes it when it can't reach it.
+    registry.wakers = build_wakers(
+        settings.wake_devices, proxy=settings.home_proxy_url or settings.ha_proxy_url, ha=ha
+    )
+    registry.extend(build_wake_tools(registry.wakers, settings.language))
     # Connectors added from the app are called through the guarded client: public addresses
     # only, checked at each connection.
-    registry.connectors = build_connectors(settings, client_for(settings, "MCP_SERVERS", http))
+    registry.connectors = build_connectors(
+        settings, client_for(settings, "MCP_SERVERS", http), registry.wakers
+    )
     registry.extend(build_connector_tools(registry.connectors))
     # The notes on this server, made at the first start, before kb clones them.
     kb_store.server_store(settings)
@@ -1433,7 +1443,9 @@ def build_icloud(settings: Settings) -> ICloudWeb | None:
     return ICloudWeb(settings.icloud_apple_id, session_dir(settings.data_dir))
 
 
-def build_connectors(settings: Settings, http: httpx.AsyncClient) -> list[Connector]:
+def build_connectors(
+    settings: Settings, http: httpx.AsyncClient, wakers: Wakers | None = None
+) -> list[Connector]:
     connectors = []
     for server in settings.mcp_servers:
         label = server.label or server.name
@@ -1456,7 +1468,10 @@ def build_connectors(settings: Settings, http: httpx.AsyncClient) -> list[Connec
         # A server reached through a proxy (the private bridge, over the tailnet) gets a
         # client of its own; the login, if any, still goes out directly.
         reach = httpx.AsyncClient(proxy=server.proxy, trust_env=False) if server.proxy else http
-        client = MCPClient(reach, auth, server.url, label)
+        client: Any = MCPClient(reach, auth, server.url, label)
+        if wakers is not None and (waker := wakers.connectors.get(server.name)) is not None:
+            # A server on one of the user's computers: unreachable, that computer is woken.
+            client = WakingClient(client, waker)
         connectors.append(
             Connector(
                 server.name,
@@ -3040,6 +3055,7 @@ def start_hub(
     app.state.hub_cache = None
     app.state.hub_push = None
     app.state.hub_sessions = None
+    app.state.handoff_wakes = None
     app.state.hub_refresh_skips = {}
     if getattr(app.state, "hub", None) is None:
         return []
@@ -3082,6 +3098,13 @@ def start_hub(
                 tasks.append(asyncio.create_task(cache.run(settings.notes_dir_poll_seconds)))
             else:
                 tasks.append(asyncio.create_task(cache.run()))
+            wakers = getattr(registry, "wakers", None)
+            if wakers:
+                # A run note due on a computer the agent may wake wakes it (device_wake.py).
+                wakes = HandoffWakes(wakers, cache, settings.timezone)
+                cache.subscribe(wakes.on_changes)
+                tasks.append(asyncio.create_task(wakes.run()))
+                app.state.handoff_wakes = wakes
     app.state.hub_push = build_hub_push(settings, app)
     app.state.hub_push.start()
     tasks.extend(start_dev(app, settings, http, registry))
@@ -4303,6 +4326,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "mail_realtime": app.state.mail_watch is not None,
                 "sentinel": isinstance(sentinel, Sentinel),
                 "watches": app.state.watch_task is not None,
+                "handoff_wakes": getattr(app.state, "handoff_wakes", None) is not None,
             }
         )
     log_setup(

@@ -235,6 +235,7 @@ SECRET_KEYS = {
     "CAMERAS_RTSP",
     "AQARA_TOKEN",
     "HOSTING_API_TOKEN",
+    "WAKE_DEVICES",
     "TRADE_REPUBLIC_PHONE",
     "TRADE_REPUBLIC_PIN",
     "TRADE_REPUBLIC_SESSION_KEY",
@@ -1018,6 +1019,36 @@ def ask_signing(p: Prompter, env: dict[str, str]) -> None:
         p.say("  It signs the notes of the notes repository: add it with 'github'.")
 
 
+WAKE_METHODS = {
+    "wol": "Wake-on-LAN from this server (it must be on your home network)",
+    "home_assistant": "Wake-on-LAN sent by Home Assistant (its wake_on_lan integration)",
+    "sleep_proxy": "a Mac, through a sleep proxy (an Apple TV, a HomePod) and HOME_PROXY_URL",
+}
+
+
+def ask_wake(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Waking your computers at home (docs/wake.md)")
+    p.say("  A handoff due on one of your computers, or a connector that runs on it, wakes it.")
+    device: dict[str, object] = {"name": p.ask("  Short name of the computer", "desktop")}
+    if machine := p.ask("  Its name in the handoff notes (empty: the same)"):
+        device["machine"] = machine
+    method = p.pick("  How it is woken", WAKE_METHODS, "wol")
+    device["method"] = method
+    if method != "sleep_proxy":
+        device["mac"] = p.ask("  Its MAC address (00:00:5e:00:53:01)")
+    host = p.ask(
+        "  Its fixed address at home (192.168.1.50)"
+        + ("" if method == "sleep_proxy" else ", to tell it woke (empty: no check)")
+    )
+    if host:
+        device["host"] = host
+        if token := p.secret("  The wake service's token, if you set it up there (empty: none)"):
+            device["wake_port"] = 8932
+            device["wake_token"] = token
+    env["WAKE_DEVICES"] = json.dumps([device], separators=(",", ":"))
+    p.say("  More computers, a connector that runs on one: WAKE_DEVICES in .env (docs/wake.md).")
+
+
 def ask_sessions(p: Prompter, env: dict[str, str]) -> None:
     with_hub(p, env)
     p.say("  Coding sessions: your Claude Code sessions from each computer, read and searched")
@@ -1719,6 +1750,7 @@ GROUPS = [
             "HUB_APNS_TEAM_ID",
             "HUB_APNS_BUNDLE_ID",
             "HUB_SIGNING",
+            "WAKE_DEVICES",
             "WANTED_FEATURES",
         ],
     ),
@@ -1907,6 +1939,7 @@ FEATURES = {
     "dev": "dev activity in the Lineup app: pull requests, reviews, runs, issues",
     "sessions": "your coding sessions in the Lineup app",
     "signing": "handoff notes from the Lineup app that run by themselves on your computers",
+    "wake": "your computers at home woken when a handoff or a connector needs them",
     "jobs": "coding jobs on your GitHub repositories, and the nightly review",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
     "investments": "your investments at Trade Republic, read-only (an unofficial API)",
@@ -1925,7 +1958,7 @@ MENU = [
     ("home_car", ["devices", "home-assistant", "sentinel"]),
     ("health_outdoors", ["guides", "meals", "health", "outdoor"]),
     ("places", ["location"]),
-    ("work_code", ["github", "dev", "sessions", "signing", "jobs", "hosting"]),
+    ("work_code", ["github", "dev", "sessions", "signing", "wake", "jobs", "hosting"]),
     ("money", ["investments", "startups"]),
     ("web_browser", ["web", "watches", "browser"]),
     ("server", ["access"]),
@@ -1963,6 +1996,7 @@ ASK_ORDER = [
     "dev",
     "sessions",
     "signing",
+    "wake",
     "hosting",
     "investments",
     "startups",
@@ -2136,6 +2170,7 @@ def ask_features(
         "dev": lambda: ask_dev(p, env),
         "sessions": lambda: ask_sessions(p, env),
         "signing": lambda: ask_signing(p, env),
+        "wake": lambda: ask_wake(p, env),
         "jobs": lambda: ask_jobs(p, env),
         "hosting": lambda: ask_hosting(p, env),
         "investments": lambda: ask_investments(p, env),

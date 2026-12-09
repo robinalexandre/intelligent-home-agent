@@ -4,6 +4,8 @@ Run ``python scripts/setup.py`` to write a .env interactively; .env.example list
 setting with a comment.
 """
 
+import ipaddress
+import re
 from collections.abc import Callable
 from datetime import date, time
 from functools import lru_cache
@@ -301,6 +303,96 @@ class McpServer(BaseModel):
                 raise ValueError(f"{self.name}: set client_secret or refresh_token")
         if self.proxy is not None and not self.proxy.startswith(("http://", "https://")):
             raise ValueError(f"{self.name}: proxy must start with http:// or https://")
+        return self
+
+
+WAKE_METHODS = ("wol", "home_assistant", "sleep_proxy")
+LIMITED_BROADCAST = "255.255.255.255"
+# A home network's addresses: RFC 1918, shared (a tailnet's), unique local.
+HOME_NETWORKS = tuple(
+    ipaddress.ip_network(n)
+    for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "fc00::/7")
+)
+_MAC = re.compile(r"^[0-9A-Fa-f]{2}([:-]?)(?:[0-9A-Fa-f]{2}\1){4}[0-9A-Fa-f]{2}$")
+
+
+def home_address_refused(address: str) -> str | None:
+    """Why an address typed for a computer at home is refused: only the home network's
+    private ranges (RFC 1918, unique local, shared), never a public, loopback, link-local
+    (the cloud's metadata address), multicast or reserved one."""
+    try:
+        ip = ipaddress.ip_address(address.strip("[]").split("%")[0])
+    except ValueError:
+        return "not an address"
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+        return "a loopback, link-local, multicast or unspecified address"
+    if not any(ip in network for network in HOME_NETWORKS):
+        return "not an address of the home network"
+    return None
+
+
+class WakeDevice(BaseModel):
+    """A computer of the user's that the agent may wake at home (docs/wake.md)."""
+
+    # Short name the tool takes, e.g. "desktop".
+    name: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,19}$")
+    # What the user calls it; the name when empty.
+    label: str = ""
+    # Its name in the handoff notes' `for:` (the runner's machines folder); the name when
+    # empty. A run note due for it wakes it.
+    machine: str = Field("", pattern=r"^([a-z0-9][a-z0-9._-]{0,39})?$")
+    # wol: a Wake-on-LAN magic packet sent by this server, which must be on the home network.
+    # home_assistant: the same packet sent by Home Assistant (its wake_on_lan integration).
+    # sleep_proxy: a connection to `port` through HOME_PROXY_URL, which a Bonjour Sleep
+    # Proxy (an Apple TV, a HomePod, an AirPort) answers by waking a sleeping Mac.
+    method: Literal["wol", "home_assistant", "sleep_proxy"] = "wol"
+    # The network card's MAC address, for wol and home_assistant.
+    mac: str | None = None
+    # The home network's broadcast address for the packet (192.168.1.255); empty: the
+    # limited broadcast, 255.255.255.255.
+    broadcast: str | None = None
+    # Its fixed address on the home network (a static lease), and a TCP port it answers on
+    # when awake (SSH: 22): knocked by sleep_proxy, and how the agent tells it woke.
+    host: str | None = None
+    port: int = Field(22, ge=1, le=65535)
+    # The wake service on the computer (scripts/wake_service_setup.sh) and its token: told
+    # how long to stay awake, it also runs what it was set up to run (the notes' sync).
+    wake_port: int | None = Field(None, ge=1, le=65535)
+    wake_token: SecretStr | None = None
+    # The MCP_SERVERS name of a connector that runs on this computer (the private bridge):
+    # a call that finds it unreachable wakes it and tries once more.
+    connector: str = ""
+
+    @property
+    def machine_name(self) -> str:
+        return self.machine or self.name
+
+    @property
+    def shown(self) -> str:
+        return self.label or self.name
+
+    @model_validator(mode="after")
+    def _whole(self) -> "WakeDevice":
+        if self.method in ("wol", "home_assistant"):
+            if not self.mac or not _MAC.match(self.mac):
+                raise ValueError(f"{self.name}: {self.method} needs mac, like 00:00:5e:00:53:01")
+        elif not self.host:
+            raise ValueError(f"{self.name}: sleep_proxy needs host")
+        if self.wake_port is not None and not (self.host and self.wake_token):
+            raise ValueError(f"{self.name}: wake_port needs host and wake_token")
+        # Addresses, never names: a name could later point anywhere, and the home's own names
+        # (desktop.local) don't resolve from a server elsewhere.
+        if self.host and (why := home_address_refused(self.host)) is not None:
+            raise ValueError(f"{self.name}: host is {why}")
+        if self.broadcast and self.broadcast != LIMITED_BROADCAST:
+            try:
+                ipaddress.IPv4Address(self.broadcast)
+            except ValueError:
+                raise ValueError(f"{self.name}: broadcast is an IPv4 address") from None
+            if (why := home_address_refused(self.broadcast)) is not None:
+                raise ValueError(f"{self.name}: broadcast is {why}")
         return self
 
 
@@ -937,6 +1029,10 @@ class Settings(BaseSettings):
     # key in HUB_DIR, for the handoff runner of claude-code-kit, which runs them once each
     # computer trusts that key. Off: no note the hub writes runs by itself.
     hub_signing: bool = False
+    # The user's computers the agent may wake at home (docs/wake.md), a JSON list: a run
+    # note due on one of them, or a connector that needs it (the private bridge), wakes it
+    # first, and wake_device wakes it on the user's word. Empty: nothing is ever woken.
+    wake_devices: list[WakeDevice] = []
     # A chat with the assistant inside the app (docs/hub-api.md §20), with the same rules
     # as WhatsApp and Telegram, which it makes optional. Needs HUB_ENABLED.
     hub_chat: bool = True
@@ -1524,6 +1620,15 @@ class Settings(BaseSettings):
         names = [server.name for server in value]
         if len(set(names)) != len(names):
             raise ValueError("two MCP_SERVERS entries share a name")
+        return value
+
+    @field_validator("wake_devices")
+    @classmethod
+    def _distinct_wake_devices(cls, value: list[WakeDevice]) -> list[WakeDevice]:
+        for key in ("name", "machine_name"):
+            names = [getattr(device, key) for device in value]
+            if len(set(names)) != len(names):
+                raise ValueError(f"two WAKE_DEVICES entries share a {key.replace('_', ' ')}")
         return value
 
     @field_validator("drives")

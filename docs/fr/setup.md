@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: c91c0e4be7f8950aebf842327ca5310152aeccb7fe719197f279d5930f54af3d
+source-sha256: 79da3556bbc35fc92be34abda3aa478c27e0617ae624d34828b23a0662dbd453
 ---
 
 # L'installation, pas à pas
@@ -497,6 +497,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 | Assistants vocaux, push, planificateurs | Siri, Home Assistant Assist, Google Home, Alexa, ntfy, cron | l'étape 5 ci-dessus | [integrations.md](../integrations.md), [siri-shortcut.md](siri-shortcut.md) |
 | L'app Lineup | vos rappels et vos notes de passation sur l'iPhone et le Mac, appairés depuis un lien que l'agent envoie, avec des notifications push | `PUBLIC_URL` (étape 4) ; un dépôt de notes pour les notes | [hub.md](hub.md), son API dans [hub-api.md](../hub-api.md) |
 | Des passations qui se lancent seules | une note écrite dans Lineup tourne sur un de vos ordinateurs sans personne devant, signée par la clé du hub à laquelle cet ordinateur fait confiance | `HUB_SIGNING=true`, le hub, l'exécuteur de passations de claude-code-kit sur les ordinateurs | [hub.md](hub.md#des-passations-qui-se-lancent-seules) |
+| Réveiller vos ordinateurs | un ordinateur à la maison réveillé quand une passation l'attend ou que son navigateur (le pont privé) sert, ou sur votre demande | `WAKE_DEVICES` : Wake-on-LAN depuis un serveur à la maison, Home Assistant, ou le proxy de veille d'un Mac | [wake.md](../wake.md) |
 
 ### Lineup, l'app
 

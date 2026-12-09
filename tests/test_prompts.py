@@ -67,6 +67,7 @@ ALL_TOOLS = {
     "create_assistant_reminder",
     "create_handoff",
     "change_handoff_scope",
+    "wake_device",
     "close_assistant_reminder",
     "delete_assistant_reminder",
     "list_repositories",
