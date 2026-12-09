@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 2d05a4dd076564a11d30b87f7543c0d81e686e3fe90888498b6d248c288ebd1c
+source-sha256: b5365a3eac497a8dcbb9ef55c8d3becfc9352db7456d93f0de1e516e8e592d49
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -66,6 +66,10 @@ les réglages de l'app, ou à l'avance dans `.env` :
   (`git.example.com`, ses sous-domaines aussi), dépôts (`example-corp/billing`) ou
   ordinateurs (`work-laptop`) est Pro : son texte n'apparaît jamais dans une notification,
   l'écran verrouillé reçoit le texte générique.
+
+L'app modifie les trois listes : Réglages › Espaces › Travail confidentiel sur iPhone, iPad
+et Mac, Réglages › Travail confidentiel sur le web (ajouter ou retirer un nom ; le hub
+l'écrit sous la forme qu'il compare).
 
 La ligne `space: pro` ou `space: perso` d'une note l'emporte toujours. Une fois qu'une liste
 a été changée dans l'app, elle est gardée dans `HUB_DIR/settings.json` et le réglage ne

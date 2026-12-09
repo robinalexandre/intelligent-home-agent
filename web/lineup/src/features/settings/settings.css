@@ -424,6 +424,29 @@
   text-transform: none;
   letter-spacing: normal;
 }
+/* Réglages › Travail confidentiel */
+.confidential {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+}
+.confidential__names {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.confidential__name,
+.confidential__add {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.confidential__add .form-input {
+  flex: 1;
+}
 /* Réglages › Discussion principale */
 .main-channel__reason {
   padding: 0 var(--space-m) var(--space-s);

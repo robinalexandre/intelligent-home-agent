@@ -58,6 +58,10 @@ settings or ahead of time in `.env`:
   subdomains too), repositories (`example-corp/billing`) or computers (`work-laptop`) is
   Pro, so its text never shows in a push: the lock screen gets the generic text.
 
+The app edits the three lists: Settings › Spaces › Confidential work on iPhone, iPad and
+Mac, Settings › Confidential work on the web (add or remove a name; the hub writes each
+in the form it compares).
+
 A note's own `space: pro` or `space: perso` line always wins. Once the app changed a list,
 it is kept in `HUB_DIR/settings.json` and the setting no longer applies to it.
 

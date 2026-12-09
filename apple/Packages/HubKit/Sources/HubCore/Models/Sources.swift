@@ -167,22 +167,36 @@ public struct HubSettings: Codable, Hashable, Sendable {
     public var kbPersoTopics: [String]?
     /// The kinds of items that are always Pro (`HUB_PRO_KINDS`, §3); absent on older hubs.
     public var proKinds: [String]?
+    /// The confidential work (`HUB_PRO_HOSTS`, `HUB_PRO_REPOS`, `HUB_PRO_MACHINES`): items that
+    /// name one of them are Pro. Absent on a hub that predates them.
+    public var proHosts: [String]?
+    public var proRepos: [String]?
+    public var proMachines: [String]?
 
     public init(
         proGroups: [String], timezone: String, kbProTopics: [String]? = nil, kbPersoTopics: [String]? = nil,
-        proKinds: [String]? = nil
+        proKinds: [String]? = nil, proHosts: [String]? = nil, proRepos: [String]? = nil, proMachines: [String]? = nil
     ) {
         self.proGroups = proGroups
         self.timezone = timezone
         self.kbProTopics = kbProTopics
         self.kbPersoTopics = kbPersoTopics
         self.proKinds = proKinds
+        self.proHosts = proHosts
+        self.proRepos = proRepos
+        self.proMachines = proMachines
     }
+
+    /// Whether the hub answers the three confidential lists.
+    public var hasConfidential: Bool { proHosts != nil && proRepos != nil && proMachines != nil }
 
     enum CodingKeys: String, CodingKey {
         case timezone
         case proGroups = "pro_groups"
         case proKinds = "pro_kinds"
+        case proHosts = "pro_hosts"
+        case proRepos = "pro_repos"
+        case proMachines = "pro_machines"
         case kbProTopics = "kb_pro_topics"
         case kbPersoTopics = "kb_perso_topics"
     }
@@ -196,14 +210,26 @@ public struct SettingsUpdate: Codable, Hashable, Sendable {
     public var proGroups: [String]
     public var kbProTopics: [String]?
     public var kbPersoTopics: [String]?
+    public var proHosts: [String]?
+    public var proRepos: [String]?
+    public var proMachines: [String]?
 
-    public init(proGroups: [String], kbProTopics: [String]? = nil, kbPersoTopics: [String]? = nil) {
+    public init(
+        proGroups: [String], kbProTopics: [String]? = nil, kbPersoTopics: [String]? = nil,
+        proHosts: [String]? = nil, proRepos: [String]? = nil, proMachines: [String]? = nil
+    ) {
         self.proGroups = proGroups
         self.kbProTopics = kbProTopics
         self.kbPersoTopics = kbPersoTopics
+        self.proHosts = proHosts
+        self.proRepos = proRepos
+        self.proMachines = proMachines
     }
 
     enum CodingKeys: String, CodingKey {
+        case proHosts = "pro_hosts"
+        case proRepos = "pro_repos"
+        case proMachines = "pro_machines"
         case proGroups = "pro_groups"
         case kbProTopics = "kb_pro_topics"
         case kbPersoTopics = "kb_perso_topics"

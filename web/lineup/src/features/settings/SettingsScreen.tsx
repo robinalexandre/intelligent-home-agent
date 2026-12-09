@@ -14,6 +14,7 @@ import { accountsCopy } from '../accounts/copy';
 import { PasskeysSection } from '../passkeys/PasskeysSection';
 import { FollowedReposSettingsLink } from '../repos/entry';
 import { settingsCopy as copy } from './copy';
+import { ConfidentialSection } from './ConfidentialSection';
 import { MainChannelsSection } from './MainChannelsSection';
 import { UpdatesSection } from './UpdatesSection';
 import './settings.css';
@@ -81,6 +82,7 @@ export function SettingsScreen() {
         </nav>
       </div>
       <MainChannelsSection />
+      <ConfidentialSection />
       <UpdatesSection />
       {links.length > 0 ? (
         <div className="settings__group">

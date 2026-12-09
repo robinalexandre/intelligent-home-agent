@@ -114,6 +114,50 @@ final class SettingsStore {
         }
     }
 
+    enum ConfidentialList: Sendable {
+        case hosts, repos, machines
+
+        func names(in settings: HubSettings) -> [String] {
+            switch self {
+            case .hosts: settings.proHosts ?? []
+            case .repos: settings.proRepos ?? []
+            case .machines: settings.proMachines ?? []
+            }
+        }
+
+        func set(_ names: [String], in settings: inout HubSettings) {
+            switch self {
+            case .hosts: settings.proHosts = names
+            case .repos: settings.proRepos = names
+            case .machines: settings.proMachines = names
+            }
+        }
+    }
+
+    /// Replaces one confidential list (`PUT /settings`), optimistically; the hub keeps the
+    /// others and writes each name in the form it compares. A refusal reverts and throws.
+    func setConfidential(_ list: ConfidentialList, _ names: [String]) async throws(APIError) {
+        guard let current = state.value else { return }
+        var update = SettingsUpdate(proGroups: current.proGroups)
+        switch list {
+        case .hosts: update.proHosts = names
+        case .repos: update.proRepos = names
+        case .machines: update.proMachines = names
+        }
+        var optimistic = current
+        list.set(names, in: &optimistic)
+        state = .fresh(optimistic, at: HubClock.now)
+        do {
+            let result = try await repository.send(
+                Routes.updateSettings(update), label: SettingsCopy.string("settings.outbox.label.confidential"))
+            if case .sent(let saved) = result { state = .fresh(saved, at: HubClock.now) }
+            await refreshLocal()
+        } catch {
+            state = .fresh(current, at: HubClock.now)
+            throw error
+        }
+    }
+
     nonisolated static func cleanGroups(_ groups: [String]) -> [String] {
         var seen = Set<String>()
         return groups

@@ -374,6 +374,9 @@ extension MockServer {
             db.settings.proGroups = update.proGroups.map { $0.lowercased() }
             if let topics = update.kbProTopics { db.settings.kbProTopics = topics }
             if let topics = update.kbPersoTopics { db.settings.kbPersoTopics = topics }
+            if let names = update.proHosts { db.settings.proHosts = names }
+            if let names = update.proRepos { db.settings.proRepos = names }
+            if let names = update.proMachines { db.settings.proMachines = names }
             return .json(db.settings)
 
         case ("POST", "refresh"):

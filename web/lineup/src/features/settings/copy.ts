@@ -326,6 +326,32 @@ const fr = {
     },
   },
 
+  confidential: {
+    title: 'Travail confidentiel',
+    footer:
+      'Tout ce qui nomme l’un de ces sites, dépôts ou ordinateurs est classé Pro : il disparaît de l’espace Perso, des notifications sur ce téléphone et de ce que l’assistant te résume ailleurs.',
+    hosts: {
+      title: 'Sites',
+      help: 'Le nom d’un site (par exemple intranet.exemple.fr) : ses sous-domaines comptent aussi.',
+      placeholder: 'intranet.exemple.fr',
+    },
+    repos: {
+      title: 'Dépôts',
+      help: 'Un dépôt au format propriétaire/nom (par exemple acme/api).',
+      placeholder: 'acme/api',
+    },
+    machines: {
+      title: 'Ordinateurs',
+      help: 'Le nom d’un ordinateur, tel que ce hub le voit (par exemple pc-travail).',
+      placeholder: 'pc-travail',
+    },
+    empty: 'Aucun pour l’instant.',
+    add: 'Ajouter',
+    remove: (name: string) => `Retirer ${name}`,
+    off: 'Ce hub ne permet pas encore de régler le travail confidentiel.',
+    refused: 'Le hub a refusé ce nom : vérifie son format.',
+  },
+
   mainChannels: {
     title: 'Discussion principale',
     get footer() {
@@ -756,6 +782,32 @@ const en: typeof fr = {
     refused: 'The hub refused this choice: at least one chat is needed, among those set up.',
   },
 
+  confidential: {
+    title: 'Confidential work',
+    footer:
+      'Anything that names one of these sites, repositories or computers is filed as Pro: it stays out of the Personal space, out of notifications on this phone and out of what the assistant sums up elsewhere.',
+    hosts: {
+      title: 'Sites',
+      help: 'A site’s name (for example intranet.example.com): its subdomains count too.',
+      placeholder: 'intranet.example.com',
+    },
+    repos: {
+      title: 'Repositories',
+      help: 'A repository as owner/name (for example acme/api).',
+      placeholder: 'acme/api',
+    },
+    machines: {
+      title: 'Computers',
+      help: 'A computer’s name, as this hub sees it (for example work-pc).',
+      placeholder: 'work-pc',
+    },
+    empty: 'None yet.',
+    add: 'Add',
+    remove: (name: string) => `Remove ${name}`,
+    off: 'This hub doesn’t let you set confidential work yet.',
+    refused: 'The hub refused this name: check its format.',
+  },
+
   updates: {
     title: 'Updates',
     mode: 'New version',
@@ -1177,6 +1229,32 @@ const es: typeof fr = {
     refused: 'El hub rechazó esta elección: se necesita al menos un chat, entre los configurados.',
   },
 
+  confidential: {
+    title: 'Trabajo confidencial',
+    footer:
+      'Todo lo que nombre uno de estos sitios, repositorios u ordenadores se clasifica como Pro: queda fuera del espacio Personal, de las notificaciones de este teléfono y de lo que el asistente resume en otros sitios.',
+    hosts: {
+      title: 'Sitios',
+      help: 'El nombre de un sitio (por ejemplo intranet.ejemplo.es): sus subdominios también cuentan.',
+      placeholder: 'intranet.ejemplo.es',
+    },
+    repos: {
+      title: 'Repositorios',
+      help: 'Un repositorio con el formato propietario/nombre (por ejemplo acme/api).',
+      placeholder: 'acme/api',
+    },
+    machines: {
+      title: 'Ordenadores',
+      help: 'El nombre de un ordenador, tal como lo ve este hub (por ejemplo pc-trabajo).',
+      placeholder: 'pc-trabajo',
+    },
+    empty: 'Ninguno por ahora.',
+    add: 'Añadir',
+    remove: (name: string) => `Quitar ${name}`,
+    off: 'Este hub aún no permite ajustar el trabajo confidencial.',
+    refused: 'El hub rechazó este nombre: revisa su formato.',
+  },
+
   updates: {
     title: 'Actualizaciones',
     mode: 'Nueva versión',
@@ -1595,6 +1673,31 @@ const zh: typeof fr = {
     refused: 'hub 拒绝了此选择：至少需要一个已设置的聊天。',
   },
 
+  confidential: {
+    title: '机密工作',
+    footer: '凡是提到这些网站、仓库或电脑的内容都会归为工作（Pro）：不会出现在个人空间、这部手机的通知中，也不会出现在助手别处的摘要里。',
+    hosts: {
+      title: '网站',
+      help: '网站名称（例如 intranet.example.com）：其子域名同样适用。',
+      placeholder: 'intranet.example.com',
+    },
+    repos: {
+      title: '仓库',
+      help: '格式为 所有者/名称 的仓库（例如 acme/api）。',
+      placeholder: 'acme/api',
+    },
+    machines: {
+      title: '电脑',
+      help: '此 hub 看到的电脑名称（例如 work-pc）。',
+      placeholder: 'work-pc',
+    },
+    empty: '暂无。',
+    add: '添加',
+    remove: (name: string) => `移除 ${name}`,
+    off: '此 hub 尚不支持设置机密工作。',
+    refused: 'hub 拒绝了此名称：请检查其格式。',
+  },
+
   updates: {
     title: '更新',
     mode: '新版本',
@@ -1702,4 +1805,10 @@ export const mainChannelsCopy = localized({
   es: es.mainChannels,
   zh: zh.mainChannels,
 });
-export const updatesCopy = localized({ fr: fr.updates, en: en.updates, es: es.updates, zh: zh.updates });
+export const confidentialCopy = localized({
+  fr: fr.confidential,
+  en: en.confidential,
+  es: es.confidential,
+  zh: zh.confidential,
+});
+export const updatesCopy =localized({ fr: fr.updates, en: en.updates, es: es.updates, zh: zh.updates });

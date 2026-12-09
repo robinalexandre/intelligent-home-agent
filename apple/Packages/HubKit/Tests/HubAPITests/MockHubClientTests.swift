@@ -6,6 +6,20 @@ import Testing
 
 @Suite("MockHubClient")
 struct MockHubClientTests {
+    @Test("The confidential lists are read, and one list is replaced alone")
+    func confidentialLists() async throws {
+        let mock = fixedMock()
+        let before = try await mock.send(Routes.settings())
+        #expect(before.hasConfidential)
+        let after = try await mock.send(
+            Routes.updateSettings(SettingsUpdate(proGroups: before.proGroups, proRepos: ["acme/api"])))
+        #expect(after.proRepos == ["acme/api"])
+        #expect(after.proHosts == before.proHosts && after.proMachines == before.proMachines)
+        let sent = try JSONEncoder().encode(SettingsUpdate(proGroups: ["work"], proHosts: ["intranet.acme.fr"]))
+        let json = try #require(JSONSerialization.jsonObject(with: sent) as? [String: Any])
+        #expect(json["pro_hosts"] as? [String] == ["intranet.acme.fr"] && json["pro_repos"] == nil)
+    }
+
     @Test("Every read of the app answers and decodes")
     func everyRead() async throws {
         let mock = fixedMock()

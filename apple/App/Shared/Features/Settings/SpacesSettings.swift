@@ -55,6 +55,8 @@ struct SpacesSettings: View {
                 SettingsFooter(SettingsCopy.string("settings.spaces.groups.footer"))
             }
 
+            ConfidentialSettings()
+
             Section {
                 Button {
                     if let url = SettingsLinks.focus { openURL(url) }
