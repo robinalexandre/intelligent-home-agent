@@ -27,6 +27,7 @@ Either way the filler, at fill time and not when the sheet opened:
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hashlib
 import logging
 import secrets
@@ -35,7 +36,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 log = logging.getLogger(__name__)
 
@@ -106,9 +107,9 @@ _TARGET_JS = (
 )
 
 # Kept in the scripts' own world, out of the page's reach, until a new document loads: the
-# filled fields, every field that was a password then, and a salted fingerprint of each value.
-# The browser tools (tools/browser.py, holds_login) hide all of them from snapshots and mask
-# them in captures, whatever a "show password" toggle did to them since.
+# filled fields, every field that was a password then, and a salted fingerprint of each
+# value. A second layer only (the hold below refuses every read first): once the hold ends,
+# the browser tools' sweep (tools/browser.py) still hides them from snapshots and captures.
 _MARK_FILLED_JS = """(el, print) => {
   const filled = (window.__lineupFilled = window.__lineupFilled || new WeakSet());
   const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
@@ -116,26 +117,84 @@ _MARK_FILLED_JS = """(el, print) => {
   secret.add(el);
   for (const input of document.querySelectorAll('input[type=password]')) secret.add(input);
   (window.__lineupPrints = window.__lineupPrints || []).push(print);
-  window.__lineupFilledCount = (window.__lineupFilledCount || 0) + 1;
 }"""
 
 
 # --- Which tabs hold a filled login ------------------------------------------------------
 #
-# Kept here, keyed by the page object, never read from the page: set before the filler
-# types, and let go only once the tab's main frame navigated AND the scripts' own world of
-# the document it shows no longer carries the fill's count (a new document; a same-document
-# navigation keeps it). The page's own scripts can't reach that world. A check that can't
-# be made holds on.
+# While a tab holds one, the assistant reads nothing of it (tools/browser.py): redacting
+# what it may read is an unbounded list of places a value can show, refusing every read is
+# complete. The hold is kept here, keyed by the page object, never read from the page: set
+# before the filler types, with the password's fingerprints. It ends only once the tab's
+# main frame navigated (a new document, or a same-document URL change) AND a sweep of the
+# raw DOM finds the password nowhere: text nodes, every attribute, fields' values, open
+# shadow roots and the address, as written, case-folded and URL-encoded. Not clean, the
+# tab stays held ("stuck") until the user moves on in the viewer; a check that can't be
+# made holds on.
 
-FILLED_JS = "() => window.__lineupFilledCount > 0"
-_HELD: weakref.WeakKeyDictionary[Any, dict[str, bool]] = weakref.WeakKeyDictionary()
+_PRIME = 2_147_483_647
+
+# The page's own words never hold the password: each fingerprint variant is looked for in
+# every string with a rolling hash (Rabin-Karp, salted by a random base), a hit confirmed
+# by its salted SHA-256.
+CLEAN_JS = """async (prints) => {
+  const P = 2147483647;
+  const digest = async (text) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  };
+  const holds = async (text, v) => {
+    const n = v.length;
+    if (!n || text.length < n) return false;
+    let h = 0, pow = 1;
+    for (let i = 0; i < n; i++) {
+      h = (h * v.base + text.charCodeAt(i)) % P;
+      if (i) pow = (pow * v.base) % P;
+    }
+    for (let i = 0; ; i++) {
+      if (h === v.roll && (await digest(v.salt + text.substr(i, n))) === v.hash) return true;
+      if (i + n >= text.length) return false;
+      h = (h - ((text.charCodeAt(i) * pow) % P) + P) % P;
+      h = (h * v.base + text.charCodeAt(i + n)) % P;
+    }
+  };
+  const texts = [location.href];
+  const roots = [document];
+  for (let r = 0; r < roots.length; r++) {
+    const walker = document.createTreeWalker(roots[r], NodeFilter.SHOW_ALL);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        if (typeof node.data === 'string') texts.push(node.data);
+        continue;
+      }
+      if (node.shadowRoot) roots.push(node.shadowRoot);
+      for (const attribute of node.attributes) texts.push(attribute.value);
+      if (typeof node.value === 'string') texts.push(node.value);
+    }
+  }
+  const variants = prints.flatMap((print) => print.variants);
+  for (const text of texts) {
+    for (const form of new Set([text, text.toLowerCase()])) {
+      for (const v of variants) if (await holds(form, v)) return false;
+    }
+  }
+  return true;
+}"""
+# A clean new document gets the fingerprints back in the scripts' own world, so the second
+# layer (the snapshot's sweep) still blanks a password a late script would show.
+_REMEMBER_JS = (
+    "(prints) => { if (window.isSecureContext)"
+    " (window.__lineupPrints = window.__lineupPrints || []).push(...prints); }"
+)
+_HELD: weakref.WeakKeyDictionary[Any, dict[str, Any]] = weakref.WeakKeyDictionary()
 
 
-def hold_login(page: Any) -> None:
-    if page in _HELD:
+def hold_login(page: Any, prints: Sequence[dict[str, Any]] = ()) -> None:
+    state = _HELD.get(page)
+    if state is not None:
+        state["prints"].extend(prints)
         return
-    state = {"moved": False}
+    state = {"moved": False, "stuck": False, "prints": list(prints)}
     _HELD[page] = state
 
     def navigated(frame: Any) -> None:
@@ -152,21 +211,44 @@ def hold_login(page: Any) -> None:
 
 
 async def login_held(page: Any) -> bool:
-    """Whether the tab shows a document where the filler typed a login."""
+    """Whether the tab still holds a login the filler typed (see above)."""
     state = _HELD.get(page)
     if state is None:
         return False
     if not state["moved"]:
         return True
     try:
-        same = await page.evaluate(FILLED_JS)
-    except Exception:  # noqa: BLE001 - unsure which document it is: still held
+        clean = await page.evaluate(CLEAN_JS, state["prints"])
+    except Exception:  # noqa: BLE001 - not checked: still held
         return True
-    if same is True:
-        state["moved"] = False
+    state["moved"] = False
+    if clean is not True:
+        state["stuck"] = True
         return True
     _HELD.pop(page, None)
+    with contextlib.suppress(Exception):
+        await page.evaluate(_REMEMBER_JS, state["prints"])
     return False
+
+
+def login_stuck(page: Any) -> bool:
+    """The page moved on but still shows the password: only the user can go on."""
+    return bool((_HELD.get(page) or {}).get("stuck"))
+
+
+def _variant(form: str, salt: str) -> dict[str, Any]:
+    units = form.encode("utf-16-le")
+    base = secrets.randbelow(1 << 20) + 256
+    roll = 0
+    for i in range(0, len(units), 2):
+        roll = (roll * base + int.from_bytes(units[i : i + 2], "little")) % _PRIME
+    return {
+        "salt": salt,
+        "hash": hashlib.sha256((salt + form).encode()).hexdigest(),
+        "length": len(units) // 2,
+        "base": base,
+        "roll": roll,
+    }
 
 
 class Secret:
@@ -185,15 +267,18 @@ class Secret:
     def __bool__(self) -> bool:
         return bool(self._data)
 
-    def fingerprint(self) -> dict[str, str | int]:
-        """A salted SHA-256 of the value, so the page's scripts' own world can recognise a
-        field or a text holding it after a "show password", without the value; its length in
-        the page's own units (UTF-16) spares hashing every word of the page."""
+    def fingerprint(self) -> dict[str, Any]:
+        """Salted hashes of the value, never the value: the value as written (its SHA-256,
+        its length in the page's UTF-16 units and a rolling hash), and the same for its
+        lower-case and URL-encoded forms (`variants`), which CLEAN_JS looks for anywhere in
+        the page."""
         salt = secrets.token_hex(16)
-        digest = hashlib.sha256(salt.encode())
-        digest.update(self._data)
-        length = len(self._data.decode("utf-8").encode("utf-16-le")) // 2
-        return {"salt": salt, "hash": digest.hexdigest(), "length": length}
+        value = self._data.decode()
+        forms = [value, value.lower()]
+        forms += [quote(form, safe="-_.!~*'()") for form in forms]
+        forms += [form.lower() for form in forms]
+        variants = [_variant(form, salt) for form in dict.fromkeys(forms)]
+        return {**variants[0], "variants": variants}
 
     def wipe(self) -> None:
         for i in range(len(self._data)):
@@ -409,10 +494,12 @@ class Filler:
             if element is None:
                 await handle.dispose()
                 continue
-            hold_login(page)
+            print_ = value.fingerprint()
+            # Only the password's absence lets the hold go: a site may well show the login.
+            hold_login(page, [print_] if want == "password" else [])
             try:
                 await element.fill(value.reveal(), timeout=5_000)
-                await element.evaluate(_MARK_FILLED_JS, value.fingerprint())
+                await element.evaluate(_MARK_FILLED_JS, print_)
             except Exception as exc:  # noqa: BLE001 - its message may quote what was typed
                 log.warning(
                     "Password fill: the %s field refused the value (%s)", want, type(exc).__name__

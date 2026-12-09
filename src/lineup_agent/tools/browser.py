@@ -75,7 +75,7 @@ from urllib.parse import urlsplit
 
 from lineup_agent.conversations import Attachment
 from lineup_agent.office import EXCEL, POWERPOINT, WORD
-from lineup_agent.password_fill import login_held
+from lineup_agent.password_fill import login_held, login_stuck
 from lineup_agent.tools.base import (
     ParkInstead,
     Tool,
@@ -373,13 +373,12 @@ _PIN_JS = (
   return el && el.isConnected && carrying.length === 1 && carrying[0] === el ? el : null;
 }"""
 )
-# While a tab holds a login the user's passwords filled (password_fill.login_held), before
-# any snapshot or capture: every field that is a password now, or whose value is one of
-# the filled logins (by its salted fingerprint, password_fill.py), joins the fields kept
-# secret, and so does any element whose text shows one (a "show" button copying the value
-# into a span), open shadow roots included; the text itself is kept in that world so the
-# snapshot blanks it (`hide`). A toggle that turns the field into text, or swaps in a new
-# field holding the value, changes nothing.
+# A second layer only: while a tab holds a filled login nothing of it is read at all
+# (`readable`). Past the hold, before any snapshot or capture of a page that had one: every
+# field that is a password, or whose value is a filled login (by its salted fingerprint,
+# password_fill.py), joins the elements kept secret, and so does any element whose text
+# shows one, open shadow roots included; the text itself is kept in the scripts' world so
+# the snapshot blanks it (`hide`). Answers whether there is anything to mask.
 _WALK_JS = """
   const everyNode = function* (whatToShow) {
     const roots = [document];
@@ -399,6 +398,7 @@ _SWEEP_JS = (
   const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
   const shown = (window.__lineupShown = window.__lineupShown || []);
   const prints = window.__lineupPrints || [];
+  if (!prints.length) return false;
   const lengths = new Set(prints.map((print) => print.length));
   const digest = async (text) => {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -426,6 +426,7 @@ _SWEEP_JS = (
       if (await isLogin(node.value)) found(node.value, node);
     }
   }
+  return true;
 }"""
 )
 # Tags the secret elements (shadow roots included) with a one-off attribute so a capture
@@ -462,37 +463,49 @@ _CLICK_GUARD_JS = """el => {
   }
   return 'ok';
 }"""
-HOLDS_LOGIN = (
-    "This page holds a login filled from the user's passwords: a control that shows a "
-    "password is never clicked, nothing is right- or double-clicked, and the login stays "
-    "hidden in snapshots and captures."
+LOGIN_IN_PROGRESS = (
+    "Login in progress: a login filled from the user's passwords is on this tab, so nothing "
+    "of it is read (no snapshot, capture, text, address or title) until the page moves on. "
+    "Only click a numbered element you had before the fill (the form's submit button), then "
+    "read the page again."
+)
+LOGIN_STUCK = (
+    "Login in progress: the page moved on but may still show the password, so nothing of it "
+    "is read. Ask the user to continue in the browser's page."
 )
 MASK = "data-lineup-mask"
 
 
-async def holds_login(page: Any) -> bool:
-    """The tab holds a filled login (password_fill.login_held); when it does, its secret
-    fields are swept first (_SWEEP_JS), so a snapshot taken next hides them. A sweep that
-    can't run refuses the read."""
+async def login_refusal(page: Any) -> str | None:
+    """Why nothing of the tab may be read now (password_fill.login_held), or None."""
     if not await login_held(page):
-        return False
+        return None
+    return LOGIN_STUCK if login_stuck(page) else LOGIN_IN_PROGRESS
+
+
+async def readable(page: Any) -> bool:
+    """Refuses any read of a tab holding a filled login. Past the hold, the second layer:
+    the sweep (_SWEEP_JS) marks what still shows a filled login, and the answer says whether
+    a capture has anything to mask; a sweep that can't run refuses the read."""
+    refusal = await login_refusal(page)
+    if refusal:
+        raise ToolError(refusal)
     try:
-        await page.evaluate(_SWEEP_JS)
+        return (await page.evaluate(_SWEEP_JS)) is True
     except Exception as exc:
-        raise ToolError(f"Couldn't read this page now. {HOLDS_LOGIN}") from exc
-    return True
+        raise ToolError("Couldn't read this page now: try again.") from exc
 
 
 async def capture(page: Any, **kwargs: Any) -> bytes:
-    """A screenshot of the page; while it holds a filled login, with the login's fields
-    masked, re-found at this moment. If they can't be found, no capture."""
-    if not await holds_login(page):
+    """A screenshot of the page: none while it holds a filled login; past it, with what the
+    sweep found masked, re-found at this moment. If they can't be found, no capture."""
+    if not await readable(page):
         return await page.screenshot(**kwargs)
     try:
         await page.evaluate(_TAG_MASKED_JS, MASK)
         return await page.screenshot(mask=[page.locator(f"[{MASK}]")], **kwargs)
     except Exception as exc:
-        raise ToolError(f"No capture of this page: {HOLDS_LOGIN}") from exc
+        raise ToolError("No capture of this page now: try again.") from exc
     finally:
         try:
             await page.evaluate(_TAG_MASKED_JS, None)
@@ -1117,7 +1130,7 @@ class RemoteBrowser:
             raise
 
     async def snapshot(self, page: Page) -> dict[str, Any]:
-        await holds_login(page)
+        await readable(page)
         data = await page.evaluate(_SNAPSHOT_JS, {"max": MAX_ELEMENTS, "mark": self.mark})
         # The elements come before the text: a long page is read in parts, and the numbers
         # to click are wanted first.
@@ -1740,14 +1753,21 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             if not ctx.abroad:
                 await through_vpn(_host_of(page.url), VPN_HOLD_SECONDS)
             before = browser.finished_downloads()
+            held = await login_refusal(page)
+            if held and (
+                not args.get("element")
+                or any(args.get(k) for k in ("text", "row", "right", "double", "download"))
+            ):
+                raise ToolError(held)
             locator, what = await target(page, args)
-            if await holds_login(page):
+            if held:
+                # A second fence: what looks like a "show password" control is not clicked.
                 try:
                     verdict = await locator.evaluate(_CLICK_GUARD_JS)
-                except Exception as exc:
-                    raise ToolError(f"Couldn't check {what}: {exc}") from exc
-                if verdict != "ok" or args.get("right") or args.get("double"):
-                    raise ToolError(f"{what} can't be clicked now. {HOLDS_LOGIN}")
+                except Exception:
+                    verdict = "unknown"
+                if verdict != "ok":
+                    raise ToolError(f"{what} can't be clicked now. {held}")
             try:
                 if args.get("double"):
                     position = await approach(page, locator)
@@ -1762,6 +1782,9 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             except Exception as exc:
                 raise ToolError(f"Couldn't click {what}: {exc}") from exc
             await asyncio.sleep(SETTLE_SECONDS)
+            still = await login_refusal(page)
+            if still:
+                return {"clicked": what, "status": "login_in_progress", "note": still}
             read(ctx, page.url)
             await browser.check_landing(page)
             found = None
@@ -1791,6 +1814,9 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             _check_loaded(page)
             browser.check_action(ctx, page.url)
             browser.bind(ctx)
+            held = await login_refusal(page)
+            if held:
+                raise ToolError(held)
             if not ctx.abroad:
                 await through_vpn(_host_of(page.url), VPN_HOLD_SECONDS)
             field, what = await target(page, {"element": element})

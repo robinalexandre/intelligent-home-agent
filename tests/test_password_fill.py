@@ -409,13 +409,14 @@ async def test_real_page_focus_in_a_frame_is_refused(real):
 
 
 async def test_real_page_holding_a_login_refuses_what_looks_like_a_show_password(real):
-    from lineup_agent.tools.browser import _CLICK_GUARD_JS, holds_login
+    from lineup_agent.password_fill import login_held
+    from lineup_agent.tools.browser import _CLICK_GUARD_JS
 
-    assert await holds_login(real) is False
+    assert await login_held(real) is False
     await real.focus("#u")
     await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
 
-    assert await holds_login(real) is True
+    assert await login_held(real) is True
     verdicts = {
         name: await real.locator(f"#{name}").evaluate(_CLICK_GUARD_JS)
         for name in ("go", "show-in", "p", "show-out", "eye", "help")
@@ -429,37 +430,52 @@ async def test_real_page_holding_a_login_refuses_what_looks_like_a_show_password
         "help": "ok",
     }
     await real.goto(f"{SHOP}/account")
-    assert await holds_login(real) is False
+    assert await login_held(real) is False
 
 
-async def test_real_formless_login_shown_by_the_pages_own_eye_never_reaches_the_model(real):
-    """The click guard can't tell this eye from any other div: what keeps the value from the
-    model is the sweep (snapshots) and the mask (captures), found again after the swap."""
-    from lineup_agent.tools.browser import _CLICK_GUARD_JS, _TAG_MASKED_JS, MASK, capture
+async def test_real_held_login_gives_nothing_until_the_raw_page_is_clean(real):
+    """While held, no read at all, whatever the page did (a form-less eye the click guard
+    can't tell, a span, a shadow root). A same-document address change lets go only once
+    the password is nowhere in the raw page, as written, case-folded or URL-encoded."""
+    from lineup_agent.password_fill import login_held, login_stuck
+    from lineup_agent.tools.browser import ToolError, capture, readable
 
-    await real.goto(f"{SHOP}/formless")
+    await real.goto(f"{SHOP}/shown")
     await real.focus("#u")
-    assert await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD)) == [
-        "username",
-        "password",
-    ]
-    assert await real.locator("#peek").evaluate(_CLICK_GUARD_JS) == "ok"
-    await real.click("#peek")
-    assert await real.input_value("#shown") == PASSWORD  # the page shows it now
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+    await real.click("#reveal")
+    for read in (readable(real), capture(real, type="png")):
+        with pytest.raises(ToolError, match="Login in progress"):
+            await read
 
-    image = await capture(real, type="png")
-    snap = json.dumps(await _snapshot(real))
+    async def moved(script):
+        await real.evaluate(script)
+        await real.evaluate("history.pushState({}, '', '/step-' + Math.random())")
+        return await login_held(real)
 
-    assert PASSWORD not in snap and USER not in snap
-    assert image.startswith(b"\x89PNG")
-    assert await real.locator(f"[{MASK}]").count() == 0  # tags taken off after the capture
-    assert await real.evaluate(_TAG_MASKED_JS, MASK) == 2  # the login field and the swap
-    assert await real.locator(f"#shown[{MASK}]").count() == 1
-    assert await real.locator(f"#u[{MASK}]").count() == 1
+    assert await moved("0") is True and login_stuck(real)  # a span and a shadow root show it
+    await real.evaluate(
+        "document.getElementById('plain').textContent = '';"
+        "document.getElementById('host').shadowRoot.getElementById('deep').value = '';"
+    )
+    value = "document.getElementById('p').value"
+    for leak in (
+        f"document.title = encodeURIComponent({value}).toLowerCase()",
+        f"document.body.dataset.x = {value}.toUpperCase()",
+        f"history.replaceState({{}}, '', '/?p=' + encodeURIComponent({value}))",
+    ):
+        assert await moved(leak) is True, leak
+        await real.evaluate("document.title = ''; delete document.body.dataset.x")
+    with pytest.raises(ToolError, match="Ask the user to continue"):
+        await readable(real)
+    assert await moved("document.getElementById('p').value = ''") is False
+    await readable(real)  # read again, the second layer's sweep first
 
 
-async def test_real_login_copied_into_a_span_or_a_shadow_root_is_still_hidden(real):
-    from lineup_agent.tools.browser import _TAG_MASKED_JS, MASK, capture
+async def test_real_second_layer_hides_a_login_copied_into_a_span_or_a_shadow_root(real):
+    """Past a hold, the sweep still blanks a filled login in snapshots and marks it for the
+    capture's mask, wherever a page copied it."""
+    from lineup_agent.tools.browser import _SWEEP_JS, _TAG_MASKED_JS, MASK
 
     await real.goto(f"{SHOP}/shown")
     await real.focus("#u")
@@ -469,19 +485,20 @@ async def test_real_login_copied_into_a_span_or_a_shadow_root_is_still_hidden(re
     assert await real.input_value("#host >> #deep") == PASSWORD
 
     snap = json.dumps(await _snapshot(real), ensure_ascii=False)
-    image = await capture(real, type="png")
 
     assert PASSWORD not in snap and "Your password: ••••" in snap
-    assert image.startswith(b"\x89PNG")
+    assert await real.evaluate(_SWEEP_JS) is True
     await real.evaluate(_TAG_MASKED_JS, MASK)
     assert await real.locator(f"#plain[{MASK}]").count() == 1
     assert await real.locator(f"#host >> #deep[{MASK}]").count() == 1
+    assert await real.locator(f"#p[{MASK}]").count() == 1
 
 
 async def _snapshot(page):
-    from lineup_agent.tools.browser import holds_login
+    """The second layer on its own, the hold bypassed."""
+    from lineup_agent.tools.browser import _SWEEP_JS
 
-    await holds_login(page)
+    await page.evaluate(_SWEEP_JS)
     return await page.evaluate(_SNAPSHOT_JS, {"max": 50, "mark": "data-agent-x"})
 
 

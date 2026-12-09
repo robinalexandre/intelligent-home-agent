@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from lineup_agent.password_fill import FILLED_JS, hold_login
+from lineup_agent.password_fill import CLEAN_JS, hold_login
 from lineup_agent.tools import (
     RemoteBrowser,
     ToolContext,
@@ -128,7 +128,8 @@ class FakePage:
         self.mouse = FakeMouse()
         self.keyboard = FakeKeyboard(self)
         self.guard = {}  # element -> what the click guard says of it
-        self.same_document = True  # the scripts' own world still carries a fill's count
+        self.clean = True  # the raw DOM no longer holds the filled password (CLEAN_JS)
+        self.secrets_left = False  # what the second layer's sweep still found
         self.sweep_fails = False
         self.main_frame = object()
         self.listeners = {}
@@ -149,13 +150,13 @@ class FakePage:
         return self.response
 
     async def evaluate(self, script, arg=None):
-        if script == FILLED_JS:
-            return self.same_document
+        if script == CLEAN_JS:
+            return self.clean
         if script == browser_module._SWEEP_JS:
             if self.sweep_fails:
                 raise RuntimeError("Execution context was destroyed")
             self.swept = getattr(self, "swept", 0) + 1
-            return None
+            return self.secrets_left
         if script == browser_module._TAG_MASKED_JS:
             self.tagged = arg
             return 1
@@ -801,57 +802,65 @@ async def test_a_file_in_a_list_is_clicked_by_its_text_or_double_clicked(browser
     ]
 
 
-async def test_a_page_holding_a_filled_login_masks_it_and_never_clicks_a_show_password(
-    browser, ctx
-):
-    """After password_fill.py typed a login, until a new document: every capture masks the
-    login's fields, found again at that moment, and a "show password" control is not
-    clicked (defence in depth; the mask and the snapshot's sweep are what hide the login)."""
-    click, shot = tools(browser)["browser_click"], tools(browser)["browser_screenshot"]
+async def test_a_tab_holding_a_filled_login_gives_the_assistant_nothing_of_it(browser, ctx):
+    """While password_fill.py's login is held, no snapshot, capture, text, address or title
+    of the tab: only a click on a number the model already had, answered without content."""
+    t = tools(browser)
+    click, shot, type_ = t["browser_click"], t["browser_screenshot"], t["browser_type"]
     browser.add_site("https://client.payroll.example/")
-    browser.fake.url = "https://client.payroll.example/login"
+    browser.fake.url = "https://client.payroll.example/login?user=sam"
     ctx.read_page("client.payroll.example")
     hold_login(browser.fake)
     browser.fake.guard = {"5": "toggle", "7": "ok"}
+    snapshots = browser.fake.snapshots
 
-    with pytest.raises(ToolError, match="holds a login filled"):
-        await click.handler({"element": "5"}, ctx)
-    for how in ({"right": True}, {"double": True}):
-        with pytest.raises(ToolError, match="holds a login filled"):
-            await click.handler({"element": "7", **how}, ctx)
+    refused = [
+        (click, {"text": "Sign in"}),
+        (click, {"row": "Sam", "text": "Edit"}),
+        (click, {"element": "7", "right": True}),
+        (click, {"element": "7", "double": True}),
+        (click, {"element": "5"}),  # a "show password" control, the second fence
+        (type_, {"element": "3", "text": "123456"}),
+        (shot, {"file_name": "login.png"}),
+    ]
+    for tool, args in refused:
+        with pytest.raises(ToolError, match="Login in progress"):
+            await tool.handler(args, ctx)
     result = await click.handler({"element": "7"}, ctx)
-    assert browser.fake.clicked == ["7"]
-    assert isinstance(result, WithImage)
-    assert browser.fake.captured["mask"][0].element == "data-lineup-mask"
-    assert browser.fake.tagged is None  # the tag taken off after the capture
-    assert browser.fake.swept >= 2  # before the snapshot and before the capture
-    await shot.handler({"file_name": "login.png"}, ctx)
-    assert "mask" in browser.fake.captured
 
-    # A same-document navigation (the scripts' world still carries the fill) holds on.
+    assert browser.fake.clicked == ["7"]
+    assert result["status"] == "login_in_progress" and "sam" not in json.dumps(result)
+    assert browser.fake.snapshots == snapshots and "captured" not in vars(browser.fake)
+
+    # The page moved on but still shows the password: held, and the user goes on.
+    browser.fake.clean = False
     browser.fake.emit("framenavigated", browser.fake.main_frame)
-    await click.handler({"element": "8"}, ctx)
-    assert "mask" in browser.fake.captured
-    # A sweep that can't run refuses the read, never lets it through unmasked.
+    with pytest.raises(ToolError, match="Ask the user to continue"):
+        await shot.handler({"file_name": "login.png"}, ctx)
+    # Once it moved on clean, the page is read again, the second layer's sweep first, and a
+    # sweep that can't run refuses the read.
+    browser.fake.clean = True
+    browser.fake.emit("framenavigated", browser.fake.main_frame)
     browser.fake.sweep_fails = True
     with pytest.raises(ToolError, match="Couldn't read this page now"):
         await shot.handler({"file_name": "login.png"}, ctx)
     browser.fake.sweep_fails = False
-    # Once the main frame shows a new document, captures are whole again.
-    browser.fake.emit("framenavigated", browser.fake.main_frame)
-    browser.fake.same_document = False
+    browser.fake.secrets_left = True
+    assert isinstance(await click.handler({"element": "8"}, ctx), WithImage)
+    assert browser.fake.captured["mask"][0].element == "data-lineup-mask"
+    assert browser.fake.tagged is None  # the tag taken off after the capture
+    browser.fake.secrets_left = False
     await click.handler({"element": "9"}, ctx)
     assert "mask" not in browser.fake.captured
 
 
 async def test_a_held_login_is_kept_in_the_server_whatever_the_page_does(browser):
     """The page's own scripts can't let a hold go: it lives in the server, keyed by the tab,
-    and only a main-frame navigation to a new document ends it; unsure, it holds on."""
+    and only a main-frame navigation after which the page is clean ends it; unsure, held."""
     from lineup_agent.password_fill import login_held
 
     page = browser.fake
     hold_login(page)
-    page.same_document = False  # what a page deleting any marker of its own would look like
     assert await login_held(page) is True  # no navigation: the page can't end the hold
     page.emit("framenavigated", object())  # a frame inside the page
     assert await login_held(page) is True
@@ -861,9 +870,9 @@ async def test_a_held_login_is_kept_in_the_server_whatever_the_page_does(browser
 
     page.emit("framenavigated", page.main_frame)
     real_evaluate, page.evaluate = page.evaluate, gone
-    assert await login_held(page) is True  # can't tell which document: held
+    assert await login_held(page) is True  # not checked: held
     page.evaluate = real_evaluate
-    assert await login_held(page) is False  # a new document: let go
+    assert await login_held(page) is False  # moved on, clean: let go
     hold_login(page)
     page.emit("close")
     assert await login_held(page) is False
