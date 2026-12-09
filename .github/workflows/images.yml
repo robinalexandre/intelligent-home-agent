@@ -12,6 +12,9 @@ name: Images
 #                                              (compose/browser-home.yml)
 #   ghcr.io/robinalexandre/lineup-kb           the knowledge base (compose/kb.yml,
 #                                              deploy/hostinger.yml)
+#   ghcr.io/robinalexandre/lineup-syncthing-bridge
+#                                              the config sync's bridge to git
+#                                              (compose/syncthing.yml, profile bridge)
 # Pushed only for a version tag (v1.2.3) or a run started by hand from the Actions tab;
 # a pull request that changes what an image is made of only builds them, on both platforms.
 on:
@@ -31,6 +34,7 @@ on:
       - src/lineup_agent/engine_cli.py
       - clients/session_upload/session_upload.py
       - compose/browser/home-proxy/**
+      - compose/syncthing-bridge/**
       # The kb commit it pins.
       - compose/kb.yml
       - .github/workflows/images.yml
@@ -119,6 +123,14 @@ jobs:
             suffix: ""
             build-args: ""
             title: Lineup home proxy
+            license: AGPL-3.0-only
+          - name: syncthing-bridge
+            image: lineup-syncthing-bridge
+            context: compose/syncthing-bridge
+            file: compose/syncthing-bridge/Dockerfile
+            suffix: ""
+            build-args: ""
+            title: Lineup config sync bridge
             license: AGPL-3.0-only
     env:
       PUBLISH: ${{ github.event_name != 'pull_request' }}

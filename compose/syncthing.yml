@@ -19,13 +19,13 @@
 services:
   # A new volume belongs to root: it is given to the agent's user once, before anyone writes.
   notes-init:
-    image: busybox:1.37
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
     command: chown 10001:10001 /notes
     volumes:
       - notes:/notes
 
   syncthing:
-    image: ${SYNCTHING_IMAGE:-syncthing/syncthing:2}
+    image: ${SYNCTHING_IMAGE:-syncthing/syncthing:2@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078}
     restart: unless-stopped
     depends_on:
       notes-init:
@@ -70,7 +70,10 @@ services:
 
   bridge:
     profiles: [bridge]
-    build: ./compose/syncthing-bridge
+    # The published image of the release (.github/workflows/images.yml); `up --build`
+    # builds it here instead.
+    image: ${SYNCTHING_BRIDGE_IMAGE:-ghcr.io/robinalexandre/lineup-syncthing-bridge:${LINEUP_IMAGE_TAG:-latest}}
+    build: compose/syncthing-bridge
     restart: unless-stopped
     depends_on:
       notes-init:
