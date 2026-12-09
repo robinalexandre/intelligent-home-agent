@@ -66,7 +66,7 @@ struct PasswordFillTests {
     @Test("The hub's refusals read as fill refusals, anything else does not")
     func refusals() async throws {
         for refusal in FillRefusal.allCases {
-            let transport = StubTransport([.init(status: 409, json: #"{"detail": "No.", "code": "\#(refusal.rawValue)"}"#)])
+            let transport = StubTransport([.init(status: refusal.status, json: #"{"detail": "No.", "code": "\#(refusal.rawValue)"}"#)])
             do {
                 _ = try await makeClient(transport).send(Routes.Browser.vaultFill(origin: "https://www.example.com"))
                 Issue.record("expected a refusal")
@@ -76,6 +76,8 @@ struct PasswordFillTests {
         }
         #expect(APIError.notFound.fillRefusal == nil)
         #expect(APIError.server(status: 409, code: "something_else", detail: nil).fillRefusal == nil)
+        #expect(APIError.server(status: 403, code: "untrusted_pairing", detail: nil).fillRefusal == .untrustedPairing)
+        #expect(APIError.server(status: 409, code: "untrusted_pairing", detail: nil).fillRefusal == nil)
     }
 
     @Test("The demo hub checks the origin at fill time and never keeps the values")

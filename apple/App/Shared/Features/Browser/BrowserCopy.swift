@@ -20,6 +20,8 @@ enum BrowserCopy {
         case .noLogin: return string("browser.fill.no_login \(name)")
         case .severalLogins: return string("browser.fill.several_logins \(name)")
         case .insecure: return string("browser.fill.insecure")
+        case .untrustedPairing: return string("browser.fill.untrusted_pairing")
+        case .passkeyRequired, .noPasskey: return string("browser.fill.passkey")
         case nil: break
         }
         if case .notFound = error { return string("browser.fill.not_running") }

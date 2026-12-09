@@ -175,6 +175,64 @@
         }
       }
     },
+    "browser.fill.passkey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filling a login from a browser needs its passkey check first: fill it from the app instead."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rellenar un acceso desde un navegador requiere antes su llave de acceso: hazlo desde la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplir une connexion depuis un navigateur demande d’abord sa clé d’accès : fais-le depuis l’app."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在浏览器中填写登录信息需要先通过它的通行密钥验证：请改用应用填写。"
+          }
+        }
+      }
+    },
+    "browser.fill.untrusted_pairing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device was paired with a code made in a browser, so it never fills a login. Pair it again with a code from the server or another trusted device."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo se emparejó con un código creado en un navegador, así que nunca rellena un acceso. Vuelve a emparejarlo con un código del servidor o de otro dispositivo de confianza."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a été jumelé avec un code fait dans un navigateur : il ne remplit donc jamais de connexion. Jumelle-le à nouveau avec un code du serveur ou d’un autre appareil de confiance."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备是用浏览器生成的代码配对的，因此从不填写登录信息。请用服务器或其他受信任设备生成的代码重新配对。"
+          }
+        }
+      }
+    },
     "browser.fill.insecure" : {
       "extractionState" : "manual",
       "localizations" : {

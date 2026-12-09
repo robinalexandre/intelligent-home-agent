@@ -157,6 +157,20 @@ public enum FillRefusal: String, Sendable, Hashable, CaseIterable {
     case severalLogins = "several_logins"
     /// The page is not served over https: logins are never filled there.
     case insecure
+    /// `403`: this device was paired with a code a browser made, so it never fills a login.
+    case untrustedPairing = "untrusted_pairing"
+    /// `403`: a browser's own device needs a passkey check first (never a native app's).
+    case passkeyRequired = "passkey_required"
+    /// `403`: a browser's own device with no passkey.
+    case noPasskey = "no_passkey"
+
+    /// The status the hub answers this refusal with.
+    public var status: Int {
+        switch self {
+        case .untrustedPairing, .passkeyRequired, .noPasskey: 403
+        default: 409
+        }
+    }
 }
 
 /// The vaults a hub may fill from, by their name in `vaults`.

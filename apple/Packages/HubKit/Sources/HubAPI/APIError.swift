@@ -271,10 +271,12 @@ extension APIError {
 }
 
 extension APIError {
-    /// Why the hub refused to fill a login, when it said so (`409` with a fill code).
+    /// Why the hub refused to fill a login, when it said so (`409` with a fill code, or `403`
+    /// when this device may not fill one).
     public var fillRefusal: FillRefusal? {
-        guard case .server(409, let code?, _) = self else { return nil }
-        return FillRefusal(rawValue: code)
+        guard case .server(let status, let code?, _) = self,
+              let refusal = FillRefusal(rawValue: code), refusal.status == status else { return nil }
+        return refusal
     }
 }
 
