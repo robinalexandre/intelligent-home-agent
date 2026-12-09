@@ -3,6 +3,7 @@ describes, what it accepts, where it keeps it, that no secret ever comes back, t
 connection, what applies at once and the restart."""
 
 import ast
+import asyncio
 import json
 import logging
 import stat
@@ -248,14 +249,29 @@ RUNTIME_CLIENTS = {
 }
 
 
+def _bitwarden(settings):
+    from lineup_agent.vaults import BitwardenVault
+
+    vault = BitwardenVault(settings.bitwarden_url, "me@example.com", "id", "secret", "pw")
+    return asyncio.run(vault._client())
+
+
+# The addresses whose client is guarded whether or not the app set them.
+ALWAYS_GUARDED = {"BITWARDEN_URL": _bitwarden}
+
+
 def test_every_address_of_a_sheet_is_guarded_at_each_connection(env):
     """Every url a Configure sheet takes goes through the guarded transport once the app set
     it: a new url field without its client here fails."""
     from lineup_agent.home_devices import HOME_NETWORK_URLS
 
     fields_ = feature_settings.url_fields()
-    assert set(fields_) == set(RUNTIME_CLIENTS)
+    assert set(fields_) == set(RUNTIME_CLIENTS) | set(ALWAYS_GUARDED)
     assert set(HOME_NETWORK_URLS) <= set(fields_)
+    for key, build in ALWAYS_GUARDED.items():
+        client = build(get_settings())
+        assert _guarded(client), key
+        assert client._transport._pool._network_backend.lan is fields_[key], key
     for key, build in RUNTIME_CLIENTS.items():
         assert not _guarded(build(get_settings())), key
     store = AppSettings(env / "hub")
