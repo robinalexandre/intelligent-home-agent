@@ -71,14 +71,14 @@ struct KnowledgeScreen: View {
             .onChange(of: store.viewMode) { _, mode in
                 if mode == .list { leaveFullScreen() }
             }
+            .onAppear { router.isKnowledgeOnScreen = true }
+            .onDisappear { router.isKnowledgeOnScreen = false }
+            .onChange(of: router.pendingNote, initial: true) { _, _ in showPendingNote() }
             #if os(macOS)
             .onChange(of: app.scope, initial: true) { _, scope in store.filter.scope = scope }
             .onExitCommand { escape() }
             #else
             .onChange(of: isSplit || besideCompanion, initial: true) { _, two in router.knowledgeHasTwoPanes = two }
-            .onAppear { router.isKnowledgeOnScreen = true }
-            .onDisappear { router.isKnowledgeOnScreen = false }
-            .onChange(of: router.pendingNote, initial: true) { _, _ in showPendingNote() }
             .onChange(of: routerPlace) { _, _ in leaveFullScreen() }
             #endif
     }
@@ -208,7 +208,7 @@ struct KnowledgeScreen: View {
                 }
                 .inspector(isPresented: inspectorBinding) {
                     trailing(graph)
-                        .inspectorColumnWidth(min: MapMetrics.paneMinimum - 40, ideal: MapMetrics.inspectorWidth, max: 460)
+                        .inspectorColumnWidth(min: MapMetrics.paneMinimum - 40, ideal: MapMetrics.inspectorWidth, max: 640)
                 }
             }
         )
@@ -430,18 +430,23 @@ struct KnowledgeScreen: View {
     /// Savoir sits in the shell's list pane with its groups or fiche beside it
     /// (`KnowledgeCompanionPane`): no split of its own and no fiche sheet then.
     private var besideCompanion: Bool { paneContext.isSplit }
+    #endif
 
-    /// A fiche asked for by a link (`Router.pendingNote`): selected, its sheet up halfway.
+    /// A fiche asked for by a link (`Router.pendingNote`): selected, its sheet up halfway, or
+    /// the Mac's inspector shown.
     private func showPendingNote() {
         guard let id = router.pendingNote else { return }
         router.pendingNote = nil
         Task {
             if store.graph == nil { await store.refresh() }
             store.select(id)
+            #if os(macOS)
+            showsInspector = true
+            #else
             detent = .medium
+            #endif
         }
     }
-    #endif
 
     #if os(iOS)
     private var scopeBar: some View {

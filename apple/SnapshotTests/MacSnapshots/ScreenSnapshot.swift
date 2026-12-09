@@ -203,7 +203,14 @@ final class ShellLinkTests: XCTestCase {
         XCTAssertNil(router.detail)
         router.reveal(.knowledge(.note(id: "n")))
         XCTAssertEqual(router.sidebar, .knowledge)
-        XCTAssertEqual(router.sheet, .knowledge(.note(id: "n")))
+        XCTAssertEqual(router.pendingNote, "n", "Savoir shows the fiche in its own inspector, beside the map")
+        XCTAssertNil(router.sheet)
+        router.pendingNote = nil
+        router.isKnowledgeOnScreen = true
+        router.open(.knowledge(.note(id: "m")))
+        XCTAssertEqual(router.pendingNote, "m")
+        XCTAssertNil(router.sheet)
+        router.isKnowledgeOnScreen = false
         // A logged session from the assistant's link: its form, wherever the window is.
         router.reveal(.sport(.editLog(id: "b314700461e0")))
         XCTAssertEqual(router.sheet, .sport(.editLog(id: "b314700461e0")))
@@ -556,6 +563,22 @@ final class ShellLinkTests: XCTestCase {
         context.selection?.wrappedValue = AnyHashable(pullRequest)
         XCTAssertEqual(router.detail, pullRequest)
         XCTAssertEqual(router.listColumnContext.selection?.wrappedValue, AnyHashable(pullRequest))
+    }
+
+    /// No column stands empty: the list fills the window until it opens an item, and Savoir,
+    /// which holds its own Liste, Carte and fiche, always fills it.
+    func testTheMacDetailColumnShowsOnlyBesideAnOpenItem() {
+        let router = Router(layout: .columns)
+        router.sidebar = .today
+        XCTAssertFalse(router.showsDetailColumn)
+        router.open(.dev(.pullRequest(id: "p")))
+        XCTAssertTrue(router.showsDetailColumn)
+        router.sidebar = .pullRequests
+        XCTAssertFalse(router.showsDetailColumn, "another place starts on its list alone")
+        router.sidebar = .knowledge
+        XCTAssertFalse(router.showsDetailColumn)
+        router.showDetail(.dev(.pullRequest(id: "p")))
+        XCTAssertFalse(router.showsDetailColumn, "Savoir keeps the whole window")
     }
 
     func testThePersoRowsDoNotChangeWithTheScope() async {

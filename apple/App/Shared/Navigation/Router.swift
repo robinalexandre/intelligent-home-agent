@@ -128,9 +128,9 @@ final class Router {
     var coverPath = NavigationPath()
     /// Mac: the cover's window is the key window, so a sheet opened now belongs to it.
     var isCoverWindowActive = false
-    /// iPhone: a fiche asked for while Savoir is, or is about to be, on screen. Savoir shows it
-    /// in its own sheet (or beside the map): one presentation, never the router's sheet over
-    /// Savoir's.
+    /// A fiche asked for while Savoir is, or is about to be, on screen. Savoir shows it in its
+    /// own sheet, beside the map or in its inspector: one presentation, never the router's
+    /// sheet or inspector over Savoir's.
     var pendingNote: String?
     var isKnowledgeOnScreen = false
     /// iPhone: Savoir's fiche has a pane of its own (two panes), so closing its sheet on a
@@ -152,6 +152,14 @@ final class Router {
         return contentPath.last ?? listRoot
     }
 
+    /// Mac: an item sits beside the list. With none, the list fills the window rather than
+    /// leave an empty column; Savoir always fills it, its fiche being its own.
+    var showsDetailColumn: Bool {
+        guard detail != nil else { return false }
+        if case .knowledge(.home) = contentRoute { return false }
+        return true
+    }
+
     /// iPhone: the path of the current tab.
     var stack: [Route] {
         get { stacks[tab] ?? [] }
@@ -165,7 +173,7 @@ final class Router {
     func open(_ route: Route) {
         switch route.presentation {
         case .sheet:
-            if layout == .tabs, isKnowledgeOnScreen, case .knowledge(.note(let id)) = route, cover == nil {
+            if isKnowledgeOnScreen, case .knowledge(.note(let id)) = route, !sheetsGoOverCover {
                 pendingNote = id
             } else if sheetsGoOverCover {
                 coverSheet = route
@@ -292,8 +300,8 @@ final class Router {
             if sheetsGoOverCover { coverSheet = nil } else { sheet = nil }
             if case .knowledge(.note(let id)) = route {
                 showParent(of: route)
-                // iPhone: Savoir opens under the link and shows the fiche itself.
-                if layout == .tabs, cover == nil {
+                // Savoir opens under the link and shows the fiche itself.
+                if !sheetsGoOverCover {
                     pendingNote = id
                     return
                 }

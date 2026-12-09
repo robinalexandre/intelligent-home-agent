@@ -3,8 +3,10 @@ import HubDesign
 import HubStore
 import SwiftUI
 
-/// The Mac root (DESIGN §3.3): sidebar, list and detail. The sidebar lists the same places as
-/// the two hubs; its counts mean "needs you". The unified toolbar holds the scope, refresh,
+/// The Mac root (DESIGN §3.3): the sidebar, then the list, with the item it opened beside it.
+/// The list fills the window until an item is open, so no column ever stands empty; Savoir
+/// always fills it, holding its own Liste, Carte and fiche. The sidebar lists the same places
+/// as the two hubs; its counts mean "needs you". The unified toolbar holds the scope, refresh,
 /// search, the compose menu and the inspector toggle.
 struct RootSplitView: View {
     @Environment(AppModel.self) private var model
@@ -16,27 +18,21 @@ struct RootSplitView: View {
         NavigationSplitView {
             ShellSidebar()
                 .navigationSplitViewColumnWidth(min: 200, ideal: HubSize.sidebarWidth, max: 280)
-        } content: {
-            ListColumn()
-                .environment(\.shellColumn, .content)
-                .environment(\.paneContext, router.listColumnContext)
-                .inAppLinks(.list)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 350, max: 380)
         } detail: {
-            NavigationStack(path: $router.detailPath) {
-                Group {
-                    if let detail = router.detail {
-                        RouteView(route: detail)
-                    } else {
-                        EmptyState.nothingSelected
-                    }
+            // One column right of the sidebar, split by hand: the list keeps its identity, and
+            // so its scroll position, when an item opens beside it.
+            HStack(spacing: 0) {
+                ListColumn()
+                    .environment(\.shellColumn, .content)
+                    .environment(\.paneContext, router.listColumnContext)
+                    .inAppLinks(.list)
+                    .frame(width: router.showsDetailColumn ? Self.listWidth : nil)
+                    .frame(maxWidth: router.showsDetailColumn ? nil : .infinity)
+                if router.showsDetailColumn {
+                    Divider()
+                    ShellDetailColumn()
                 }
-                .routeDestinations()
             }
-            .id(router.detail)
-            .environment(\.shellColumn, .detail)
-            .environment(\.paneContext, router.detailColumnContext)
-            .inAppLinks(.detail)
             .modifier(ShellInspector(key: \.sheet))
         }
         .searchable(text: $router.searchQuery, placement: .toolbar, prompt: Text(ShellCopy.string("shell.toolbar.search")))
@@ -69,6 +65,9 @@ struct RootSplitView: View {
         }
         .frame(minWidth: 900, minHeight: 560)
     }
+
+    /// The list beside an open item, as wide as the list column of Mail.
+    static let listWidth: CGFloat = 360
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         @Bindable var model = model
@@ -148,6 +147,29 @@ private struct ListColumn: View {
                     .unpairedBanner()
             }
         }
+    }
+}
+
+/// The item the list opened, and what it pushed beyond it.
+private struct ShellDetailColumn: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var router = model.router
+        NavigationStack(path: $router.detailPath) {
+            Group {
+                if let detail = router.detail {
+                    RouteView(route: detail)
+                } else {
+                    EmptyState.nothingSelected
+                }
+            }
+            .routeDestinations()
+        }
+        .id(router.detail)
+        .environment(\.shellColumn, .detail)
+        .environment(\.paneContext, router.detailColumnContext)
+        .inAppLinks(.detail)
     }
 }
 

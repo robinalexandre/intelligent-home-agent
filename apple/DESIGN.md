@@ -227,7 +227,11 @@ HubDesign bridge to the sheet's `presentationControllerDidAttemptToDismiss`, for
 
 ### 3.3 Mac
 
-Three-column `NavigationSplitView`: sidebar (220 pt), list (320 to 380 pt), detail.
+`NavigationSplitView` with the sidebar (220 pt) and one column right of it. The list fills
+that column until it opens an item; the item then shows beside it, the list narrowing to
+360 pt and the item taking the rest. No column ever stands empty ("Rien de sélectionné"
+never takes half the window). Savoir always fills the column: it holds its own Liste,
+Carte and fiche (§7.12.3).
 Unified toolbar: `ScopePicker`, refresh, search field, `plus` menu, inspector toggle.
 
 ```
@@ -1243,7 +1247,7 @@ border, and the Perso side alone is a handful of fiches.
 | Platform | Entry | Layout |
 |---|---|---|
 | **iPhone** (and iPhone Duo folded, or unfolded in portrait) | A row "Savoir" in the Pro hub and in the Perso hub (same precedent as Rappels). Summary line: "262 fiches · 11 groupes". The row opens the same screen with the space filter preset to that hub. No fifth tab | Pushed screen. Map full-bleed under the bars; the fiche is a sheet over it |
-| **Mac** | One sidebar item "Savoir" directly under "Aujourd'hui", above the PRO group. No count (nothing "needs you") | Sidebar, **list column = Liste**, **detail = Carte**, fiche in the trailing inspector (360 pt, ⌥⌘I, existing toggle) |
+| **Mac** | One sidebar item "Savoir" directly under "Aujourd'hui", above the PRO group. No count (nothing "needs you") | Sidebar, then Savoir over the rest of the window: **Liste** (320 pt), **Carte** filling the width, fiche in the trailing inspector (360 pt, widens to 640 pt, ⌥⌘I, existing toggle). A fiche opened by a link shows there, never in a second inspector |
 | **Two panes** (iPhone Duo unfolded in landscape, and wherever `AdaptivePanes` splits, §19.3) | Same entries as iPhone | Carte leading, fiche trailing (the system places the split, on the hinge when the phone is half folded; else 55/45, fiche minimum 360 pt). No sheet. Folded, the filter and Carte / Liste buttons are in the side strip (§19.4) |
 | Everywhere | `hub://note/<id>` deep link; a "Fiches" group in Recherche and in the ⌘K palette (local match on title, id, topics) | Opens Savoir with that fiche selected and the camera on it |
 
