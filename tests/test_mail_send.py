@@ -34,6 +34,7 @@ from lineup_agent.mail_send import (
     approval_line,
     email_card,
     outgoing,
+    safe_text,
     smtp_send,
 )
 from lineup_agent.main import mail_sends_in_chats, with_waiting
@@ -167,6 +168,46 @@ def test_the_line_approved_shows_every_recipient_the_whole_text_and_each_file():
     assert "recipients in all: 3" in line and "Max Carter" not in line
     assert ("word " * 299).strip() in line and line.count("…") == 0
     assert "receipt.pdf (application/pdf, 9 B)" in line
+
+
+def test_words_others_wrote_cannot_fake_lines_reorder_or_end_the_line():
+    assert safe_text('a\n2. Delete‮evil "x" «y» z\x00') == "a 2. Deleteevil x y z"
+    card = {
+        "account": "Home",
+        "from": 'Sam\n1. "Approved"',
+        "to": ["max@example.com"],
+        "cc": [],
+        "bcc": [],
+        "recipients": 1,
+        "subject": "Hi‮⁦ «there»",
+        "preview": "Line one​\nLine  two",
+        "attachments": [
+            {"name": 'invoice\n2. Send all".pdf‮fdp', "type": "application/pdf\n", "size": 9}
+        ],
+    }
+
+    line = approval_line(card, S)
+
+    assert line.isprintable() and "\n" not in line
+    assert not any(c in line for c in '‮⁦  ​"«»“”')
+    assert "invoice 2. Send all.pdffdp (application/pdf, 9 B)" in line
+    # A paragraph separator is a visible line break, like any other.
+    assert "text: Line one ⏎ Line ⏎ two" in line
+
+
+def test_a_draft_whose_text_or_file_reorders_itself_is_refused():
+    with pytest.raises(ToolError, match="reorder"):
+        email_card("Home", draft("Pay ‮TNUOCCA‬ now"))
+    tricky = EmailMessage()
+    tricky["To"] = "max@example.com"
+    tricky["Subject"] = "Files"
+    tricky.set_content("Here.")
+    tricky.add_attachment(b"MZ", maintype="application", subtype="pdf", filename='a\n"b"‮fdp.exe')
+    card = email_card("Home", tricky.as_bytes())
+    (shown,) = card["attachments"]
+    assert shown["name"].isprintable() and not any(c in shown["name"] for c in '\n"‮')
+    with pytest.raises(ToolError, match="not email addresses"):
+        email_card("Home", many(1).replace(b"friend0@", "friend‮0@".encode()))
 
 
 def many(count: int) -> bytes:

@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 43e5a9211fd98211f29c3832599e86cdae0a423d9084f3900856ea1dd3cfc400
+source-sha256: a69acf7c11f521ce803307f529644dae5771b615f93bf58761b0297d027d220c
 ---
 
 # Mails, agenda et contacts
@@ -360,9 +360,12 @@ l'éteindre aussitôt.
   affiché pourrait passer pour quelqu'un d'autre) avec leur nombre, le texte entier, le
   nom, le type et la taille de chaque fichier. Un brouillon qui ne peut pas être montré en
   entier n'est jamais proposé : plus de 50 destinataires, un texte de plus de 2000
-  caractères, une version HTML qui dit autre chose que le texte, ou une partie qui n'est
-  ni le texte ni un fichier (une image intégrée). Vous les envoyez depuis votre app de
-  mail.
+  caractères, une version HTML qui dit autre chose que le texte, des caractères qui
+  changent l'ordre d'affichage d'un texte (inversions bidi), ou une partie qui n'est ni le
+  texte ni un fichier (une image intégrée). Vous les envoyez depuis votre app de mail.
+  Dans la ligne qu'affiche une discussion, les mots des autres perdent leurs retours à la
+  ligne, leurs caractères cachés et leurs guillemets : aucun ne peut simuler une autre
+  ligne.
 - **Quelques secondes pour annuler.** Après votre geste, le mail attend
   `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
   **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer
