@@ -1,11 +1,13 @@
 """The agent signs in on a site from the user's password vault (vaults.py), inside a plan
 the user approved for that site, without ever seeing the login.
 
-The tool takes no argument: the filler looks the login up by the exact registrable domain
-of the page open in the agent's tab, and types it there (password_fill.py). The model only
-learns ``filled`` or ``no_login_for_this_site``. It runs only:
+The tool takes no argument: the filler looks the login up by the address of the https page
+open in the agent's tab (the vault item's exact host unless its own rule says otherwise),
+and types it there (password_fill.py). The model only learns ``filled`` or
+``no_login_for_this_site``. It runs only:
 
-- in a plan the user approved (``ctx.approved_plan``) that names this site;
+- in a plan the user approved (``ctx.approved_plan``) that names the exact host the page is
+  on (``www.shop.example``, not only ``shop.example``);
 - while the request read nothing but this site's pages (no mail, no file, no web search,
   no other site, nothing hostile): the same rule as clicking (RemoteBrowser.check_action).
 
@@ -18,7 +20,7 @@ import logging
 from typing import Any
 from urllib.parse import urlsplit
 
-from lineup_agent.password_fill import Filler, FillRefused, origin_of, registrable
+from lineup_agent.password_fill import Filler, FillRefused, origin_of
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
 
 log = logging.getLogger(__name__)
@@ -29,12 +31,13 @@ FROM_APP = (
 )
 
 
-def _plan_names(plan: str, site: str) -> bool:
+def _plan_names(plan: str, host: str) -> bool:
+    """Whether the plan names exactly this host, as an address or a bare name."""
     from lineup_agent.tools.browser import _hosts_in
 
-    named = {registrable(h) for h in _hosts_in(plan)}
-    named |= {registrable(word.strip(".,;:()«»\"'")) for word in plan.split() if "." in word}
-    return bool(site) and site in named
+    named = set(_hosts_in(plan))
+    named |= {word.strip(".,;:()«»\"'").lower().rstrip(".") for word in plan.split() if "." in word}
+    return bool(host) and host in named
 
 
 def build_vault_fill_tools(browser: Any, filler: Filler | None) -> list[Tool]:
@@ -48,13 +51,15 @@ def build_vault_fill_tools(browser: Any, filler: Filler | None) -> list[Tool]:
             )
         page = await browser.page()
         url = str(getattr(page, "url", "") or "")
-        site = registrable(urlsplit(url).hostname or "")
-        if not site:
+        site = (urlsplit(url).hostname or "").lower().rstrip(".")
+        if not site or not url.startswith("http"):
             raise ToolError("Open the site's login page with browser_open first.")
+        if not url.startswith("https://"):
+            raise ToolError(f"{site} is not served over https: logins are never filled there.")
         if not ctx.approved_plan or not _plan_names(ctx.approved_plan, site):
             raise ToolError(
                 f"Signing in from the vault runs only in a plan the user approved that names "
-                f"{site}. {FROM_APP}"
+                f"{site} exactly. {FROM_APP}"
             )
         # Raises when the request read anything but this site's pages.
         browser.check_action(ctx, url)

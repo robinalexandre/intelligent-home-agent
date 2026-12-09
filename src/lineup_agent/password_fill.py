@@ -7,13 +7,15 @@ Two sources, one filler:
   Passwords, 1Password, Bitwarden or any provider, behind Face ID. The app sends the two
   values once over the hub (hub_password_fill.py) with the origin the sheet showed.
 - **A server-side vault** (vaults.py, off by default): the filler looks a login up by the
-  exact registrable domain of the page, on the user's tap in the app, or in a plan the
-  user approved for that site (tools/vault_fill.py).
+  page's address, matched to the exact host the vault item holds unless the item's own
+  match rule says otherwise, on the user's tap in the app, or in a plan the user approved
+  for that exact host (tools/vault_fill.py).
 
 Either way the filler, at fill time and not when the sheet opened:
 
 - takes the tab the user sees in the remote browser (or the agent's own, for a plan);
-- refuses unless that tab's top-level origin is exactly the origin the user was shown;
+- refuses unless that tab's top-level origin is exactly the origin the user was shown, and
+  is ``https``: a login never goes into a page served in clear text;
 - refuses when the focused field sits in a frame: values go into fields of the top-level
   document only, resolved in the same script that checks ``location.origin``, and are set
   on those elements themselves (never as keystrokes a page could steer into a frame);
@@ -149,12 +151,13 @@ class VaultLogin:
 
 class Vault(Protocol):
     """A password manager the server reads (vaults.py): ``logins`` answers the logins whose
-    address has exactly that registrable domain."""
+    address matches the page's ``url`` (vaults.matches: the item's exact host unless its
+    own match rule says otherwise)."""
 
     name: str
     label: str
 
-    async def logins(self, site: str) -> list[VaultLogin]: ...
+    async def logins(self, url: str) -> list[VaultLogin]: ...
 
 
 class FillRefused(Exception):  # noqa: N818 - a refusal, said to the app with its code
@@ -202,6 +205,16 @@ def origin_of(url: str) -> str:
 
 def site_of(url: str) -> str:
     return registrable(urlsplit(url or "").hostname or "")
+
+
+def _check_secure(origin: str) -> None:
+    """A login is only ever typed into a page served over https: on http, anyone on the way
+    reads it, or swaps the page for one that sends it elsewhere."""
+    if not origin.startswith("https://"):
+        raise FillRefused(
+            "insecure",
+            f"{origin} is not served over https: logins are never filled there.",
+        )
 
 
 def check_value(value: Any, name: str) -> Secret | None:
@@ -304,6 +317,7 @@ class Filler:
                 "origin_changed",
                 f"The page is now on {current or 'no site'}, not {origin}: nothing was typed.",
             )
+        _check_secure(origin)
         try:
             state = await page.evaluate(_FOCUS_JS)
         except Exception as exc:  # noqa: BLE001 - the page went away under us
@@ -344,11 +358,11 @@ class Filler:
             )
         return filled
 
-    async def vault_logins(self, site: str) -> list[tuple[str, VaultLogin]]:
+    async def vault_logins(self, url: str) -> list[tuple[str, VaultLogin]]:
         found: list[tuple[str, VaultLogin]] = []
         for vault in self.vaults:
             try:
-                logins = await vault.logins(site)
+                logins = await vault.logins(url)
             except Exception as exc:  # noqa: BLE001 - one vault down leaves the others
                 log.warning("Password vault %s failed: %s", vault.name, type(exc).__name__)
                 continue
@@ -356,8 +370,9 @@ class Filler:
         return found
 
     async def fill_from_vault(self, origin: str, *, page: Any = None) -> tuple[str, list[str]]:
-        """Looks the page's login up in the vaults, by the exact registrable domain of its
-        top-level address at fill time, and types it; the vault's name and the fields."""
+        """Looks the page's login up in the vaults, by its top-level address at fill time
+        (the item's exact host unless the item's match rule says otherwise), and types it;
+        the vault's name and the fields."""
         if not self.vaults:
             raise FillRefused("no_vault", "No password vault is set up on this server.")
         lock = await self._locked()
@@ -371,10 +386,9 @@ class Filler:
                     f"The page is now on {origin_of(url) or 'no site'}, not {origin}: nothing "
                     "was typed.",
                 )
-            site = registrable(urlsplit(url).hostname or "")
-            if not site:
-                raise FillRefused("no_login", "This page has no site name to look a login up by.")
-            found = await self.vault_logins(site)
+            _check_secure(origin)
+            site = urlsplit(url).hostname or ""
+            found = await self.vault_logins(url)
             if not found:
                 raise FillRefused("no_login", f"No login for {site} in the vault.")
             if len(found) > 1:

@@ -734,9 +734,10 @@ class Settings(BaseSettings):
     # offers the phone's AutoFill (Apple Passwords, 1Password, Bitwarden...) and types the
     # login into the remote page's focused field, only on the origin the user was shown.
     browser_password_fill: bool = True
-    # Server-side vaults the filler (never the model) looks a login up in, by the page's
-    # exact registrable domain. Off by default; keep a dedicated vault with only the logins
-    # the assistant may use (docs/browser.md#logins-from-a-password-vault).
+    # Server-side vaults the filler (never the model) looks a login up in, by the https
+    # page's address (the item's exact host by default). Off by default; keep a dedicated
+    # vault with only the logins the assistant may use
+    # (docs/browser.md#logins-from-a-password-vault).
     # Bitwarden or Vaultwarden: a dedicated account's personal API key and its password.
     bitwarden_enabled: bool = False
     bitwarden_url: str = "https://vault.bitwarden.com"

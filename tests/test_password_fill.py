@@ -36,7 +36,8 @@ from tests.test_hub_guides import BASE
 USER = "sam@example.com"
 PASSWORD = "Tr0ub4dor&3-not-real"
 FIXTURES = Path(__file__).parent / "fixtures" / "vaults"
-SHOP = "https://www.shop.example.com"
+HOST = "www.shop.example.com"
+SHOP = f"https://{HOST}"
 
 env = pytest.fixture(test_hub_features.env.__wrapped__, name="env")
 
@@ -127,15 +128,18 @@ class FakeVault:
     name = "bitwarden"
     label = "Bitwarden"
 
+    """Logins by exact host, as an item without a match rule of its own."""
+
     def __init__(self, logins: dict[str, list[tuple[str, str]]]) -> None:
         self.logins_by_site = logins
         self.asked: list[str] = []
 
-    async def logins(self, site: str) -> list[VaultLogin]:
-        self.asked.append(site)
+    async def logins(self, url: str) -> list[VaultLogin]:
+        self.asked.append(url)
+        host = origin_of(url).split("://", 1)[-1]
         return [
-            VaultLogin(site, Secret(user), Secret(password))
-            for user, password in self.logins_by_site.get(site, [])
+            VaultLogin(host, Secret(user), Secret(password))
+            for user, password in self.logins_by_site.get(host, [])
         ]
 
 
@@ -246,13 +250,27 @@ async def test_a_two_step_login_fills_what_the_page_shows():
 
 async def test_the_vault_is_asked_for_the_page_s_exact_site_and_fills_it():
     page = FakePage()
-    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
 
     name, filled = await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
 
     assert (name, filled) == ("bitwarden", ["username", "password"])
-    assert vault.asked == ["example.com"]
+    assert vault.asked == [f"{SHOP}/login"]
     assert page.values == {"username": USER, "password": PASSWORD}
+
+
+async def test_a_page_served_in_clear_text_is_never_filled():
+    page = FakePage("http://www.shop.example.com/login")
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
+    filler = Filler(FakeBrowser(page), [vault])
+
+    with pytest.raises(FillRefused) as phone:
+        await filler.fill("http://www.shop.example.com", Secret(USER), Secret(PASSWORD))
+    with pytest.raises(FillRefused) as from_vault:
+        await filler.fill_from_vault("http://www.shop.example.com")
+
+    assert phone.value.code == from_vault.value.code == "insecure"
+    assert page.values == {} and vault.asked == []
 
 
 async def test_the_vault_answers_no_login_and_several_logins_without_filling():
@@ -260,7 +278,7 @@ async def test_the_vault_answers_no_login_and_several_logins_without_filling():
     filler = Filler(FakeBrowser(page), [FakeVault({})])
     with pytest.raises(FillRefused) as none:
         await filler.fill_from_vault(SHOP)
-    two = Filler(FakeBrowser(page), [FakeVault({"example.com": [(USER, "a"), ("jo", "b")]})])
+    two = Filler(FakeBrowser(page), [FakeVault({HOST: [(USER, "a"), ("jo", "b")]})])
     with pytest.raises(FillRefused) as several:
         await two.fill_from_vault(SHOP)
     assert (none.value.code, several.value.code) == ("no_login", "several_logins")
@@ -269,7 +287,7 @@ async def test_the_vault_answers_no_login_and_several_logins_without_filling():
 
 async def test_the_vault_is_not_asked_once_the_page_moved():
     page = FakePage("https://evil.example.net/")
-    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
     with pytest.raises(FillRefused) as refused:
         await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
     assert refused.value.code == "origin_changed" and vault.asked == []
@@ -364,7 +382,7 @@ def hub(env):
     with TestClient(main.app) as client:
         test_hub_features._app(client)
         page = FakePage()
-        vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+        vault = FakeVault({HOST: [(USER, PASSWORD)]})
         filler = Filler(FakeBrowser(page), [vault])
         main.app.state.agent = SimpleNamespace(tools=SimpleNamespace(password_filler=filler))
         yield SimpleNamespace(client=client, page=page, filler=filler, vault=vault)
@@ -403,6 +421,12 @@ def test_a_moved_page_a_frame_and_bad_values_are_refused_without_the_values(hub,
     hub.page.in_frame = True
     framed = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "password": PASSWORD})
     hub.page.in_frame = False
+    hub.page.url = f"http://{HOST}/login"
+    clear = hub.client.post(
+        f"{BASE}/browser/fill", json={"origin": f"http://{HOST}", "password": PASSWORD}
+    )
+    clear_vault = hub.client.post(f"{BASE}/browser/vault-fill", json={"origin": f"http://{HOST}"})
+    hub.page.url = f"{SHOP}/login"
     long = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "password": "x" * 2000})
     lines = hub.client.post(
         f"{BASE}/browser/fill", json={"origin": SHOP, "username": USER, "password": "a\nb"}
@@ -412,11 +436,14 @@ def test_a_moved_page_a_frame_and_bad_values_are_refused_without_the_values(hub,
 
     assert (moved.status_code, moved.json()["code"]) == (409, "origin_changed")
     assert (framed.status_code, framed.json()["code"]) == (409, "in_frame")
+    assert (clear.status_code, clear.json()["code"]) == (409, "insecure")
+    assert (clear_vault.status_code, clear_vault.json()["code"]) == (409, "insecure")
+    assert hub.vault.asked == []
     assert (long.status_code, long.json()["field"]) == (422, "password")
     assert (lines.status_code, lines.json()["field"]) == (422, "password")
     assert empty.status_code == 422 and no_origin.json()["field"] == "origin"
     assert hub.page.values == {}
-    for answer in (moved, framed, long, lines, empty, no_origin):
+    for answer in (moved, framed, clear, long, lines, empty, no_origin):
         assert PASSWORD not in answer.text and USER not in answer.text
     assert PASSWORD not in caplog.text and USER not in caplog.text
 
@@ -469,7 +496,7 @@ async def test_the_tool_is_there_only_with_a_vault():
 
 async def test_the_assistant_signs_in_within_an_approved_plan_and_never_sees_the_login():
     page = FakePage()
-    registry = registry_with(page, FakeVault({"example.com": [(USER, PASSWORD)]}))
+    registry = registry_with(page, FakeVault({HOST: [(USER, PASSWORD)]}))
     conversation = Conversation(id="plan", turn=1)
     ctx = ToolContext(conversation=conversation, approved_plan=f"Sign in at {SHOP}/login")
     ctx.read_page("www.shop.example.com")
@@ -494,6 +521,7 @@ async def test_no_login_for_the_site_is_all_the_assistant_learns():
     [
         ("", None),  # the user's own request: they fill it from the app
         ("Sign in at https://other.example.org/", None),  # a plan for another site
+        ("Sign in at https://shop.example.com/", None),  # the same site, not this host
         (f"Sign in at {SHOP}", "private_read"),  # a mail was read in the request
         (f"Sign in at {SHOP}", "web_read"),
         (f"Sign in at {SHOP}", "hostile_read"),
@@ -502,7 +530,7 @@ async def test_no_login_for_the_site_is_all_the_assistant_learns():
 )
 async def test_a_tainted_request_or_one_without_a_plan_for_the_site_cannot_fill(plan, taint):
     page = FakePage()
-    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
     registry = registry_with(page, vault)
     ctx = ToolContext(conversation=Conversation(id="t", turn=1), approved_plan=plan)
     if taint == "other_site":
@@ -514,6 +542,33 @@ async def test_a_tainted_request_or_one_without_a_plan_for_the_site_cannot_fill(
         await registry.run("browser_sign_in", {}, ctx)
 
     assert page.values == {} and vault.asked == []
+
+
+async def test_the_assistant_never_fills_a_page_served_in_clear_text():
+    page = FakePage(f"http://{HOST}/login")
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
+    plan = ToolContext(conversation=Conversation(id="h", turn=1), approved_plan=f"Open {HOST}")
+    with pytest.raises(ToolError):
+        await registry_with(page, vault).run("browser_sign_in", {}, plan)
+    assert page.values == {} and vault.asked == []
+
+
+def test_a_login_s_address_matches_its_exact_host_unless_its_rule_says_otherwise():
+    from lineup_agent.vaults import BASE_DOMAIN, EXACT, HOST, NEVER, REGEX, STARTS_WITH, match
+
+    page = "https://www.shop.example.com/login?next=/"
+    assert match("https://www.shop.example.com/", page)
+    assert match("www.shop.example.com", page)
+    assert not match("https://shop.example.com/", page)
+    assert not match("https://www.shop.example.com/", "https://evil.www.shop.example.com/")
+    assert not match("https://www.shop.example.com:8443/", page)
+    assert match("https://shop.example.com/", page, BASE_DOMAIN)
+    assert match("https://www.shop.example.com/", page, HOST)
+    assert match("https://www.shop.example.com/login", page, STARTS_WITH)
+    assert not match("https://www.shop.example.com/account", page, STARTS_WITH)
+    assert not match("https://www.shop.example.com/login", page, EXACT)
+    assert not match(".*", page, REGEX) and not match("https://www.shop.example.com/", page, NEVER)
+    assert not match("https://www.shop.example.com/", "")
 
 
 # --- The vaults ---------------------------------------------------------------------------------
@@ -556,18 +611,30 @@ async def test_bitwarden_finds_the_login_of_the_exact_site_only(kind):
     with respx.mock(assert_all_called=False) as router:
         token = serve_bitwarden(router, kind)
         vault = bitwarden()
-        leclerc = await vault.logins("leclerc.fr")
-        lookalike = await vault.logins("leclerc-fr.com")
-        never = await vault.logins("example.org")
-        shop = await vault.logins("example.com")
+        leclerc = await vault.logins("https://www.leclerc.fr/connexion")
+        bare = await vault.logins("https://leclerc.fr/")
+        subdomain = await vault.logins("https://user-content.www.leclerc.fr/")
+        lookalike = await vault.logins("https://leclerc-fr.com/login")
+        never = await vault.logins("https://never.example.org/")
+        deleted = await vault.logins("https://deleted.example.org/")
+        shop = await vault.logins("https://shop.example.com/")
+        base = await vault.logins("https://login.basedomain.co.uk/")
+        regex = await vault.logins("https://a.regex.example.org/")
+        starts = await vault.logins("https://portal.example.org/login?step=1")
 
     assert [(x.title, x.username.reveal(), x.password.reveal()) for x in leclerc] == [
         ("Leclerc", "sam@example.com", "leclerc-pass-1")
     ]
-    # The look-alike is its own site; a login set to never match and a deleted one are skipped.
-    assert [x.title for x in lookalike] == ["Look-alike"] and never == []
+    # The item's exact host only: not its parent, not a subdomain under it.
+    assert bare == [] and subdomain == []
+    # The look-alike is its own host; never-match, deleted and regular expressions are skipped.
+    assert [x.title for x in lookalike] == ["Look-alike"]
+    assert never == [] and deleted == [] and regex == []
     # An organization's login, with a key of its own.
     assert [(x.title, x.password.reveal()) for x in shop] == [("Shop", "shop-pass-2")]
+    # An item whose own rule is the base domain, or starts with, follows that rule.
+    assert [x.title for x in base] == ["Base domain"]
+    assert [x.title for x in starts] == ["Starts with"]
     sent = dict(httpx.QueryParams(token.calls[0].request.content.decode()))
     assert sent["grant_type"] == "client_credentials" and sent["scope"] == "api"
 
@@ -575,9 +642,10 @@ async def test_bitwarden_finds_the_login_of_the_exact_site_only(kind):
 async def test_bitwarden_reads_one_collection_when_told():
     with respx.mock(assert_all_called=False) as router:
         serve_bitwarden(router)
-        assert [x.title for x in await bitwarden(COLLECTION).logins("example.com")] == ["Shop"]
-        assert await bitwarden(COLLECTION).logins("example.net") == []
-        assert await bitwarden(COLLECTION).logins("leclerc.fr") == []
+        shop = await bitwarden(COLLECTION).logins("https://shop.example.com/")
+        assert [x.title for x in shop] == ["Shop"]
+        assert await bitwarden(COLLECTION).logins("https://bank.example.net/") == []
+        assert await bitwarden(COLLECTION).logins("https://www.leclerc.fr/") == []
 
 
 async def test_bitwarden_with_a_wrong_password_reads_nothing():
@@ -586,7 +654,7 @@ async def test_bitwarden_with_a_wrong_password_reads_nothing():
     with respx.mock(assert_all_called=False) as router:
         serve_bitwarden(router)
         with pytest.raises(VaultError) as failed:
-            await bitwarden(password="hunter2-not-it").logins("leclerc.fr")
+            await bitwarden(password="hunter2-not-it").logins("https://www.leclerc.fr/")
     assert "hunter2" not in str(failed.value)
 
 
@@ -692,11 +760,20 @@ async def test_onepassword_reads_one_vault_and_gets_only_the_matching_item():
                 "user": "old",
                 "password": "old",
             },
+            {
+                "id": "i5",
+                "title": "Parent",
+                "category": "Login",
+                "urls": ["https://leclerc.fr/"],
+                "user": "parent",
+                "password": "parent",
+            },
         ]
     )
     vault = OnePasswordVault("ops_not_real", "abcdefghijklmnopqrstuvwxyz", client=make)
+    assert await vault.logins("https://user-content.www.leclerc.fr/") == []
 
-    found = await vault.logins("leclerc.fr")
+    found = await vault.logins("https://www.leclerc.fr/connexion")
 
     assert [(x.title, x.username.reveal(), x.password.reveal()) for x in found] == [
         ("Leclerc", USER, PASSWORD)

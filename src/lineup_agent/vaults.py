@@ -1,10 +1,12 @@
 """Password vaults the remote browser's filler reads (password_fill.py), off by default.
 
-Each vault answers one question: the logins whose address has exactly this registrable
-domain. Only the filler asks it, with the domain of the page open in the browser; the model
-never calls a vault and never sees what it holds (tools/vault_fill.py returns "filled" or
-"no login for this site"). The user is told to keep a dedicated vault, holding only the
-logins the assistant may use.
+Each vault answers one question: the logins whose address matches the page's (``matches``):
+the exact host the item holds, unless the item's own rule says otherwise (Bitwarden's base
+domain, host, starts with, exact; a regular expression never matches here). Only the filler
+asks it, with the address of the https page open in the browser; the model never calls a
+vault and never sees what it holds (tools/vault_fill.py returns "filled" or "no login for
+this site"). The user is told to keep a dedicated vault, holding only the logins the
+assistant may use.
 
 - **Bitwarden and Vaultwarden** (``BitwardenVault``): a dedicated account signs in with its
   personal API key, and the vault is decrypted here with that account's password, as
@@ -13,7 +15,7 @@ logins the assistant may use.
 - **1Password** (``OnePasswordVault``): a service account token that reads one vault,
   through 1Password's official SDK, read-only calls only. Needs the ``onepassword`` extra.
 
-Another provider is a class with ``name``, ``label`` and ``async logins(site)``, built in
+Another provider is a class with ``name``, ``label`` and ``async logins(url)``, built in
 ``build_vaults``. Apple Passwords has no server API: the phone's AutoFill covers it.
 """
 
@@ -38,25 +40,63 @@ log = logging.getLogger(__name__)
 TIMEOUT = 20.0
 # Bitwarden's device type for a command-line client on Linux, which this is closest to.
 DEVICE_TYPE = "25"
-# Bitwarden's cipher type of a login, and the URI match setting that never matches.
+# Bitwarden's cipher type of a login, and its URI match rules (UriMatchType).
 LOGIN = 1
-NEVER = 5
+BASE_DOMAIN, HOST, STARTS_WITH, EXACT, REGEX, NEVER = range(6)
 
 
 class VaultError(Exception):
     """A vault could not be read; the message names no secret."""
 
 
-def _host(uri: str) -> str:
+def _parts(uri: str) -> tuple[str, int | None]:
     uri = uri.strip()
     if "://" not in uri:
         uri = "https://" + uri
-    return (urlsplit(uri).hostname or "").lower()
+    parts = urlsplit(uri)
+    try:
+        port = parts.port
+    except ValueError:
+        return "", None
+    return (parts.hostname or "").lower().rstrip("."), port
 
 
-def matches(uris: list[str], site: str) -> bool:
-    """Whether one of a login's addresses has exactly that registrable domain."""
-    return bool(site) and any(registrable(_host(u)) == site for u in uris if u)
+def _page_port(url: str) -> int | None:
+    parts = urlsplit(url)
+    try:
+        return parts.port or {"http": 80, "https": 443}.get(parts.scheme)
+    except ValueError:
+        return None
+
+
+def match(uri: str, url: str, rule: int | None = None) -> bool:
+    """Whether a login's address fits the page's ``url``.
+
+    Without a rule of its own, the item's exact host (and port when it names one): a login
+    for ``www.shop.example`` is not given to ``user-content.shop.example``. With Bitwarden's
+    rules: ``BASE_DOMAIN`` the same registrable domain, ``HOST`` the same host and port,
+    ``STARTS_WITH`` and ``EXACT`` the address itself; ``REGEX`` and ``NEVER`` never match.
+    """
+    if not uri or not url or rule in (REGEX, NEVER):
+        return False
+    page_host, _ = _parts(url)
+    page_port = _page_port(url)
+    host, port = _parts(uri)
+    if not host or not page_host:
+        return False
+    if rule == BASE_DOMAIN:
+        site = registrable(host)
+        return bool(site) and site == registrable(page_host)
+    if rule == STARTS_WITH:
+        return url.startswith(uri.strip())
+    if rule == EXACT:
+        return url == uri.strip()
+    return host == page_host and (port is None or port == page_port)
+
+
+def matches(uris: list[str], url: str) -> bool:
+    """Whether one of a login's addresses fits the page, by exact host."""
+    return any(match(u, url) for u in uris)
 
 
 # --- Bitwarden and Vaultwarden ----------------------------------------------------------
@@ -240,7 +280,7 @@ class BitwardenVault:
             raise VaultError(f"Bitwarden answered {resp.status_code}.")
         return resp.json()
 
-    async def logins(self, site: str) -> list[VaultLogin]:
+    async def logins(self, url: str) -> list[VaultLogin]:
         access, token = await self._session()
         kdf = await self._kdf(token)
         stretched = stretch(_master_key(self._password.reveal(), self.email, kdf))
@@ -263,13 +303,13 @@ class BitwardenVault:
                         org_keys[str(_field(org, "id"))] = decrypt_rsa(str(sealed), private)
         found: list[VaultLogin] = []
         for cipher in _field(sync, "ciphers") or []:
-            login = self._login(cipher, site, user_key, org_keys)
+            login = self._login(cipher, url, user_key, org_keys)
             if login is not None:
                 found.append(login)
         return found
 
     def _login(
-        self, cipher: dict[str, Any], site: str, user_key: bytes, org_keys: dict[str, bytes]
+        self, cipher: dict[str, Any], url: str, user_key: bytes, org_keys: dict[str, bytes]
     ) -> VaultLogin | None:
         if _field(cipher, "type") != LOGIN or _field(cipher, "deletedDate"):
             return None
@@ -283,12 +323,12 @@ class BitwardenVault:
             if item_key := _field(cipher, "key"):
                 key = decrypt(str(item_key), key)
             login = _field(cipher, "login") or {}
-            uris = [
-                decrypt(str(_field(u, "uri")), key).decode()
+            # Each address with its own rule; none: the exact host (match()).
+            if not any(
+                match(decrypt(str(_field(u, "uri")), key).decode(), url, _field(u, "match"))
                 for u in (_field(login, "uris") or [])
-                if _field(u, "uri") and _field(u, "match") != NEVER
-            ]
-            if not matches(uris, site):
+                if _field(u, "uri") and _field(u, "match") not in (REGEX, NEVER)
+            ):
                 return None
             username = _field(login, "username")
             password = _field(login, "password")
@@ -340,7 +380,7 @@ class OnePasswordVault:
         # SDK releases before 0.2 listed through an async iterator.
         return [item async for item in await items.list_all(self.vault)]
 
-    async def logins(self, site: str) -> list[VaultLogin]:
+    async def logins(self, url: str) -> list[VaultLogin]:
         found: list[VaultLogin] = []
         client = await self._client()
         for overview in await self._overviews():
@@ -353,7 +393,15 @@ class OnePasswordVault:
             if websites is None:
                 item = await client.items.get(self.vault, overview.id)
                 websites = getattr(item, "websites", None) or []
-            if not matches([str(getattr(w, "url", "") or "") for w in websites], site):
+            # The website's exact host; one 1Password says never to fill is left out.
+            if not matches(
+                [
+                    str(getattr(w, "url", "") or "")
+                    for w in websites
+                    if _plain_enum(getattr(w, "autofill_behavior", "")) != "never"
+                ],
+                url,
+            ):
                 continue
             item = item or await client.items.get(self.vault, overview.id)
             username, password = "", ""

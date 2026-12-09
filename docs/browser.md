@@ -107,9 +107,10 @@ opened inside the app on an iPhone, iPad or Mac).
    own button to sign in.
 
 Refused, with nothing typed: the page moved to another origin between the sheet and the
-fill (`origin_changed`), the focused field sits in a frame (`in_frame`: a login form
-inside another site's frame is the classic way to catch one), or no login field is focused
-(`no_field`).
+fill (`origin_changed`), the page is served over plain `http` (`insecure`: anyone on the
+way could read the login, or swap the page for one that sends it elsewhere), the focused
+field sits in a frame (`in_frame`: a login form inside another site's frame is the classic
+way to catch one), or no login field is focused (`no_field`).
 
 What it never does: keep the values (no file, no log line, not even on an error; the
 request's bytes are overwritten once read), show them in an answer, or let the model ask
@@ -137,11 +138,14 @@ everyday vault: whoever takes over the server could read every login in it.
 
 How a login is found and filled:
 
-- Only by the filler, by the **exact registrable domain** of the page's top-level address
-  at the moment it fills (`www.leclerc.fr` and `leclerc.fr` match `leclerc.fr`;
-  `leclerc.fr.example.com` and `leclerc-fr.com` don't). The domain comes from the public
-  suffix list, so two shops on `myshopify.com` are two sites. A login whose address is set
-  to never match (Bitwarden) is skipped.
+- Only by the filler, from the page's top-level address at the moment it fills, and only on
+  an `https` page. By default a login goes to the **exact host** its item holds: an item
+  for `www.leclerc.fr` fills `www.leclerc.fr`, never `leclerc.fr`, a subdomain under it
+  (`user-content.www.leclerc.fr`, where others' pages can live) or a look-alike
+  (`leclerc-fr.com`). An item's own Bitwarden rule is followed when it has one: base domain
+  (the same registrable domain, from the public suffix list, so two shops on
+  `myshopify.com` are two sites), host, starts with, exact; a regular expression and
+  "never" never match here. On 1Password, a website set to never fill is skipped.
 - Bitwarden: the server signs in with the API key and decrypts the vault itself with the
   account's password, as Bitwarden's own apps do (its key derivation, the account key, the
   organization's key); it keeps nothing decrypted after the fill. 1Password: read-only calls
@@ -150,8 +154,9 @@ How a login is found and filled:
   from your phone.
 - On your tap: **Fill from Bitwarden** (or 1Password) in the same sheet sends only the
   origin (`POST /hub/v1/browser/vault-fill`); the values never reach your phone.
-- By the assistant: `browser_sign_in`, only in a plan you approved that names the site, and
-  only while the request read nothing but that site's pages (the same rule as clicking).
+- By the assistant: `browser_sign_in`, only in a plan you approved that names the exact
+  host the page is on (`www.leclerc.fr`, not only `leclerc.fr`), and only while the
+  request read nothing but that site's pages (the same rule as clicking).
   It learns `filled` or `no_login_for_this_site`, never the login. The login name may then
   show in a capture of the page, as the site prints it; the password never does.
 
@@ -160,7 +165,9 @@ How a login is found and filled:
 | Threat | Fill from the phone | A vault on the server |
 |---|---|---|
 | A page or a mail asking the assistant to reveal or send a password (prompt injection) | The model has no way to ask for a fill and never sees a value | The model only gets `filled` or `no login`; values never enter its context, a tool result or the journal |
-| A look-alike site (`leclerc-fr.com`) | You see its name in the sheet; your password manager doesn't offer the real site's login there | Exact registrable domain only: a look-alike has no login |
+| A look-alike site (`leclerc-fr.com`) | You see its name in the sheet; your password manager doesn't offer the real site's login there | The item's exact host only: a look-alike has no login |
+| A page on a subdomain others can publish on (`user-content.example.com`) | You see the full origin in the sheet | Not the item's host: no login, unless the item itself says base domain |
+| A page served over `http` (read or rewritten on the way) | Refused (`insecure`) | The same |
 | A page moving to another site after the sheet opened | Origin checked at fill time: refused | The same |
 | A login form in a frame of another site | Refused (`in_frame`); values only go into the page's own fields | The same |
 | A stolen app token | Can type text into the remote page; reads nothing back | Can fill the vault's logins into the remote browser, which that token could already open (Settings > Features > Open the browser) |

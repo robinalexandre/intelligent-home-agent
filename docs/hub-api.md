@@ -719,16 +719,17 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   origin and its registrable domain (`site`, what the sheet names), and whether the focus
   sits in a frame. `404` when no remote browser runs, or neither fill is on.
 - `fill`: at least one value, each text on one line, at most 1024 characters. The server
-  checks **when it types** that the tab is still on exactly `origin` and that the focus is
-  in the page itself, then sets the values on the form's login and password fields of the
+  checks **when it types** that the tab is still on exactly `origin`, that `origin` is
+  `https`, and that the focus is in the page itself, then sets the values on the form's login and password fields of the
   top-level document. The values are never stored, logged or echoed, the body's bytes are
   overwritten once read, and an error names a field, never a value. `404` while
   `password_fill` is off.
-- `vault-fill` sends no value: the server looks the login up in its vaults by the exact
-  registrable domain of the page's top-level address at that moment, then fills it as
+- `vault-fill` sends no value: the server looks the login up in its vaults by the page's
+  top-level address at that moment (the item's exact host, unless the item's own match rule
+  says otherwise: [browser.md](browser.md#logins-from-a-password-vault)), then fills it as
   above. `404 no_vault` when no vault is on.
 - Refusals, nothing typed: `409 origin_changed` (the page is on another origin than
-  `origin`), `409 in_frame`, `409 no_field` (no login field focused), `409 busy` (the
+  `origin`), `409 insecure` (the page is not `https`), `409 in_frame`, `409 no_field` (no login field focused), `409 busy` (the
   assistant is using the browser; try again), `409 no_login` and `409 several_logins`
   (vault), `422 invalid` with `field`.
 
