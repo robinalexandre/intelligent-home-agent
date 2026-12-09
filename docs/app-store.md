@@ -1,6 +1,6 @@
 # Publishing Lineup on the App Store
 
-The checklist for whoever submits Lineup (the iPhone and Mac app in [apple/](../apple)) to
+The checklist for whoever submits Lineup (the iPhone, iPad and Mac app in [apple/](../apple)) to
 the App Store: what was audited against Apple's rules, the texts and answers to paste into
 App Store Connect, the screenshots, and the steps, in order. The build's identity and the
 Xcode Cloud workflows are in [apple/AppStore/RELEASE.md](../apple/AppStore/RELEASE.md).
@@ -72,7 +72,7 @@ Checked on 2026-12-08 against the [App Review Guidelines](https://developer.appl
 | 2.5.1 Public APIs | No private API | None in Release: the one `dlsym` (Mac snapshots) compiles in Debug only; no `NSSelectorFromString`, `NSClassFromString` or private framework |
 | 2.5.4 Background modes | Each declared mode used for its purpose | `location` serves one user-visible feature only, "Regular tracking" (off by default, its own switch with a battery note, the blue status-bar indicator shown while it runs): the user's own location history with short trips, and a recent last known position for a lost phone, both on the user's own server. Significant changes, visits and region monitoring need no background mode. The review notes say where the switch is. `audio` plays a guided workout's spoken cues with the screen locked; `fetch` and `remote-notification` refresh the lists and widgets |
 | 2.5.6 Web browsing | WebKit for any in-app browser | No web view: links open in Safari. The server's remote browser is never shown in the app |
-| 4.2 Minimum functionality | More than a website, useful on its own | Native iPhone and Mac app (widgets, Live Activities, controls, Shortcuts, menu bar, offline copy). It needs the user's server, and the demo shows everything without one |
+| 4.2 Minimum functionality | More than a website, useful on its own | Native iPhone, iPad and Mac app (widgets, Live Activities, controls, Shortcuts, menu bar, offline copy). It needs the user's server, and the demo shows everything without one |
 | 4.5.4 Push notifications | Not required for the app to work | The app works fully without them; they are asked for on the last onboarding step, optional |
 | 5.1.1(i) Privacy policy | A link in App Store Connect **and inside the app** | Was missing in the app: Settings › About now links the privacy policy and the support page (`LINEUP_SITE_HOST`) |
 | 5.1.1(ii), (iii) Permissions | Purpose strings, only what the feature needs | Every purpose string is present and says where the data goes (camera, photos, microphone, Face ID, location when in use and always, AlarmKit, local network) |
@@ -90,8 +90,9 @@ Found and left as they are, not review blockers:
   which App Transport Security does not read; it does not apply to IP addresses at all, so
   plain HTTP to a home address works anyway, and `HubClient` is what limits it to home
   network ranges. A hub named `something.local` would need `NSAllowsLocalNetworking`.
-- The iPhone app is iPhone only (`TARGETED_DEVICE_FAMILY` 1), so no iPad screenshots are
-  needed; App Review may still open it on an iPad, where it runs in iPhone mode.
+- The iOS app runs on the iPad too (`TARGETED_DEVICE_FAMILY` 1,2, all four orientations), so
+  App Store Connect asks for iPad 13" screenshots (below). The hub's silent "where is it?"
+  push stays for the iPhone: an iPad ignores it.
 
 ## Store texts
 
@@ -434,18 +435,19 @@ battery), and kept on the branch
 |---|---|---|---|
 | iPhone 6.9" | 1320 × 2868 portrait | Yes, 1 to 10; smaller iPhones reuse them | `iphone-6.9/<language>/01-today.png` … `10-places.png` (10) |
 | iPhone Duo | 2853 × 2007, the inner display in landscape | Optional until April 2027, then required for builds made with the iOS 27.1 SDK or later; with them the store page shows the "Made for iPhone Duo" badge | `iphone-duo/<language>/01-today.png` … `10-recipe.png` (10) |
-| iPad | | No: the app is iPhone only | |
+| iPad 13" | 2752 × 2064, landscape | Yes, 1 to 10, since the app runs on the iPad; smaller iPads reuse them | `ipad-13/<language>/01-today.png` … `10-recipe.png` (10) |
 | Mac | 2560 × 1600 | Yes, for the Mac platform | `mac/<language>/01-today.png` … `05-knowledge.png` (5) |
 
 The order on the store page: Today, a pull request, Work, the Features screen with its
 switches, a connector signed in, Accounts, the password fill sheet, meals, knowledge,
 places; on the iPhone Duo: Today beside a handoff, a pull request beside its list, the
 assistant beside its portrait, Features, the connector and Accounts (no fill sheet: its
-keyboard covers it in landscape), meals, knowledge, a workout programme, a recipe. The Settings screens open from launch arguments of the demo (`-SettingsOpen`,
+keyboard covers it in landscape), meals, knowledge, a workout programme, a recipe; on the
+iPad, the same ten as on the Duo. The Settings screens open from launch arguments of the demo (`-SettingsOpen`,
 `-SettingsConfigure`, `-SettingsFill`, `-SettingsScrollTo`); on the
 Mac: Today, a pull request, sport, meals, knowledge. Each set is in French, English, Spanish
 and Chinese, the sample data included (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans`;
-`LINEUP_SHOT_SETS=iphone`, `duo` or `mac` takes one set only).
+`LINEUP_SHOT_SETS=iphone`, `duo`, `ipad` or `mac` takes one set only).
 
 The Duo pictures show the unfolded phone held in landscape, where a list and its item sit
 side by side. App Store Connect also takes the cover display (1398 × 2034) and the inner one in
@@ -453,7 +455,9 @@ portrait (2007 × 2853), but those are the single-column iPhone layout. No comma
 simulator, so the script moves the app to a resizable session of the inner display's size
 (890 × 626 pt) and scales the picture to the inner display's pixels; it has no status bar
 ([ARCHITECTURE §9.3](../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
-Apple's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+The iPad pictures are landscape too, for the same two panes: no command rotates a simulator,
+so the script has a UI test (`StoreScreenshotTests`) turn it on its side first; they keep the
+status bar. Apple's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 list the sizes.
 
 ## In App Store Connect, step by step
@@ -471,8 +475,8 @@ list the sizes.
 5. **App Privacy**: privacy policy URL, then "Yes, we collect data": Identifiers › Device
    ID, not linked, not tracking, App Functionality (above).
 6. **The version (1.0)**: for French, English, Spanish and Chinese, the promotional text,
-   description, keywords, support URL, what's new; the screenshots of the 6.9" iPhone and of
-   the iPhone Duo; then **Build** › pick the Xcode Cloud build; App Review Information: no
+   description, keywords, support URL, what's new; the screenshots of the 6.9" iPhone, of
+   the iPhone Duo and of the 13" iPad; then **Build** › pick the Xcode Cloud build; App Review Information: no
    sign-in, contact, the notes.
 7. **Release**: "Manually release this version", the first time.
 8. **Add for Review**, then **Submit**. The first review usually takes from a day to a few

@@ -1,34 +1,36 @@
 #!/bin/sh
 # The App Store screenshots of Lineup, on sample data (the mock of ARCHITECTURE §9.2), with no
-# hub and no tap: an iPhone 6.9" simulator and the iPhone Duo simulator for iOS, the Mac
-# snapshot tests for macOS.
+# hub and no tap: an iPhone 6.9" simulator, the iPhone Duo simulator and an iPad 13" simulator
+# for iOS, the Mac snapshot tests for macOS.
 #
 #   sh apple/AppStore/screenshots.sh [output folder]     # default apple/build/appstore-screenshots
 #
 # Needs Xcode (DEVELOPER_DIR, default /Applications/Xcode.app/Contents/Developer), xcodegen,
 # python3, and an iOS runtime with the "iPhone 18 Pro Max" device type (LINEUP_SHOT_DEVICE to
-# change it) and one with the "iPhone Duo" device type. Each simulator is created for its set
+# change it), one with the "iPhone Duo" device type, and one with the "iPad Pro 13-inch (M5)"
+# device type (LINEUP_SHOT_IPAD to change it). Each simulator is created for its set
 # and deleted as soon as the set is taken, so only one runs at a time. Runs headless: the Mac pictures come from the app's own windows
 # (ARCHITECTURE §9.4), no screen recording.
 # The bundle id is read from the app just built, so a build with its own identity
 # (Config/Signing.xcconfig) works the same.
 # What App Store Connect takes: iPhone 6.9" 1320 x 2868 (or 1290 x 2796) portrait, iPhone Duo
-# inner display 2853 x 2007 landscape (or 2007 x 2853), Mac 2560 x 1600; the script prints
-# each picture's size.
+# inner display 2853 x 2007 landscape (or 2007 x 2853), iPad 13" 2752 x 2064 landscape (or
+# 2064 x 2752), Mac 2560 x 1600; the script prints each picture's size.
 # LINEUP_SHOT_LANGUAGE=en (or fr, es, zh-Hans…) takes them in that language, when the app
 # speaks it; unset, the app's own default. The sample data follows the app's language
 # (-HubMockLanguage app, Tests/Fixtures/demo-words).
-# LINEUP_SHOT_SETS="iphone duo mac" (the default) picks the sets to take, and
-# LINEUP_SHOT_ONLY="01-today 07-recipe" retakes only those pictures of the iPhone sets.
+# LINEUP_SHOT_SETS="iphone duo ipad mac" (the default) picks the sets to take, and
+# LINEUP_SHOT_ONLY="01-today 07-recipe" retakes only those pictures of the iPhone and iPad sets.
 set -eu
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 apple="$(cd "$(dirname "$0")/.." && pwd)"
 out="${1:-$apple/build/appstore-screenshots}"
 device_type="${LINEUP_SHOT_DEVICE:-iPhone 18 Pro Max}"
+ipad_type="${LINEUP_SHOT_IPAD:-iPad Pro 13-inch (M5)}"
 dd="$apple/build/DerivedData"
 language="${LINEUP_SHOT_LANGUAGE:-}"
-sets=" ${LINEUP_SHOT_SETS:-iphone duo mac} "
+sets=" ${LINEUP_SHOT_SETS:-iphone duo ipad mac} "
 launch_language=""
 test_language=""
 if [ -n "$language" ]; then
@@ -90,7 +92,7 @@ running() {
 # Réglages › Fonctionnalités opens with the groups that show switches and Configure unfolded.
 features_open="talk,home_car"
 
-if wants iphone || wants duo; then
+if wants iphone || wants duo || wants ipad; then
   xcodebuild -project Lineup.xcodeproj -scheme Lineup-iOS -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO build -quiet
   app="$dd/Build/Products/Debug-iphonesimulator/Lineup.app"
@@ -176,6 +178,45 @@ if wants duo; then
   shoot_duo 09-sport -HubRoute hub://guide/programme-haut-du-corps
   shoot_duo 10-recipe -HubRoute hub://guide/poulet-riz-brocoli
   rm -f "$raw"
+  cleanup
+  sims=""
+fi
+
+# --- iPad 13", landscape ---------------------------------------------------------------------
+# The same scenes as the Duo: held on its side the iPad shows a list and its item side by
+# side (AdaptivePanes). No simctl command rotates a simulator, so a UI test turns it to
+# landscape once (StoreScreenshotTests); it stays so, and simctl takes 2752 x 2064 pictures.
+if wants ipad; then
+  mkdir -p "$out/ipad-13"
+  simulator "$ipad_type"
+  ipad=$sim
+  TEST_RUNNER_LINEUP_STORE_SHOTS=1 xcodebuild -project Lineup.xcodeproj -scheme Lineup-iOS-UITests \
+    -destination "platform=iOS Simulator,id=$ipad" -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO \
+    -only-testing:LineupUITests-iOS/StoreScreenshotTests test -quiet >/dev/null
+  shoot_ipad() {
+    name=$1
+    shift
+    picked "$name" || return 0
+    launch "$ipad" "$@"
+    # The two panes settle after the arrangement's own animation.
+    sleep 6
+    xcrun simctl io "$ipad" screenshot --type=png "$out/ipad-13/$name.png" >/dev/null 2>&1
+    echo "ipad-13/$name.png $(size "$out/ipad-13/$name.png")"
+  }
+  shoot_ipad 01-today -HubTab today -HubRoute hub://handoff/2026-11-25-ops-notes
+  shoot_ipad 02-pull-request -HubRoute hub://pr/widgets-433-f14854f9
+  shoot_ipad 03-assistant -HubTab assistant -HubRoute hub://portrait
+  shoot_ipad 04-features -HubSheet settings -SettingsOpen features -settings.features.open "$features_open" \
+    -SettingsScrollTo push
+  shoot_ipad 05-connector -HubSheet settings -SettingsOpen features -settings.features.open money \
+    -SettingsConfigure connectors
+  shoot_ipad 06-accounts -HubSheet settings -SettingsOpen accounts
+  shoot_ipad 07-meals -HubFeature meals
+  shoot_ipad 08-knowledge -HubFeature knowledge
+  shoot_ipad 09-sport -HubRoute hub://guide/programme-haut-du-corps
+  shoot_ipad 10-recipe -HubRoute hub://guide/poulet-riz-brocoli
+  cleanup
+  sims=""
 fi
 
 # --- Mac ---------------------------------------------------------------------------------

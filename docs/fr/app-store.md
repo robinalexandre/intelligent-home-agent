@@ -1,11 +1,11 @@
 ---
 source: docs/app-store.md
-source-sha256: 4131cc4e2d897a76db33e2af6c8c50c815203dbb29c3a3234f4aeb11b34a568c
+source-sha256: e149677829d0505e835a4874e185bac9402d6b0e88dbfbee716af56d4078f654
 ---
 
 # Publier Lineup sur l'App Store
 
-La liste de contrôle de qui soumet Lineup (l'app iPhone et Mac de [apple/](../../apple)) à
+La liste de contrôle de qui soumet Lineup (l'app iPhone, iPad et Mac de [apple/](../../apple)) à
 l'App Store : ce qui a été vérifié face aux règles d'Apple, les textes et les réponses à
 coller dans App Store Connect, les captures d'écran, et les étapes, dans l'ordre. L'identité
 du build et les workflows Xcode Cloud sont dans
@@ -83,7 +83,7 @@ jour le 16 octobre 2026). Refaites la recherche dans `apple/App`, `apple/Extensi
 | 2.5.1 API publiques | Aucune API privée | Aucune en Release : le seul `dlsym` (captures Mac) ne compile qu'en Debug ; ni `NSSelectorFromString`, ni `NSClassFromString`, ni framework privé |
 | 2.5.4 Modes d'arrière-plan | Chaque mode déclaré sert à son usage | `location` ne sert qu'une fonction visible de l'utilisateur, le « Suivi régulier » (désactivé par défaut, son propre interrupteur avec une note sur la batterie, l'indicateur bleu affiché pendant qu'il tourne) : l'historique de l'utilisateur avec les trajets courts, et une dernière position récente en cas de téléphone perdu, les deux sur le serveur de l'utilisateur. Les changements significatifs, les visites et la surveillance de régions n'ont besoin d'aucun mode. Les notes disent où est l'interrupteur. `audio` joue les annonces vocales d'une séance guidée écran verrouillé ; `fetch` et `remote-notification` rafraîchissent les listes et les widgets |
 | 2.5.6 Navigation web | WebKit pour tout navigateur intégré | Aucune vue web : les liens s'ouvrent dans Safari. Le navigateur à distance du serveur n'est jamais montré dans l'app |
-| 4.2 Fonctionnalité minimale | Plus qu'un site web, utile seule | App native iPhone et Mac (widgets, activités en direct, commandes, Raccourcis, barre des menus, copie hors ligne). Elle a besoin du serveur de l'utilisateur, et la démo montre tout sans lui |
+| 4.2 Fonctionnalité minimale | Plus qu'un site web, utile seule | App native iPhone, iPad et Mac (widgets, activités en direct, commandes, Raccourcis, barre des menus, copie hors ligne). Elle a besoin du serveur de l'utilisateur, et la démo montre tout sans lui |
 | 4.5.4 Notifications | Pas nécessaires au fonctionnement | L'app marche entièrement sans elles ; elles sont demandées à la dernière étape de l'accueil, facultatives |
 | 5.1.1(i) Politique de confidentialité | Un lien dans App Store Connect **et dans l'app** | Il manquait dans l'app : Réglages › À propos renvoie maintenant à la politique de confidentialité et à la page d'assistance (`LINEUP_SITE_HOST`) |
 | 5.1.1(ii), (iii) Autorisations | Des textes d'usage, seulement ce que la fonction demande | Chaque texte d'usage est présent et dit où vont les données (appareil photo, photos, micro, Face ID, position pendant l'utilisation et toujours, AlarmKit, réseau local) |
@@ -102,9 +102,9 @@ Trouvé et laissé tel quel, sans bloquer la revue :
   aux adresses IP, donc le HTTP simple vers une adresse de la maison marche quand même, et
   c'est `HubClient` qui le limite aux plages du réseau de la maison. Un hub nommé
   `quelquechose.local` demanderait `NSAllowsLocalNetworking`.
-- L'app iPhone est pour iPhone seulement (`TARGETED_DEVICE_FAMILY` 1), donc aucune capture
-  iPad n'est demandée ; la revue peut quand même l'ouvrir sur un iPad, où elle tourne en mode
-  iPhone.
+- L'app iOS tourne aussi sur l'iPad (`TARGETED_DEVICE_FAMILY` 1,2, les quatre orientations),
+  donc App Store Connect demande des captures d'iPad 13" (plus bas). Le push silencieux du hub
+  « où est-il ? » reste pour l'iPhone : un iPad l'ignore.
 
 ## Textes de la fiche
 
@@ -452,7 +452,7 @@ batterie pleine), et gardées sur la branche
 |---|---|---|---|
 | iPhone 6,9" | 1320 × 2868 portrait | Oui, de 1 à 10 ; les iPhone plus petits les reprennent | `iphone-6.9/<langue>/01-today.png` … `10-places.png` (10) |
 | iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `10-recipe.png` (10) |
-| iPad | | Non : l'app est pour iPhone seulement | |
+| iPad 13" | 2752 × 2064, paysage | Oui, de 1 à 10, puisque l'app tourne sur l'iPad ; les iPad plus petits les reprennent | `ipad-13/<langue>/01-today.png` … `10-recipe.png` (10) |
 | Mac | 2560 × 1600 | Oui, pour la plateforme Mac | `mac/<langue>/01-today.png` … `05-knowledge.png` (5) |
 
 L'ordre sur la fiche : Aujourd'hui, une pull request, Pro, l'écran Fonctionnalités et ses
@@ -460,12 +460,13 @@ interrupteurs, un connecteur connecté, Comptes, la feuille de remplissage des m
 les repas, le savoir, les lieux ; sur l'iPhone Duo : Aujourd'hui à côté d'un handoff, une
 pull request à côté de sa liste, l'assistant à côté de son portrait, Fonctionnalités, le
 connecteur et Comptes (pas la feuille de remplissage : en paysage, son clavier la cache), les
-repas, le savoir, un programme d'entraînement, une recette. Les écrans des Réglages
+repas, le savoir, un programme d'entraînement, une recette ; sur l'iPad, les dix mêmes que
+sur le Duo. Les écrans des Réglages
 s'ouvrent par des arguments de lancement de la démo (`-SettingsOpen`, `-SettingsConfigure`,
 `-SettingsFill`, `-SettingsScrollTo`) ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
 Chaque série existe en français, en anglais, en espagnol et en chinois, données d'exemple
-comprises (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans` ; `LINEUP_SHOT_SETS=iphone`, `duo` ou
-`mac` ne prend qu'une série).
+comprises (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans` ; `LINEUP_SHOT_SETS=iphone`, `duo`,
+`ipad` ou `mac` ne prend qu'une série).
 
 Les images du Duo montrent le téléphone ouvert tenu en paysage, où une liste et son élément
 sont côte à côte. App Store Connect prend aussi l'écran extérieur (1398 × 2034) et l'écran
@@ -474,7 +475,9 @@ commande n'ouvre le simulateur : le script place l'app dans une session redimens
 taille de l'écran intérieur (890 × 626 pt) et met l'image aux pixels de l'écran intérieur ;
 elle n'a pas de barre d'état
 ([ARCHITECTURE §9.3](../../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
-Les tailles sont dans les [spécifications des captures](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+Les images de l'iPad sont aussi en paysage, pour les mêmes deux panneaux : aucune commande ne
+fait pivoter un simulateur, donc le script le fait d'abord tourner par un test d'interface
+(`StoreScreenshotTests`) ; elles gardent la barre d'état. Les tailles sont dans les [spécifications des captures](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 d'Apple.
 
 ## Dans App Store Connect, pas à pas
@@ -496,7 +499,7 @@ d'Apple.
    fonctionnement de l'app (plus haut).
 6. **La version (1.0)** : pour le français, l'anglais, l'espagnol et le chinois, le texte
    promotionnel, la description, les mots-clés, l'URL d'assistance, les nouveautés ; les
-   captures de l'iPhone 6,9" et de l'iPhone Duo ; puis **Build** › choisissez le build Xcode
+   captures de l'iPhone 6,9", de l'iPhone Duo et de l'iPad 13" ; puis **Build** › choisissez le build Xcode
    Cloud ; Informations pour la revue : pas de connexion, le contact, les notes.
 7. **Publication** : « Publier manuellement cette version », la première fois.
 8. **Ajouter pour la revue**, puis **Soumettre**. La première revue prend en général d'un

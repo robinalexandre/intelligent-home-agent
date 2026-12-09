@@ -278,6 +278,13 @@ struct PresentedRoute: View {
             .lineupEnvironment(model)
             .undoToast(model.toasts)
             .tint(Color.hub.tint)
+            #if os(iOS)
+            .modifier(SettingsSheetSizing(isSettings: kind == .sheet && isSettings))
+            #endif
+    }
+
+    private var isSettings: Bool {
+        if case .settings = route { true } else { false }
     }
 
     @ViewBuilder private var stack: some View {
@@ -295,6 +302,23 @@ struct PresentedRoute: View {
         }
     }
 }
+
+#if os(iOS)
+/// Réglages opens a section beside its list once its sheet is 600 pt wide. The form sheet of an
+/// iPad is just that wide, which left both panes cramped; a page sheet gives them room. On an
+/// iPhone a page sheet is the same sheet as before.
+private struct SettingsSheetSizing: ViewModifier {
+    let isSettings: Bool
+
+    func body(content: Content) -> some View {
+        if isSettings {
+            content.presentationSizing(.page)
+        } else {
+            content
+        }
+    }
+}
+#endif
 
 /// The sheet and the inspector a cover presents over itself.
 private struct CoverSheets: ViewModifier {
