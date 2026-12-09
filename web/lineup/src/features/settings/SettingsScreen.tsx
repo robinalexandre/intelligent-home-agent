@@ -1,6 +1,6 @@
 /**
  * Réglages (DESIGN §9.3): this device, its language and "Déconnecter", the passkeys, the
- * features, the main chats, then the assistant's three screens.
+ * features, the main chats, then the assistant's screens.
  */
 
 import { useId, useState } from 'react';
@@ -25,6 +25,7 @@ export function SettingsScreen() {
     { feature: 'followups' as const, to: paths.followUps(), title: copy.assistant.followUps, footer: copy.assistant.followUpsFooter },
     { feature: 'sentinel' as const, to: paths.sentinel(), title: copy.assistant.sentinel, footer: copy.assistant.sentinelFooter },
     { feature: 'autonomy' as const, to: paths.approvals(), title: copy.assistant.approvals, footer: copy.assistant.approvalsFooter },
+    { feature: 'mail_send' as const, to: paths.mailSend(), title: copy.assistant.mailSend, footer: copy.assistant.mailSendFooter },
   ].filter((link) => offers(link.feature));
 
   const onSignOut = async () => {

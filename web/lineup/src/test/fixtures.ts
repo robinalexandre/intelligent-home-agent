@@ -85,6 +85,11 @@ import watchCoffee from './responses/watch-coffee.json';
 import watchHotel from './responses/watch-hotel.json';
 import watchCar from './responses/watch-car.json';
 import type { WatchDetail, WatchList } from '../api/watches';
+import mailSendAccounts from './responses/mail-send-accounts.json';
+import mailSendActivity from './responses/mail-send-activity.json';
+import chatEmailCard from './responses/chat-email-card.json';
+import type { SendAccounts, SendActivityList } from '../api/mailSend';
+import type { ChatMessage } from '../api/chat';
 import portrait from './responses/portrait.json';
 import dreams from './responses/dreams.json';
 import type { Dreams } from '../api/dreams';
@@ -178,6 +183,10 @@ export const fixtures = {
   watchCoffee: watchCoffee as unknown as { watch: WatchDetail },
   watchHotel: watchHotel as unknown as { watch: WatchDetail },
   watchCar: watchCar as unknown as { watch: WatchDetail },
+  // Sending emails: the mailboxes that may send, the sends, and a card with an email to send
+  mailSendAccounts: mailSendAccounts as unknown as SendAccounts,
+  mailSendActivity: mailSendActivity as unknown as SendActivityList,
+  chatEmailCard: chatEmailCard as unknown as ChatMessage,
   // Portrait and Rêves
   portrait: portrait as unknown as Portrait,
   dreams: dreams as unknown as Dreams,

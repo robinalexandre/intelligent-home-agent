@@ -1,7 +1,12 @@
 // The chat's screens for screenshots.mjs: a thread where a page asked for two writes, held
-// for the user's go, a voice message, a choice, and a card already decided.
+// for the user's go, a voice message, a choice, and a card already decided; then an email
+// to send, waiting for its own tap, and held a few seconds after it.
 
-const at = (minutes) => new Date(Date.parse('2026-11-26T14:00:00Z') + minutes * 60_000).toISOString().replace('.000', '');
+import { readFileSync } from 'node:fs';
+
+const EMAIL_CARD = JSON.parse(readFileSync(new URL('../src/test/responses/chat-email-card.json', import.meta.url), 'utf8'));
+
+const at =(minutes) => new Date(Date.parse('2026-11-26T14:00:00Z') + minutes * 60_000).toISOString().replace('.000', '');
 const rev = (n) => String(n).padStart(16, 'a');
 
 const base = {
@@ -71,6 +76,45 @@ const FOLDER = [
   }),
 ];
 
+// The draft for Max, written while reading the bookshop's email, and a filing beside it.
+const EMAIL = [
+  msg(1, { role: 'user', text: 'Réponds à Max pour la commande 1042 et range la facture', device: 'd_1' }),
+  msg(2, {
+    turn: 't_1',
+    read: 'others',
+    text: 'J’ai préparé la réponse à Max avec le reçu en pièce jointe. Elle ne part que si tu appuies sur **Envoyer**.',
+  }),
+  { ...EMAIL_CARD, seq: 3, id: 'm_3', created_at: at(3), turn: 't_1' },
+];
+
+// The same, a few seconds after Envoyer: the hub holds it until undo_until (screenshots.mjs pins
+// the clock to 14:35:00), and the filing ran.
+const EMAIL_UNDO = [
+  ...EMAIL.slice(0, 2),
+  {
+    ...EMAIL[2],
+    mark: null,
+    items: [
+      { ...EMAIL_CARD.items[0], status: 'running', note: 'Envoi dans 10 s : tu peux encore annuler.', hold: 'h_0123456789ab', undo_until: '2026-11-26T14:35:08Z' },
+      { ...EMAIL_CARD.items[1], status: 'done', note: null },
+    ],
+  },
+];
+
+const EMAIL_PROPOSALS = EMAIL_CARD.items.map((item) => ({
+  thread: 'lineup',
+  number: item.number,
+  rev: item.rev,
+  summary: item.summary,
+  tool: item.email ? 'send_email_draft' : 'move_email',
+  kind: 'write',
+  read: item.read,
+  message: 'm_3',
+  created_at: at(3),
+  expires_at: at(20_000),
+  ...(item.email ? { email: item.email, hold: null, undo_until: null } : {}),
+}));
+
 const THREAD = {
   id: 'lineup',
   label: 'Lineup',
@@ -112,19 +156,24 @@ const FOLDER_PROPOSALS = [
 
 const sse = (event, data, id) => `${id ? `id: ${id}\n` : ''}event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
+const VARIANTS = {
+  thread: { messages: MESSAGES, proposals: PROPOSALS },
+  working: { messages: MESSAGES, proposals: [] },
+  decided: { messages: [...MESSAGES.slice(0, 5), DECIDED], proposals: [] },
+  folder: { messages: FOLDER, proposals: FOLDER_PROPOSALS },
+  email: { messages: EMAIL, proposals: EMAIL_PROPOSALS, alone: true },
+  'email-undo': { messages: EMAIL_UNDO, proposals: [], alone: true },
+};
+
 export function chatApi(variant = 'thread') {
-  const messages = variant === 'decided' ? [...MESSAGES.slice(0, 5), DECIDED] : variant === 'folder' ? FOLDER : MESSAGES;
+  const { messages, proposals, alone } = VARIANTS[variant];
   const thread = variant === 'working' ? { ...THREAD, working: true, turn: 't_3', since: at(34), progress: 'Je lis la page de l’offre…' } : THREAD;
   const shown = variant === 'working' ? messages.slice(0, 7) : messages;
+  const whatsapp = { id: 'whatsapp', label: 'WhatsApp', working: false, turn: null, since: null, progress: null, pending: 1 };
   return {
-    'GET /hub/v1/chat': () =>
-      JSON.stringify({
-        thread,
-        threads: [thread, { id: 'whatsapp', label: 'WhatsApp', working: false, turn: null, since: null, progress: null, pending: 1 }],
-      }),
+    'GET /hub/v1/chat': () => JSON.stringify({ thread, threads: alone ? [thread] : [thread, whatsapp] }),
     'GET /hub/v1/chat/messages': () => JSON.stringify({ messages: shown, before: null }),
-    'GET /hub/v1/chat/proposals': () =>
-      JSON.stringify({ proposals: variant === 'thread' ? PROPOSALS : variant === 'folder' ? FOLDER_PROPOSALS : [] }),
+    'GET /hub/v1/chat/proposals': () => JSON.stringify({ proposals }),
     'GET /hub/v1/chat/events': () => ({
       contentType: 'text/event-stream',
       body: sse('state', { working: thread.working, turn: thread.turn, since: thread.since, progress: thread.progress }),
@@ -137,4 +186,13 @@ export const CHAT_SCREENS = [
   { name: 'chat-working', path: '/lineup/chat', variant: 'working', narrow: false },
   { name: 'chat-decided', path: '/lineup/chat', variant: 'decided', narrow: false },
   { name: 'chat-folder', path: '/lineup/chat', variant: 'folder', narrow: true },
+  { name: 'chat-send', path: '/lineup/chat', variant: 'email', narrow: true },
+  {
+    name: 'chat-send-top',
+    path: '/lineup/chat',
+    variant: 'email',
+    narrow: true,
+    act: (page) => page.evaluate(() => document.querySelector('.proposal-card')?.scrollIntoView({ block: 'start' })),
+  },
+  { name: 'chat-send-undo', path: '/lineup/chat', variant: 'email-undo', narrow: true },
 ];

@@ -275,6 +275,9 @@ function Elsewhere({
             read: p.read,
             status: 'pending',
             note: null,
+            email: p.email,
+            hold: p.hold ?? null,
+            undo_until: p.undo_until ?? null,
           }))}
           onDecide={async (decision, items) => {
             try {

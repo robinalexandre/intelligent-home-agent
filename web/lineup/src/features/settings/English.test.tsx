@@ -162,6 +162,28 @@ describe('Settings in English', () => {
   });
 });
 
+describe('Sending emails in English', () => {
+  it('shows the mailboxes, the limits and the recent sends', async () => {
+    inEnglish();
+    open('/settings/mail-send', {
+      'GET /hub/v1/mail/send/accounts': { body: fixtures.mailSendAccounts },
+      'GET /hub/v1/mail/send/activity': { body: fixtures.mailSendActivity },
+    });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Sending emails' })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: /Perso/ })).not.toBeChecked();
+    expect(screen.getByText('At most 10 emails an hour · 10 s to cancel after your tap')).toBeInTheDocument();
+    expect(row('send-s_0123456789')).toHaveTextContent('Sent · 15 min ago · Maison');
+    expect(row('send-s_9f8e7d6c5b')).toHaveTextContent('Failed');
+    expect(frenchLeft(main(), [...dataStrings(...bodies, fixtures.mailSendAccounts, fixtures.mailSendActivity), 'PC'])).toEqual([]);
+  });
+
+  it('is linked from Settings', async () => {
+    inEnglish();
+    open('/settings');
+    expect(await screen.findByRole('link', { name: /Sending emails/ })).toBeInTheDocument();
+  });
+});
+
 describe('the language picker', () => {
   it('switches the app to English at once, keeps it on this device, and follows the hub again', async () => {
     open('/settings');

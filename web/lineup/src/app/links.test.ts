@@ -119,6 +119,7 @@ describe('deep links', () => {
       paths.followUps(),
       paths.sentinel(),
       paths.approvals(),
+      paths.mailSend(),
       paths.portraitFacts(),
       paths.portraitGuesses(),
     ]) {

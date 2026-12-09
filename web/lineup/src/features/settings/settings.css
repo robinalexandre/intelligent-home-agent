@@ -195,6 +195,40 @@
 .main-channel--off .t-headline {
   color: var(--label-secondary);
 }
+/* Réglages › Envoi des e-mails */
+.mail-send__intro {
+  margin: 0;
+  line-height: var(--leading-body);
+}
+.form-row > label.mail-send__name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mail-send__account--blocked .mail-send__name {
+  color: var(--label-secondary);
+}
+.mail-send__why {
+  margin: 0;
+  padding: 0 var(--space-m) var(--space-s);
+}
+.mail-send__status {
+  font-weight: 600;
+  color: var(--label-secondary);
+}
+.mail-send__status--sent {
+  color: var(--status-ok-text);
+}
+.mail-send__status--failed {
+  color: var(--status-attention-text);
+}
+.mail-send__status--held {
+  color: var(--status-pending-text);
+}
+.mail-send__error {
+  color: var(--status-attention-text);
+}
 /* Réglages › Mises à jour */
 .update {
   display: grid;

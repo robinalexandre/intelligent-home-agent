@@ -31,6 +31,76 @@ export interface CardItem {
   read: ReadKind;
   status: ItemStatus;
   note: string | null;
+  /** A `send_email_draft` write: the email as it will go (feature `mail_send`); read with `emailOf`. */
+  email?: unknown;
+  /** The send held after the go, cancellable until `undo_until`. */
+  hold?: string | null;
+  undo_until?: Instant | null;
+}
+
+export interface EmailAttachment {
+  name: string;
+  type: string | null;
+  size: number | null;
+}
+
+/** The email an approval would send, exactly: who, the subject, the start of the text, its files. */
+export interface EmailPreview {
+  account: string | null;
+  from: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  preview: string;
+  attachments: EmailAttachment[];
+  digest: string | null;
+}
+
+const strings = (value: unknown): string[] | null =>
+  value === undefined || value === null
+    ? []
+    : Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+      ? (value as string[])
+      : null;
+
+/**
+ * The email of a card item, or null when there is none or it is not of the shape this app
+ * knows: the item then shows as any other action (docs/compat.md).
+ */
+export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
+  const raw = item.email;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const email = raw as Record<string, unknown>;
+  const to = strings(email.to);
+  const cc = strings(email.cc);
+  const bcc = strings(email.bcc);
+  if (typeof email.from !== 'string' || typeof email.subject !== 'string' || typeof email.preview !== 'string') return null;
+  if (!to || !cc || !bcc || to.length + cc.length + bcc.length === 0) return null;
+  const attachments = Array.isArray(email.attachments)
+    ? email.attachments.flatMap((entry): EmailAttachment[] => {
+        if (!entry || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') return [];
+        const { name, type, size } = entry as { name: string; type?: unknown; size?: unknown };
+        return [
+          {
+            name,
+            type: typeof type === 'string' ? type : null,
+            size: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
+          },
+        ];
+      })
+    : [];
+  return {
+    account: typeof email.account === 'string' ? email.account : null,
+    from: email.from,
+    to,
+    cc,
+    bcc,
+    subject: email.subject,
+    preview: email.preview,
+    attachments,
+    digest: typeof email.digest === 'string' ? email.digest : null,
+  };
 }
 
 export interface Choice {
@@ -104,6 +174,9 @@ export interface Proposal {
   message: string | null;
   created_at: Instant;
   expires_at: Instant;
+  email?: unknown;
+  hold?: string | null;
+  undo_until?: Instant | null;
 }
 
 export interface Outcome {

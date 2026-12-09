@@ -24,6 +24,8 @@ describe('an older or a newer server', () => {
     expect(serverVersion()).toBeNull();
     expect(offers('chat')).toBe(true);
     expect(offers('dev')).toBe(false);
+    // Sending emails came later: an older server hides its settings, and its cards have no email.
+    expect(offers('mail_send')).toBe(false);
   });
 
   it('takes the level and the release of a newer server, and ignores what it does not know', () => {
