@@ -187,7 +187,7 @@ How a login is found and filled:
 | A login form in a frame of another site | Refused (`in_frame`); values only go into the page's own fields | The same |
 | A stolen app token | A browser's token fills nothing without its passkey check, nor does an app paired with a browser's code (the bar of past positions); a trusted app's token can type text into the remote page and reads nothing back | The same bar before the vault fills anything |
 | The assistant revealing a filled password (a "show password" toggle, then a capture) | Until the tab loads another document (held by the server, not the page): the login's fields, found again each time, are masked in captures and blank in snapshots, whatever a toggle did; a "show password" control is not clicked | The same |
-| A compromised server | Holds no password: only the session cookies already in the profile | Holds the vault's key and password: **only the dedicated vault is exposed**, hence a vault with nothing else |
+| A compromised server | Holds no password (Chrome's own password manager is off): only the session cookies already in the profile | Holds the vault's key and password: **only the dedicated vault is exposed**, hence a vault with nothing else |
 
 ## Sessions that last
 
@@ -203,6 +203,12 @@ A login is typed once per site, then kept as long as the site keeps it:
 - What still ends a session: the site's own limit (hours for banks and administrations),
   logging out in the browser's page, or deleting the volume (`docker compose down -v`,
   never needed for an update).
+
+Chrome's own password manager is off on the server, for everyone
+(`PasswordManagerEnabled`, `PasswordLeakDetectionEnabled`, `AutofillCreditCardEnabled` and
+`AutofillAddressEnabled` set to false in `compose/browser/chrome-policies.json`): passwords
+go through your phone's AutoFill or an opt-in vault, never Chrome's own store on the
+server, and no card or address is kept there either.
 
 ## Robot checks, and what a check sees
 

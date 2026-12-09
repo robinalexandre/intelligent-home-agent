@@ -167,6 +167,20 @@ def test_the_browser_is_google_chrome_stable_unless_the_settings_name_another_im
     assert os.access(SCRIPT, os.X_OK)
 
 
+def test_chrome_keeps_no_password_card_or_address_of_its_own():
+    """Passwords go through the phone's AutoFill or an opt-in vault, never Chrome's own store
+    on the server, and Chrome sends no password to a leak check either."""
+    policies = json.loads((ROOT / "compose/browser/chrome-policies.json").read_text())
+
+    for name in (
+        "PasswordManagerEnabled",
+        "PasswordLeakDetectionEnabled",
+        "AutofillCreditCardEnabled",
+        "AutofillAddressEnabled",
+    ):
+        assert policies[name] is False, name
+
+
 def test_logins_outlive_a_restart_of_chrome_or_of_the_container():
     """The profile is a volume, and Chrome restores its last session: the cookies a site sets
     without an end date (no "remember me") are kept too, and nothing is cleared on exit."""
