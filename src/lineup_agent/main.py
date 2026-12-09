@@ -83,6 +83,7 @@ from lineup_agent.drive_content import (
 )
 from lineup_agent.engine import NoApi, SubscriptionFirst
 from lineup_agent.engines import check_subscription, engine_program, subscription_engine
+from lineup_agent.feature_settings import with_app_settings
 from lineup_agent.followups import FollowUps, build_follow_up_tools, follow_up_request
 from lineup_agent.foresight import Foresight, ForesightBook, Profile
 from lineup_agent.guides import GuideStore
@@ -107,6 +108,7 @@ from lineup_agent.hub_chat import router as hub_chat_router
 from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
 from lineup_agent.hub_dreams import router as hub_dreams_router
+from lineup_agent.hub_feature_settings import router as hub_feature_settings_router
 from lineup_agent.hub_features import open_features, switches, with_choices
 from lineup_agent.hub_features import router as hub_features_router
 from lineup_agent.hub_followups import router as hub_followups_router
@@ -727,18 +729,22 @@ def build_registry(
     keep_told = mailboxes or accounts.store.path is not None
     registry.mail_told = MailTold(Path(settings.data_dir) / "mail-told.json") if keep_told else None
     writable = [m for m in mailboxes if m.writable]
+    # The same lists, changed in place with the accounts (accounts_changed): what starts
+    # with the first mailbox the agent may write to reads them (mail_follows_accounts).
+    registry.mailboxes, registry.writable_mailboxes = mailboxes, writable
     registry.folder_suggestions = build_folder_suggestions(settings, writable, llm)
     registry.mail_automations = None
-    suggest = None
     if (suggestions := registry.folder_suggestions) is not None:
         registry.jobs.append(suggestions.keep_index)
-
         registry.on_approved.append(suggestions.approved)
 
-        async def suggest(account: str, uid: str, ctx: ToolContext, read: dict) -> str:
-            return await suggestions.in_chat(
-                account, uid, ctx, registry.get, registry.run, read=read
-            )
+    async def suggest(account: str, uid: str, ctx: ToolContext, read: dict) -> str:
+        """A folder for the email read, once folder suggestions run (they may start with a
+        mailbox added in the app)."""
+        found = registry.folder_suggestions
+        if found is None:
+            return ""
+        return await found.in_chat(account, uid, ctx, registry.get, registry.run, read=read)
 
     # Sending a draft on the user's tap, for the accounts whose switch is on (mail_send.py).
     # With the app's Accounts, a mailbox that can send may come later: the outbox is there.
@@ -825,11 +831,9 @@ def build_registry(
                 margin_minutes=settings.travel_margin_minutes,
             )
         )
-    if settings.hosting_provider and settings.hosting_api_token:
-        hosting = build_hosting_provider(
-            settings.hosting_provider, settings.hosting_api_token.get_secret_value(), http
-        )
-        registry.extend(build_hosting_tools(hosting, settings.language))
+    # Groups the app's Configure sheet and switches rebuild while the server runs
+    # (live_settings, live_switches).
+    registry.extend_group("hosting", hosting_tools(settings, http))
     registry.extend(build_trade_republic_tools(trade_republic(settings), settings.timezone))
     if settings.github_token:
         token = settings.github_token.get_secret_value()
@@ -907,6 +911,7 @@ def build_registry(
             )
         )
     registry.extend(build_document_side_tools(settings, http, llm))
+    registry.extend_group("pictures", picture_tools(settings, http))
     # What the agent keeps: facts about the user, how-tos, alerts turned down, the journal.
     kept = kept or build_kept(settings, http)
     registry.kept = kept
@@ -927,9 +932,7 @@ def build_registry(
             kept.profile, registry.foresight, settings.timezone, settings.language
         )
     )
-    if settings.web_pages_enabled:
-        trusted = trusted_domains(settings.home_country, settings.web_trusted_domains)
-        registry.extend(build_web_page_tools(WebPages(trusted), language=settings.language))
+    registry.extend_group("web_pages", web_page_tools(settings))
     if settings.data_gouv_enabled and is_france(settings.home_country):
         registry.extend(build_data_gouv_tools(data_gouv_client(http), settings.language))
     registry.browser_door = (
@@ -942,9 +945,7 @@ def build_registry(
     if browser is not None and browser.vpn is not None:
         # gluetun connects as it starts: the VPN is stopped whenever nothing browses abroad.
         registry.jobs.append(browser.keep_vpn_off)
-    if settings.investigations_enabled:
-        investigator = Investigator(http, nominatim_url=settings.nominatim_url)
-        registry.extend(build_osint_tools(investigator, settings.public_url))
+    registry.extend_group("investigations", investigation_tools(settings, http))
     # Coding jobs (docs/jobs.md): the runner is built here for its tools; lifespan gives
     # it where its reports go and starts following the sessions still open.
     registry.llm = llm
@@ -991,6 +992,7 @@ def build_registry(
                 transcribe=transcriber.transcribe if transcriber else None,
             )
         )
+    registry.autonomy_store = None
     if settings.standing_approvals:
         # The few writes the user lets run without asking (docs/standing-approvals.md).
         autonomy = Autonomy(
@@ -999,6 +1001,9 @@ def build_registry(
             settings.standing_approvals_threshold,
         )
         registry.autonomy = autonomy
+        # Kept while the app's switch takes registry.autonomy away: the Mails screen of a
+        # mailbox added later is built over it (mail_follows_accounts).
+        registry.autonomy_store = autonomy
         registry.extend(build_standing_approval_tools(autonomy, settings.language))
         if (suggestions := registry.folder_suggestions) is not None:
             # A sender's suggestion accepted twice offers its rule (mail_folders.py).
@@ -1191,8 +1196,8 @@ def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -
 def build_document_side_tools(
     settings: Settings, http: httpx.AsyncClient, llm: LLMClient
 ) -> list[Tool]:
-    """Documents, PDFs, drawings, generated pictures and the code sandbox
-    (docs/documents.md), each only when it is switched on and can work here."""
+    """Documents, PDFs, drawings and the code sandbox (docs/documents.md), each only when
+    it is switched on and can work here; the generated pictures are picture_tools."""
     language = settings.language
     tools: list[Tool] = []
     if settings.documents_enabled:
@@ -1205,6 +1210,19 @@ def build_document_side_tools(
         tools += build_pdf_page_tools()
         bank = http if settings.exercise_photos_enabled else None
         tools += build_illustration_tools(bank, fonts, language=language)
+    if settings.code_execution_enabled:
+        # Anthropic only: the other providers have no sandbox, so run_code stays off.
+        files = getattr(llm, "files", None) if settings.llm_provider == ANTHROPIC else None
+        if files is None:
+            log.warning("CODE_EXECUTION_ENABLED needs LLM_PROVIDER=anthropic: run_code is off")
+        model = settings.code_execution_model or settings.llm_model
+        tools += build_code_tools(llm, files, model, language=language)
+    return tools
+
+
+def picture_tools(settings: Settings, http: httpx.AsyncClient) -> list[Tool]:
+    """The pictures and clips made for the user (docs/documents.md), with the keys set in
+    .env or the app's Configure sheet."""
     providers: list[Provider] = []
     if key := settings.generation_gemini_api_key:
         providers.append(
@@ -1227,20 +1245,38 @@ def build_document_side_tools(
             )
         )
     providers.sort(key=lambda p: p.name != settings.generation_default_provider)
-    tools += build_generation_tools(
+    return build_generation_tools(
         providers,
         settings.generation_max_images,
         settings.generation_max_videos,
-        language=language,
+        language=settings.language,
     )
-    if settings.code_execution_enabled:
-        # Anthropic only: the other providers have no sandbox, so run_code stays off.
-        files = getattr(llm, "files", None) if settings.llm_provider == ANTHROPIC else None
-        if files is None:
-            log.warning("CODE_EXECUTION_ENABLED needs LLM_PROVIDER=anthropic: run_code is off")
-        model = settings.code_execution_model or settings.llm_model
-        tools += build_code_tools(llm, files, model, language=language)
-    return tools
+
+
+def hosting_tools(settings: Settings, http: httpx.AsyncClient) -> list[Tool]:
+    """The user's servers at their hosting provider (docs/hosting.md)."""
+    if not (settings.hosting_provider and settings.hosting_api_token):
+        return []
+    hosting = build_hosting_provider(
+        settings.hosting_provider, settings.hosting_api_token.get_secret_value(), http
+    )
+    return build_hosting_tools(hosting, settings.language)
+
+
+def web_page_tools(settings: Settings) -> list[Tool]:
+    """Public web pages read from site to site (docs/web.md)."""
+    if not settings.web_pages_enabled:
+        return []
+    trusted = trusted_domains(settings.home_country, settings.web_trusted_domains)
+    return build_web_page_tools(WebPages(trusted), language=settings.language)
+
+
+def investigation_tools(settings: Settings, http: httpx.AsyncClient) -> list[Tool]:
+    """A photo's metadata, a reverse image search, a domain's owner (docs/web.md)."""
+    if not settings.investigations_enabled:
+        return []
+    investigator = Investigator(http, nominatim_url=settings.nominatim_url)
+    return build_osint_tools(investigator, settings.public_url)
 
 
 def _model(name: str) -> str:
@@ -2824,6 +2860,7 @@ def start_hub(
         features.add("mail_send")
     if (held := switches(app)) is not None:
         held.live.update(live_switches(app, settings, registry))
+    app.state.settings_appliers = live_settings(app, registry, http)
     if app.state.hub_cache is not None:
         features |= {"reminders", "handoffs", "tasks"}
     if getattr(app.state, "hub_location", None) is not None:
@@ -2973,6 +3010,22 @@ def live_switches(
         outbox.enabled = on
         return True
 
+    def tool_group(
+        group: str, field: str, build: Callable[[Settings], list[Tool]]
+    ) -> Callable[[bool], bool]:
+        """A feature that is only tools: rebuilt with the switch, for the next request."""
+
+        def switch(on: bool) -> bool:
+            if not isinstance(registry, ToolRegistry):
+                return False
+            now = app.state.settings.model_copy(update={field: on})
+            registry.swap(group, build(now))
+            app.state.settings = now
+            return True
+
+        return switch
+
+    http = getattr(app.state, "http", None)
     return {
         "guides": guides,
         "meals": meals,
@@ -2980,6 +3033,97 @@ def live_switches(
         "autonomy": autonomy,
         "mail_folders": mail_folders,
         "mail_send": mail_send,
+        "web_pages": tool_group("web_pages", "web_pages_enabled", web_page_tools),
+        "investigations": tool_group(
+            "investigations",
+            "investigations_enabled",
+            lambda s: investigation_tools(s, http) if http is not None else [],
+        ),
+    }
+
+
+def mail_follows_accounts(
+    app: FastAPI,
+    registry: object,
+    settings: Settings,
+    main_chats: MainChats,
+    jobs: list[asyncio.Task],
+) -> Callable[[], None] | None:
+    """Follow-ups, folder suggestions and the Mails screen start with the first mailbox the
+    agent may write to, added in the app's Accounts screen, and leave the app's list with
+    the last one: no restart (docs/accounts.md). A listener of the accounts, after the
+    tools' own (build_tools), which has the new mailboxes in place."""
+    if not isinstance(registry, ToolRegistry):
+        return None
+
+    def changed() -> None:
+        writable: list[ImapMailbox] = getattr(registry, "writable_mailboxes", [])
+        llm = getattr(registry, "llm", None) or NoApi()
+        if writable and registry.folder_suggestions is None:
+            suggestions = build_folder_suggestions(settings, writable, llm)
+            if suggestions is not None:
+                suggestions.autonomy = registry.autonomy_store
+                registry.folder_suggestions = suggestions
+                registry.on_approved.append(suggestions.approved)
+                jobs.append(asyncio.create_task(suggestions.keep_index()))
+                app.state.folder_suggestions = suggestions
+        store = registry.autonomy_store
+        if writable and store is not None and getattr(registry, "mail_automations", None) is None:
+            registry.mail_automations = MailAutomations(store, list(writable))
+            app.state.mail_automations = registry.mail_automations
+        if (
+            writable
+            and getattr(registry, "followups", None) is None
+            and settings.follow_ups
+            and settings.chat_enabled
+        ):
+            followups = FollowUps(
+                Path(settings.data_dir) / "followups.json",
+                registry.mailboxes,
+                settings.timezone,
+                settings.follow_up_days,
+                settings.language,
+            )
+            registry.followups = followups
+            registry.extend(build_follow_up_tools(followups, settings.language))
+            app.state.followups = followups
+            if (watch := follow_ups_in_chat(main_chats, followups, settings.timezone)) is not None:
+                jobs.append(asyncio.create_task(watch()))
+        features: set[str] = getattr(app.state, "hub_features", set())
+        before = set(features)
+        for name, serves in (
+            ("mail_folders", app.state.folder_suggestions is not None and bool(writable)),
+            ("mail_automations", app.state.mail_automations is not None and bool(writable)),
+            ("followups", getattr(app.state, "followups", None) is not None and bool(writable)),
+        ):
+            (features.add if serves else features.discard)(name)
+        if features != before and (push := getattr(app.state, "hub_push", None)) is not None:
+            push.refresh_devices({"features"}, [])
+
+    return changed
+
+
+def live_settings(
+    app: FastAPI, registry: object, http: httpx.AsyncClient
+) -> dict[str, Callable[[Settings], bool]]:
+    """What a change made in the app's Configure sheet (hub_feature_settings.py) applies
+    while the server runs: the features that are only tools, rebuilt for the next request.
+    Each answers whether nothing is left for the next start."""
+    if not isinstance(registry, ToolRegistry):
+        return {}
+
+    def tool_group(
+        group: str, build: Callable[[Settings], list[Tool]]
+    ) -> Callable[[Settings], bool]:
+        def apply(settings: Settings) -> bool:
+            registry.swap(group, build(settings))
+            return True
+
+        return apply
+
+    return {
+        "pictures": tool_group("pictures", lambda s: picture_tools(s, http)),
+        "hosting": tool_group("hosting", lambda s: hosting_tools(s, http)),
     }
 
 
@@ -3661,10 +3805,18 @@ def load_settings() -> Settings:
         raise ConfigError("The settings (.env) can't be used:\n" + "\n".join(lines)) from None
 
 
+def restart_supervised() -> bool:
+    """Whether something starts the agent again once it stops: Docker, whose every compose
+    file here says ``restart: unless-stopped``."""
+    return Path("/.dockerenv").exists()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    env = load_settings()
-    # The features the user switched in the Lineup app win over .env (hub_features.py).
+    base = load_settings()
+    # What the user set in the Lineup app's Configure sheets (feature_settings.py), then the
+    # features they switched there (hub_features.py), win over .env.
+    env = with_app_settings(base)
     settings = with_choices(env)
     ha = None
     if settings.ha_token:
@@ -3689,7 +3841,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.hub = open_hub(app, settings.hub_path) if settings.hub_enabled else None
     # The optional services a warden turns on (deploy/hostinger.yml, service_switches.py).
     app.state.service_switches = open_switches(settings.service_switches_dir)
-    app.state.hub_switches = open_features(app, env) if settings.hub_enabled else None
+    app.state.hub_switches = open_features(app, env, base) if settings.hub_enabled else None
+    # Docker starts the agent again once it stops (restart: unless-stopped): the app may
+    # ask for that restart when a setting waits for it (hub_feature_settings.py).
+    app.state.restart_available = restart_supervised()
     # Where the user is, from Lineup (docs/location.md): before the agent, for its tools.
     location = open_location(app, settings, home_today_of(settings), place_namer(settings, http))
     app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location, accounts)
@@ -3801,6 +3956,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # The warden changes .env when a service is switched: the agent starts again on it.
         background.append(lambda: watch_settings(Path(".env")))
     jobs = [asyncio.create_task(job()) for job in background]
+    if (follow := mail_follows_accounts(app, registry, settings, main_chats, jobs)) is not None:
+        accounts.listeners.append(follow)
     # Home devices: the departure check and the pet supplies watch (docs/home-devices.md).
     devices = getattr(registry, "devices", {})
     app.state.departure = None
@@ -3935,6 +4092,7 @@ _bearer = HTTPBearer(auto_error=False)
 install_hub(app)
 app.include_router(hub_space_router)
 app.include_router(hub_features_router)
+app.include_router(hub_feature_settings_router)
 app.include_router(main_channels_router)
 app.include_router(hub_cache_router)
 app.include_router(hub_notes_router)

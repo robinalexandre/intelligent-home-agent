@@ -29,20 +29,20 @@ from typing import Any
 from fastapi import APIRouter, FastAPI, Request, Response
 from pydantic import SecretStr
 
-from lineup_agent import feature_groups, kb_store
+from lineup_agent import feature_groups, feature_settings, kb_store
 from lineup_agent.config import Settings
 from lineup_agent.hub import (
     ROUTE,
     AppDevice,
     HubError,
-    bad_request,
     invalid,
     not_found,
     read_json,
+    request_language,
     respond,
 )
+from lineup_agent.hub_messages import localize
 from lineup_agent.hub_store import iso
-from lineup_agent.i18n import LANGUAGES
 from lineup_agent.service_switches import ServiceSwitches
 
 log = logging.getLogger(__name__)
@@ -84,6 +84,11 @@ class Feature:
       turn it on or off, and the agent starts again with its settings.
     - ``within``: a screen over another feature's data (the Mails screen over the standing
       approvals): off whenever that feature is.
+    - ``via``: features the app turns on that bring this one with them (the requests come
+      with the chat).
+    - ``not_in_app``: why the app cannot turn it on, in the four languages, when neither a
+      switch nor a Configure sheet (feature_settings.CONFIGS) can: what only the server may
+      decide, or a container to run next to it.
     """
 
     name: str
@@ -100,6 +105,8 @@ class Feature:
     off: dict[str, Any] | None = None
     service: str | None = None
     within: str | None = None
+    via: tuple[str, ...] = ()
+    not_in_app: dict[str, str] | None = None
 
     @property
     def set_in(self) -> str:
@@ -274,6 +281,7 @@ FEATURES: tuple[Feature, ...] = (
             "把事情交给助手，它会在你的聊天里回复。",
         ),
         paths=("/assistant/requests",),
+        via=("chat", "telegram"),
     ),
     Feature(
         "chat",
@@ -315,6 +323,15 @@ FEATURES: tuple[Feature, ...] = (
             "把一条笔记或一个拉取请求交给编程任务处理。",
         ),
         paths=("/handoffs/*/assistant", "/handoffs/*/scope"),
+        not_in_app=_about(
+            "Coding jobs run in a container of their own or at Anthropic, set up on the server "
+            "with scripts/jobs_setup.py.",
+            "Les tâches de code tournent dans leur propre conteneur ou chez Anthropic, "
+            "installés sur le serveur avec scripts/jobs_setup.py.",
+            "Los trabajos de código se ejecutan en su propio contenedor o en Anthropic, "
+            "instalados en el servidor con scripts/jobs_setup.py.",
+            "编程任务在独立容器或 Anthropic 上运行，需在服务器上用 scripts/jobs_setup.py 设置。",
+        ),
     ),
     Feature(
         "handoff_signing",
@@ -340,6 +357,15 @@ FEATURES: tuple[Feature, ...] = (
         paths=("/handoffs/*/launch", "/handoff-key"),
         requires=lambda s: bool(s.notes_repo),
         switch=False,
+        not_in_app=_about(
+            "A signed note runs on your computers by itself: only the server's settings turn "
+            "this on, so a lost phone never can.",
+            "Une note signée se lance seule sur tes ordinateurs : seuls les réglages du "
+            "serveur l'activent, pour qu'un téléphone perdu ne le puisse jamais.",
+            "Una nota firmada se ejecuta sola en tus ordenadores: solo los ajustes del "
+            "servidor lo activan, para que un teléfono perdido nunca pueda.",
+            "签名的笔记会在你的电脑上自动运行：只能在服务器设置中开启，丢失的手机永远无法开启。",
+        ),
     ),
     Feature(
         "kb",
@@ -364,6 +390,15 @@ FEATURES: tuple[Feature, ...] = (
         ),
         paths=("/kb",),
         also=("knowledge",),
+        not_in_app=_about(
+            "The knowledge base is a container next to the agent (compose/kb.yml), added on "
+            "the server.",
+            "La base de connaissances est un conteneur à côté de l'agent (compose/kb.yml), "
+            "ajouté sur le serveur.",
+            "La base de conocimiento es un contenedor junto al agente (compose/kb.yml), "
+            "añadido en el servidor.",
+            "知识库是与助手并行运行的容器（compose/kb.yml），需在服务器上添加。",
+        ),
     ),
     Feature(
         "guides",
@@ -658,6 +693,7 @@ FEATURES: tuple[Feature, ...] = (
         ),
         paths=("/sentinel",),
         requires=_sentinel_ready,
+        via=("home_devices", "router"),
     ),
     Feature(
         "portrait",
@@ -997,6 +1033,15 @@ FEATURES: tuple[Feature, ...] = (
         runs=lambda s: bool(s.browser_cdp_host),
         off={"browser_cdp_host": None},
         service="browser",
+        not_in_app=_about(
+            "The browser is a container next to the agent (compose/browser.yml), added on the "
+            "server; on a one-click install, its switch is here.",
+            "Le navigateur est un conteneur à côté de l'agent (compose/browser.yml), ajouté "
+            "sur le serveur ; sur une installation en un clic, son interrupteur est ici.",
+            "El navegador es un contenedor junto al agente (compose/browser.yml), añadido en "
+            "el servidor; en una instalación de un clic, su interruptor está aquí.",
+            "浏览器是与助手并行运行的容器（compose/browser.yml），需在服务器上添加；一键安装时开关就在这里。",
+        ),
     ),
     Feature(
         "whatsapp",
@@ -1017,9 +1062,19 @@ FEATURES: tuple[Feature, ...] = (
         runs=lambda s: bool(s.waha_url and s.waha_api_key),
         off={"waha_url": None},
         service="whatsapp",
+        not_in_app=_about(
+            "WhatsApp goes through a gateway container (compose/waha.yml), added on the "
+            "server; on a one-click install, its switch is here.",
+            "WhatsApp passe par un conteneur passerelle (compose/waha.yml), ajouté sur le "
+            "serveur ; sur une installation en un clic, son interrupteur est ici.",
+            "WhatsApp pasa por un contenedor pasarela (compose/waha.yml), añadido en el "
+            "servidor; en una instalación de un clic, su interruptor está aquí.",
+            "WhatsApp 通过网关容器（compose/waha.yml）连接，需在服务器上添加；"
+            "一键安装时开关就在这里。",
+        ),
     ),
-    # Shown only, so the app's list holds everything the setup offers: set in the server's
-    # settings, which the app cannot write yet (switch=False).
+    # What the setup offers besides: switched here, and set up from the app's Configure sheet
+    # (feature_settings.CONFIGS). Off blanks their settings at startup, as for the car.
     Feature(
         "telegram",
         "TELEGRAM_BOT_TOKEN",
@@ -1037,7 +1092,7 @@ FEATURES: tuple[Feature, ...] = (
             "通过你自己的 Telegram 机器人和助手聊天。",
         ),
         runs=lambda s: s.telegram_enabled,
-        switch=False,
+        off={"telegram_bot_token": None},
     ),
     Feature(
         "ntfy",
@@ -1061,7 +1116,7 @@ FEATURES: tuple[Feature, ...] = (
             "简报、报告和提醒推送到任何手机或电脑。",
         ),
         runs=lambda s: bool(s.ntfy_url),
-        switch=False,
+        off={"ntfy_url": None},
     ),
     Feature(
         "voice_messages",
@@ -1085,7 +1140,7 @@ FEATURES: tuple[Feature, ...] = (
             "说话代替打字；你的语音在你自己的服务器上转成文字。",
         ),
         runs=lambda s: bool(s.whisper_model),
-        switch=False,
+        off={"whisper_model": ""},
     ),
     Feature(
         "icloud",
@@ -1109,7 +1164,7 @@ FEATURES: tuple[Feature, ...] = (
             "通过你的 iCloud 登录，读取 Apple 提醒事项、备忘录和设备。",
         ),
         runs=lambda s: bool(s.icloud_apple_id),
-        switch=False,
+        off={"icloud_apple_id": None},
     ),
     Feature(
         "drives",
@@ -1133,7 +1188,7 @@ FEATURES: tuple[Feature, ...] = (
             "Google Drive、iCloud 云盘、OneDrive、你的 NAS：搜索、阅读和整理。",
         ),
         runs=lambda s: bool(s.drive_url and s.drives),
-        switch=False,
+        off={"drives": []},
     ),
     Feature(
         "pictures",
@@ -1159,7 +1214,11 @@ FEATURES: tuple[Feature, ...] = (
             "根据你的描述，由 AI 生成图片和短视频。",
         ),
         runs=lambda s: bool(s.generation_gemini_api_key or s.generation_openai_api_key),
-        switch=False,
+        off={
+            "generation_gemini_api_key": None,
+            "generation_openai_api_key": None,
+            "generation_openai_base_url": None,
+        },
     ),
     Feature(
         "home_devices",
@@ -1193,7 +1252,15 @@ FEATURES: tuple[Feature, ...] = (
             or s.android_tv_host
             or s.apple_devices.strip()
         ),
-        switch=False,
+        off={
+            "hue_bridge_url": None,
+            "nuki_api_token": None,
+            "netatmo_refresh_token": None,
+            "petkit_username": None,
+            "devialet_url": None,
+            "android_tv_host": None,
+            "apple_devices": "",
+        },
     ),
     Feature(
         "home_assistant",
@@ -1217,7 +1284,7 @@ FEATURES: tuple[Feature, ...] = (
             "读取和控制你的 Home Assistant 所管理的一切。",
         ),
         runs=lambda s: s.ha_token is not None,
-        switch=False,
+        off={"ha_token": None},
     ),
     Feature(
         "outdoor",
@@ -1241,7 +1308,7 @@ FEATURES: tuple[Feature, ...] = (
             "每个地点的风、每片海滩的浪，以及适合出行的无雨时段。",
         ),
         runs=lambda s: bool(s.outdoor_activities),
-        switch=False,
+        off={"outdoor_activities": []},
     ),
     Feature(
         "place_names",
@@ -1266,7 +1333,6 @@ FEATURES: tuple[Feature, ...] = (
         ),
         requires=lambda s: s.location_enabled,
         runs=lambda s: s.location_place_names and s.location_enabled,
-        switch=False,
     ),
     Feature(
         "departure_check",
@@ -1290,7 +1356,6 @@ FEATURES: tuple[Feature, ...] = (
             "还没锁、还开着或还在播放的东西，经你同意后处理。",
         ),
         runs=lambda s: s.departure_check,
-        switch=False,
     ),
     Feature(
         "hosting",
@@ -1309,7 +1374,7 @@ FEATURES: tuple[Feature, ...] = (
             "你在 Hostinger 或 Hetzner Cloud 上服务器的状态、备份和日志。",
         ),
         runs=lambda s: bool(s.hosting_provider and s.hosting_api_token),
-        switch=False,
+        off={"hosting_api_token": None},
     ),
     Feature(
         "connectors",
@@ -1333,7 +1398,7 @@ FEATURES: tuple[Feature, ...] = (
             "Qonto 或任何有 MCP 服务器的服务：可随意读取，经你同意才修改。",
         ),
         runs=lambda s: bool(s.mcp_servers),
-        switch=False,
+        off={"mcp_servers": []},
     ),
     Feature(
         "web_pages",
@@ -1357,7 +1422,6 @@ FEATURES: tuple[Feature, ...] = (
             "逐站阅读公开网页和文档，并识别恶意页面。",
         ),
         runs=lambda s: s.web_pages_enabled,
-        switch=False,
     ),
     Feature(
         "investigations",
@@ -1381,7 +1445,6 @@ FEATURES: tuple[Feature, ...] = (
             "照片的元数据、以图搜图、域名的注册信息和存档。",
         ),
         runs=lambda s: s.investigations_enabled,
-        switch=False,
     ),
 )
 
@@ -1427,7 +1490,10 @@ def with_choices(settings: Settings) -> Settings:
     Without the hub, nothing changes."""
     if not settings.hub_enabled:
         return settings
-    choices = _read_choices(Path(settings.hub_path) / FEATURES_FILE)
+    return _chosen(settings, _read_choices(Path(settings.hub_path) / FEATURES_FILE))
+
+
+def _chosen(settings: Settings, choices: dict[str, bool]) -> Settings:
     update: dict[str, Any] = {}
     for name, on in choices.items():
         feature = BY_NAME[name]
@@ -1460,14 +1526,25 @@ class FeatureSwitches:
         env: Settings,
         *,
         now: Callable[[], datetime] | None = None,
+        base: Settings | None = None,
     ) -> None:
         self.path = path
         self.env = env
+        # .env alone, before what the app set (feature_settings.py): what a change of those
+        # settings is made over.
+        self.base = base or env
         self.now = now or (lambda: datetime.now(UTC))
         self.live: dict[str, Callable[[bool], bool]] = {}
         self.pending: set[str] = set()
         self._lock = threading.Lock()
         self._choices = _read_choices(path)
+        self.settings = feature_settings.AppSettings(path.parent)
+
+    def chosen(self, env: Settings) -> Settings:
+        """``env`` with the switches applied, as the server would start with it."""
+        with self._lock:
+            choices = dict(self._choices)
+        return _chosen(env, choices)
 
     def choice(self, name: str) -> bool | None:
         with self._lock:
@@ -1508,9 +1585,12 @@ def switches(app: FastAPI) -> FeatureSwitches | None:
     return getattr(app.state, "hub_switches", None)
 
 
-def open_features(app: FastAPI, env: Settings) -> FeatureSwitches:
-    """The switches, once the hub is open; ``env`` is the settings before ``with_choices``."""
-    app.state.hub_switches = FeatureSwitches(Path(env.hub_path) / FEATURES_FILE, env)
+def open_features(app: FastAPI, env: Settings, base: Settings | None = None) -> FeatureSwitches:
+    """The switches, once the hub is open; ``env`` is the settings before ``with_choices``
+    (``.env`` and what the app set), ``base`` ``.env`` alone."""
+    app.state.hub_switches = FeatureSwitches(
+        Path(env.hub_path) / FEATURES_FILE, env, base=base or env
+    )
     return app.state.hub_switches
 
 
@@ -1531,17 +1611,19 @@ class _State:
             self._service(feature, feature.service, gates, held, settings)
             return
         if feature.runs is not None:
-            self._assistant_only(feature, held, settings)
+            self._assistant_only(feature, held, settings, current_env(app))
             return
         running = feature.name in _running(app)
         if feature.within is not None and is_off(app, BY_NAME[feature.within]):
             running = False
         if feature.field is None:
-            # Only hidden by the app: ready once the server runs it.
-            self.ready = running
+            # Only hidden by the app: ready once the server runs it, or once the app set
+            # what it needs (feature_settings.py), for the next start.
+            env = current_env(app)
+            self.ready = running or (env is not None and _configured(feature, env))
         else:
             started_on = settings is not None and bool(getattr(settings, feature.field))
-            env = held.env if held else settings
+            env = current_env(app)
             requires = feature.requires(env) if feature.requires and env else True
             # On at startup and still not running: something else it needs is missing.
             self.ready = running or (requires and not started_on)
@@ -1571,12 +1653,15 @@ class _State:
         self.switchable = self.ready
 
     def _assistant_only(
-        self, feature: Feature, held: FeatureSwitches | None, settings: Settings | None
+        self,
+        feature: Feature,
+        held: FeatureSwitches | None,
+        settings: Settings | None,
+        env: Settings | None,
     ) -> None:
         """A feature of the assistant alone: it runs as the settings it started with say,
         and a switch waits for the next start."""
         assert feature.runs is not None
-        env = held.env if held else settings
         running = settings is not None and feature.runs(settings)
         if feature.field is not None:
             self.ready = env is not None and (feature.requires(env) if feature.requires else True)
@@ -1587,6 +1672,24 @@ class _State:
         self.served = running
         self.restart_needed = self.on != running
         self.switchable = feature.switch and self.ready
+
+
+def current_env(app: FastAPI) -> Settings | None:
+    """The settings a feature is set up with now: ``.env`` and what the app set, the
+    switches aside, with the mailboxes of the Accounts screen as they stand (accounts.py)."""
+    held = switches(app)
+    env = held.env if held else getattr(app.state, "settings", None)
+    accounts = getattr(app.state, "accounts", None)
+    if env is not None and accounts is not None:
+        env = accounts.effective(env)
+    return env
+
+
+def _configured(feature: Feature, env: Settings) -> bool:
+    config = feature_settings.config_of(feature.name)
+    if config is None or not any(f.stored for f in config.fields):
+        return False
+    return feature_settings.configured(config, env, feature.requires)
 
 
 def is_off(app: FastAPI, feature: Feature) -> bool:
@@ -1616,17 +1719,43 @@ def gate(request: Request, path: str) -> None:
 router = APIRouter(prefix=ROUTE, include_in_schema=False)
 
 
-def _language(request: Request) -> str:
-    """``?lang=``, else the first of the caller's ``Accept-Language`` the server speaks,
-    else its own."""
-    asked = request.query_params.get("lang", "").strip().lower()
-    if asked in LANGUAGES:
-        return asked
-    for part in request.headers.get("accept-language", "").split(","):
-        tag = part.split(";")[0].strip().lower()[:2]
-        if tag in LANGUAGES:
-            return tag
-    return request.app.state.settings.language
+_language = request_language
+
+_NEEDS_EXTRA = {
+    "en": "Needs the {extra} part of the server's image: add {extra} to EXTRAS on the server.",
+    "fr": "Il faut la partie {extra} de l'image du serveur : ajoute {extra} à EXTRAS sur le "
+    "serveur.",
+    "es": "Necesita la parte {extra} de la imagen del servidor: añade {extra} a EXTRAS en el "
+    "servidor.",
+    "zh": "需要服务器镜像中的 {extra} 部分：请在服务器的 EXTRAS 中加入 {extra}。",
+}
+
+
+def configure_json(
+    app: FastAPI, feature: Feature, language: str, state: _State | None = None
+) -> dict[str, Any] | None:
+    """What the app's Configure action shows on the row, when the feature has a sheet."""
+    config = feature_settings.config_of(feature.name)
+    held = switches(app)
+    if config is None or held is None:
+        return None
+    return {
+        "what": feature_settings.say(config.what, language),
+        "configured": feature_settings.configured(config, current_env(app), feature.requires),
+        "available": config.available(),
+        "test": config.test is not None,
+        "applies": config.applies,
+    }
+
+
+def _not_in_app(feature: Feature, state: _State, language: str) -> str | None:
+    """Why the app cannot turn it on, when it cannot."""
+    config = feature_settings.config_of(feature.name)
+    if config is not None and not config.available() and config.extra:
+        return feature.text(_NEEDS_EXTRA, language).format(extra=config.extra)
+    if state.switchable or config is not None or feature.not_in_app is None:
+        return None
+    return feature.text(feature.not_in_app, language)
 
 
 def _as_json(app: FastAPI, feature: Feature, language: str) -> dict[str, Any]:
@@ -1635,6 +1764,8 @@ def _as_json(app: FastAPI, feature: Feature, language: str) -> dict[str, Any]:
     item = feature_groups.ITEM_OF_HUB.get(feature.name)
     group = feature_groups.GROUP_OF[item.key] if item else None
     return {
+        "configure": configure_json(app, feature, language, state),
+        "not_in_app": _not_in_app(feature, state, language),
         "name": feature.name,
         "label": feature.text(feature.label, language),
         "setting": feature.setting,
@@ -1661,10 +1792,47 @@ def _held(request: Request) -> FeatureSwitches:
 
 @router.get("/features")
 async def list_features(request: Request, me: AppDevice) -> Response:
-    _held(request)
+    held = _held(request)
     language = _language(request)
     features = [_as_json(request.app, feature, language) for feature in FEATURES]
-    return respond(request, {"features": features})
+    restart = {
+        "available": restart_available(request.app),
+        "needed": bool(held.pending) or any(f["restart_needed"] for f in features),
+    }
+    return respond(request, {"features": features, "restart": restart})
+
+
+def appliers(app: FastAPI) -> dict[str, Callable[[Settings], bool]]:
+    """How the settings of a feature apply while the server runs (main.live_settings):
+    ``name -> (settings) -> bool``, true when nothing is left for the next start."""
+    return getattr(app.state, "settings_appliers", None) or {}
+
+
+def apply_settings(app: FastAPI, name: str, attrs: Iterable[str]) -> bool:
+    """Applies a feature's settings at once where the server knows how, with the switches
+    as they stand; ``attrs``, the settings it changed, are then what the server runs with.
+    False when the change waits for the next start."""
+    held = switches(app)
+    applier = appliers(app).get(name)
+    if held is None or applier is None:
+        return False
+    chosen = held.chosen(held.env)
+    try:
+        done = applier(chosen)
+    except Exception as exc:  # noqa: BLE001 - a failed live apply waits for the restart
+        log.warning("Settings of %s not applied at once: %s", name, type(exc).__name__)
+        return False
+    if done and (settings := getattr(app.state, "settings", None)) is not None:
+        app.state.settings = settings.model_copy(
+            update={attr: getattr(chosen, attr) for attr in attrs}
+        )
+    return done
+
+
+def restart_available(app: FastAPI) -> bool:
+    """Whether something starts the agent again once it stops: Docker's ``restart:
+    unless-stopped`` (every install of docs/install.md and docs/setup.md)."""
+    return bool(getattr(app.state, "restart_available", False))
 
 
 def _setting(settings: Settings) -> Callable[[str], object]:
@@ -1715,13 +1883,18 @@ async def switch_feature(name: str, request: Request, me: AppDevice) -> Response
     state = _State(request.app, feature)
     if not feature.switch:
         where = "on each device" if feature.per_device else f"on the server ({feature.setting})"
-        raise bad_request(f"{feature.label['en']} is set {where}, not here.")
+        words = {
+            language: localize(f"{label} is set {where}, not here.", language)
+            for language, label in feature.label.items()
+        }
+        raise HubError(400, "bad_request", words["en"], words=words)
     if not state.ready:
         raise HubError(
             409,
             "not_set_up",
             feature.text(feature.needs, "en"),
             extra={"missing": feature.text(feature.needs, _language(request))},
+            words=feature.needs,
         )
     before = state.on
     held.set(name, on, me.id)
@@ -1736,6 +1909,10 @@ async def switch_feature(name: str, request: Request, me: AppDevice) -> Response
             held.pending.add(name)
     elif feature.field is not None and (live := held.live.get(name)) is not None:
         if not live(on):
+            held.pending.add(name)
+    elif feature.field is None and feature.off and name in appliers(request.app):
+        # A feature that is only tools, set from its sheet: rebuilt as switched, at once.
+        if not apply_settings(request.app, name, feature.off):
             held.pending.add(name)
     elif feature.field is not None and started and not on:
         # Hidden now; what the assistant does with it (its tools, its watch) stops at the

@@ -284,6 +284,8 @@ def test_the_features_say_on_switchable_and_what_is_missing(app):
     state = features(app)
     assert list(state) == [f.name for f in FEATURES]
     assert state["meals"] == {
+        "configure": None,
+        "not_in_app": None,
         "name": "meals",
         "label": "Meals",
         "setting": "MEALS_ENABLED",
@@ -315,8 +317,10 @@ def test_the_features_say_where_each_is_switched_and_where_it_belongs(app):
     assert state["push"]["set_in"] == "device"
     assert state["handoff_signing"]["set_in"] == "server"
     shown = {f.name for f in FEATURES if not f.switch and not f.per_device}
-    assert {"handoff_signing", "telegram", "connectors", "drives"} <= shown
+    # Only what the server alone may turn on; the rest of the setup is switched here.
+    assert shown == {"handoff_signing"}
     assert {state[name]["set_in"] for name in shown} == {"server"}
+    assert {"telegram", "connectors", "drives"} <= {f.name for f in FEATURES if f.switch}
     assert {f["set_in"] for name, f in state.items() if name not in {"push", *shown}} == {"app"}
     assert [f["name"] for f in state.values() if f["group"] is None] == []
     assert state["reminders"]["group"] == "work_code" and state["reminders"]["doc"] == "tasks.md"
@@ -453,7 +457,7 @@ def test_the_list_shows_everything_the_setup_offers():
         assert item.hub, f"{item.key}: add a Feature to hub_features.FEATURES"
 
 
-def test_what_the_app_only_shows_says_its_state_and_where_it_is_set(app, monkeypatch):
+def test_what_the_setup_offers_is_switched_and_configured_here(app, monkeypatch):
     monkeypatch.setenv("NTFY_URL", "https://ntfy.example.com/topic")
     monkeypatch.setenv("WEB_PAGES_ENABLED", "false")
     get_settings.cache_clear()
@@ -461,16 +465,69 @@ def test_what_the_app_only_shows_says_its_state_and_where_it_is_set(app, monkeyp
     app.app.state.hub_switches.env = get_settings()
     state = features(app)
     assert state["ntfy"]["on"] is True and state["ntfy"]["missing"] is None
-    assert state["ntfy"]["switchable"] is False and state["ntfy"]["set_in"] == "server"
+    assert state["ntfy"]["switchable"] is True and state["ntfy"]["set_in"] == "app"
     assert state["ntfy"]["group"] == "talk"
+    assert state["ntfy"]["configure"]["configured"] is True
+    assert state["ntfy"]["configure"]["test"] is True
     assert state["web_pages"]["on"] is False and state["web_pages"]["missing"] is None
+    assert state["web_pages"]["switchable"] is True and state["web_pages"]["configure"] is None
     assert state["connectors"]["on"] is False and "MCP_SERVERS" in state["connectors"]["missing"]
+    assert state["connectors"]["configure"]["configured"] is False
+    assert state["connectors"]["configure"]["what"].startswith("The service's MCP server")
     assert state["connectors"]["group"] == "money" and state["connectors"]["doc"] == "connectors.md"
     assert state["telegram"]["missing"] and state["home_devices"]["group"] == "home_car"
-    body = assert_error(app.put(f"{BASE}/features/ntfy", json={"on": False}), 400, "bad_request")
-    assert "on the server (NTFY_URL)" in body["detail"]
-    # Nothing it only shows is listed by GET /about: the app's screens are unchanged.
+    # Turned off, ntfy waits for the next start and blanks NTFY_URL then.
+    assert switch(app, "ntfy", False)["restart_needed"] is True
+    assert with_choices(get_settings()).ntfy_url is None
+    # Nothing of the assistant alone is listed by GET /about: the app's screens are unchanged.
     assert not {"ntfy", "web_pages", "connectors", "telegram"} & set(about(app))
+
+
+def test_what_only_the_server_decides_says_why(app):
+    state = features(app)
+    assert state["handoff_signing"]["switchable"] is False
+    assert "lost phone" in state["handoff_signing"]["not_in_app"]
+    assert "compose/kb.yml" in state["kb"]["not_in_app"]
+    assert state["meals"]["not_in_app"] is None
+    body = assert_error(
+        app.put(f"{BASE}/features/handoff_signing", json={"on": True}), 400, "bad_request"
+    )
+    assert "on the server (HUB_SIGNING)" in body["detail"]
+    french = app.put(
+        f"{BASE}/features/handoff_signing", json={"on": True}, headers={"Accept-Language": "fr"}
+    ).json()
+    assert french["detail"].startswith("Passations qui se lancent seules se règle sur le serveur")
+
+
+def test_every_feature_and_every_setup_item_is_turned_on_from_the_app_or_says_why():
+    """What the user asked: everything the setup offers is turned on and set from the app,
+    with a key where one is needed; what cannot be says why, in every language."""
+    from lineup_agent import feature_groups, feature_settings
+
+    def from_app(feature) -> bool:
+        return (
+            feature.switch
+            or feature.per_device
+            or feature.name in feature_settings.CONFIGS
+            or bool(feature.via)
+        )
+
+    for feature in FEATURES:
+        assert from_app(feature) or feature.not_in_app, feature.name
+        if feature.not_in_app:
+            assert set(feature.not_in_app) == {"en", "fr", "es", "zh"}, feature.name
+        for name in feature.via:
+            assert from_app(BY_NAME[name]), (feature.name, name)
+        # A feature switched only once set up has a sheet to set it up, or says why not.
+        if feature.switch and feature.field is None and not feature.via and not feature.service:
+            assert feature.name in feature_settings.CONFIGS or feature.not_in_app, feature.name
+    for item in feature_groups.ITEMS.values():
+        hub = [BY_NAME[name] for name in item.hub]
+        assert any(from_app(f) or f.not_in_app for f in hub), item.key
+    for name, config in feature_settings.CONFIGS.items():
+        assert name in BY_NAME, name
+        for words in (config.what, *(f.label for f in config.fields)):
+            assert set(words) == {"en", "fr", "es", "zh"}, name
 
 
 def test_the_overview_is_always_on_with_the_hub(app):

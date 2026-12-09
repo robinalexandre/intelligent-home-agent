@@ -49,7 +49,7 @@ ROUTE = "/hub/v1"
 # What an app may rely on, in GET /about (docs/compat.md): raised when a release adds what a
 # client checks for before calling it; never lowered. A server that leaves it out is level 0
 # (1.3.0 and before).
-API_LEVEL = 4
+API_LEVEL = 5
 # The machine name of an app device that has none (an iPhone): the ``from`` of the notes
 # it writes, and who it is when a note says which machine it waits for.
 APP_AUTHOR = "iphone"
@@ -122,6 +122,7 @@ class HubError(Exception):
         field: str | None = None,
         headers: dict[str, str] | None = None,
         extra: dict[str, Any] | None = None,
+        words: dict[str, str] | None = None,
     ) -> None:
         super().__init__(detail)
         self.status = status
@@ -130,6 +131,9 @@ class HubError(Exception):
         self.field = field
         self.headers = headers or {}
         self.extra = extra or {}
+        # ``detail`` in each language, when the route has it; else hub_messages translates
+        # the English one where it can.
+        self.words = words
 
 
 def invalid(field: str, detail: str) -> HubError:
@@ -177,9 +181,35 @@ def _in_hub(request: Request) -> bool:
     return path == ROUTE or path.startswith(ROUTE + "/")
 
 
+def request_language(request: Request, fallback: str | None = None) -> str:
+    """``?lang=``, else the first of the caller's ``Accept-Language`` the server speaks,
+    else ``fallback``, else the server's own."""
+    asked = request.query_params.get("lang", "").strip().lower()
+    if asked in LANGUAGES:
+        return asked
+    for part in request.headers.get("accept-language", "").split(","):
+        tag = part.split(";")[0].strip().lower()[:2]
+        if tag in LANGUAGES:
+            return tag
+    if fallback is not None:
+        return fallback
+    settings = getattr(request.app.state, "settings", None)
+    return getattr(settings, "language", "en") or "en"
+
+
 async def _on_hub_error(request: Request, exc: Exception) -> Response:
+    """The error in the caller's language (API §1): the route's own words, else the English
+    ``detail`` translated where hub_messages knows it."""
     assert isinstance(exc, HubError)
-    return _error(exc.status, exc.code, exc.detail, exc.field, exc.headers, exc.extra)
+    from lineup_agent.hub_messages import localize
+
+    # English unless the caller says otherwise: what older apps and scripts always got.
+    language = request_language(request, fallback="en")
+    if exc.words is not None:
+        detail = exc.words.get(language) or exc.words.get("en") or exc.detail
+    else:
+        detail = localize(exc.detail, language)
+    return _error(exc.status, exc.code, detail, exc.field, exc.headers, exc.extra)
 
 
 async def _on_http_error(request: Request, exc: Exception) -> Response:

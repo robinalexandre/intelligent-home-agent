@@ -30,8 +30,11 @@ app reads as "not set up on this server".
 - **Headers on every response**: `Cache-Control: no-store`, `Referrer-Policy:
   no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive`, `X-Frame-Options: DENY`,
   `X-Content-Type-Options: nosniff` and a `Content-Security-Policy` that allows nothing.
-- **Language**: `detail` messages are English, for developers. The app maps `code` to
-  its own words.
+- **Language**: `detail` messages are in the caller's language when it asks for one
+  (`?lang=`, else `Accept-Language`: `en`, `fr`, `es`, `zh`), else English. The errors of
+  the screens that show the server's words (Features §2.5 and §2.8, Accounts §28, followed
+  repositories §29) are in all four (`src/lineup_agent/hub_messages.py`); another one may
+  stay English. The app still maps `code` to its own words where it has them.
 - **Text fields** (names, titles): whitespace is folded to single spaces and control or
   format characters (NUL, bidi overrides, zero-width spaces) are dropped; the zero-width
   joiner is kept, and tag characters only inside a subdivision flag.
@@ -53,6 +56,7 @@ Every error is `{"detail": string, "code": string, "field"?: string}`.
 | 403 | `untrusted_pairing` | The position history from a native app paired with a browser's code (§2.7) |
 | 404 | `not_found` | Unknown route or id, or the feature is not configured or turned off (§2.5) |
 | 409 | `not_set_up` | A feature the app cannot turn on: `missing` says what to do on the server (§2.5); an update on a server updated by hand (§24) |
+| 409 | `not_available` | A feature's settings that need a part of the server's image it lacks, or a restart asked of a server nothing starts again (§2.8); and the Accounts' cases (§28) |
 | 409 | `not_latest`, `busy` | An update of another release than the newest found, or while one is under way (§24) |
 | 409 | `enrollment_closed` | A passkey enrolled outside the minutes after pairing, or a second one (§2.7) |
 | 409 | `challenge_expired` | A passkey answer with no live challenge: expired, already used, or never asked (§2.7) |
@@ -63,7 +67,7 @@ Every error is `{"detail": string, "code": string, "field"?: string}`.
 | 413 | `too_large` | Body over the route's limit |
 | 422 | `invalid` | Validation. `field` names the field when there is one |
 | 428 | `precondition_required` | A route that only takes a write made against the version shown got no `If-Match` (`POST /handoffs/{id}/launch`) |
-| 429 | `rate_limited` | Pairing attempts, passkey checks (§2.7), with `Retry-After` |
+| 429 | `rate_limited` | Pairing attempts, passkey checks (§2.7), a feature's settings and their tests (§2.8), with `Retry-After` |
 | 500 | `internal` | An error the server did not plan for (logged on the server) |
 | 502 | `upstream` | GitHub or another service did not answer |
 | 503 | `disabled` | A feature that needs a setting which is not set (push notifications) |
@@ -229,11 +233,17 @@ where it is, so turning it on again brings everything back.
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /features` | | `{"features": [FeatureState]}`, in the order of the list below |
+| `GET /features` | | `{"features": [FeatureState], "restart": {"available": bool, "needed": bool}}`, in the order of the list below |
 | `PUT /features/{name}` | `{"on": bool}` | `{"feature": FeatureState}` |
+
+`restart` (API level 5): `needed` when a switch or a setting waits for the server's next
+start, `available` when `POST /restart` (§2.8) may start it again; the app then offers a
+**Restart** button. Absent from an older hub.
 
 ```json
 FeatureState = {
+  "configure": null,
+  "not_in_app": null,
   "name": "meals",
   "label": "Meals",
   "setting": "MEALS_ENABLED",
@@ -260,18 +270,31 @@ FeatureState = {
   group and without a line.
 - `set_in`: where the user turns it on and off once it is set up. `app`: this list, when
   `switchable`. `device`: on each device, in the app's notification settings (`push`).
-  `server`: only in the server's `.env` (`handoff_signing`, and what the list shows so that
-  it holds every item of the setup though the app cannot set it yet: `telegram`, `ntfy`,
+  `server`: only in the server's `.env` (`handoff_signing`: a signed note runs on the
+  user's computers by itself, so a lost phone must never turn it on). A hub of 1.5.0 before
+  API level 5 also said `server` for what the setup offers besides (`telegram`, `ntfy`,
   `voice_messages`, `icloud`, `drives`, `pictures`, `home_devices`, `home_assistant`,
   `outdoor`, `place_names`, `departure_check`, `hosting`, `connectors`, `web_pages`,
-  `investigations`). A hub that predates the field is read as `device` for `push` and
-  `app` otherwise. None of these is ever in `GET /about`: no screen of the app depends on
-  them.
-- How the app reads one, in this order: `missing` set, it is still to connect (say
-  `missing`, link `doc`); `set_in` `device`, a button to the notification settings;
-  `switchable`, a switch on `on`; otherwise its state, on or off, without a switch (a hub
-  may serve a feature and still not let the app switch it). A feature served is never shown
-  as one to set up.
+  `investigations`); from level 5 they are switched here and set up from their sheet
+  (§2.8). A hub that predates the field is read as `device` for `push` and `app`
+  otherwise. None of these is ever in `GET /about`: no screen of the app depends on them.
+- `configure` (API level 5): the feature has a Configure sheet (§2.8), else `null`:
+  `{"what": "A bot from @BotFather and your chat ID.", "configured": bool, "available":
+  bool, "test": bool, "applies": "live" | "restart"}`. `what` says what it needs in one
+  short line, for the row; `configured`, whether that is there (`.env` or the sheet);
+  `available`, false when the server's image lacks the part it needs (`not_in_app` then
+  says which); `test`, whether `POST /features/{name}/test` checks the connection;
+  `applies`, whether a change applies at once or at the next start.
+- `not_in_app` (API level 5): why the app cannot turn it on, when neither a switch nor a
+  sheet can (`handoff_signing`; `kb`, `jobs`, `browser` and `whatsapp`, containers added on
+  the server), else `null`.
+- How the app reads one, in this order: `set_in` `device`, a button to the notification
+  settings; `configure` set and `available`, a switch and a **Configure** action: off and
+  not `configured`, the switch opens the sheet, saved it turns the feature on (`PUT
+  /features/{name}`), and the row says `configure.what`; `missing` set, it is still to
+  connect (say `missing`, or `not_in_app` when set, link `doc`); `switchable`, a switch on
+  `on`; otherwise its state, on or off, without a switch (a hub may serve a feature and
+  still not let the app switch it). A feature served is never shown as one to set up.
 - `on`: the user's choice, else the setting (`default`, what `.env` says). `served`: in
   `GET /about` now.
 - `switchable`: the app may turn it on and off without a new secret. A feature whose
@@ -451,6 +474,87 @@ Passkey = {"id": "pk_3f9a1c2b4d5e6f70", "device": "d_3f9a1c2b", "device_name": "
   One whose `app_version` starts with `web ` becomes a web device: it keeps everything but
   the history (and positions in the chat), and has no enrollment window, so it makes a
   passkey only once paired again.
+
+### 2.8 A feature's settings
+
+API level 5. Everything the setup offers is turned on and set from the app, with a key, a
+token or an address where one is needed: each feature with settings has a **Configure**
+sheet the server describes (`src/lineup_agent/feature_settings.py`, `CONFIGS`), so the app
+draws it without knowing any feature by itself.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /features/{name}/settings` | | `{"settings": Sheet}`; `404` for a feature with no sheet |
+| `PUT /features/{name}/settings` | `{"values"?: {KEY: value}, "remove"?: [KEY]}` | `{"feature": FeatureState, "settings": Sheet}` |
+| `POST /features/{name}/test` | `{"values"?: {KEY: value}}` | `{"ok": bool, "message": string}`; `404` for a feature with no test |
+| `POST /restart` | `{}` | `202 {"restarting": true}`; `409 not_available` where nothing starts the server again |
+
+```json
+Sheet = {
+  "name": "telegram",
+  "what": "A bot from @BotFather and your chat ID.",
+  "configured": false,
+  "available": true,
+  "test": true,
+  "applies": "restart",
+  "one_of": [],
+  "fields": [
+    {"key": "TELEGRAM_BOT_TOKEN", "kind": "secret", "label": "Bot token",
+     "help": "From @BotFather in Telegram, after /newbot.", "required": true,
+     "from": null, "set": false},
+    {"key": "TELEGRAM_CHAT_IDS", "kind": "list", "item": "number", "label": "Your chat IDs",
+     "help": "…", "required": true, "from": null, "value": [], "minimum": null,
+     "maximum": null}
+  ]
+}
+```
+
+- **Kinds**: `text`, `url`, `number` (`minimum`, `maximum`), `choice` (`choices: [{value,
+  label}]`), `toggle`, `secret`, `host` (a name or an address, no scheme), `list` (of
+  `item`: `text`, `number` or `choice`), `objects` (a list of small forms: `fields`, each
+  item named by `key_field`; a secret in an item reads `{"set": bool}`), `sign_in` (no
+  value: a button to the app's screen `target`, `accounts`, where that sign-in is made;
+  `set` says whether it is). `url` and `host` say `lan`: on the home network.
+- **Values**: `value` is the setting as the server runs it, `.env` or the sheet; `from`
+  says which (`app`, `server`, or `null` when unset). A `secret` never has a `value`, only
+  `set`: no answer, log or error ever holds a secret. `label`, `help`, `what` and the
+  choices' labels follow the language rules of §2.5.
+- **Writing**: `values` sets, `remove` blanks (whatever `.env` says, as long as the sheet
+  is kept); a key left out stays as it is, so a secret already set is never sent again. A
+  `null` value blanks too. In an `objects` list, an item whose secret is left out keeps the
+  one its namesake had. The whole change is checked before anything is kept: a key of
+  another sheet, a value of the wrong kind, a required one blanked, or `one_of` all
+  blanked answer `422 invalid` with `field` and a `detail` in the caller's language.
+- **Addresses**: the server resolves every `url` and `host` it is given. Out on the
+  internet (`lan` false) it must be `https` and resolve to public addresses only;
+  on the home network (`lan`, Home Assistant, a Hue bridge, the router) `http` and private
+  addresses (RFC 1918, unique local) are fine too, typed addresses included. Loopback,
+  link-local (the cloud's metadata address), multicast and reserved addresses are never
+  called, and a test connects to the addresses it checked, so a name cannot be rebound in
+  between. A login in the address (`https://user:pw@…`) is refused.
+- **Applying**: `applies: "live"` (the pictures, your servers; and the switches of the web
+  pages and the investigations) applies at once, for the next request. Anything else waits
+  for the next start: `restart_needed` on the feature, `restart.needed` in `GET
+  /features`. A feature set up this way is no longer `missing` and is ready to switch.
+- **Test**: what the sheet holds, not saved yet, over what is kept: a cheap call with that
+  key (Telegram's `getMe`, Home Assistant's `/api/`, the hosting provider's list of servers,
+  the AI providers' list of models, ElevenLabs' user, an MCP server's `initialize`, a
+  GitHub repository, a test notification for ntfy). `message` is the server's own sentence
+  in the caller's language, never the service's answer.
+- **Restart**: stops the agent as `docker stop` would; Docker starts it again (`restart:
+  unless-stopped`). `available` only where the agent runs in Docker.
+- **Limits**: an `app` token only, as for the switches and Accounts; 30 writes, 10 tests and
+  2 restarts per device in a window (one minute, five for the restarts), then `429` with
+  `Retry-After`. Each change is logged with the device and the names of the settings, never
+  their values, and sends the other devices a silent refresh with `changed: ["features"]`.
+- **Kept** in `HUB_DIR`, readable by the agent's user only: `server-settings.json` (what
+  is no secret, in the hub's backup) and `server-secrets.json` (keys, tokens, passwords,
+  and the lists holding one; left out of the backup, to be entered again). They win over
+  `.env` at startup, so an install whose `.env` is its environment (Docker) or lives in a
+  secret manager keeps it as the default. A value `.env` no longer allows is left out at
+  startup, by name in the log.
+- An app below level 5 sees none of this and switches what it did; an app of level 5 on an
+  older hub finds no `configure` and shows no Configure action.
 
 ## 3. The `space` field
 
@@ -1920,6 +2024,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /features`, `PUT /features/{name}` | `app` | §2.5 |
 | `GET /whatsapp/link`, `POST /browser/door` | `app` | §2.5 |
 | `GET /to-connect` | `app` | §2.6 |
+| `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | `app` | §2.8 |
 | `GET /settings`, `PUT /settings` | `app` | §3 |
 | `POST /refresh` | `app` | §4 |
 | `GET /overview` | `app` | §5 |
