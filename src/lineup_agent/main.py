@@ -204,6 +204,8 @@ from lineup_agent.sentinel import (
     picture_describer,
 )
 from lineup_agent.sentinel import Outbox as SentinelOutbox
+from lineup_agent.server_bricks import open_supervisor
+from lineup_agent.server_bricks import router as server_bricks_router
 from lineup_agent.service_switches import open_switches, watch_settings
 from lineup_agent.shared_links import LINKS
 from lineup_agent.speech import ElevenLabs
@@ -3910,6 +3912,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Docker starts the agent again once it stops (restart: unless-stopped): the app may
     # ask for that restart when a setting waits for it (hub_feature_settings.py).
     app.state.restart_available = restart_supervised()
+    # Root's supervisor, which adds a part of the server on a paired app's confirmed tap
+    # (server_bricks.py): kept here, out of every tool's reach.
+    app.state.supervisor = open_supervisor(settings)
     # Where the user is, from Lineup (docs/location.md): before the agent, for its tools.
     location = open_location(app, settings, home_today_of(settings), place_namer(settings, http))
     app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location, accounts)
@@ -3922,6 +3927,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # The Withings login from a link (withings_callback), when WITHINGS_LOGIN_LINK is on.
     app.state.withings_login = getattr(registry, "withings_login", None)
     hub_tasks = start_hub(app, settings, http, registry)
+    if app.state.hub is not None and app.state.supervisor is not None:
+        app.state.hub_features.add("server_bricks")
     autonomy = getattr(registry, "autonomy", None)
     app.state.store.on_declined = on_declined(registry)
     try:
@@ -4184,6 +4191,7 @@ app.include_router(hub_portrait_router)
 app.include_router(hub_dreams_router)
 app.include_router(hub_sentinel_router)
 app.include_router(self_update_router)
+app.include_router(server_bricks_router)
 app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
 app.include_router(hub_watches_router)

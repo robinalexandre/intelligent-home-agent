@@ -29,7 +29,7 @@ from typing import Any
 from fastapi import APIRouter, FastAPI, Request, Response
 from pydantic import SecretStr
 
-from lineup_agent import feature_groups, feature_settings, kb_store
+from lineup_agent import feature_groups, feature_settings, kb_store, server_bricks
 from lineup_agent.config import Settings
 from lineup_agent.hub import (
     ROUTE,
@@ -1748,24 +1748,50 @@ def configure_json(
     }
 
 
-def _not_in_app(feature: Feature, state: _State, language: str) -> str | None:
-    """Why the app cannot turn it on, when it cannot."""
+def _not_in_app(
+    feature: Feature, state: _State, language: str, seen: server_bricks.Snapshot | None = None
+) -> str | None:
+    """Why the app cannot turn it on, when it cannot; on a server that does not run in
+    Docker, that what it needs is added by hand."""
     config = feature_settings.config_of(feature.name)
+    text: str | None = None
     if config is not None and not config.available() and config.extra:
-        return feature.text(_NEEDS_EXTRA, language).format(extra=config.extra)
-    if state.switchable or config is not None or feature.not_in_app is None:
+        text = feature.text(_NEEDS_EXTRA, language).format(extra=config.extra)
+    elif not (state.switchable or config is not None or feature.not_in_app is None):
+        text = feature.text(feature.not_in_app, language)
+    if text and seen is not None and seen.manual(feature.name):
+        text = f"{text} {server_bricks.manual_text(language)}"
+    return text
+
+
+def _server_add(
+    feature: Feature, state: _State, language: str, seen: server_bricks.Snapshot | None
+) -> dict[str, Any] | None:
+    """The row's "Add to the server", when the supervisor adds what it lacks
+    (server_bricks.py): a container it is not set up for, or a part of the image."""
+    part = server_bricks.part_of(feature.name)
+    if seen is None or part is None:
         return None
-    return feature.text(feature.not_in_app, language)
+    if part[0] == "extra":
+        config = feature_settings.config_of(feature.name)
+        if config is None or config.available():
+            return None
+    elif state.ready or state.switchable:
+        return None
+    return seen.server_add(feature.name, language)
 
 
-def _as_json(app: FastAPI, feature: Feature, language: str) -> dict[str, Any]:
+def _as_json(
+    app: FastAPI, feature: Feature, language: str, seen: server_bricks.Snapshot | None = None
+) -> dict[str, Any]:
     state = _State(app, feature)
     held = switches(app)
     item = feature_groups.ITEM_OF_HUB.get(feature.name)
     group = feature_groups.GROUP_OF[item.key] if item else None
     return {
         "configure": configure_json(app, feature, language, state),
-        "not_in_app": _not_in_app(feature, state, language),
+        "not_in_app": _not_in_app(feature, state, language, seen),
+        "server_add": _server_add(feature, state, language, seen),
         "name": feature.name,
         "label": feature.text(feature.label, language),
         "setting": feature.setting,
@@ -1794,7 +1820,8 @@ def _held(request: Request) -> FeatureSwitches:
 async def list_features(request: Request, me: AppDevice) -> Response:
     held = _held(request)
     language = _language(request)
-    features = [_as_json(request.app, feature, language) for feature in FEATURES]
+    seen = await server_bricks.snapshot(request.app)
+    features = [_as_json(request.app, feature, language, seen) for feature in FEATURES]
     restart = {
         "available": restart_available(request.app),
         "needed": bool(held.pending) or any(f["restart_needed"] for f in features),

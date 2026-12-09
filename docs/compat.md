@@ -46,6 +46,7 @@ paired app only, so a stranger cannot tell which release runs there
 | 3 | 1.5.0 | With `location`: `GET /location`, the `continuous` and `visit` sources (`sources` in `GET /location/zones`), `tracking` and `battery` on a position, moves in the history and `lost_phone_hours` in the location settings ([hub-api.md §15](hub-api.md#15-where-the-user-is)) |
 | 4 | 1.5.0 | With `dev`: the followed repositories, `/dev/accounts` and `/dev/repos`, and `gitlab` as a dev item's `host` ([hub-api.md §29](hub-api.md#29-followed-repositories)) |
 | 5 | 1.5.0 | Each feature's settings set from the app: `configure` and `not_in_app` in `GET /features`, `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart`, and error `detail` in the caller's language ([hub-api.md §2.8](hub-api.md#28-a-features-settings)) |
+| 6 | 1.5.0 | With `server_bricks`: `server_add` in `GET /features`, `GET`/`POST /server/bricks` and `POST /server/restart`, a part added to the server by root's supervisor ([hub-api.md §2.9](hub-api.md#29-adding-a-part-to-the-server)) |
 
 A level is never lowered. Each new level adds a row here and a line in hub-api.md where its
 routes are described.

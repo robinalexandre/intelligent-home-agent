@@ -99,6 +99,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `ACME_CA` | Let's Encrypt | `compose/deploy.yml`: the ACME directory Caddy gets its certificate from. |
 | `LINEUP_SETUP_STATE` | `/var/lib/lineup/setup` | `compose/deploy.yml`: the setup page's state on the server, gone once setup is done. |
 | `LINEUP_UPDATE_STATE` | `/var/lib/lineup/update` | `compose/deploy.yml`: where the agent asks root for an update and reads how it went ([updates.md](updates.md)). |
+| `LINEUP_SUPERVISOR_STATE` | `/var/lib/lineup/supervisor` | `compose/deploy.yml`: root's supervisor's folder; its `agent/` (the socket and the agent's copy of the key) is mounted read-only into the agent ([install.md](install.md#adding-a-part-from-the-app)). |
 | `TRAEFIK_NETWORK`, `TRAEFIK_ENTRYPOINT`, `TRAEFIK_CERTRESOLVER` | `proxy`, `websecure`, `letsencrypt` | Your Traefik's Docker network, HTTPS entry point and certificate resolver. |
 | `TS_AUTHKEY`, `TS_HOSTNAME` | required, `home-agent` | Tailscale: an auth key and the node's name (`compose/tailscale.yml`). |
 | `TS_SERVE` | `serve` | `funnel`: a public address. `serve-browser`: also the remote browser's page, tailnet only. |
@@ -263,6 +264,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 |---|---|---|
 | `SELF_UPDATE` | `ask` | Before a choice made in the app: `ask` (each release proposed in the main chats, with what's new and an Install button), `auto` (installed by itself, between 9:00 and 20:00), `never` (none looked for). Kept in `DATA_DIR/self-update.json` once chosen in the app. |
 | `SELF_UPDATE_REQUESTS`, `SELF_UPDATE_STATUS` | unset | Set by `compose/deploy.yml` and `deploy/hostinger.yml`: the folder where the agent asks the server's root side for a release, and the file where that side says how it went. Unset: the server is updated by hand and only told about a release. |
+| `SUPERVISOR_SOCKET`, `SUPERVISOR_KEY_FILE` | unset | Set by `compose/deploy.yml`: the socket of root's supervisor (`deploy/supervisor.py`), which adds a container or a part of the image when the owner taps **Add to the server** in the app, and the key the agent signs those asks with ([install.md](install.md#adding-a-part-from-the-app)). Unset: the app says how to add them by hand. |
 
 ### Memory and knowledge
 

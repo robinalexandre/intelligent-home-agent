@@ -685,6 +685,13 @@ class Settings(BaseSettings):
     self_update_requests: str | None = None
     self_update_status: str | None = None
 
+    # --- Parts added from the app (server_bricks.py, docs/install.md) -------------------
+    # Set by compose/deploy.yml, not by hand: the socket of root's supervisor
+    # (deploy/supervisor.py) and the key the agent signs its asks with. Unset: the app says
+    # how to add a container or a part of the image by hand.
+    supervisor_socket: str | None = None
+    supervisor_key_file: str | None = None
+
     # --- Remote browser the user logs into (compose/browser.yml, docs/browser.md) ------
     # Chrome's control port, on an internal network only (the browser-cdp relay); set by
     # compose/browser.yml. Empty: no remote browser tools.

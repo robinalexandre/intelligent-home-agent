@@ -286,6 +286,7 @@ def test_the_features_say_on_switchable_and_what_is_missing(app):
     assert state["meals"] == {
         "configure": None,
         "not_in_app": None,
+        "server_add": None,
         "name": "meals",
         "label": "Meals",
         "setting": "MEALS_ENABLED",
