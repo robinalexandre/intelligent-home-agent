@@ -9,6 +9,7 @@ struct SportHomeView: View {
     @Environment(LogsStore.self) private var logs
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.paneContext) private var paneContext
     /// Inside `SportPanes`: rows select into the detail instead of pushing a route.
     var selection: Binding<SportRoute?>?
 
@@ -101,6 +102,9 @@ struct SportHomeView: View {
     @ViewBuilder private func link<Label: View>(_ route: SportRoute, @ViewBuilder label: () -> Label) -> some View {
         if selection != nil {
             PaneLink(value: route, label: label)
+        } else if paneContext.isSplit {
+            // The list pane of the tab's panes: the programme opens beside it, highlighted.
+            PaneLink(value: Route.sport(route), label: label)
         } else {
             NavigationLink(value: Route.sport(route), label: label)
         }
