@@ -7,16 +7,20 @@ import SwiftUI
 import UIKit
 #endif
 
-/// Réglages › Fonctionnalités (hub-api.md §2.5, §2.6): what is still to connect on top, then
-/// every feature in the setup's groups, each with its own line and one clear state (on, off, to
-/// connect, set on this device). A switch holds for every device; the app reads `/about` again
-/// right after, so what was turned off leaves the tabs, the sidebar, Aujourd'hui, the widgets
-/// and the shortcuts at once.
+/// Réglages › Fonctionnalités (hub-api.md §2.5, §2.6): a search, what is still to connect, then
+/// every feature in the setup's groups, folded until opened (this device remembers which), each
+/// with its own line and one clear state (on, off, to connect, set on this device). A switch
+/// holds for every device; the app reads `/about` again right after, so what was turned off
+/// leaves the tabs, the sidebar, Aujourd'hui, the widgets and the shortcuts at once.
 struct FeaturesSettings: View {
     @Environment(AppModel.self) private var model
     @State private var features: [FeatureState]?
     @State private var toConnect: [ToConnect] = []
     @State private var error: APIError?
+    @State private var query = ""
+    /// Folded during a search; each new search opens every group it finds in.
+    @State private var foldedInSearch: Set<String> = []
+    @AppStorage("settings.features.open") private var openStored = ""
 
     var body: some View {
         Form {
@@ -46,11 +50,28 @@ struct FeaturesSettings: View {
             if let features {
                 FeaturesList(
                     features: features, toConnect: toConnect, assistant: model.capabilities.assistantName,
-                    isOn: binding)
+                    query: $query, isOpen: isOpen, isOn: binding)
             }
         }
+        .onChange(of: query) { foldedInSearch = [] }
         .task { await load() }
         .refreshable { await load() }
+    }
+
+    /// Open as this device keeps it; while searching, every group found is open until folded.
+    private func isOpen(_ key: String) -> Binding<Bool> {
+        let searching = !FeatureSearch.words(query).isEmpty
+        return Binding {
+            searching ? !foldedInSearch.contains(key) : OpenFeatureGroups(stored: openStored).contains(key)
+        } set: { open in
+            if searching {
+                if open { foldedInSearch.remove(key) } else { foldedInSearch.insert(key) }
+            } else {
+                var groups = OpenFeatureGroups(stored: openStored)
+                if groups.contains(key) != open { groups.toggle(key) }
+                openStored = groups.stored
+            }
+        }
     }
 
     /// What waits for the server's next start, if anything.
@@ -103,44 +124,89 @@ struct FeaturesSettings: View {
     }
 }
 
-/// The sections of the list: an intro, what is still to connect, then one section per group of
-/// the setup. Apart from the screen so the snapshots draw it from a fixture.
+/// The sections of the list: an intro and a search, what is still to connect, then one section
+/// per group of the setup, folded under a heading that says how many it holds and how many are
+/// on. Apart from the screen so the snapshots draw it from a fixture.
 struct FeaturesList: View {
     let features: [FeatureState]
     let toConnect: [ToConnect]
     let assistant: String
+    @Binding var query: String
+    /// Whether a group is open (its key; `other` for a feature newer than the app).
+    let isOpen: (String) -> Binding<Bool>
     let isOn: (FeatureState) -> Binding<Bool>
 
+    init(
+        features: [FeatureState], toConnect: [ToConnect], assistant: String, query: Binding<String> = .constant(""),
+        isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) },
+        isOn: @escaping (FeatureState) -> Binding<Bool>
+    ) {
+        self.features = features
+        self.toConnect = toConnect
+        self.assistant = assistant
+        self._query = query
+        self.isOpen = isOpen
+        self.isOn = isOn
+    }
+
     var body: some View {
-        let groups = FeatureList(features: features).grouped(other: SettingsCopy.string("settings.features.other"))
+        let all = FeatureList(features: features).grouped(other: SettingsCopy.string("settings.features.other"))
+        let groups = FeatureSearch.filter(all, query)
+        let waiting = FeatureSearch.filter(toConnect, query)
+        let searching = !FeatureSearch.words(query).isEmpty
         Section {
             Text(SettingsCopy.string("settings.features.intro"))
                 .font(.hub.footnote)
                 .foregroundStyle(.secondary)
                 .listRowBackground(Color.clear)
+            FeatureSearchField(query: $query)
         }
-        if !toConnect.isEmpty {
+        if searching && groups.isEmpty && waiting.isEmpty {
             Section {
-                ForEach(toConnect) { item in
+                ContentUnavailableView.search(text: query.trimmingCharacters(in: .whitespaces))
+            }
+        }
+        if !waiting.isEmpty {
+            Section {
+                ForEach(waiting) { item in
                     ToConnectRow(item: item)
                 }
             } header: {
-                Text(FeaturesList.toConnectTitle(toConnect.count))
+                Text(FeaturesList.toConnectTitle(waiting.count))
             } footer: {
                 SettingsFooter(SettingsCopy.string("settings.features.to_connect.footer"))
             }
         }
         ForEach(groups) { group in
+            let key = group.key.isEmpty ? "other" : group.key
+            let open = isOpen(key)
             Section {
-                ForEach(group.features) { feature in
-                    FeatureRow(feature: feature, assistant: assistant, isOn: isOn(feature))
+                if open.wrappedValue || group.label == nil {
+                    ForEach(group.features) { feature in
+                        FeatureRow(feature: feature, assistant: assistant, isOn: isOn(feature))
+                    }
                 }
             } header: {
-                if let label = group.label { Text(label) }
+                if let label = group.label { FeatureGroupHeader(key: key, label: label, counts: group.counts, isOpen: open) }
             } footer: {
-                if group.id == groups.last?.id { SettingsFooter(SettingsCopy.string("settings.features.footer")) }
+                if group.id == groups.last?.id && !searching && (open.wrappedValue || group.label == nil) {
+                    SettingsFooter(SettingsCopy.string("settings.features.footer"))
+                }
             }
         }
+    }
+
+    /// « 6 fonctions, 2 activées ».
+    static func countText(total: Int, on: Int) -> String {
+        let features =
+            total > 1
+            ? SettingsCopy.string("settings.features.count.other \(total)")
+            : SettingsCopy.string("settings.features.count.one \(total)")
+        let turnedOn =
+            on > 1
+            ? SettingsCopy.string("settings.features.on_count.other \(on)")
+            : SettingsCopy.string("settings.features.on_count.one \(on)")
+        return "\(features), \(turnedOn)"
     }
 
     /// « 1 chose à connecter », « 3 choses à connecter ».
@@ -167,6 +233,76 @@ struct FeaturesList: View {
                 SettingsCopy.string("settings.features.state.this_phone")
             #endif
         }
+    }
+}
+
+/// The search of the list, in the list itself so it reads the same on iPhone, iPad and Mac.
+private struct FeatureSearchField: View {
+    @Binding var query: String
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(SettingsCopy.string("settings.features.search"), text: $query)
+                .textFieldStyle(.plain)
+                .accessibilityIdentifier("features.search")
+                .autocorrectionDisabled()
+                #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                #endif
+                .onKeyPress(.escape) {
+                    guard !query.isEmpty else { return .ignored }
+                    query = ""
+                    return .handled
+                }
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(SettingsCopy.string("settings.features.search.clear"))
+            }
+        }
+    }
+}
+
+/// A group's heading: a button that folds or opens it, with its name, how many it holds and how
+/// many are on.
+private struct FeatureGroupHeader: View {
+    let key: String
+    let label: String
+    let counts: (total: Int, on: Int)
+    @Binding var isOpen: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            withAnimation(HubMotion.adapted(HubMotion.spring, reduceMotion: reduceMotion)) { isOpen.toggle() }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .rotationEffect(.degrees(isOpen ? 0 : -90))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(label)
+                    Text(FeaturesList.countText(total: counts.total, on: counts.on))
+                        .font(.hub.footnote)
+                        .textCase(nil)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("feature-group.\(key)")
+        .accessibilityValue(
+            SettingsCopy.string(isOpen ? "settings.features.group.expanded" : "settings.features.group.collapsed"))
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -201,6 +337,37 @@ private struct GuideLink: View {
     }
 }
 
+/// One row of the list: a name, its lines, `actions` under them (a guide; a "Configure" later)
+/// and a `trailing` control at the end (a switch, a state).
+struct FeatureRowLayout<Trailing: View, Actions: View>: View {
+    let title: String
+    var summary: String?
+    var details: [String] = []
+    /// Details said as waiting (still to connect).
+    var pending = false
+    @ViewBuilder var trailing: Trailing
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: Spacing.m) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(title)
+                if let summary {
+                    Text(summary).font(.hub.footnote).foregroundStyle(.secondary)
+                }
+                ForEach(details, id: \.self) { line in
+                    Text(line)
+                        .font(.hub.footnote)
+                        .foregroundStyle(pending ? Color.hub.statusPendingText : .secondary)
+                }
+                actions
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing
+        }
+    }
+}
+
 /// A feature: its name, what it does, and its state. A switch where the app may change it; the
 /// notification settings for push; what is missing and its guide when it is still to connect.
 struct FeatureRow: View {
@@ -218,21 +385,13 @@ struct FeatureRow: View {
     }
 
     private var content: some View {
-        HStack(spacing: Spacing.m) {
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(feature.label)
-                if let summary = feature.summary {
-                    Text(summary).font(.hub.footnote).foregroundStyle(.secondary)
-                }
-                ForEach(details, id: \.self) { line in
-                    Text(line)
-                        .font(.hub.footnote)
-                        .foregroundStyle(feature.kind == .toConnect ? Color.hub.statusPendingText : .secondary)
-                }
-                if feature.kind == .toConnect { GuideLink(doc: feature.doc, label: feature.label) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        FeatureRowLayout(
+            title: feature.label, summary: feature.summary, details: details,
+            pending: feature.kind == .toConnect
+        ) {
             trailing
+        } actions: {
+            if feature.kind == .toConnect { GuideLink(doc: feature.doc, label: feature.label) }
         }
     }
 

@@ -142,9 +142,19 @@ const FEATURES_API = {
   'GET /hub/v1/features': () => fixture(LANG === 'en' ? 'features-en' : 'features'),
   'GET /hub/v1/to-connect': () => fixture(LANG === 'en' ? 'to-connect-en' : 'to-connect'),
 };
+// The groups start folded; `features-open` has two opened on this device, `features-search` a
+// search typed without its accents.
+const openGroups = () => window.localStorage.setItem('lineup.features.open-groups.v1', JSON.stringify(['talk', 'money']));
 const FEATURES_SCREENS = [
   { name: 'features', path: '/lineup/settings/features', api: FEATURES_API },
-  { name: 'features-end', path: '/lineup/settings/features', api: FEATURES_API, scrollToEnd: true },
+  { name: 'features-open', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups },
+  { name: 'features-end', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups, scrollToEnd: true },
+  {
+    name: 'features-search',
+    path: '/lineup/settings/features',
+    api: FEATURES_API,
+    act: (page) => page.getByRole('searchbox').fill('notif'),
+  },
   { name: 'features-compat', path: '/lineup/settings/features', api: { 'GET /hub/v1/features': () => fixture('features-compat') } },
 ];
 
@@ -345,7 +355,7 @@ try {
     }
     for (const screen of FEATURES_SCREENS) {
       files.push(await shoot(browser, base, { ...wide, ...screen }));
-      files.push(await shoot(browser, base, { ...wide, ...screen, width: 390, height: 844 }));
+      files.push(await shoot(browser, base, { ...wide, ...screen, width: 420, height: 844 }));
     }
     for (const screen of NIGHT_SCREENS) {
       files.push(await shoot(browser, base, { ...wide, ...screen }));

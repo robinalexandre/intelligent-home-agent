@@ -61,7 +61,7 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | Section | State |
 |---|---|
 | Espaces | same |
-| Fonctionnalités (turn a hub feature off and on for every device) | here only (hub-driven) |
+| Fonctionnalités (turn a hub feature off and on for every device; a search over names, lines and groups, accents ignored; the groups folded with their counts, the open ones kept on the device) | here only (hub-driven); the web app has the same search and folded groups |
 | Comptes (every mail, calendar and contacts account: add one at iCloud, Google, Microsoft, Fastmail, Hostinger, OVH or another IMAP host; per service on, paused, read or write; calendars shown, allowed for new events, the default; pause or remove the account) | here only, hub-driven (`accounts` in `GET /about`, hub-api.md §28). Google signs in through `ASWebAuthenticationSession` with PKCE, the code exchanged by the hub; Microsoft through its device code; a password is sent once and never kept on the device. The web app has the same screen, Google there through the hub's own redirect |
 | Notifications, with "hide work titles" | same; the stored choice is read whatever the earlier build named its key (see §6) |
 | Séances, Journal alimentaire, Sessions | same |

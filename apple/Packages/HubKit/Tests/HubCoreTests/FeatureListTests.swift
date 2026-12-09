@@ -45,6 +45,51 @@ struct FeatureListTests {
         #expect(work.features.first?.name == "reminders")
     }
 
+    @Test("A folded group says how many it holds and how many are on")
+    func counts() throws {
+        let groups = try Fixtures.decode(FeatureList.self, from: "features").grouped(other: "Autres")
+        let work = try #require(groups.first { $0.key == "work_code" })
+        #expect(work.counts.total == 7 && work.counts.on == 3)
+        // Push is set on each device: never counted as on.
+        let talk = try #require(groups.first { $0.key == "talk" })
+        #expect(talk.counts.total == 6 && talk.counts.on == 3)
+    }
+
+    @Test("The search finds a name, a line or a group, case and accents ignored, every word")
+    func search() throws {
+        let groups = try Fixtures.decode(FeatureList.self, from: "features").grouped(other: "Autres")
+        func found(_ query: String) -> [String] {
+            FeatureSearch.filter(groups, query).flatMap(\.features).map(\.name)
+        }
+        #expect(found("reves") == ["dreams"])
+        #expect(found("RÊVES") == ["dreams"])
+        #expect(found("qonto") == ["connectors"])
+        #expect(found("argent") == ["investments", "connectors"])
+        #expect(found("maison zone") == ["leaving_home"])
+        #expect(found("zzz").isEmpty)
+        // Empty: everything, in the same groups.
+        #expect(FeatureSearch.filter(groups, "  ").map(\.key) == groups.map(\.key))
+        // Only the groups holding a match are left, each with its matches only.
+        let money = FeatureSearch.filter(groups, "qonto")
+        #expect(money.map(\.key) == ["money"] && money[0].features.count == 1)
+        let toConnect = try Fixtures.decode(ToConnectList.self, from: "to-connect").items
+        #expect(FeatureSearch.filter(toConnect, "agenda").map(\.key) == ["mail", "calendar"])
+    }
+
+    @Test("The groups a device keeps open survive as one string")
+    func openGroups() {
+        var open = OpenFeatureGroups(stored: "")
+        #expect(open.keys.isEmpty && !open.contains("money"))
+        open.toggle("money")
+        open.toggle("talk")
+        #expect(open.stored == "money,talk")
+        var again = OpenFeatureGroups(stored: open.stored)
+        #expect(again.contains("money") && again.contains("talk"))
+        again.toggle("money")
+        #expect(again.stored == "talk")
+        #expect(OpenFeatureGroups(stored: ",,talk,").keys == ["talk"])
+    }
+
     @Test("A feature newer than the app goes under Autres, after the setup's groups")
     func unknownGroup() {
         let list = FeatureList(features: [

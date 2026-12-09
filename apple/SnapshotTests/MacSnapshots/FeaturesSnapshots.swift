@@ -30,6 +30,20 @@ final class FeaturesSnapshots: XCTestCase {
         try snapshot(list(features, toConnect), named: "settings-features-list", size: CGSize(width: 640, height: 2200))
     }
 
+    func testTheGroupsFoldedAsTheyStart() throws {
+        let features = try Fixtures.decode(FeatureList.self, from: "features").features
+        let toConnect = try Fixtures.decode(ToConnectList.self, from: "to-connect").items
+        let view = list(features, toConnect, isOpen: { .constant($0 == "money") })
+        try snapshot(view, named: "settings-features-folded", size: CGSize(width: 640, height: 1100))
+    }
+
+    func testASearchOpensTheGroupsItFindsIn() throws {
+        let features = try Fixtures.decode(FeatureList.self, from: "features").features
+        let toConnect = try Fixtures.decode(ToConnectList.self, from: "to-connect").items
+        let view = list(features, toConnect, query: "notif", isOpen: { _ in .constant(true) })
+        try snapshot(view, named: "settings-features-search", size: CGSize(width: 640, height: 900))
+    }
+
     func testAHubThatLetsTheAppSwitchNothing() throws {
         let features = try Fixtures.decode(FeatureList.self, from: "features-compat").features
         XCTAssertTrue(features.filter(\.served).allSatisfy { $0.kind == .on || $0.kind == .onEachDevice })
@@ -43,12 +57,19 @@ final class FeaturesSnapshots: XCTestCase {
         XCTAssertEqual(FeaturesList.stateText(.off), "Désactivé")
         XCTAssertEqual(FeaturesList.stateText(.toConnect), "À connecter")
         XCTAssertEqual(FeaturesList.stateText(.onEachDevice), "Sur ce Mac")
+        XCTAssertEqual(FeaturesList.countText(total: 6, on: 1), "6 fonctions, 1 activée")
+        XCTAssertEqual(FeaturesList.countText(total: 1, on: 0), "1 fonction, 0 activée")
     }
 
-    private func list(_ features: [FeatureState], _ toConnect: [ToConnect]) -> some View {
+    private func list(
+        _ features: [FeatureState], _ toConnect: [ToConnect], query: String = "",
+        isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) }
+    ) -> some View {
         NavigationStack {
             Form {
-                FeaturesList(features: features, toConnect: toConnect, assistant: "Sam", isOn: { .constant($0.on) })
+                FeaturesList(
+                    features: features, toConnect: toConnect, assistant: "Sam", query: .constant(query), isOpen: isOpen,
+                    isOn: { .constant($0.on) })
             }
             .formStyle(.grouped)
         }

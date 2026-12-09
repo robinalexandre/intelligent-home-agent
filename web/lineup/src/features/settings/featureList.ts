@@ -76,6 +76,39 @@ export function groupFeatures(features: FeatureState[], other: string): FeatureG
   return groups;
 }
 
+/** Lower case, accents dropped: « Équipe » and "equipe" match. */
+export function fold(text: string): string {
+  return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
+/**
+ * Whether a feature answers the search: every word of it in the feature's name, its line, what
+ * it still needs or its group, in the words the hub sent (the user's language).
+ */
+export function matchesSearch(feature: FeatureState, query: string): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = fold(
+    [feature.label, feature.name.replace(/_/g, ' '), feature.description, feature.missing, feature.group_label]
+      .filter(Boolean)
+      .join(' '),
+  );
+  return words.every((word) => haystack.includes(word));
+}
+
+/** The groups holding a match, each with its matches only; all of them for an empty search. */
+export function searchGroups(groups: FeatureGroup[], query: string): FeatureGroup[] {
+  if (!query.trim()) return groups;
+  return groups
+    .map((group) => ({ ...group, features: group.features.filter((feature) => matchesSearch(feature, query)) }))
+    .filter((group) => group.features.length > 0);
+}
+
+/** How many features a group holds and how many of them are on, for its folded heading. */
+export function groupCounts(group: FeatureGroup): { total: number; on: number } {
+  return { total: group.features.length, on: group.features.filter((f) => featureKind(f) === 'on').length };
+}
+
 /** The published page of a doc (`meals.md` → …/docs/meals/). */
 export function docUrl(doc: string | null | undefined): string | null {
   if (!doc) return null;

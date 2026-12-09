@@ -1,22 +1,36 @@
 /**
- * Réglages › Fonctionnalités (docs/hub-api.md §2.5 and §2.6): what is still to connect at the top,
- * then every feature in the setup's groups, each with its own line and one clear state (on, off,
- * to connect, set on each phone). A switch holds for every device; the app reads `/about` again
+ * Réglages › Fonctionnalités (docs/hub-api.md §2.5 and §2.6): a search, what is still to connect,
+ * then every feature in the setup's groups, folded until opened (this device remembers which),
+ * each with its own line and one clear state (on, off, to connect, set on each phone). A switch holds for every device; the app reads `/about` again
  * right after, so what was turned off leaves the sidebar, Aujourd’hui and the palette at once.
  * Where the server's warden runs WhatsApp and the remote browser (deploy/hostinger.yml), their
  * rows also link WhatsApp (its QR code) and open the browser's page.
  */
 
+import { useId, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { featuresQuery, switchFeature, toConnectQuery, type FeatureState, type ToConnect } from '../../api/features';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
 import { browserDoor, whatsappLink } from '../../api/services';
+import { Icon } from '../../design/Icon';
 import { refreshAbout } from '../../shared/AboutProvider';
+import { localValue } from '../../shared/localValue';
 import { useToast } from '../../shared/toast';
 import { AssistantPage, AssistantProblem, FormSection, assistantErrorText } from './AssistantParts';
 import { assistantCopy, featuresCopy as copy } from './copy';
-import { docUrl, featureKind, groupFeatures, hasSwitch, setIn } from './featureList';
+import {
+  docUrl,
+  featureKind,
+  fold,
+  groupCounts,
+  groupFeatures,
+  hasSwitch,
+  searchGroups,
+  setIn,
+  type FeatureGroup,
+  type FeatureKind,
+} from './featureList';
 
 export function featureErrorText(error: unknown): string {
   if (isHubError(error) && error.body?.code === 'not_set_up') return copy.notSetUp;
@@ -94,7 +108,9 @@ function GuideLink({ doc, label }: { doc: string | null | undefined; label: stri
   );
 }
 
-function ToConnectSection({ items }: { items: ToConnect[] }) {
+function ToConnectSection({ items, query }: { items: ToConnect[]; query: string }) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  items = items.filter((item) => words.every((word) => fold(`${item.label} ${item.group_label}`).includes(word)));
   if (items.length === 0) return null;
   return (
     <FormSection title={copy.toConnect(items.length)} footer={copy.toConnectFooter}>
@@ -113,44 +129,171 @@ function ToConnectSection({ items }: { items: ToConnect[] }) {
   );
 }
 
+/**
+ * One row of the list: a name, its lines, and at the end a control. `trailing` is that control
+ * (the row's switch or its state); `actions` sit under the lines (a "Configure" button later);
+ * `children` come under the row (WhatsApp's QR code).
+ */
+export function FeatureRowFrame({
+  testId,
+  kind,
+  title,
+  lines,
+  trailing,
+  actions,
+  children,
+}: {
+  testId: string;
+  kind: FeatureKind;
+  title: string;
+  lines: { text: string; detail?: boolean }[];
+  trailing?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="feature-item">
+      <div className={`feature-row feature-row--${kind}`} data-testid={testId}>
+        <div className="feature-row__text">
+          <span>{title}</span>
+          {lines.map((line) => (
+            <span key={line.text} className={line.detail ? 'feature-row__detail t-footnote' : 't-footnote t-secondary'}>
+              {line.text}
+            </span>
+          ))}
+          {actions ? <div className="feature-row__actions">{actions}</div> : null}
+        </div>
+        {trailing ? <div className="feature-row__end">{trailing}</div> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A feature's state at the end of its row: a switch where the app may change it, else a chip. */
+function FeatureControl({ feature, onTurn }: { feature: FeatureState; onTurn: (on: boolean) => void }) {
+  const kind = featureKind(feature);
+  return (
+    <>
+      {kind === 'connect' ? <GuideLink doc={feature.doc} label={feature.label} /> : null}
+      {hasSwitch(feature) ? (
+        <label className="feature-row__switch">
+          <span className="t-footnote t-secondary" aria-hidden="true">
+            {copy.state[kind]}
+          </span>
+          <input type="checkbox" role="switch" aria-label={feature.label} checked={feature.on} onChange={(event) => onTurn(event.target.checked)} />
+        </label>
+      ) : (
+        <span className={`chip feature-state feature-state--${kind}`}>{copy.state[kind]}</span>
+      )}
+    </>
+  );
+}
+
 function FeatureRow({ feature, onTurn }: { feature: FeatureState; onTurn: (on: boolean) => void }) {
   const kind = featureKind(feature);
   const note = restartNote(feature);
-  const withSwitch = hasSwitch(feature);
   const detail =
     kind === 'connect'
       ? feature.missing
       : kind === 'device'
         ? copy.perDevice
-        : !withSwitch && setIn(feature) === 'server'
+        : !hasSwitch(feature) && setIn(feature) === 'server'
           ? copy.serverOnly
           : null;
   const running = feature.on && feature.served;
+  const lines = [
+    ...(feature.description ? [{ text: feature.description }] : []),
+    ...(detail ? [{ text: detail, detail: true }] : []),
+    ...(note ? [{ text: note, detail: true }] : []),
+  ];
   return (
-    <div className="feature-item">
-      <div className={`feature-row feature-row--${kind}`} data-testid={`feature-${feature.name}`}>
-        <div className="feature-row__text">
-          <span>{feature.label}</span>
-          {feature.description ? <span className="t-footnote t-secondary">{feature.description}</span> : null}
-          {detail ? <span className="feature-row__detail t-footnote">{detail}</span> : null}
-          {note ? <span className="feature-row__detail t-footnote">{note}</span> : null}
-        </div>
-        <div className="feature-row__end">
-          {kind === 'connect' ? <GuideLink doc={feature.doc} label={feature.label} /> : null}
-          {withSwitch ? (
-            <label className="feature-row__switch">
-              <span className="t-footnote t-secondary" aria-hidden="true">
-                {copy.state[kind]}
-              </span>
-              <input type="checkbox" role="switch" aria-label={feature.label} checked={feature.on} onChange={(event) => onTurn(event.target.checked)} />
-            </label>
-          ) : (
-            <span className={`chip feature-state feature-state--${kind}`}>{copy.state[kind]}</span>
-          )}
-        </div>
-      </div>
+    <FeatureRowFrame
+      testId={`feature-${feature.name}`}
+      kind={kind}
+      title={feature.label}
+      lines={lines}
+      trailing={<FeatureControl feature={feature} onTurn={onTurn} />}
+    >
       {feature.name === 'whatsapp' && running ? <WhatsAppLinkRow /> : null}
       {feature.name === 'browser' && running ? <BrowserDoorRow /> : null}
+    </FeatureRowFrame>
+  );
+}
+
+/** Which groups this device keeps open; all start folded. */
+export const openGroupsStore = localValue<string[]>('lineup.features.open-groups.v1', [], (raw) =>
+  Array.isArray(raw) ? raw.filter((key): key is string => typeof key === 'string') : null,
+);
+
+/**
+ * A group of the setup, folded under its heading: its name, how many it holds and how many are
+ * on. Open, its rows; a group with no name (an older hub's one list) is never folded.
+ */
+function FeatureGroupSection({
+  group,
+  open,
+  onToggle,
+  footer,
+  children,
+}: {
+  group: FeatureGroup;
+  open: boolean;
+  onToggle: () => void;
+  footer?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const labelId = useId();
+  if (group.label === null) {
+    return <FormSection footer={footer}>{children}</FormSection>;
+  }
+  const { total, on } = groupCounts(group);
+  return (
+    <section className="form-section feature-group" aria-labelledby={labelId} data-testid={`group-${group.key || 'other'}`}>
+      <h2 className="form-section-title t-section-header feature-group__title">
+        <button type="button" className="feature-group__toggle" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle}>
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={12} />
+          <span className="feature-group__label" id={labelId}>
+            {group.label}
+          </span>
+          <span className="feature-group__count t-footnote t-secondary">{copy.groupCount(total, on)}</span>
+        </button>
+      </h2>
+      {open ? (
+        <div className="form-card" id={id}>
+          {children}
+        </div>
+      ) : null}
+      {footer && open ? <p className="form-footnote t-footnote t-secondary">{footer}</p> : null}
+    </section>
+  );
+}
+
+function SearchField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="feature-search">
+      <Icon name="search" size={14} />
+      <input
+        type="search"
+        value={value}
+        placeholder={copy.search}
+        aria-label={copy.search}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && value) {
+            event.preventDefault();
+            onChange('');
+          }
+        }}
+      />
+      {value ? (
+        <button type="button" className="feature-search__clear" aria-label={copy.clearSearch} onClick={() => onChange('')}>
+          <Icon name="close" size={12} />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -180,20 +323,50 @@ export function FeaturesScreen() {
     }
   };
 
-  const groups = groupFeatures(list.data?.features ?? [], copy.other);
+  const [query, setQuery] = useState('');
+  // Folded while searching: reset by each new search, which opens every group it finds in.
+  const [foldedInSearch, setFoldedInSearch] = useState<string[]>([]);
+  const openGroups = openGroupsStore.use();
+  const searching = query.trim() !== '';
+  const all = groupFeatures(list.data?.features ?? [], copy.other);
+  const groups = searchGroups(all, query);
+  const found = groups.reduce((sum, group) => sum + group.features.length, 0);
+
+  const search = (value: string) => {
+    setQuery(value);
+    setFoldedInSearch([]);
+  };
+  const isOpen = (key: string) => (searching ? !foldedInSearch.includes(key) : openGroups.includes(key));
+  const toggle = (key: string) => {
+    if (searching) {
+      setFoldedInSearch((folded) => (folded.includes(key) ? folded.filter((k) => k !== key) : [...folded, key]));
+    } else {
+      openGroupsStore.set((open) => (open.includes(key) ? open.filter((k) => k !== key) : [...open, key]));
+    }
+  };
 
   return (
     <AssistantPage title={copy.title}>
       {list.data ? <p className="t-subheadline t-secondary">{copy.intro}</p> : null}
       {list.error ? <AssistantProblem text={featureErrorText(list.error)} onRetry={() => void list.refetch()} /> : null}
       {!list.error && list.isPending ? <p className="t-secondary">{assistantCopy.loading}</p> : null}
-      <ToConnectSection items={toConnect.data?.items ?? []} />
+      {list.data ? <SearchField value={query} onChange={search} /> : null}
+      <p className={searching ? 't-footnote t-secondary feature-search__status' : 'visually-hidden'} role="status">
+        {searching ? (found > 0 ? copy.matches(found) : copy.noMatch(query.trim())) : ''}
+      </p>
+      <ToConnectSection items={toConnect.data?.items ?? []} query={query} />
       {groups.map((group, index) => (
-        <FormSection key={group.key || 'other'} title={group.label ?? undefined} footer={index === groups.length - 1 ? copy.footer : undefined}>
+        <FeatureGroupSection
+          key={group.key || 'other'}
+          group={group}
+          open={isOpen(group.key)}
+          onToggle={() => toggle(group.key)}
+          footer={index === groups.length - 1 && !searching ? copy.footer : undefined}
+        >
           {group.features.map((feature) => (
             <FeatureRow key={feature.name} feature={feature} onTurn={(on) => void change(feature, on)} />
           ))}
-        </FormSection>
+        </FeatureGroupSection>
       ))}
     </AssistantPage>
   );

@@ -54,6 +54,7 @@ function hubWithSwitches(initiallyOn: boolean) {
 }
 
 const sidebar = () => screen.getByRole('complementary', { name: 'Barre latérale' });
+const searchStatus = () => document.querySelector('.feature-search__status') as HTMLElement;
 
 describe('optional features', () => {
   it('lists them in Réglages › Fonctionnalités and turns one off for the whole app', async () => {
@@ -180,10 +181,9 @@ describe('optional features', () => {
       'href',
       'https://lineup-agent.tech/docs/drives/',
     );
-    // Then the setup's groups, in its order.
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
-    expect(headings).toEqual([
-      '3 choses à connecter',
+    // Then the setup's groups, in its order, folded, each with its count and how many are on.
+    const groups = [...document.querySelectorAll('.feature-group__label')].map((label) => label.textContent);
+    expect(groups).toEqual([
       'Ce qu\'il apprend de vous',
       'Où lui parler',
       'Mails et agenda',
@@ -194,6 +194,10 @@ describe('optional features', () => {
       'Argent',
       'Le web',
     ]);
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.getByRole('button', { name: /Travail et code\s*7 fonctions, 3 activées/ })).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(screen.getByRole('button', { name: /Travail et code/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Où lui parler/ }));
     const work = screen.getByRole('region', { name: 'Travail et code' });
     expect(within(work).getByRole('switch', { name: 'Rappels' })).toBeChecked();
     expect(within(work).getByRole('switch', { name: 'Sessions de code' })).not.toBeChecked();
@@ -211,6 +215,70 @@ describe('optional features', () => {
     const lines = fixtures.features.features.map((feature) => feature.description);
     expect(new Set(lines).size).toBe(lines.length);
     expect(screen.queryByText(/À mettre en place sur le serveur/)).toBeNull();
+  });
+
+  it('remembers on this device which groups were opened', async () => {
+    signIn();
+    const routes = {
+      'GET /hub/v1/about': { body: { assistant_name: 'Sam', languages: ['fr'], features: ALL } },
+      'GET /hub/v1/features': { body: fixtures.features },
+    };
+    mockFetch(routes);
+    const first = renderApp('/settings/features');
+    await userEvent.click(await screen.findByRole('button', { name: /Argent/ }));
+    expect(screen.getByRole('button', { name: /Argent/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(JSON.parse(window.localStorage.getItem('lineup.features.open-groups.v1') ?? '[]')).toEqual(['money']);
+    first.unmount();
+    mockFetch(routes);
+    renderApp('/settings/features');
+    const money = await screen.findByRole('region', { name: 'Argent' });
+    expect(within(money).getByText('Connecteurs (MCP) : ta banque, tes outils')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Le web/ })).toHaveAttribute('aria-expanded', 'false');
+    // Closed again, it stays closed.
+    await userEvent.click(screen.getByRole('button', { name: /Argent/ }));
+    expect(JSON.parse(window.localStorage.getItem('lineup.features.open-groups.v1') ?? '[]')).toEqual([]);
+  });
+
+  it('finds a feature by its name, its line or its group, accents or not, and opens its group', async () => {
+    signIn();
+    mockFetch({
+      'GET /hub/v1/about': { body: { assistant_name: 'Sam', languages: ['fr'], features: ALL } },
+      'GET /hub/v1/features': { body: fixtures.features },
+      'GET /hub/v1/to-connect': { body: fixtures.toConnect },
+    });
+    renderApp('/settings/features');
+    const search = await screen.findByRole('searchbox', { name: 'Chercher une fonctionnalité' });
+    // A name, typed without its accent.
+    await userEvent.type(search, 'reves');
+    expect(searchStatus()).toHaveTextContent('1 résultat');
+    const learns = screen.getByRole('region', { name: 'Ce qu\'il apprend de vous' });
+    expect(within(learns).getByText('Rêves de la nuit')).toBeVisible();
+    expect(within(learns).queryByText('Accords permanents')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Travail et code' })).toBeNull();
+    // A word of a line.
+    await userEvent.clear(search);
+    await userEvent.type(search, 'QONTO');
+    expect(searchStatus()).toHaveTextContent('1 résultat');
+    expect(within(screen.getByRole('region', { name: 'Argent' })).getByText(/Connecteurs \(MCP\)/)).toBeVisible();
+    // A group: all of it.
+    await userEvent.clear(search);
+    await userEvent.type(search, 'argent');
+    expect(searchStatus()).toHaveTextContent('2 résultats');
+    // Several words must all be there.
+    await userEvent.clear(search);
+    await userEvent.type(search, 'maison zone');
+    expect(searchStatus()).toHaveTextContent('1 résultat');
+    expect(screen.getByText('Vérifier la maison quand tu quittes la zone de la maison')).toBeVisible();
+    // Nothing found says so; Escape clears the search and folds the groups again.
+    await userEvent.clear(search);
+    await userEvent.type(search, 'zzz');
+    expect(searchStatus()).toHaveTextContent('Aucune fonctionnalité ne correspond à « zzz ».');
+    expect(screen.queryByRole('region', { name: 'Argent' })).toBeNull();
+    await userEvent.type(search, '{Escape}');
+    expect(search).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Argent/ })).toHaveAttribute('aria-expanded', 'false');
+    // The search never changes what the device keeps open.
+    expect(window.localStorage.getItem('lineup.features.open-groups.v1')).toBeNull();
   });
 
   it('never lists what works on a hub that lets the app switch nothing as to set up', async () => {

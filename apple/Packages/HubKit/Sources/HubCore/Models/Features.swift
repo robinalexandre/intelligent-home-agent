@@ -163,6 +163,75 @@ public struct FeatureList: Codable, Hashable, Sendable {
     }
 }
 
+extension FeatureList.Group {
+    /// How many features it holds and how many of them are on, for its folded heading.
+    public var counts: (total: Int, on: Int) {
+        (features.count, features.filter { $0.kind == .on }.count)
+    }
+}
+
+/// The search of Réglages › Fonctionnalités: every word typed must be in the feature's name, its
+/// line, what it still needs or its group, as the hub wrote them (the user's language), with
+/// case and accents ignored (« reves » finds « Rêves de la nuit »).
+public enum FeatureSearch {
+    public static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    }
+
+    public static func words(_ query: String) -> [String] {
+        fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    public static func matches(_ feature: FeatureState, _ query: String) -> Bool {
+        let words = words(query)
+        guard !words.isEmpty else { return true }
+        let haystack = fold(
+            [feature.label, feature.name.replacingOccurrences(of: "_", with: " "), feature.summary, feature.missing,
+             feature.groupLabel]
+                .compactMap { $0 }
+                .joined(separator: " "))
+        return words.allSatisfy { haystack.contains($0) }
+    }
+
+    /// The groups holding a match, each with its matches only; all of them for an empty search.
+    public static func filter(_ groups: [FeatureList.Group], _ query: String) -> [FeatureList.Group] {
+        guard !words(query).isEmpty else { return groups }
+        return groups.compactMap { group in
+            var kept = group
+            kept.features = group.features.filter { matches($0, query) }
+            return kept.features.isEmpty ? nil : kept
+        }
+    }
+
+    /// What is still to connect, kept by the same search over its name and its group.
+    public static func filter(_ items: [ToConnect], _ query: String) -> [ToConnect] {
+        let words = words(query)
+        guard !words.isEmpty else { return items }
+        return items.filter { item in
+            let haystack = fold("\(item.label) \(item.groupLabel)")
+            return words.allSatisfy { haystack.contains($0) }
+        }
+    }
+}
+
+/// The groups this device keeps open in Réglages › Fonctionnalités, as one stored string (the
+/// group keys, comma-separated); all start folded.
+public struct OpenFeatureGroups: Hashable, Sendable {
+    public private(set) var keys: [String]
+
+    public init(stored: String) {
+        keys = stored.split(separator: ",").map(String.init).filter { !$0.isEmpty }
+    }
+
+    public var stored: String { keys.joined(separator: ",") }
+
+    public func contains(_ key: String) -> Bool { keys.contains(key) }
+
+    public mutating func toggle(_ key: String) {
+        if let at = keys.firstIndex(of: key) { keys.remove(at: at) } else { keys.append(key) }
+    }
+}
+
 /// The published page of a doc (`meals.md` → https://lineup-agent.tech/docs/meals/).
 public enum FeatureDocs {
     public static func url(_ doc: String?) -> URL? {
