@@ -78,10 +78,11 @@ of each feature's own rules and links to their pages; the tool flags behind them
 - Logins filled in the remote browser ([docs/browser.md](docs/browser.md#what-each-way-protects-against)):
   a value typed on another origin than the one the user was shown, on a page that is not
   https, or into a frame; a
-  login's value reaching the model, a tool result, the journal or a log; a fill started by
-  anything but the user's tap in the app or, for a vault, a plan the user approved for that
-  site; a vault login given to another host than its item's (a subdomain, a look-alike)
-  when the item's own match rule does not allow it.
+  login's value reaching the model, a tool result, the journal or a log, including by the
+  assistant showing a filled password and capturing the page; a fill started by anything
+  but the user's tap in a trusted app or a browser past its passkey check or, for a vault,
+  a plan the user approved for that site; a vault login given to another host than its
+  item's (a subdomain, a look-alike) when the item's own match rule does not allow it.
 - The site (`site/`) and the shared-link page sending a visitor somewhere it should not.
 
 ## Out of scope

@@ -61,6 +61,8 @@ class Field:
         return self.locator(selector)
 
     async def evaluate(self, script, **_):
+        if script == browser_module._CLICK_GUARD_JS:
+            return self.page.guard.get(self.element, "ok")
         tag, value = self.page.tags.get(self.element, ("a", ""))
         return tag if "tagName" in script else value
 
@@ -124,6 +126,8 @@ class FakePage:
         self.pins = []  # the numbers resolved to their element, with the mark
         self.mouse = FakeMouse()
         self.keyboard = FakeKeyboard(self)
+        self.holds_login = False  # a login the user's passwords filled (password_fill.py)
+        self.guard = {}  # element -> what the click guard says of it
 
     async def goto(self, url, **kwargs):
         self.loaded.append(url)
@@ -134,6 +138,8 @@ class FakePage:
         return self.response
 
     async def evaluate(self, script, arg=None):
+        if script == browser_module._FILLED_JS:
+            return self.holds_login
         if isinstance(arg, dict) and "row" in arg:
             self.rows.append(arg)
             return self.row_target
@@ -772,6 +778,34 @@ async def test_a_file_in_a_list_is_clicked_by_its_text_or_double_clicked(browser
         "text=certificate (3).pdf x2",
         "4 right",
     ]
+
+
+async def test_a_page_holding_a_filled_login_gives_no_capture_and_only_its_submit_a_click(
+    browser, ctx
+):
+    """After password_fill.py typed a login, until a new document: a "show password" toggle
+    or another control of the login form is never clicked, and no capture shows the page."""
+    click, shot = tools(browser)["browser_click"], tools(browser)["browser_screenshot"]
+    browser.add_site("https://client.payroll.example/")
+    browser.fake.url = "https://client.payroll.example/login"
+    ctx.read_page("client.payroll.example")
+    browser.fake.holds_login = True
+    browser.fake.guard = {"5": "toggle", "6": "form", "7": "ok"}
+
+    for element in ("5", "6"):
+        with pytest.raises(ToolError, match="holds a login filled"):
+            await click.handler({"element": element}, ctx)
+    with pytest.raises(ToolError, match="holds a login filled"):
+        await click.handler({"element": "7", "right": True}, ctx)
+    with pytest.raises(ToolError, match="holds a login filled"):
+        await shot.handler({"file_name": "login.png"}, ctx)
+    result = await click.handler({"element": "7"}, ctx)
+
+    assert browser.fake.clicked == ["7"]
+    assert not isinstance(result, WithImage) and "no_capture" in result
+    # Once the page moved on (a new document), captures come back.
+    browser.fake.holds_login = False
+    assert isinstance(await click.handler({"element": "8"}, ctx), WithImage)
 
 
 async def test_a_number_only_its_own_element_carries_is_clicked_in_this_sessions_mark(

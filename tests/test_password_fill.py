@@ -306,7 +306,11 @@ async def test_a_busy_browser_is_said(monkeypatch):
 
 LOGIN_PAGE = """<html><body>
 <form><input id="u" name="email" type="email"><input id="p" type="password">
-<button>Sign in</button></form>
+<button type="button" id="show-in">Show</button>
+<button id="go">Sign in</button></form>
+<button type="button" id="show-out" aria-controls="p">👁</button>
+<button type="button" id="eye" aria-label="Show password">·</button>
+<a id="help" href="/help">Help</a>
 <iframe src="https://frame.example.org/form"></iframe>
 </body></html>"""
 FRAME = '<html><body><input id="fu" name="login"><input type="password"></body></html>'
@@ -361,6 +365,30 @@ async def test_real_page_focus_in_a_frame_is_refused(real):
     assert await frame.input_value("#fu") == "" and await real.input_value("#u") == ""
 
 
+async def test_real_page_holding_a_login_only_lets_its_submit_be_clicked_until_it_moves(real):
+    from lineup_agent.tools.browser import _CLICK_GUARD_JS, holds_login
+
+    assert await holds_login(real) is False
+    await real.focus("#u")
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert await holds_login(real) is True
+    verdicts = {
+        name: await real.locator(f"#{name}").evaluate(_CLICK_GUARD_JS)
+        for name in ("go", "show-in", "p", "show-out", "eye", "help")
+    }
+    assert verdicts == {
+        "go": "ok",
+        "show-in": "form",
+        "p": "form",
+        "show-out": "toggle",
+        "eye": "toggle",
+        "help": "ok",
+    }
+    await real.goto(f"{SHOP}/account")
+    assert await holds_login(real) is False
+
+
 async def test_real_page_that_moved_on_gets_nothing(real):
     await real.focus("#p")
     shown = await Filler(FakeBrowser(real)).focused()
@@ -386,6 +414,32 @@ def hub(env):
         filler = Filler(FakeBrowser(page), [vault])
         main.app.state.agent = SimpleNamespace(tools=SimpleNamespace(password_filler=filler))
         yield SimpleNamespace(client=client, page=page, filler=filler, vault=vault)
+
+
+def test_a_browser_without_a_passkey_check_or_an_untrusted_pairing_fills_nothing(hub):
+    from tests.test_hub_passkeys import pair_native, pair_web, web
+
+    _, browser_token = pair_web(hub.client)
+    calls = [
+        ("get", "/browser/login-field", None),
+        ("post", "/browser/fill", {"origin": SHOP, "password": PASSWORD}),
+        ("post", "/browser/vault-fill", {"origin": SHOP}),
+    ]
+    for method, path, body in calls:
+        answer = getattr(hub.client, method)(
+            f"{BASE}{path}", headers=web(browser_token), **({"json": body} if body else {})
+        )
+        assert answer.status_code == 403, answer.text
+        assert answer.json()["code"] == "no_passkey"
+    # A native app paired with a code a browser minted is never trusted either.
+    _, native_token = pair_native(hub.client, minter=browser_token)
+    answer = hub.client.post(
+        f"{BASE}/browser/vault-fill",
+        json={"origin": SHOP},
+        headers={"Authorization": f"Bearer {native_token}"},
+    )
+    assert (answer.status_code, answer.json()["code"]) == (403, "untrusted_pairing")
+    assert hub.page.values == {} and hub.vault.asked == []
 
 
 def test_the_app_reads_the_focused_field_and_the_vaults(hub):

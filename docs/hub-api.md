@@ -703,7 +703,10 @@ hands back what the browser came back with (`src/lineup_agent/connector_sign_in.
 
 The app's **Fill from my passwords** sheet ([browser.md](browser.md#logins-from-your-phones-passwords)):
 the phone's AutoFill gives a login, the server types it into the page the user sees in the
-remote browser. An `app` token only (native or web); the model has no tool for these routes.
+remote browser. An `app` token only, and the same bar as past positions (§2.7): a trusted
+native app, or a browser with a passkey check of the last minutes (`X-Hub-Step-Up`), else
+`403 passkey_required`, `no_passkey` or `untrusted_pairing` on all three routes. The model
+has no tool for these routes.
 The app looks for `password_fill` in `GET /about`'s `features` (fill from the phone), and
 for `vaults` in the answer below (a server-side vault the user turned on: the features
 `vault_bitwarden`, `vault_onepassword`); an older hub has neither and answers `404`.

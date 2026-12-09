@@ -26,6 +26,7 @@ import {
 import { commonCopy } from '../../shared/copy';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
+import { unlockWithPasskey } from '../../auth/passkey';
 import { browserDoor, loginField, whatsappLink, type LoginField } from '../../api/services';
 import { offers } from '../../shared/assistant';
 import { PasswordFillDialog } from './PasswordFillDialog';
@@ -149,7 +150,7 @@ function FillLoginButton() {
   const [hidden, setHidden] = useState(false);
   const [field, setField] = useState<(LoginField & { origin: string }) | null>(null);
   if (hidden) return null;
-  const start = async () => {
+  const start = async (unlocked = false): Promise<void> => {
     try {
       const found = await loginField(hub);
       if (found.in_frame) toast.show({ text: copy.fill.inFrame });
@@ -157,7 +158,22 @@ function FillLoginButton() {
       else toast.show({ text: copy.fill.tapField });
     } catch (error) {
       if (isHubError(error, 'not_found')) setHidden(true);
-      else toast.show({ text: copy.browserFailed });
+      else if (isHubError(error, 'passkey_required') && !unlocked) {
+        // Logins, like past positions, need this browser's passkey check of the last minutes.
+        try {
+          await unlockWithPasskey(hub);
+        } catch {
+          toast.show({ text: copy.fill.untrusted });
+          return;
+        }
+        await start(true);
+      } else if (
+        isHubError(error, 'passkey_required') ||
+        isHubError(error, 'no_passkey') ||
+        isHubError(error, 'untrusted_pairing')
+      ) {
+        toast.show({ text: copy.fill.untrusted });
+      } else toast.show({ text: copy.browserFailed });
     }
   };
   return (

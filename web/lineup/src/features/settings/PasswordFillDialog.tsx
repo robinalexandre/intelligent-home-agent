@@ -26,6 +26,10 @@ export function fillErrorText(error: unknown): string {
       return copy.fill.inFrame;
     case 'insecure':
       return copy.fill.insecure;
+    case 'passkey_required':
+    case 'no_passkey':
+    case 'untrusted_pairing':
+      return copy.fill.untrusted;
     case 'no_field':
       return copy.fill.tapField;
     case 'no_login':

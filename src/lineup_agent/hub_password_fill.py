@@ -18,11 +18,30 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 
 from lineup_agent.hub import ROUTE, AppDevice, HubError, bad_request, invalid, not_found, respond
+from lineup_agent.hub_passkeys import positions_refusal
+from lineup_agent.hub_store import Device
 from lineup_agent.password_fill import Filler, FillRefused, check_value
 
 router = APIRouter(prefix=ROUTE, include_in_schema=False)
 
 BODY_LIMIT = 8 * 1024
+
+
+_UNTRUSTED = {
+    "passkey_required": "Filling a login from a browser needs a passkey check on it first.",
+    "no_passkey": "This browser has no passkey: fill logins from the Apple app.",
+    "untrusted_pairing": (
+        "This device was paired with a code from a browser: it never fills a login."
+    ),
+}
+
+
+def check_trusted(request: Request, device: Device) -> None:
+    """The positions' bar, for logins too: a trusted native app, or a browser with a live
+    passkey check (hub_passkeys.positions_refusal). A stolen web token alone fills nothing."""
+    refusal = positions_refusal(request, device)
+    if refusal is not None:
+        raise HubError(403, refusal.code, _UNTRUSTED.get(refusal.code, refusal.detail))
 
 
 def filler_of(request: Request) -> Filler:
@@ -69,6 +88,7 @@ def _refused(exc: FillRefused) -> HubError:
 async def login_field(request: Request, me: AppDevice) -> Response:
     """The focused field of the page the user sees in the remote browser."""
     filler = filler_of(request)
+    check_trusted(request, me)
     if not filler.phone and not filler.vaults:
         raise not_found("Filling logins is turned off on this server.")
     try:
@@ -83,6 +103,7 @@ async def login_field(request: Request, me: AppDevice) -> Response:
 async def fill(request: Request, me: AppDevice) -> Response:
     """Types the login the app's AutoFill gave, on the origin the user was shown."""
     filler = filler_of(request)
+    check_trusted(request, me)
     if not filler.phone:
         raise not_found("Filling logins from the app is turned off on this server.")
     body = await _body(request)
@@ -113,6 +134,7 @@ async def fill(request: Request, me: AppDevice) -> Response:
 async def vault_fill(request: Request, me: AppDevice) -> Response:
     """Types the login the server's vault holds for the page's site."""
     filler = filler_of(request)
+    check_trusted(request, me)
     if not filler.vaults:
         raise not_found("No password vault is set up on this server.")
     origin = _origin(await _body(request))

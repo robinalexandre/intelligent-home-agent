@@ -366,6 +366,45 @@ _PIN_JS = (
   return el && el.isConnected && carrying.length === 1 && carrying[0] === el ? el : null;
 }"""
 )
+# Whether the page's current document holds a login the user's passwords filled
+# (password_fill.py marks it in the scripts' own world; a new document starts clean).
+_FILLED_JS = "() => !!window.__lineupFilledCount"
+# While it does, what a click may reach (judged on the page's elements alone): the form's
+# own submit button, or anything outside a login form that doesn't show a password.
+_CLICK_GUARD_JS = """el => {
+  const target = el.closest('button, input, a, label, [role=button], [role=switch]') || el;
+  const form = target.form || target.closest('form');
+  const submit = target.matches('button[type=submit], input[type=submit], input[type=image]')
+    || (target.tagName === 'BUTTON' && !target.getAttribute('type') && !!target.form);
+  const controls = (target.getAttribute('aria-controls') || '') + ' ' +
+    (target.getAttribute('for') || '') + ' ' + (target.htmlFor || '');
+  const aimed = controls.split(/\\s+/).filter(Boolean).some((id) => {
+    const found = document.getElementById(id);
+    return found && found.tagName === 'INPUT';
+  });
+  if (aimed) return 'toggle';
+  if (form && form.querySelector('input')) return submit ? 'ok' : 'form';
+  const words = [target.getAttribute('aria-label'), target.getAttribute('title'),
+    target.innerText, String(target.className || '')].join(' ');
+  if (/show|hide|reveal|eye|afficher|masquer|voir|mostrar|ocultar|显示|隐藏/i.test(words)) {
+    return 'toggle';
+  }
+  return 'ok';
+}"""
+HOLDS_LOGIN = (
+    "This page holds a login filled from the user's passwords: until it is submitted or the "
+    "page changes, only the form's submit button can be clicked, and no capture is taken."
+)
+
+
+async def holds_login(page: Any) -> bool:
+    """The tab's document holds a filled login: no capture of it, and clicks are guarded."""
+    try:
+        return (await page.evaluate(_FILLED_JS)) is True
+    except Exception:  # noqa: BLE001 - a page loading or gone holds nothing filled
+        return False
+
+
 CHANGED = (
     "The page changed since its snapshot (element {number}): take a new snapshot with "
     "browser_open (the tab is taken as it is) before acting on it."
@@ -1538,6 +1577,9 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
         """The page after an action, with a capture of the screen: a booking site may
         show in its picture what its text doesn't say, an error, a date not taken. Without
         the capture, the text alone."""
+        if await holds_login(page):
+            snap["no_capture"] = HOLDS_LOGIN
+            return snap
         try:
             image = await page.screenshot(type="jpeg", quality=60, timeout=10_000)
         except Exception as exc:
@@ -1606,6 +1648,13 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 await through_vpn(_host_of(page.url), VPN_HOLD_SECONDS)
             before = browser.finished_downloads()
             locator, what = await target(page, args)
+            if await holds_login(page):
+                try:
+                    verdict = await locator.evaluate(_CLICK_GUARD_JS)
+                except Exception as exc:
+                    raise ToolError(f"Couldn't check {what}: {exc}") from exc
+                if verdict != "ok" or args.get("right") or args.get("double"):
+                    raise ToolError(f"{what} can't be clicked now. {HOLDS_LOGIN}")
             try:
                 if args.get("double"):
                     position = await approach(page, locator)
@@ -1674,6 +1723,8 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 raise ToolError("Open the page with browser_open first, in this request.")
             browser.bind(ctx)
             await browser.check_landing(page)
+            if await holds_login(page):
+                raise ToolError(HOLDS_LOGIN)
             try:
                 data = await page.screenshot(
                     type="png", full_page=bool(args.get("full_page")), timeout=15_000

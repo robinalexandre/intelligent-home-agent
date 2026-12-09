@@ -114,8 +114,14 @@ way to catch one), or no login field is focused (`no_field`).
 
 What it never does: keep the values (no file, no log line, not even on an error; the
 request's bytes are overwritten once read), show them in an answer, or let the model ask
-for a fill. Only a paired app reaches these routes, on your tap; the agent has no tool for
-them, so a page or a mail it read can't trigger one.
+for a fill. Only a paired app reaches these routes, on your tap, with the bar of past
+positions: a trusted native app, or a browser that passed its passkey check in the last
+minutes; the agent has no tool for them, so a page or a mail it read can't trigger one.
+
+Once a login was filled on a page, and until that tab loads another document (you submit,
+or it navigates), the assistant's browser tools take no capture of the tab, click nothing
+but the login form's own submit button (never a "show password" toggle nor another control
+of that form), and their snapshots never show a filled or password value.
 
 Apple Passwords has no server API: the phone's AutoFill is the way to use it here, and
 the recommended one for every password manager, since your vault never leaves your phone.
@@ -174,7 +180,8 @@ How a login is found and filled:
 | A page served over `http` (read or rewritten on the way) | Refused (`insecure`) | The same |
 | A page moving to another site after the sheet opened | Origin checked at fill time: refused | The same |
 | A login form in a frame of another site | Refused (`in_frame`); values only go into the page's own fields | The same |
-| A stolen app token | Can type text into the remote page; reads nothing back | Can fill the vault's logins into the remote browser, which that token could already open (Settings > Features > Open the browser) |
+| A stolen app token | A browser's token fills nothing without its passkey check, nor does an app paired with a browser's code (the bar of past positions); a trusted app's token can type text into the remote page and reads nothing back | The same bar before the vault fills anything |
+| The assistant revealing a filled password (a "show password" toggle, then a capture) | Until the page moves on, the tab gives no capture, only the login form's submit button can be clicked, and no snapshot shows a filled value | The same |
 | A compromised server | Holds no password: only the session cookies already in the profile | Holds the vault's key and password: **only the dedicated vault is exposed**, hence a vault with nothing else |
 
 ## Sessions that last

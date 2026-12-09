@@ -104,8 +104,11 @@ _TARGET_JS = (
 
 # Kept in the scripts' own world, out of the page's reach: the snapshot (tools/browser.py)
 # never shows the value of a field filled here.
+# The document's count tells the browser tools a login sits there: no capture of the page,
+# and only its submit button can be clicked, until a new document loads (tools/browser.py).
 _MARK_FILLED_JS = (
-    "el => { (window.__lineupFilled = window.__lineupFilled || new WeakSet()).add(el); }"
+    "el => { (window.__lineupFilled = window.__lineupFilled || new WeakSet()).add(el);"
+    " window.__lineupFilledCount = (window.__lineupFilledCount || 0) + 1; }"
 )
 
 
