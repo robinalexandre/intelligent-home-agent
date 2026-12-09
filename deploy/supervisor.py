@@ -138,6 +138,7 @@ COMPOSE_ORDER = [
     "ollama",
     "searxng",
     "kb",
+    "syncthing",
     "drive",
     "waha",
     "coder",
