@@ -1,0 +1,37 @@
+{
+  "flow": {
+    "id": "f_5e2c90ab14f7",
+    "provider": "microsoft",
+    "status": "done",
+    "expires_at": "2026-11-26T14:50:00Z",
+    "authorize_url": null,
+    "user_code": "ABCD-EFGH",
+    "verification_uri": "https://microsoft.com/devicelogin",
+    "interval": 5,
+    "account": {
+      "id": "acc_1d4f8a20",
+      "provider": "microsoft",
+      "label": "Travail",
+      "address": "sam@contoso.example",
+      "auth": "oauth",
+      "source": "app",
+      "paused": false,
+      "status": "ok",
+      "error": null,
+      "added_at": "2026-11-26T14:36:00Z",
+      "services": {
+        "mail": { "on": false, "paused": false, "access": "read", "realtime": true, "send": false, "send_available": false },
+        "calendar": {
+          "on": true,
+          "paused": false,
+          "access": "write",
+          "calendars": [
+            { "id": "AAMkAGI2", "name": "Calendar", "color": "#0078d4", "show": true, "write": false, "can_write": true, "default": false }
+          ]
+        },
+        "contacts": null
+      }
+    },
+    "error": null
+  }
+}

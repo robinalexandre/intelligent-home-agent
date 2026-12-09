@@ -35,6 +35,8 @@ export const FEATURES = [
   'location',
   // Choosing the main chats in Réglages (`/main-channels`).
   'main_channels',
+  // Réglages › Comptes (docs/hub-api.md §26): absent from a hub that predates it.
+  'accounts',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

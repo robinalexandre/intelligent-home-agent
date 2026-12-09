@@ -76,6 +76,7 @@ export const PAGES = {
   approvals: 'settings/approvals',
   /** Sending emails: which mailboxes may send after the user's tap, and the sends. */
   mailSend: 'settings/mail-send',
+  accounts: 'settings/accounts',
   features: 'settings/features',
   /** Portrait's long lists in full: what is remembered, the guesses checked. */
   portraitFacts: 'portrait/facts',
@@ -142,6 +143,7 @@ export const paths = {
   sentinel: () => '/settings/sentinel',
   approvals: () => '/settings/approvals',
   mailSend: () => '/settings/mail-send',
+  accounts: () => '/settings/accounts',
   features: () => '/settings/features',
   portraitFacts: () => '/portrait/facts',
   portraitGuesses: () => '/portrait/guesses',

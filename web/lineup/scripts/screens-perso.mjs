@@ -63,6 +63,10 @@ export function persoApi(fixture) {
         ];
       }),
     ),
+    // --- accounts: Microsoft's sign-in stays waiting, so its code shows
+    'GET /hub/v1/accounts': () => fixture('accounts'),
+    'POST /hub/v1/accounts/oauth/microsoft': () => fixture('accounts-flow-microsoft'),
+    'GET /hub/v1/accounts/flows/f_5e2c90ab14f7': () => fixture('accounts-flow-microsoft'),
   };
 }
 
@@ -183,6 +187,41 @@ export const PERSO_SCREENS = [
   { name: 'watch-car', path: `/lineup/watch/${CAR}`, now: WATCHES_NOW },
   { name: 'watch-new', path: '/lineup/watches', now: WATCHES_NOW, click: 'Nouvelle veille', settleMs: 1200 },
   { name: 'watch-delete', path: `/lineup/watch/${BIKE}`, now: WATCHES_NOW, click: 'Supprimer' },
+  // --- accounts (Réglages › Comptes)
+  { name: 'accounts', path: '/lineup/settings/accounts', narrow: true },
+  { name: 'accounts-calendars', path: '/lineup/settings/accounts', narrow: true, act: (page) => page.getByTestId('calendar-acc_3f9a1c2b-home').evaluate((row) => row.closest('.form-section')?.scrollIntoView({ block: 'start' })) },
+  { name: 'accounts-providers', path: '/lineup/settings/accounts', click: 'Ajouter un compte', narrow: true },
+  {
+    name: 'accounts-services',
+    path: '/lineup/settings/accounts',
+    narrow: true,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Ajouter un compte' }).click();
+      await page.getByRole('button', { name: /^Google/ }).click();
+    },
+  },
+  {
+    name: 'accounts-password',
+    path: '/lineup/settings/accounts',
+    narrow: true,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Ajouter un compte' }).click();
+      await page.getByRole('button', { name: /^iCloud/ }).click();
+      await page.getByRole('button', { name: 'Continuer' }).click();
+      await page.getByLabel('Adresse e-mail').fill('sam@example.com');
+    },
+  },
+  {
+    name: 'accounts-microsoft',
+    path: '/lineup/settings/accounts',
+    narrow: true,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Ajouter un compte' }).click();
+      await page.getByRole('button', { name: /^Outlook/ }).click();
+      await page.getByRole('button', { name: 'Se connecter avec Microsoft' }).click();
+      await page.getByTestId('user-code').waitFor();
+    },
+  },
   { name: 'today-perso', path: '/lineup/today', init: (now) => window.localStorage.setItem('lineup.scope', 'perso'), narrow: true },
   {
     name: 'today-perso-timer',

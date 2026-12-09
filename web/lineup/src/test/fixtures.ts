@@ -73,6 +73,11 @@ import autonomyGrant from './responses/autonomy-grant.json';
 import type { Autonomy, StandingGrant } from '../api/autonomy';
 import mailRules from './responses/mail-rules.json';
 import mailRulesEn from './responses/mail-rules-en.json';
+import accounts from './responses/accounts.json';
+import accountsAdded from './responses/accounts-added.json';
+import accountsFlowDone from './responses/accounts-flow-done.json';
+import accountsFlowGoogle from './responses/accounts-flow-google.json';
+import accountsFlowMicrosoft from './responses/accounts-flow-microsoft.json';
 import mailActivity from './responses/mail-activity.json';
 import mailActivityEn from './responses/mail-activity-en.json';
 import type { MailActivity, MailRules } from '../api/mailAutomations';
@@ -172,6 +177,12 @@ export const fixtures = {
   // Mails (Perso): written by the hub's own code (mail_automations.py), in French and English
   mailRules: mailRules as unknown as MailRules,
   mailRulesEn: mailRulesEn as unknown as MailRules,
+  // Raw answers: the screen reads them through api/accounts.ts's lenient readers.
+  accounts,
+  accountsAdded,
+  accountsFlowDone,
+  accountsFlowGoogle,
+  accountsFlowMicrosoft,
   mailActivity: mailActivity as unknown as MailActivity,
   mailActivityEn: mailActivityEn as unknown as MailActivity,
   // Veilles (Perso): written by the hub's own code (watches.py); the hub sends no words
