@@ -53,6 +53,8 @@ struct SettingsRootView: View {
             MailAutomationsScreen()
         case .mailSend:
             MailSendSettings()
+        case .repos:
+            FollowedReposScreen()
         }
     }
 }
@@ -283,6 +285,7 @@ struct SettingsWindow: View {
         case .pairDevice: .devices
         case .outbox: .data
         case .places, .placesHome: .devices
+        case .repos: .features
         case .followUps, .sentinel, .approvals, .portrait, .portraitFacts, .portraitGuesses, .dreams, .assistantCard, .assistantHome,
             .mailsHome, .mailSend:
             .assistant

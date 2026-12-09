@@ -15083,6 +15083,24 @@
           }
         }
       }
+    },
+    "settings.features.repos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Followed repositories" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Repositorios seguidos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dépôts suivis" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关注的仓库" } }
+      }
+    },
+    "settings.features.repos.detail" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Which repositories the dev activity follows, on GitHub, GitLab or Azure DevOps, and for what." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué repositorios sigue la actividad de desarrollo, en GitHub, GitLab o Azure DevOps, y para qué." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les dépôts que suit l’activité dev, sur GitHub, GitLab ou Azure DevOps, et pour quoi." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开发动态在 GitHub、GitLab 或 Azure DevOps 上关注哪些仓库，以及关注什么。" } }
+      }
     }
   },
   "version" : "1.0"

@@ -107,6 +107,9 @@ enum DevRoute: Hashable, Sendable {
     case park(pullRequest: String)
     /// "Confier à Claude…" (sheet), from a PR, a run, a review, a reminder or a session (A9).
     case delegate(HandoffDraftRequest.About, mode: HandoffDraftRequest.Mode)
+    /// `hub://repos`: the accounts and the repositories the dev activity follows (hub-api.md §27),
+    /// with what it opens over itself at once, if anything.
+    case repos(ReposOpening?)
 
     var presentation: Route.Presentation {
         switch self {
@@ -114,6 +117,15 @@ enum DevRoute: Hashable, Sendable {
         default: .push
         }
     }
+}
+
+/// What the followed repositories screen opens over itself when it appears.
+enum ReposOpening: Hashable, Sendable {
+    /// `hub://repos/<account>?q=`: an account's repositories to pick from, searched for `query`.
+    case pick(account: String, query: String?)
+    /// `hub://repos/add?provider=`: a new account, its provider chosen. `signIn` (mock mode only)
+    /// starts the sign-in at once, for screenshots.
+    case add(provider: String?, signIn: Bool)
 }
 
 enum RemindersRoute: Hashable, Sendable {
@@ -278,6 +290,8 @@ enum OnboardingRoute: Hashable, Sendable {
     /// `hub://pair?host=&code=`.
     case pair(host: String?, code: String?)
     case permissions
+    /// "Tu codes ?": following repositories, offered once after pairing on a hub that has them.
+    case followRepos
 }
 
 enum SettingsRoute: Hashable, Sendable {
@@ -332,6 +346,8 @@ enum SettingsRoute: Hashable, Sendable {
     case mailsHome
     /// Réglages › Assistant › Envoi des mails: each mailbox's switch, the limits, the sends.
     case mailSend
+    /// Réglages › Fonctionnalités › Dépôts suivis: the same screen as `hub://repos`.
+    case repos
 
     var presentation: Route.Presentation {
         if case .root = self { return .sheet }

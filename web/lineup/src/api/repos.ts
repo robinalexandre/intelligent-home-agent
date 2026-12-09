@@ -1,5 +1,5 @@
 /**
- * The followed repositories (docs/hub-api.md §26, `hub_repos.py`): the accounts on GitHub,
+ * The followed repositories (docs/hub-api.md §27, `hub_repos.py`): the accounts on GitHub,
  * GitLab and Azure DevOps the dev activity reads, and which of their repositories it follows,
  * for what. API level 4, with `dev` in `/about`; an older server, or the dev activity turned
  * off, answers `404`, which the app reads as "not on this server" and shows nothing.

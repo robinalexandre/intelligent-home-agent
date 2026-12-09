@@ -68,8 +68,9 @@ public actor MockServer: HubTransport {
         return (response.body, http)
     }
 
-    /// What `GET /about` answers in mock mode.
-    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"])
+    /// What `GET /about` answers in mock mode: every feature (none listed to hide), at the API
+    /// level of the followed repositories (docs/compat.md).
+    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"], apiLevel: 4)
 
     private func respond(to request: MockRequest, headers: [String: String]) -> MockResponse {
         if request.method == "GET", request.path == "/about" { return .json(Self.about) }

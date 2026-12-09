@@ -421,7 +421,7 @@ extension Route {
         case .today(.inbox), .hub: true
         case .dev(let route):
             switch route {
-            case .pullRequests, .reviews, .pipelines, .issues: true
+            case .pullRequests, .reviews, .pipelines, .issues, .repos: true
             default: false
             }
         case .reminders(.list), .handoffs(.list), .tasks(.list), .sessions(.list), .sessions(.search): true

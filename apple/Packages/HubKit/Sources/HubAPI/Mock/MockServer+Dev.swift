@@ -5,6 +5,7 @@ import HubCore
 
 extension MockServer {
     func devRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
+        if parts.first == "accounts" || parts.first == "repos" { return try followedReposRoute(request, parts: parts) }
         let clock = db.clock
         let words: Set = [
             "prs", "ack-all", "read", "ack", "park", "reviews", "track", "builds", "issues", "approve", "merge",

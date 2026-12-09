@@ -36,12 +36,15 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     /// Veilles: searches and prices followed across sites (hub-api.md §26); a row of the Perso hub
     /// on iPhone, above Mails, and an item of the Perso group on Mac.
     case watches
+    /// The accounts and repositories the dev activity follows: the last row of the Pro hub on
+    /// iPhone, the last item of the Pro group on Mac, only on a hub that has them (API level 4).
+    case repos
     /// Mac sidebar foot, only while a timer runs.
     case timers
 
-    static let proHub: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .knowledge]
+    static let proHub: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .knowledge, .repos]
     static let persoHub: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .knowledge, .watches, .mails, .places]
-    static let proSidebar: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions]
+    static let proSidebar: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .repos]
     static let persoSidebar: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .watches, .mails]
 
     static func hub(_ space: Space) -> [Place] { space == .pro ? proHub : persoHub }
@@ -74,6 +77,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .places: "mappin.and.ellipse"
         case .mails: "envelope"
         case .watches: "binoculars"
+        case .repos: "folder.badge.gearshape"
         case .timers: "timer"
         }
     }
@@ -97,7 +101,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     var space: Space? {
         switch self {
         case .today, .chat, .knowledge, .assistant, .places, .mails, .timers: nil
-        case .pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions: .pro
+        case .pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .repos: .pro
         case .sport, .meals, .recipes, .guides, .persoReminders, .tasks, .watches: .perso
         }
     }
@@ -130,6 +134,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .places: .settings(.placesHome)
         case .mails: .settings(.mailsHome)
         case .watches: .watches(.list)
+        case .repos: .dev(.repos(nil))
         case .timers: .timers(.board)
         }
     }
@@ -146,6 +151,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
             case .reviews, .review: .reviews
             case .pipelines, .run, .ackRun: .pipelines
             case .issues, .issue: .issues
+            case .repos: .repos
             }
         case .reminders(.list(let space)), .reminders(.new(let space)): space == .perso ? .persoReminders : .proReminders
         case .reminders: nil
@@ -165,6 +171,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .settings(.placesHome), .settings(.places): .places
         case .settings(.mailsHome): .mails
         case .watches: .watches
+        case .settings(.repos): .repos
         case .chat: .chat
         case .search, .onboarding, .settings: nil
         }

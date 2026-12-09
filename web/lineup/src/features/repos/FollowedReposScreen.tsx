@@ -1,5 +1,5 @@
 /**
- * Réglages › Followed repositories (docs/hub-api.md §26): the accounts on GitHub, GitLab and
+ * Réglages › Followed repositories (docs/hub-api.md §27): the accounts on GitHub, GitLab and
  * Azure DevOps the dev activity reads, each paused, allowed to act or following everything on
  * its own, then the repositories of the chosen account: the ones followed with what for, and the
  * account's others to tick, found with a search. An account read through the computers cannot

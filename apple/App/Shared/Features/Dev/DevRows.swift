@@ -47,7 +47,7 @@ struct PullRequestRow: View {
             density: listDensity,
             indent: indent,
             detail: pr.parked?.why,
-            capsules: pr.isWork ? [DevCopy.work] : [],
+            capsules: DevCopy.capsules(pr.host),
             unfolded: unfolded
         ) {
             DevRowUnfold(lines: pr.changes.prefix(unfoldedLines).map { ChangeLine($0, votes: pr.votes) }, buttons: buttons, indent: indent)
@@ -102,7 +102,7 @@ struct ReviewRow: View {
             trailing: review.updated.map { .age($0) } ?? .none,
             unreadGender: .feminine,
             density: listDensity,
-            capsules: review.host.isWork ? [DevCopy.work] : []
+            capsules: DevCopy.capsules(review.host)
         )
     }
 }
@@ -124,7 +124,7 @@ struct RecentPRRow: View {
             trailing: pr.ended.map { .age($0) } ?? .none,
             isDimmed: true,
             density: listDensity,
-            capsules: pr.host.isWork ? [DevCopy.work] : []
+            capsules: DevCopy.capsules(pr.host)
         )
     }
 }
@@ -146,7 +146,7 @@ struct RunRow: View {
                     isDimmed: run.ack != nil,
                     density: listDensity,
                     detail: lastSeen,
-                    capsules: run.host.isWork ? [DevCopy.work] : []
+                    capsules: DevCopy.capsules(run.host)
                 )
                 if run.status == .running {
                     IndeterminateBar()

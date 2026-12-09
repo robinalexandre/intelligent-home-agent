@@ -12,7 +12,7 @@ export type Space = 'pro' | 'perso';
 /** The scope picker's value; `all` is "Tout". */
 export type Scope = Space | 'all';
 
-/** `gitlab` from API level 4 (docs/hub-api.md §7, §26). */
+/** `gitlab` from API level 4 (docs/hub-api.md §7, §27). */
 export type Host = 'github' | 'ado' | 'gitlab';
 
 /** §4: one source's freshness. */

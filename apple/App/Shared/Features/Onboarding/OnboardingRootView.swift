@@ -14,6 +14,8 @@ struct OnboardingRootView: View {
     @State private var pairing = PairingModel()
     /// First run: after pairing, the flow goes on to the permissions.
     @State private var isFirstRun: Bool
+    /// "Oui" to following repositories: their screen opens once the flow closes.
+    @State private var opensRepos = false
 
     init(route: OnboardingRoute) {
         self.route = route
@@ -86,13 +88,34 @@ struct OnboardingRootView: View {
         case .paired(let host):
             PairedStep(host: host)
         case .permissions:
-            PermissionsStep { go(to: .start) }
+            PermissionsStep { Task { await afterPermissions() } }
+        case .repos:
+            FollowReposStep { opens in
+                opensRepos = opens
+                if route == .followRepos {
+                    finish()
+                } else {
+                    go(to: .start)
+                }
+            }
         case .start:
             StartStep { scope in
                 model.scope = scope
-                model.router.cover = nil
+                finish()
             }
         }
+    }
+
+    /// "Tu codes ?" comes next only on a hub that lets the user choose the repositories it
+    /// follows, and only once on this device.
+    private func afterPermissions() async {
+        step = await ReposOnboarding.isOffered(model: model) ? .repos : .start
+    }
+
+    /// The flow closes; a "yes" to following repositories lands on their screen.
+    private func finish() {
+        model.router.cover = nil
+        if opensRepos { model.router.reveal(Place.repos.route()) }
     }
 
     private var canClose: Bool {
@@ -143,12 +166,15 @@ enum OnboardingStep: Hashable {
     case invalidLink(host: String)
     case paired(host: String)
     case permissions
+    /// "Tu codes ?": following repositories, optional.
+    case repos
     case start
 
     init(_ route: OnboardingRoute) {
         switch route {
         case .welcome: self = .welcome
         case .permissions: self = .permissions
+        case .followRepos: self = .repos
         case .pair(let host, let code):
             guard let link = PairingLink(host: host, code: code) else {
                 self = .pair
@@ -171,6 +197,7 @@ enum OnboardingStep: Hashable {
         case .invalidLink: "invalid"
         case .paired: "paired"
         case .permissions: "permissions"
+        case .repos: "repos"
         case .start: "start"
         }
     }
@@ -201,13 +228,18 @@ enum OnboardingStep: Hashable {
         switch self {
         case .welcome: 1
         case .hub, .pair, .confirm, .invalidLink, .paired: 2
-        case .permissions, .start: 3
+        case .permissions, .repos, .start: 3
         }
     }
 }
 
 #Preview("Bienvenue") {
     NavigationStack { OnboardingRootView(route: .welcome) }
+        .previewEnvironment()
+}
+
+#Preview("Tu codes ?") {
+    NavigationStack { OnboardingRootView(route: .followRepos) }
         .previewEnvironment()
 }
 

@@ -322,6 +322,61 @@ public enum Routes {
         }
     }
 
+    // MARK: Followed repositories (§27)
+
+    /// Which repositories the dev activity follows, on which provider, for what. Only on a hub at
+    /// API level 4 with `dev` on (`HubAbout.followsRepositories`); an older one answers `404`.
+    /// Writes go straight to the hub, never through the outbox: a token is sent once and kept nowhere
+    /// on the device.
+    public enum FollowedRepos {
+        public static func accounts() -> Endpoint<DevAccountsPage> { .get("/dev/accounts") }
+
+        /// A device sign-in starts at once where the provider has one; a token is checked with the host.
+        public static func addAccount(_ account: NewDevAccount, idempotencyKey: String? = nil) -> Endpoint<DevAccountCreated> {
+            Endpoint.send(.post, "/dev/accounts", body: account, creating: true).reusing(idempotencyKey)
+        }
+
+        /// Pause or resume, allow actions, follow everything, or a new token.
+        public static func updateAccount(_ id: String, _ update: DevAccountUpdate) -> Endpoint<DevAccountResponse> {
+            .send(.put, "/dev/accounts/\(segment(id))", body: update)
+        }
+
+        /// The account, its token and its followed repositories go.
+        public static func removeAccount(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/dev/accounts/\(segment(id))") }
+
+        /// A new sign-in: to allow actions (`write`), or after the token was refused.
+        public static func signIn(account id: String, write: Bool? = nil) -> Endpoint<DeviceSignInStarted> {
+            .send(.post, "/dev/accounts/\(segment(id))/device", body: DeviceSignInRequest(write: write))
+        }
+
+        /// Asked every `interval` seconds while the state is `pending`.
+        public static func pollSignIn(account id: String) -> Endpoint<DeviceSignInPoll> {
+            .send(.post, "/dev/accounts/\(segment(id))/device/poll", body: [String: String]())
+        }
+
+        /// What the account reaches, `query`'s words in the path first.
+        public static func providerRepos(account id: String, query: String? = nil) -> Endpoint<ProviderReposPage> {
+            let words = query?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .get(
+                "/dev/accounts/\(segment(id))/repos", query: words.isEmpty ? [] : [QueryItem("q", String(words.prefix(200)))],
+                timeout: .seconds(30))
+        }
+
+        public static func repos() -> Endpoint<FollowedReposPage> { .get("/dev/repos") }
+
+        /// `201` when added, `200` when it was followed already.
+        public static func follow(_ request: FollowRepoRequest) -> Endpoint<FollowedRepoResponse> {
+            .send(.put, "/dev/repos", body: request)
+        }
+
+        public static func updateRepo(_ id: String, _ update: FollowedRepoUpdate) -> Endpoint<FollowedRepoResponse> {
+            .send(.put, "/dev/repos/\(segment(id))", body: update)
+        }
+
+        /// With the account's `everything` on, the repository is then followed as everything else is.
+        public static func unfollow(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/dev/repos/\(segment(id))") }
+    }
+
     // MARK: Sessions (§8.3)
 
     public enum Sessions {

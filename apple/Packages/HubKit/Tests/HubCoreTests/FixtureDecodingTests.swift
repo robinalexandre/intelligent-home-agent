@@ -142,6 +142,16 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "dev-prs-ack-all": PRsResponse.self,
     "dev-issue-read": IssueResponse.self,
     "dev-review-tracked": PRResponse.self,
+    // Written by hand from the followed repositories of docs/hub-api.md §27 (hub_repos.py), and
+    // a GitLab section of the dev activity (API level 4).
+    "dev-accounts": DevAccountsPage.self,
+    "dev-accounts-newer": DevAccountsPage.self,
+    "dev-account-created": DevAccountCreated.self,
+    "dev-account-poll": DeviceSignInPoll.self,
+    "dev-account-repos": ProviderReposPage.self,
+    "dev-repos": FollowedReposPage.self,
+    "dev-repo": FollowedRepoResponse.self,
+    "dev-gitlab": DevActivity.self,
     "sessions": SessionsPage.self,
     "sessions-empty": SessionsPage.self,
     "sessions-automation": SessionsPage.self,
@@ -214,7 +224,7 @@ func fixtureDecodes(_ name: String) throws {
 
 /// Decoding then encoding again keeps every key and value of the server's answer: the model
 /// drops no field, misspells no key and knows every enum value the server sends.
-@Test(arguments: models.keys.sorted())
+@Test(arguments: models.keys.sorted().filter { !newerServer.contains($0) })
 func fixtureSurvivesARoundTrip(_ name: String) throws {
     let original = try HubJSON.decode(JSONValue.self, from: Fixtures.data(name))
     let model = try decode(name)
@@ -223,6 +233,10 @@ func fixtureSurvivesARoundTrip(_ name: String) throws {
     compare(original, again, at: name, into: &differences)
     #expect(differences.isEmpty, "\(differences.joined(separator: "\n"))")
 }
+
+/// Answers of a server newer than this build, with values and shapes it does not know: they
+/// decode, but what was unknown is read as unknown or left out, so they never round-trip.
+private let newerServer: Set<String> = ["dev-accounts-newer"]
 
 /// The fields the server answers `null` for in some states (`| None` in hub_dev.py,
 /// hub_sessions.py, hub_notes.py, hub_overview.py), as `parent.key`: every such key under an
@@ -261,11 +275,21 @@ private let nullable: [String: Set<String>] = [
     "hits": ["ts"],
     "github": ["refreshed_at", "refreshed_by"],
     "ado": ["refreshed_at", "refreshed_by"],
+    "gitlab": ["refreshed_at", "refreshed_by"],
+    // The followed repositories (§27).
+    "accounts": ["org", "login", "error", "added"],
+    "account": ["org", "login", "error", "added"],
+    "repos": ["added", "description", "pushed_at", "followed"],
+    "repo": ["added"],
+    "followed": ["added"],
     "notes": ["refreshed_at", "refreshed_by", "commit"],
     "machines": ["last_upload_at"],
     // The paired apps (§2.3) and the sentinel's network devices share these two keys.
     "devices": ["machine", "app_version", "last_seen_at", "revoked_at", "label", "connection", "ip", "first_seen", "last_seen"],
-    "device": ["machine", "app_version", "last_seen_at", "revoked_at", "label", "connection", "ip", "first_seen", "last_seen"],
+    "device": [
+        "machine", "app_version", "last_seen_at", "revoked_at", "label", "connection", "ip", "first_seen", "last_seen",
+        "verification_uri_complete",
+    ],
     "followups": ["name", "sent_at", "account", "due", "asked_at", "closed_at"],
     "followup": ["name", "sent_at", "account", "due", "asked_at", "closed_at"],
     // The sentinel's rules (§16) and the Mails screen's (§25).

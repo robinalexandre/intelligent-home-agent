@@ -87,16 +87,19 @@ public struct Sources: Codable, Hashable, Sendable {
     public var notes: SourceFreshness?
     public var kb: SourceFreshness?
     public var sessions: SessionUploads?
+    /// GitLab, which the hub reads itself (API level 4).
+    public var gitlab: SourceFreshness?
 
     public init(
         github: SourceFreshness? = nil, ado: SourceFreshness? = nil, notes: SourceFreshness? = nil,
-        kb: SourceFreshness? = nil, sessions: SessionUploads? = nil
+        kb: SourceFreshness? = nil, sessions: SessionUploads? = nil, gitlab: SourceFreshness? = nil
     ) {
         self.github = github
         self.ado = ado
         self.notes = notes
         self.kb = kb
         self.sessions = sessions
+        self.gitlab = gitlab
     }
 
     public subscript(source: Source) -> SourceFreshness? {

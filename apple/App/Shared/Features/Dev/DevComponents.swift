@@ -373,12 +373,12 @@ struct InfoRow: View {
     }
 }
 
-/// "Azure DevOps" or "GitHub" beside a title.
+/// "Azure DevOps", "GitLab" or "GitHub" beside a title.
 struct HostCapsule: View {
     let host: DevHost
 
     var body: some View {
-        Chip(DevCopy.host(host), symbol: host.isWork ? "building.2" : "chevron.left.forwardslash.chevron.right", tone: .neutral, size: .small)
+        Chip(DevCopy.host(host), symbol: ReposCopy.symbol(host), tone: .neutral, size: .small)
     }
 }
 

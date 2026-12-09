@@ -1,0 +1,13 @@
+{
+  "repo": {
+    "id": "r_8b21d0e7aa",
+    "account": "github-github.com",
+    "provider": "github",
+    "path": "acme/gears",
+    "name": "gears",
+    "url": "https://github.com/acme/gears",
+    "follow": {"prs": true, "ci": true, "issues": true, "security": false, "jobs": false},
+    "paused": false,
+    "added": "2026-11-21T11:30:00Z"
+  }
+}

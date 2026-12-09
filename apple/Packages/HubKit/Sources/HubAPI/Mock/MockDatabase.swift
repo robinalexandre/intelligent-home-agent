@@ -65,6 +65,14 @@ struct MockDatabase: Sendable {
     /// sign-ins it follows (each read counted: a Microsoft code is typed by the second read).
     var accounts = AccountsPage()
     var accountFlows: [String: (flow: SignInFlow, choices: AccountChoices, reads: Int)] = [:]
+    /// The followed repositories (§29): the providers, the accounts, the repositories followed
+    /// (each with its own `paused`, the account's added on the way out), what each account
+    /// reaches, and the device sign-ins under way.
+    var repoProviders: [DevProvider] = []
+    var repoAccounts: [DevAccount] = []
+    var followedRepos: [FollowedRepo] = []
+    var providerRepos: [String: [ProviderRepo]] = [:]
+    var signIns: [String: MockSignIn] = [:]
     /// What the assistant learned about the user (§21) and its nights (§22).
     var portrait = PortraitPage()
     var dreams: DreamsPage
@@ -136,6 +144,11 @@ struct MockDatabase: Sendable {
         mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
         mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
         accounts = load("accounts", as: AccountsPage.self) ?? AccountsPage()
+        let accountsPage = load("dev-accounts", as: DevAccountsPage.self)
+        repoProviders = accountsPage?.providers ?? []
+        repoAccounts = accountsPage?.accounts ?? []
+        followedRepos = load("dev-repos", as: FollowedReposPage.self)?.repos ?? []
+        providerRepos = Self.seedProviderRepos(github: load("dev-account-repos", as: ProviderReposPage.self)?.repos ?? [])
         portrait = load(empty ? "portrait-empty" : "portrait", as: PortraitPage.self) ?? PortraitPage()
         dreams = load(empty ? "dreams-empty" : "dreams", as: DreamsPage.self)
             ?? DreamsPage(today: LocalDay(clock.today) ?? LocalDay(year: 2026, month: 11, day: 26))
@@ -169,6 +182,8 @@ struct MockDatabase: Sendable {
             mailActivity = MailActivityPage()
             mailSend.activity = MailSendActivity()
             accounts.accounts = []
+            repoAccounts = []
+            followedRepos = []
             return
         }
 

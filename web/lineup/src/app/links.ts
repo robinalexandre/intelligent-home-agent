@@ -83,7 +83,7 @@ export const PAGES = {
   mailSend: 'settings/mail-send',
   accounts: 'settings/accounts',
   features: 'settings/features',
-  /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §26). */
+  /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §27). */
   followedRepos: 'settings/repos',
   /** Portrait's long lists in full: what is remembered, the guesses checked. */
   portraitFacts: 'portrait/facts',

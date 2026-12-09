@@ -31,6 +31,18 @@ struct FeaturesSettings: View {
             } else if features == nil {
                 Section { SettingsLoadState(state: Loadable<FeatureList>.empty) {} }
             }
+            if model.capabilities.followsRepositories {
+                Section {
+                    NavigationLink(value: SettingsRoute.repos) {
+                        Label {
+                            RowText(SettingsCopy.string("settings.features.repos"), detail: SettingsCopy.string("settings.features.repos.detail"))
+                        } icon: {
+                            Image(systemName: Place.repos.symbol).foregroundStyle(Color.hub.tint)
+                        }
+                    }
+                    .accessibilityIdentifier("feature.repos")
+                }
+            }
             if let features {
                 FeaturesList(
                     features: features, toConnect: toConnect, assistant: model.capabilities.assistantName,

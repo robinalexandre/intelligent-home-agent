@@ -10,7 +10,8 @@ import os
 /// - `-HubSheet <name>`: starts with a sheet or cover presented (`Sheet` below).
 /// - `-HubFeature <name>`: opens a feature's root (`today`, `dev`, `reminders`… as in `Feature`).
 /// - `-HubTab today|assistant|pro|perso|search`: the iPhone tab, or the Mac sidebar's matching item;
-///   `places` opens Lieux, in Perso on iPhone (as `-HubRoute hub://places`).
+///   `places` opens Lieux, in Perso on iPhone (as `-HubRoute hub://places`); `mails` and `repos`
+///   open Mails and the followed repositories the same way.
 /// - `-HubFeaturesOff dev,kb,…`: features the mock hub serves as turned off (`HubFeature`'s
 ///   raw values), as a hub whose `/about` leaves them out.
 struct LaunchOptions: Equatable {
@@ -25,6 +26,8 @@ struct LaunchOptions: Equatable {
         case onboarding
         case pair
         case permissions
+        /// Onboarding's "Tu codes ?" step.
+        case followRepos = "follow-repos"
         case palette
 
         var route: Route? {
@@ -39,6 +42,7 @@ struct LaunchOptions: Equatable {
             case .onboarding: .onboarding(.welcome)
             case .pair: .onboarding(.pair(host: nil, code: nil))
             case .permissions: .onboarding(.permissions)
+            case .followRepos: .onboarding(.followRepos)
             case .palette: nil
             }
         }
@@ -77,6 +81,8 @@ struct LaunchOptions: Equatable {
                 if options.link == nil { options.link = .route(Place.mails.route()) }
             } else if raw.lowercased() == "watches" {
                 if options.link == nil { options.link = .route(Place.watches.route()) }
+            } else if raw.lowercased() == "repos" {
+                if options.link == nil { options.link = .route(Place.repos.route()) }
             } else {
                 options.tab = Router.Tab(rawValue: raw.lowercased())
                 if options.tab == nil { logger.error("-HubTab \(raw, privacy: .public): unknown, ignored") }

@@ -328,6 +328,8 @@ trapped and restored on close.
 `hub://portrait` (what the assistant knows of you) and `hub://dreams` (its nights), both
 under the assistant's tab (§3.1), `hub://places` (Lieux: the last row of Perso on iPhone,
 its sidebar item on Mac, `/places` on the web),
+`hub://repos` (the followed repositories; `hub://repos/<account>?q=` opens an account's
+repositories to pick from, `hub://repos/add?provider=` a new account),
 `hub://pair?host=<host>&code=<code>`.
 
 Each one but `pair` is also a universal link, the one the assistant sends:
@@ -500,6 +502,7 @@ Large title "Pro". Inset grouped list. Each row: symbol, label, live summary, co
 | Handoffs | `arrow.left.arrow.right` | "1 à toi · 2 ouverts" |
 | Sessions | `text.bubble` | "Dernière : lineup, il y a 1 h" |
 | Savoir | `point.3.connected.trianglepath.dotted` | "262 fiches · 11 groupes" (§7.12; opens with the space filter on Pro) |
+| Dépôts suivis | `folder.badge.gearshape` | "Les dépôts que ton hub suit, et pour quoi"; only on a hub at API level 4 with `dev` (hub-api.md §27). `hub://repos`, also in Réglages › Fonctionnalités: per account (GitHub, GitLab, Azure DevOps) its switches (suivre, tous les dépôts, permettre des actions, off by default) and its repositories, each opening what it is followed for; "Ajouter un compte" signs in with a code shown large, or takes a token in a secure field, sent once |
 
 Footer: freshness chips for GitHub and Work.
 
