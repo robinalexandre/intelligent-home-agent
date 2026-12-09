@@ -426,9 +426,10 @@ battery), and kept on the branch
 
 The order on the store page: Today, a pull request, Work, Personal, meals, knowledge,
 places; on the iPhone Duo: Today beside a handoff, a pull request beside its list, the
-assistant beside its portrait, meals, knowledge, a workout programme, a coding session; on the
-Mac: Today, a pull request, sport, meals, knowledge. Each set is in French and English
-(`LINEUP_SHOT_LANGUAGE=en`; `LINEUP_SHOT_SETS=iphone`, `duo` or `mac` takes one set only).
+assistant beside its portrait, meals, knowledge, a workout programme, a recipe; on the
+Mac: Today, a pull request, sport, meals, knowledge. Each set is in French, English, Spanish
+and Chinese, the sample data included (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans`;
+`LINEUP_SHOT_SETS=iphone`, `duo` or `mac` takes one set only).
 
 The Duo pictures show the unfolded phone held in landscape, where a list and its item sit
 side by side. App Store Connect also takes the cover display (1398 × 2034) and the inner one in

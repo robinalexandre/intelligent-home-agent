@@ -1,6 +1,6 @@
 ---
 source: docs/app-store.md
-source-sha256: bda89d86378ac5881d8cc91430e8da73457fbe24a134bbd3da9b65403dbcfab3
+source-sha256: 9cae80c3649b1624a85c2c8a78300953a551b539e9bfe65783a9f67c1d2455f2
 ---
 
 # Publier Lineup sur l'App Store
@@ -445,9 +445,10 @@ batterie pleine), et gardées sur la branche
 L'ordre sur la fiche : Aujourd'hui, une pull request, Pro, Perso, les repas, le savoir, les
 lieux ; sur l'iPhone Duo : Aujourd'hui à côté d'un handoff, une pull request à côté de sa
 liste, l'assistant à côté de son portrait, les repas, le savoir, un programme d'entraînement,
-une session de code ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
-Chaque série existe en français et en anglais (`LINEUP_SHOT_LANGUAGE=en` ;
-`LINEUP_SHOT_SETS=iphone`, `duo` ou `mac` ne prend qu'une série).
+une recette ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
+Chaque série existe en français, en anglais, en espagnol et en chinois, données d'exemple
+comprises (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans` ; `LINEUP_SHOT_SETS=iphone`, `duo` ou
+`mac` ne prend qu'une série).
 
 Les images du Duo montrent le téléphone ouvert tenu en paysage, où une liste et son élément
 sont côte à côte. App Store Connect prend aussi l'écran extérieur (1398 × 2034) et l'écran
