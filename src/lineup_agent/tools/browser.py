@@ -138,8 +138,6 @@ VISITOR_COOKIES = re.compile(
     re.IGNORECASE,
 )
 MAX_SEEN_HOSTS = 2000
-# The addresses pages were shown at, kept to be opened again as they are (RemoteBrowser.landed).
-MAX_LANDED = 500
 # Where Chrome leaves the tab when a page didn't open.
 CHROME_ERROR_PAGE = "chrome-error://"
 # A window abroad left unused that long is closed and its VPN stopped, even if its request
@@ -698,9 +696,6 @@ class RemoteBrowser:
         seen = _load(self._seen_file, {})
         self.opened: list[str] = seen.get("opened", [])
         self.walls: list[str] = seen.get("walls", [])
-        # The exact addresses pages were shown at (a shop's page the site redirected to):
-        # opening one again sends its site only what it already had (landed).
-        self.landings: list[str] = [a for a in seen.get("landed", []) if isinstance(a, str)]
 
     @property
     def lock(self) -> asyncio.Lock:
@@ -1081,28 +1076,8 @@ class RemoteBrowser:
         elif not login_form and host in self.walls:
             self.walls = [h for h in self.walls if h != host]
         if changed:
-            self._save_seen()
+            _save(self._seen_file, {"opened": self.opened, "walls": self.walls})
         return bool(added)
-
-    def _save_seen(self) -> None:
-        seen = {"opened": self.opened, "walls": self.walls, "landed": self.landings}
-        _save(self._seen_file, seen)
-
-    def land(self, url: str) -> None:
-        """A page was shown at this address: the site's own, wherever it sent the tab."""
-        if not url.startswith(("http://", "https://")):
-            return
-        address = canonical_url(url)
-        if self.landings and self.landings[-1] == address:
-            return
-        self.landings = [*(a for a in self.landings if a != address), address][-MAX_LANDED:]
-        self._save_seen()
-
-    def landed(self, url: str) -> bool:
-        """Whether a page was already shown at exactly this address: the leak check spares
-        it, as opening it again tells that site nothing new, even when it holds a number an
-        earlier reply repeated (a shop's store number in its path)."""
-        return canonical_url(url) in self.landings
 
     async def _public(self, host: str) -> bool:
         # A short memory only: a name can be made to point elsewhere later.
@@ -1369,6 +1344,23 @@ def sniff_office(data: bytes) -> str:
     return ""
 
 
+def mark_landed(ctx: ToolContext, response: Any) -> None:
+    """The exact address a navigation of this request ended at, from the site's own
+    response (redirects included): never the tab's address, which a page's script can
+    change (history.pushState)."""
+    url = getattr(response, "url", None)
+    if isinstance(url, str) and url.startswith(("http://", "https://")):
+        ctx.landed_urls.add(url)
+
+
+def already_landed(ctx: ToolContext, url: str) -> bool:
+    """Whether a navigation of this request already ended at exactly this address, before
+    anything private was read: opening it again tells that site nothing it doesn't have, so
+    the leak check spares it (a store number in a shop's path that an earlier reply
+    repeated). Any other text, a fragment or a parameter added, is checked as usual."""
+    return not ctx.private_read and url in ctx.landed_urls
+
+
 def _load(path: Path, default: Any) -> Any:
     try:
         return json.loads(path.read_text())
@@ -1449,7 +1441,6 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             snap["warnings"], snap["caution"] = ["text speaking to an assistant"], CAUTION
         else:
             ctx.offer_urls(e["href"] for e in snap["elements"] if e.get("href"))
-            browser.land(page.url)
         checker = _robot_check(snap)
         if _blocked(snap):
             snap["blocked"] = (
@@ -1489,7 +1480,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
 
     async def request_login(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         url = str(args.get("url") or "").strip()
-        if not browser.landed(url):
+        if not already_landed(ctx, url):
             ctx.keep_in(url, "address")
         await check_public(url)
         host = (urlsplit(url).hostname or "").lower().rstrip(".")
@@ -1535,12 +1526,12 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 await through_vpn(host, VPN_LOGIN_SECONDS, result)
                 read(ctx, url)
                 try:
-                    await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+                    response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
                 except Exception as exc:
                     raise ToolError(f"The site didn't open: {exc}") from exc
                 read(ctx, page.url)
                 await browser.check_landing(page)
-                browser.land(page.url)
+                mark_landed(ctx, response)
             finally:
                 browser.login_host = ""
         reach = (
@@ -1613,7 +1604,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 ):
                     browser.drive(ctx)
                     return await take_over(open_tab, ctx, own)
-        if not browser.landed(url):
+        if not already_landed(ctx, url):
             ctx.keep_in(url, "address")
         await check_public(url)
         name = str(args.get("file_name") or "") or urlsplit(url).path.rsplit("/", 1)[-1]
@@ -1679,6 +1670,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 name = _file_name(name or "document", mimetype)
                 site = urlsplit(page.url).hostname or ""
                 return _handed(ctx, Attachment(name, mimetype, body, "web"), args, site)
+            mark_landed(ctx, response)
             await asyncio.sleep(SETTLE_SECONDS)  # let scripts render the page
             read(ctx, page.url)
             await browser.check_landing(page)  # scripts may have moved the page since

@@ -152,6 +152,9 @@ class ToolContext:
         # sites it names, a search answer's sources). Written by others before anything of
         # this request reached them, so opening one can't carry its data out.
         self.offered_urls: set[str] = set()
+        # The exact addresses the remote browser's navigations ended at in this request
+        # (tools/browser.py, ``landed``): opening one again sends its site nothing new.
+        self.landed_urls: set[str] = set()
         self._hosts_decided: frozenset[str] | None = None
         # A page read in this request looked hostile (hidden text or comments speaking to
         # an assistant): no free navigation and no acting on sites until the user writes.

@@ -287,9 +287,11 @@ still blocks the browser after you passed its check, it is judging the address: 
 - **An address carries nothing out.** An address the agent writes may not repeat a number,
   an email address or a long token the request holds (the memory, an earlier reply, what
   its tools read), so a page can't make it send them out (`leaks.py`). One exception: the
-  exact address a page was already shown at (where a site sent the tab, a shop's page with
-  your store's number in it) opens again, since it tells that site nothing it doesn't
-  have. The last 500 such addresses are kept in `browser-seen.json`.
+  exact address an earlier navigation of the same request ended at (where a site
+  redirected the tab, a shop's page with your store's number in it) opens again, since it
+  tells that site nothing it doesn't have. Only that very text is spared (a fragment or a
+  parameter added is checked), never an address a page's script moved the tab to, and
+  nothing once the request read private content.
 - **The list of your sites** widens that, so a site joins it only on your own request: you
   ask for the login, you approve a plan that names the site, or you ask for the site again
   after its login link. A site you logged into by yourself in the browser's page joins when
