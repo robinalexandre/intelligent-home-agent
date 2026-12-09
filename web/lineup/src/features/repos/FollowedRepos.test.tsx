@@ -286,6 +286,123 @@ describe('Followed repositories', () => {
     expect(calls.every((call) => !call.path.includes(TOKEN) && !call.headers.get('Idempotency-Key')?.includes(TOKEN))).toBe(true);
     expect(JSON.stringify({ ...window.localStorage })).not.toContain(TOKEN);
   });
+
+  it('sends the port and the local network only for a custom host, and only when asked', async () => {
+    const added = { ...clone(githubAccount), id: 'gitlab-git.home.example', provider: 'gitlab', host: 'git.home.example', label: 'GitLab', auth: 'token', port: 8443, local_network: true };
+    const { calls, user } = open('/settings/repos', { [`POST ${API}/dev/accounts`]: { status: 201, body: { account: added } } });
+    await screen.findByTestId(`account-${GITHUB}`);
+    await user.click(screen.getByRole('button', { name: /Add an account/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add an account' });
+    await user.click(within(sheet).getByRole('radio', { name: 'GitLab' }));
+    expect(within(sheet).queryByLabelText('Port')).toBeNull();
+    expect(within(sheet).queryByRole('checkbox', { name: /On my local network/ })).toBeNull();
+
+    await user.type(within(sheet).getByRole('textbox', { name: 'Server' }), 'git.home.example');
+    const localNetwork = within(sheet).getByRole('checkbox', { name: /On my local network/ });
+    expect(localNetwork).not.toBeChecked();
+    expect(sheet).toHaveTextContent('Only for a server on your home or office network that the server’s owner allowed (DEV_LOCAL_HOSTS).');
+    await user.type(within(sheet).getByLabelText('Port'), '8443');
+    await user.click(localNetwork);
+    await user.type(within(sheet).getByLabelText('Token'), 'glpat-FAKE-0000-example');
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]).toMatchObject({
+      method: 'POST',
+      body: { provider: 'gitlab', host: 'git.home.example', port: 8443, local_network: true, auth: 'token' },
+    });
+  });
+
+  it('shows why the server refuses a host under the host field', async () => {
+    const DETAIL = 'git.home.example resolves to a private address: turn on "On my local network" if it is yours.';
+    const { calls, user } = open('/settings/repos', {
+      [`POST ${API}/dev/accounts`]: { status: 422, body: { detail: DETAIL, code: 'host_not_allowed', field: 'host' } },
+    });
+    await screen.findByTestId(`account-${GITHUB}`);
+    await user.click(screen.getByRole('button', { name: /Add an account/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add an account' });
+    await user.click(within(sheet).getByRole('radio', { name: 'GitLab' }));
+    const host = within(sheet).getByRole('textbox', { name: 'Server' });
+    await user.type(host, 'git.home.example');
+    await user.type(within(sheet).getByLabelText('Token'), 'glpat-FAKE-0000-example');
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]!.body).not.toHaveProperty('local_network');
+    expect(writes(calls)[0]!.body).not.toHaveProperty('port');
+    expect(await within(sheet).findByText(DETAIL)).toBeInTheDocument();
+    expect(host).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('dialog', { name: 'Add an account' })).toBeInTheDocument();
+  });
+
+  it('shows the server’s words under the port, then next to the local-network box', async () => {
+    const PORT_DETAIL = 'Port 3000 is not allowed: use 443 or 8443, or list git.home.example:3000 in DEV_LOCAL_HOSTS.';
+    const LOCAL_DETAIL = 'git.home.example is not in DEV_LOCAL_HOSTS: add it on the server to reach it on the local network.';
+    let answer = 0;
+    const { calls, user } = open('/settings/repos', {
+      [`POST ${API}/dev/accounts`]: () => {
+        answer += 1;
+        return answer === 1
+          ? { status: 422, body: { detail: PORT_DETAIL, code: 'invalid', field: 'port' } }
+          : { status: 422, body: { detail: LOCAL_DETAIL, code: 'host_not_allowed', field: 'local_network' } };
+      },
+    });
+    await screen.findByTestId(`account-${GITHUB}`);
+    await user.click(screen.getByRole('button', { name: /Add an account/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Add an account' });
+    await user.click(within(sheet).getByRole('radio', { name: 'GitLab' }));
+    await user.type(within(sheet).getByRole('textbox', { name: 'Server' }), 'git.home.example');
+    const port = within(sheet).getByLabelText('Port');
+    await user.type(port, '3000');
+    const box = within(sheet).getByRole('checkbox', { name: /On my local network/ });
+    await user.click(box);
+    await user.type(within(sheet).getByLabelText('Token'), 'glpat-FAKE-0000-example');
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }));
+
+    expect(await within(sheet).findByText(PORT_DETAIL)).toBeInTheDocument();
+    expect(port).toHaveAttribute('aria-invalid', 'true');
+
+    await user.clear(port);
+    await user.type(within(sheet).getByLabelText('Token'), 'glpat-FAKE-0000-example');
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }));
+
+    expect(await within(sheet).findByText(LOCAL_DETAIL)).toBeInTheDocument();
+    expect(within(sheet).queryByText(PORT_DETAIL)).toBeNull();
+    expect(box).toHaveAttribute('aria-invalid', 'true');
+    expect(writes(calls)).toHaveLength(2);
+    expect(writes(calls)[1]!.body).toMatchObject({ host: 'git.home.example', local_network: true });
+    expect(writes(calls)[1]!.body).not.toHaveProperty('port');
+  });
+
+  it('shows the server’s refusal under an account’s local-network switch', async () => {
+    const GITLAB = 'gitlab-git.example.com';
+    const DETAIL = 'git.example.com is not in DEV_LOCAL_HOSTS: add it on the server to reach it on the local network.';
+    const { calls, user } = open('/settings/repos', {
+      [`PUT ${API}/dev/accounts/${GITLAB}`]: { status: 422, body: { detail: DETAIL, code: 'host_not_allowed', field: 'local_network' } },
+    });
+    await screen.findByTestId(`account-${GITLAB}`);
+
+    await user.click(within(card(GITLAB)).getByRole('switch', { name: /On my local network/ }));
+
+    expect(await within(card(GITLAB)).findByText(DETAIL)).toBeInTheDocument();
+    expect(writes(calls)).toHaveLength(1);
+    expect(within(card(GITLAB)).getByRole('switch', { name: /On my local network/ })).not.toBeChecked();
+  });
+
+  it('turns the local network on for an account on a custom host', async () => {
+    const GITLAB = 'gitlab-git.example.com';
+    const gitlab = fixtures.devAccounts.accounts.find((account) => account.id === GITLAB)!;
+    const { calls, user } = open('/settings/repos', {
+      [`PUT ${API}/dev/accounts/${GITLAB}`]: { body: { account: { ...clone(gitlab), local_network: true } } },
+    });
+    await screen.findByTestId(`account-${GITLAB}`);
+    expect(within(card(GITHUB)).queryByRole('switch', { name: /On my local network/ })).toBeNull();
+
+    await user.click(within(card(GITLAB)).getByRole('switch', { name: /On my local network/ }));
+
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    expect(writes(calls)[0]).toMatchObject({ method: 'PUT', path: `${API}/dev/accounts/${GITLAB}`, body: { local_network: true } });
+  });
 });
 
 describe('Followed repositories on an older server', () => {

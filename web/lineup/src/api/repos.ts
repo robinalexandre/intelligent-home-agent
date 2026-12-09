@@ -62,6 +62,10 @@ export interface Account {
   paused: boolean;
   everything: boolean;
   scopes: string[];
+  /** Missing from an older server: read it with `portOf`. */
+  port?: number;
+  /** A self-managed host on the user's own network; missing means off (`onLocalNetwork`). */
+  local_network?: boolean;
   followed: number;
   error: 'token_refused' | 'signed_out' | (string & {}) | null;
   added: string | null;
@@ -110,6 +114,8 @@ export type PollState = 'pending' | 'done' | 'expired' | 'denied' | 'none';
 export interface NewAccount {
   provider: string;
   host?: string;
+  port?: number;
+  local_network?: boolean;
   org?: string;
   auth?: AccountAuth;
   token?: string;
@@ -160,9 +166,22 @@ export function addAccount(client: HubClient, body: NewAccount, key = newIdempot
 export function updateAccount(
   client: HubClient,
   id: string,
-  body: { paused?: boolean; write?: boolean; everything?: boolean; token?: string },
+  body: AccountChange & { token?: string },
 ) {
   return client.request<{ account: Account }>(`/dev/accounts/${encodeURIComponent(id)}`, { method: 'PUT', body });
+}
+
+export type AccountChange = { paused?: boolean; write?: boolean; everything?: boolean; local_network?: boolean };
+
+export const DEFAULT_PORT = 443;
+
+export function portOf(account: Account): number {
+  const port = account.port;
+  return typeof port === 'number' && Number.isInteger(port) && port > 0 && port < 65536 ? port : DEFAULT_PORT;
+}
+
+export function onLocalNetwork(account: Account): boolean {
+  return account.local_network === true;
 }
 
 export function removeAccount(client: HubClient, id: string) {

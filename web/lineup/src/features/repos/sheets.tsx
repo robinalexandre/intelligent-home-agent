@@ -23,19 +23,39 @@ import { Dialog, FieldProblem } from '../../design/Dialog';
 import { commonCopy } from '../../shared/copy';
 import { useToast } from '../../shared/toast';
 import { reposCopy as copy } from './copy';
-import { codeOf, deviceFlowFor, hostOf, httpsUrl, reposErrorText } from './model';
+import { codeOf, deviceFlowFor, hostOf, httpsUrl, isCustomHost, reposErrorText } from './model';
 
-type Problem = { text: string; field?: 'host' | 'org' | 'token' } | null;
+type Problem = { text: string; field?: 'host' | 'port' | 'localNetwork' | 'org' | 'token' } | null;
+
+/** The server's own words when it gave some: for these refusals they name what to change. */
+function detailOr(error: unknown, fallback: string): string {
+  return (isHubError(error) && error.detail.trim()) || fallback;
+}
 
 function problemOf(error: unknown): Problem {
   const code = codeOf(error);
+  if (code === 'host_not_allowed') {
+    return isHubError(error) && error.field === 'local_network'
+      ? { text: detailOr(error, copy.add.errors.localNetworkNotAllowed), field: 'localNetwork' }
+      : { text: detailOr(error, copy.add.errors.hostNotAllowed), field: 'host' };
+  }
   if (isHubError(error, 'invalid')) {
+    if (error.field === 'port') return { text: detailOr(error, copy.add.errors.port), field: 'port' };
     if (error.field === 'token') return { text: copy.add.errors.token, field: 'token' };
     if (error.field === 'host') return { text: copy.add.errors.host, field: 'host' };
     if (error.field === 'org') return { text: copy.add.errors.org, field: 'org' };
   }
   if (code === 'upstream') return { text: copy.add.errors.upstream };
   return { text: reposErrorText(error) };
+}
+
+/** `null` for an empty field (443), `undefined` for one that is not a port. */
+function parsePort(raw: string): number | null | undefined {
+  const typed = raw.trim();
+  if (!typed) return null;
+  if (!/^\d+$/.test(typed)) return undefined;
+  const port = Number(typed);
+  return port >= 1 && port <= 65535 ? port : undefined;
 }
 
 function methodsFor(provider: Provider | undefined, host: string): AccountAuth[] {
@@ -115,7 +135,10 @@ export function AddAccountSheet({
   );
   const provider = known.find((p) => p.kind === kind);
   const [host, setHost] = useState('');
+  const [port, setPort] = useState('');
+  const [localNetwork, setLocalNetwork] = useState(false);
   const [org, setOrg] = useState('');
+  const custom = isCustomHost(provider, host);
   const methods = methodsFor(provider, host);
   const [chosen, setChosen] = useState<AccountAuth | null>(null);
   const method = chosen && methods.includes(chosen) ? chosen : (methods[0] ?? 'token');
@@ -123,12 +146,23 @@ export function AddAccountSheet({
   const [everything, setEverything] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [working, setWorking] = useState(false);
-  const ids = { host: useId(), hostHelp: useId(), org: useId(), orgHelp: useId(), everything: useId() };
+  const ids = {
+    host: useId(),
+    hostHelp: useId(),
+    port: useId(),
+    portHelp: useId(),
+    localNetwork: useId(),
+    org: useId(),
+    orgHelp: useId(),
+    everything: useId(),
+  };
   const groupName = useId();
 
   const pick = (next: string) => {
     setKind(next);
     setHost('');
+    setPort('');
+    setLocalNetwork(false);
     setOrg('');
     setChosen(null);
     setProblem(null);
@@ -142,6 +176,11 @@ export function AddAccountSheet({
       setProblem({ text: copy.add.errors.org, field: 'org' });
       return;
     }
+    const chosenPort = custom ? parsePort(port) : null;
+    if (chosenPort === undefined) {
+      setProblem({ text: copy.add.errors.port, field: 'port' });
+      return;
+    }
     const sent = token.trim();
     setToken('');
     if (method === 'token' && !sent) {
@@ -150,6 +189,8 @@ export function AddAccountSheet({
     }
     const body: NewAccount = { provider: provider.kind, auth: method, everything };
     if (!provider.needs_org && host.trim()) body.host = host.trim();
+    if (chosenPort !== null) body.port = chosenPort;
+    if (custom && localNetwork) body.local_network = true;
     if (provider.needs_org) body.org = org.trim();
     if (method === 'token') body.token = sent;
     setWorking(true);
@@ -232,6 +273,48 @@ export function AddAccountSheet({
             </span>
             {problem?.field === 'host' ? <FieldProblem text={problem.text} /> : null}
           </div>
+        ) : null}
+        {showsHost && custom ? (
+          <>
+            <div className="field">
+              <label className="field__label" htmlFor={ids.port}>
+                {copy.add.port}
+              </label>
+              <input
+                id={ids.port}
+                className="field__input repos-port"
+                type="number"
+                min={1}
+                max={65535}
+                inputMode="numeric"
+                value={port}
+                placeholder="443"
+                onChange={(event) => setPort(event.target.value)}
+                aria-invalid={problem?.field === 'port'}
+                aria-describedby={ids.portHelp}
+              />
+              <span className="field__help" id={ids.portHelp}>
+                {copy.add.portHelp}
+              </span>
+              {problem?.field === 'port' ? <FieldProblem text={problem.text} /> : null}
+            </div>
+            <div className="field">
+              <label className="repos-method" htmlFor={ids.localNetwork}>
+                <input
+                  id={ids.localNetwork}
+                  type="checkbox"
+                  checked={localNetwork}
+                  onChange={(event) => setLocalNetwork(event.target.checked)}
+                  aria-invalid={problem?.field === 'localNetwork'}
+                />
+                <span className="repos-method__text">
+                  <span>{copy.add.localNetwork}</span>
+                  <span className="t-footnote t-secondary">{copy.add.localNetworkHelp}</span>
+                </span>
+              </label>
+              {problem?.field === 'localNetwork' ? <FieldProblem text={problem.text} /> : null}
+            </div>
+          </>
         ) : null}
         {provider?.needs_org ? (
           <div className="field">

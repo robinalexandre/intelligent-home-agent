@@ -1,7 +1,17 @@
 /** What Followed repositories derives from the hub's answers, and its failures in words. */
 
 import { isHubError } from '../../api/errors';
-import { FOLLOW_KINDS, REPOS_LEVEL, type Account, type Follow, type Provider, type Repo } from '../../api/repos';
+import {
+  DEFAULT_PORT,
+  FOLLOW_KINDS,
+  REPOS_LEVEL,
+  onLocalNetwork,
+  portOf,
+  type Account,
+  type Follow,
+  type Provider,
+  type Repo,
+} from '../../api/repos';
 import { aboutStore, apiLevel, offers } from '../../shared/assistant';
 import { assistantErrorText } from '../settings/AssistantParts';
 import { reposCopy as copy } from './copy';
@@ -44,9 +54,23 @@ export function reposErrorText(error: unknown): string {
   }
 }
 
-/** "GitHub · github.com", "Azure DevOps · acme". */
+/** "GitHub · github.com", "GitLab · git.example.com:8443", "Azure DevOps · acme". */
 export function accountPlace(account: Account): string {
-  return copy.account.where(account.label, account.org || account.host);
+  const port = portOf(account);
+  const host = port === DEFAULT_PORT ? account.host : `${account.host}:${port}`;
+  return copy.account.where(account.label, account.org || host);
+}
+
+/** A host typed in by the user (GitHub Enterprise, a self-managed GitLab), not the provider's own. */
+export function isCustomHost(provider: Provider | undefined, host: string): boolean {
+  if (!provider || provider.needs_org || provider.kind === 'ado') return false;
+  const chosen = host.trim().toLowerCase();
+  return chosen !== '' && chosen !== provider.default_host.toLowerCase();
+}
+
+/** The local-network switch shows on a custom host, and always while it is on, so it can be turned off. */
+export function offersLocalNetwork(account: Account, provider: Provider | undefined): boolean {
+  return onLocalNetwork(account) || isCustomHost(provider, account.host);
 }
 
 /** Who the account reads as: its login, or how it is read. */

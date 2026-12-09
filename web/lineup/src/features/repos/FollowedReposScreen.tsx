@@ -23,8 +23,10 @@ import {
   unfollowRepo,
   updateAccount,
   updateRepo,
+  onLocalNetwork as isOnLocalNetwork,
   REPOS_LEVEL,
   type Account,
+  type AccountChange,
   type AccountsAnswer,
   type Device,
   type FollowKind,
@@ -34,7 +36,8 @@ import {
 } from '../../api/repos';
 import { DEV_KEY } from '../../api/dev';
 import { paths } from '../../app/links';
-import { ConfirmDialog } from '../../design/Dialog';
+import { isHubError } from '../../api/errors';
+import { ConfirmDialog, FieldProblem } from '../../design/Dialog';
 import { Icon } from '../../design/Icon';
 import { aboutStore, apiLevel } from '../../shared/assistant';
 import { commonCopy } from '../../shared/copy';
@@ -51,6 +54,7 @@ import {
   leftOut,
   needsSignIn,
   NOTHING,
+  offersLocalNetwork,
   reposErrorText,
 } from './model';
 import { AddAccountSheet, DeviceSheet, TokenSheet } from './sheets';
@@ -127,13 +131,30 @@ function FollowedRepos() {
     }
   };
 
-  const change = (account: Account, body: { paused?: boolean; write?: boolean; everything?: boolean }, said: string) =>
+  const change = (account: Account, body: AccountChange, said: string) =>
     working(account.id, async () => {
       const answer = await updateAccount(hub, account.id, body);
       keep(answer.account);
       toast.show({ text: said });
       await refresh();
     });
+
+  const [localRefused, setLocalRefused] = useState<Readonly<Record<string, string>>>({});
+  const changeLocalNetwork = (account: Account, on: boolean) => {
+    setLocalRefused(({ [account.id]: _, ...others }) => others);
+    return working(account.id, async () => {
+      try {
+        const answer = await updateAccount(hub, account.id, { local_network: on });
+        keep(answer.account);
+        toast.show({ text: on ? copy.account.localNetworkOnToast : copy.account.localNetworkOffToast });
+        await refresh();
+      } catch (error) {
+        if (codeOf(error) !== 'host_not_allowed') throw error;
+        const detail = isHubError(error) ? error.detail.trim() : '';
+        setLocalRefused((now) => ({ ...now, [account.id]: detail || copy.add.errors.localNetworkNotAllowed }));
+      }
+    });
+  };
 
   const signIn = (account: Account, write?: boolean) =>
     working(account.id, async () => {
@@ -188,6 +209,8 @@ function FollowedRepos() {
               busy={busy.has(account.id)}
               onSelect={() => setSelected(account.id)}
               onChange={(body, said) => void change(account, body, said)}
+              localRefused={localRefused[account.id] ?? null}
+              onLocalNetwork={(on) => void changeLocalNetwork(account, on)}
               onSignIn={(write) => void signIn(account, write)}
               onReplaceToken={() => setReplacing(account)}
               onRemove={() => setRemoving(account)}
@@ -313,6 +336,8 @@ function AccountCard({
   busy,
   onSelect,
   onChange,
+  localRefused,
+  onLocalNetwork,
   onSignIn,
   onReplaceToken,
   onRemove,
@@ -322,7 +347,10 @@ function AccountCard({
   selected: boolean;
   busy: boolean;
   onSelect: () => void;
-  onChange: (body: { paused?: boolean; write?: boolean; everything?: boolean }, said: string) => void;
+  onChange: (body: AccountChange, said: string) => void;
+  /** The server's refusal of the local-network switch, shown under it. */
+  localRefused: string | null;
+  onLocalNetwork: (on: boolean) => void;
   onSignIn: (write?: boolean) => void;
   onReplaceToken: () => void;
   onRemove: () => void;
@@ -405,6 +433,17 @@ function AccountCard({
           ) : account.write && account.auth === 'token' && provider?.token_write ? (
             <p className="repos-toggle__help t-footnote t-secondary">{copy.account.writeToken(provider.token_write)}</p>
           ) : null}
+        </ToggleRow>
+      ) : null}
+      {offersLocalNetwork(account, provider) ? (
+        <ToggleRow
+          label={copy.account.localNetwork}
+          help={copy.account.localNetworkHelp}
+          checked={isOnLocalNetwork(account)}
+          disabled={busy}
+          onChange={onLocalNetwork}
+        >
+          {localRefused ? <FieldProblem text={localRefused} /> : null}
         </ToggleRow>
       ) : null}
       <div className="assistant-row repos-account__pick">
