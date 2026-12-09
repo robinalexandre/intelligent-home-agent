@@ -79,6 +79,7 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "feature-settings-telegram": FeatureSheetAnswer.self,
     "feature-settings-home-assistant": FeatureSheetAnswer.self,
     "feature-settings-connectors": FeatureSheetAnswer.self,
+    "handoff-trust": HandoffTrust.self,
     // A hub that serves its features without letting the app switch them, and predates the groups.
     "features-compat": FeatureList.self,
     "to-connect": ToConnectList.self,
@@ -322,7 +323,11 @@ private let nullable: [String: Set<String>] = [
     "job": ["conclusion", "started", "completed", "url"],
     "steps": ["started", "completed"],
     "log": ["step"],
-    "request": ["finished_at"],
+    // An assistant request's, and a computer's request to run what the hub signs (§6.2).
+    "request": ["finished_at", "requested_at", "requested_by", "closed_at"],
+    "computers": ["request"],
+    // A connector signed in from the app (§2.9).
+    "signed_in": ["account", "at"],
     "stays": ["accuracy_m", "zone", "address"],
     // The portrait and the dreams (§21, §22).
     "portrait": ["adopted", "waiting"],

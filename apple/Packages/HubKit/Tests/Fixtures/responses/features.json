@@ -146,7 +146,7 @@
     },
     {
       "configure": null,
-      "not_in_app": "Une note signée se lance seule sur tes ordinateurs : seuls les réglages du serveur l'activent, pour qu'un téléphone perdu ne le puisse jamais.",
+      "not_in_app": "Une note signée se lance seule sur tes ordinateurs : les réglages du serveur activent la signature, et chaque ordinateur l'autorise lui-même. Depuis l'app, tu peux seulement le demander, pour qu'un téléphone perdu ne le puisse jamais.",
       "name": "handoff_signing",
       "label": "Passations qui se lancent seules",
       "setting": "HUB_SIGNING",

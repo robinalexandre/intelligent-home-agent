@@ -19,6 +19,8 @@ struct FeaturesSettings: View {
     @State private var restart: FeatureRestart?
     @State private var configuring: Configuring?
     @State private var confirmRestart = false
+    /// Ordinateurs: the computers asked to run what the hub signs (API level 6).
+    @State private var askingComputers = false
     @State private var toConnect: [ToConnect] = []
     @State private var error: APIError?
     @State private var query = ""
@@ -52,6 +54,7 @@ struct FeaturesSettings: View {
             Text(feature.serverAdd?.confirm ?? "")
         }
         .task(id: serverJob.following) { await followServerJob() }
+        .sheet(isPresented: $askingComputers) { HandoffTrustSheet() }
         .sheet(item: $configuring) { item in
             FeatureConfigureSheet(
                 feature: item.feature, turnOnAfterSave: item.turnOn,
@@ -104,7 +107,8 @@ struct FeaturesSettings: View {
                     query: $query, isOpen: isOpen, isOn: binding, restart: restart,
                     onRestart: { confirmRestart = true },
                     configure: { configuring = Configuring(feature: $0, turnOn: false) },
-                    addToServer: { addAsked = $0 }, serverJob: serverJob)
+                    addToServer: { addAsked = $0 }, serverJob: serverJob,
+                    computers: model.capabilities.about?.asksComputers == true ? { _ in askingComputers = true } : nil)
             }
         }
     }
@@ -263,16 +267,20 @@ struct FeaturesList: View {
     /// "Add to the server" on a row the supervisor may complete (§2.9), and the job followed.
     let addToServer: (FeatureState) -> Void
     let serverJob: ServerJobProgress
+    /// The computers asked to run what the hub signs, on the signing feature (API level 7).
+    let computers: ((FeatureState) -> Void)?
 
     init(
         features: [FeatureState], toConnect: [ToConnect], assistant: String, query: Binding<String> = .constant(""),
         isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) },
         isOn: @escaping (FeatureState) -> Binding<Bool>, restart: FeatureRestart? = nil,
         onRestart: @escaping @MainActor @Sendable () -> Void = {}, configure: @escaping (FeatureState) -> Void = { _ in },
-        addToServer: @escaping (FeatureState) -> Void = { _ in }, serverJob: ServerJobProgress = ServerJobProgress()
+        addToServer: @escaping (FeatureState) -> Void = { _ in }, serverJob: ServerJobProgress = ServerJobProgress(),
+        computers: ((FeatureState) -> Void)? = nil
     ) {
         self.addToServer = addToServer
         self.serverJob = serverJob
+        self.computers = computers
         self.restart = restart
         self.onRestart = onRestart
         self.configure = configure
@@ -331,7 +339,8 @@ struct FeaturesList: View {
                             feature: feature, assistant: assistant, isOn: isOn(feature),
                             configure: feature.hasConfigure ? { configure(feature) } : nil,
                             addToServer: feature.canAddToServer ? { addToServer(feature) } : nil,
-                            serverJob: serverJob.shown(for: feature.name))
+                            serverJob: serverJob.shown(for: feature.name),
+                            computers: feature.asksComputers ? computers.map { open in { open(feature) } } : nil)
                         .id(ServerJobRow.id(feature.name))
                     }
                 }
@@ -540,6 +549,8 @@ struct FeatureRow: View {
     var addToServer: (() -> Void)?
     /// Its part being added on the server, or how that ended.
     var serverJob: ServerJobProgress?
+    /// Ordinateurs, on the signing feature: ask a computer, never approve.
+    var computers: (() -> Void)?
 
     var body: some View {
         if feature.kind == .onEachDevice {
@@ -578,6 +589,12 @@ struct FeatureRow: View {
                     .accessibilityIdentifier("configure.\(feature.name)")
             } else if feature.kind == .toConnect {
                 GuideLink(doc: feature.doc, label: feature.label)
+            }
+            if let computers {
+                Button(SettingsCopy.string("settings.computers"), action: computers)
+                    .font(.hub.footnote.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("computers.\(feature.name)")
             }
         }
     }
@@ -680,6 +697,11 @@ struct ServerJobRow: View {
         .padding(.bottom, Spacing.s)
         .accessibilityElement(children: .combine)
     }
+}
+
+extension FeatureState {
+    /// The signing feature, on: its computers can be asked (hub-api.md §6.2).
+    var asksComputers: Bool { name == "handoff_signing" && on }
 }
 
 /// A switch of a feature, from Réglages or from the "turned off" screen: the hub first, then

@@ -1,17 +1,27 @@
 {
   "settings": {
     "name": "connectors",
-    "what": "L'adresse du serveur MCP du service et son jeton d'API.",
+    "what": "L'adresse du serveur MCP du service, et son jeton d'API ou une connexion.",
     "fields": [
       {
         "key": "MCP_SERVERS",
         "kind": "objects",
         "label": "Connecteurs",
-        "help": "Un service à connexion par navigateur (Qonto) s'ajoute une fois avec scripts/mcp_login.py.",
+        "help": "Un service à connexion par navigateur (Qonto) : utilise Se connecter à un service.",
         "required": true,
-        "from": null,
-        "value": [],
+        "from": "app",
+        "value": [
+          {
+            "name": "qonto",
+            "label": "Qonto",
+            "url": "https://mcp.qonto.com/mcp",
+            "token": {"set": false},
+            "writes": "off",
+            "signed_in": {"account": "alex@example.com", "at": "2026-12-09T09:12:00Z", "revocable": true}
+          }
+        ],
         "key_field": "name",
+        "sign_in": true,
         "fields": [
           {
             "key": "name",
@@ -60,7 +70,7 @@
       }
     ],
     "one_of": [],
-    "configured": false,
+    "configured": true,
     "test": true,
     "applies": "restart",
     "available": true

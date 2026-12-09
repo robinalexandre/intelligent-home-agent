@@ -333,6 +333,11 @@ extension MockServer {
                 copy.restartNeeded = false
                 copy.served = copy.on
             }
+            // Signing is on in the demo, so its computers can be asked (hub-api.md §6.2).
+            if copy.name == "handoff_signing" {
+                copy.on = true
+                copy.served = true
+            }
             guard feature.feature != nil else { return copy }
             copy.on = true
             copy.served = true

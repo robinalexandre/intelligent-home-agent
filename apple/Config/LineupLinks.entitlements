@@ -7,6 +7,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:$(LINEUP_LINK_HOST)</string>
+		<string>webcredentials:$(LINEUP_LINK_HOST)</string>
 	</array>
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>

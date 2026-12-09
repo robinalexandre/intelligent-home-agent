@@ -24,6 +24,24 @@ struct FeatureConfigureSheet: View {
     @State private var working = false
     @State private var testing = false
     @State private var tested: FeatureTestResult?
+    @State private var signingIn = false
+    @State private var disconnecting: Disconnecting?
+
+    /// A connector to disconnect, asked first.
+    struct Disconnecting: Identifiable {
+        let name: String
+        let label: String
+        var id: String { name }
+    }
+
+    /// The connectors' sign-in and Disconnect, on a hub that has them (API level 6).
+    private var connectorActions: ConnectorActions? {
+        guard feature.name == "connectors", model.capabilities.about?.asksComputers == true else { return nil }
+        let link = ConnectorSignIn.redirectURI(linkHost: DeepLink.linkHost, pairedHost: model.pairing.host ?? "hub.example.com")
+        return ConnectorActions(
+            signIn: link == nil ? nil : { signingIn = true },
+            disconnect: { name, label in disconnecting = Disconnecting(name: name, label: label) })
+    }
 
     var body: some View {
         NavigationStack {
@@ -43,10 +61,31 @@ struct FeatureConfigureSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .environment(\.connectorActions, connectorActions)
             .navigationTitle(feature.label)
             #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
             #endif
+            .sheet(isPresented: $signingIn) {
+                ConnectorSignInSheet { completed in
+                    draft = SheetDraft(sheet: completed.settings)
+                    serverError = nil
+                    model.toasts.show(ToastItem(
+                        SettingsCopy.string("settings.connectors.signed_in \(completed.signIn.name)"), symbol: "checkmark.circle.fill"))
+                }
+            }
+            .confirmationDialog(
+                SettingsCopy.string("settings.connectors.disconnect.confirm \(disconnecting?.label ?? "")"),
+                isPresented: Binding(get: { disconnecting != nil }, set: { if !$0 { disconnecting = nil } }),
+                titleVisibility: .visible, presenting: disconnecting
+            ) { item in
+                Button(SettingsCopy.string("settings.connectors.disconnect"), role: .destructive) {
+                    Task { await disconnect(item.name) }
+                }
+                Button(CommonCopy.cancel, role: .cancel) {}
+            } message: { _ in
+                Text(SettingsCopy.string("settings.connectors.disconnect.message"))
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(CommonCopy.cancel) { done(nil); dismiss() }
@@ -159,6 +198,21 @@ struct FeatureConfigureSheet: View {
             serverError = error
             showProblems = true
             openReplace(for: error)
+        }
+    }
+
+    private func disconnect(_ name: String) async {
+        working = true
+        defer { working = false }
+        do {
+            let answer = try await model.repository.client.send(Routes.Connectors.disconnect(name))
+            draft = SheetDraft(sheet: answer.settings)
+            serverError = nil
+            let key: String.LocalizationValue =
+                answer.revoked ? "settings.connectors.disconnected" : "settings.connectors.disconnected.not_revoked"
+            model.toasts.show(ToastItem(SettingsCopy.string(key), symbol: "person.crop.circle.badge.minus"))
+        } catch {
+            serverError = error
         }
     }
 
@@ -418,6 +472,7 @@ private struct ObjectsFieldView: View {
     @Binding var draft: SheetDraft
     @State private var adding: [String: String] = [:]
     @State private var open = false
+    @Environment(\.connectorActions) private var connectorActions
 
     private var items: [JSONValue] { draft.value(field)?.items ?? [] }
 
@@ -427,23 +482,46 @@ private struct ObjectsFieldView: View {
             Text(SettingsCopy.string("settings.configure.objects.empty")).font(.hub.footnote).foregroundStyle(.secondary)
         }
         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-            HStack {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    Text(title(item))
-                    if let url = value(item, "url") { Text(url).font(.hub.footnote).foregroundStyle(.secondary) }
-                }
-                Spacer()
-                Button {
-                    var kept = items
-                    kept.remove(at: index)
-                    draft.set(field.key, .array(kept))
-                } label: {
-                    Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(SettingsCopy.string("settings.configure.remove_item \(title(item))"))
+            if let signedIn = ConnectorSignedIn(item: item) {
+                // Removed by Disconnect, which revokes it, never by the list's minus.
+                SignedInConnectorRow(
+                    title: title(item), name: value(item, field.keyField ?? "name") ?? "", url: value(item, "url"),
+                    signedIn: signedIn, actions: connectorActions)
+            } else {
+                plainRow(index: index, item: item)
             }
         }
+        if field.offersSignIn, let connectorActions {
+            if let signIn = connectorActions.signIn {
+                Button(SettingsCopy.string("settings.connectors.sign_in"), systemImage: "person.badge.key", action: signIn)
+                    .accessibilityIdentifier("connector.sign_in")
+            } else {
+                Text(SettingsCopy.string("settings.connectors.web_only")).font(.hub.footnote).foregroundStyle(.secondary)
+            }
+        }
+        addGroup
+    }
+
+    private func plainRow(index: Int, item: JSONValue) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(title(item))
+                if let url = value(item, "url") { Text(url).font(.hub.footnote).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            Button {
+                var kept = items
+                kept.remove(at: index)
+                draft.set(field.key, .array(kept))
+            } label: {
+                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(SettingsCopy.string("settings.configure.remove_item \(title(item))"))
+        }
+    }
+
+    private var addGroup: some View {
         DisclosureGroup(SettingsCopy.string("settings.configure.add"), isExpanded: $open) {
             ForEach(field.fields) { sub in
                 if sub.kind == .secret {

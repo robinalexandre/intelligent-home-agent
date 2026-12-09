@@ -113,6 +113,45 @@ public enum Routes {
         }
     }
 
+    /// A connector signed in from the app (§2.9, API level 6): the server runs the service's
+    /// login and keeps the tokens; the app opens the page and hands back what came back.
+    public enum Connectors {
+        public static func startSignIn(_ start: ConnectorSignInStart) -> Endpoint<ConnectorSignInStarted> {
+            .send(.post, "/features/connectors/sign-in", body: start, query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(45))
+        }
+
+        /// The code and the state, in the body: never a URL.
+        public static func completeSignIn(_ completion: ConnectorSignInCompletion) -> Endpoint<ConnectorSignInCompleted> {
+            .send(
+                .post, "/features/connectors/sign-in/complete", body: completion,
+                query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(45))
+        }
+
+        /// Revokes where the service allows it, and removes the connector.
+        public static func disconnect(_ name: String) -> Endpoint<ConnectorDisconnected> {
+            .send(.delete, "/features/connectors/sign-in/\(segment(name))", query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(30))
+        }
+    }
+
+    /// Asking a computer to run what the hub signs (§6.2, API level 6). Only the computer
+    /// approves; the app asks, reads, and withdraws what still waits.
+    public enum HandoffTrust {
+        public static func get() -> Endpoint<HubCore.HandoffTrust> {
+            .get("/handoff-trust", query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        public static func ask(_ computer: String, idempotencyKey: String? = nil) -> Endpoint<TrustAnswer> {
+            Endpoint.send(
+                .post, "/handoff-trust/requests", body: TrustAsk(computer: computer),
+                query: [QueryItem("lang", HubLanguage.code)], creating: true
+            ).reusing(idempotencyKey)
+        }
+
+        public static func withdraw(_ requestID: String) -> Endpoint<TrustAnswer> {
+            .send(.delete, "/handoff-trust/requests/\(segment(requestID))", query: [QueryItem("lang", HubLanguage.code)])
+        }
+    }
+
     /// Where the assistant writes by itself and asks its questions (hub-api.md, main channels).
     public enum MainChannels {
         /// Every chat the hub knows, and which are main; what they need in French.

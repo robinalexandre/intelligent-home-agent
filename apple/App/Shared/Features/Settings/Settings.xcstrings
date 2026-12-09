@@ -15751,6 +15751,384 @@
         }
       }
     },
+    "settings.computers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Computers" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ordenadores" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ordinateurs" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "电脑" } }
+      }
+    },
+    "settings.computers.approve_line" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "To run on that computer to say yes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Para ejecutar en ese ordenador y decir que sí" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "À lancer sur cet ordinateur pour dire oui" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在那台电脑上运行以表示同意" } }
+      }
+    },
+    "settings.computers.ask %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Ask %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pedir a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Demander à %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "向 %@ 请求" } }
+      }
+    },
+    "settings.computers.asked %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Request sent to %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solicitud enviada a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Demande envoyée à %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已向 %@ 发送请求" } }
+      }
+    },
+    "settings.computers.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No computer has published its key yet: run the handoff skill once on each." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ningún ordenador ha publicado aún su clave: ejecuta el handoff una vez en cada uno." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun ordinateur n’a encore publié sa clé : lance la passation une fois sur chacun." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有电脑发布其密钥：请在每台电脑上运行一次 handoff。" } }
+      }
+    },
+    "settings.computers.fingerprint %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Server key: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Clave del servidor: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Clé du serveur : %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器密钥：%@" } }
+      }
+    },
+    "settings.computers.intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A signed handoff runs by itself only on a computer that allowed it, there. From the app, you can only ask." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Un handoff firmado solo se ejecuta solo en un ordenador que lo ha autorizado, allí. Desde la app solo puedes pedirlo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une passation signée ne se lance seule que sur un ordinateur qui l’a autorisé, là-bas. Depuis l’app, tu peux seulement demander." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "签名的交接只会在已在本机允许的电脑上自动运行。在应用中你只能发出请求。" } }
+      }
+    },
+    "settings.computers.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Signing is off on this server (HUB_SIGNING)." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La firma está desactivada en este servidor (HUB_SIGNING)." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La signature est éteinte sur ce serveur (HUB_SIGNING)." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此服务器未开启签名（HUB_SIGNING）。" } }
+      }
+    },
+    "settings.computers.status.approved %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Approved on %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aprobado en %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Validé sur %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已在 %@ 上批准" } }
+      }
+    },
+    "settings.computers.status.none %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not asked of %@ yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no se ha pedido a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore demandé à %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未向 %@ 请求" } }
+      }
+    },
+    "settings.computers.status.outdated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The key changed: ask %@ again" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La clave ha cambiado: vuelve a pedirlo a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La clé a changé : redemande à %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "密钥已更改：请重新向 %@ 请求" } }
+      }
+    },
+    "settings.computers.status.refused %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Refused on %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Rechazado en %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Refusé sur %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 已拒绝" } }
+      }
+    },
+    "settings.computers.status.unknown %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unknown state for %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Estado desconocido para %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "État inconnu pour %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 状态未知" } }
+      }
+    },
+    "settings.computers.status.waiting %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for approval on %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esperando la aprobación en %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En attente de validation sur %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "等待 %@ 批准" } }
+      }
+    },
+    "settings.computers.status.withdrawn %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Request withdrawn for %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solicitud retirada para %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Demande retirée pour %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已撤回对 %@ 的请求" } }
+      }
+    },
+    "settings.computers.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Computers that run by themselves" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ordenadores que ejecutan solos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ordinateurs qui lancent seuls" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "自动运行的电脑" } }
+      }
+    },
+    "settings.computers.withdraw" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Withdraw the request" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Retirar la solicitud" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retirer la demande" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "撤回请求" } }
+      }
+    },
+    "settings.connectors.connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connected" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conectado" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connecté" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已连接" } }
+      }
+    },
+    "settings.connectors.connected_as %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Connected as %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conectado como %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connecté en tant que %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已以 %@ 身份连接" } }
+      }
+    },
+    "settings.connectors.declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign-in cancelled." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Inicio de sesión cancelado." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connexion annulée." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录已取消。" } }
+      }
+    },
+    "settings.connectors.disconnect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Disconnect" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desconectar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Déconnecter" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "断开连接" } }
+      }
+    },
+    "settings.connectors.disconnect.confirm %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Disconnect %@?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Desconectar %@?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Déconnecter %@ ?" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "断开 %@ 的连接？" } }
+      }
+    },
+    "settings.connectors.disconnect.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The server revokes the access where the service allows it, then removes the connector." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "El servidor revoca el acceso cuando el servicio lo permite y después quita el conector." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le serveur révoque l’accès quand le service le permet, puis retire le connecteur." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器会在服务允许时撤销访问权限，然后移除该连接器。" } }
+      }
+    },
+    "settings.connectors.disconnected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Disconnected" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desconectado" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Déconnecté" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已断开连接" } }
+      }
+    },
+    "settings.connectors.disconnected.not_revoked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Disconnected. Remove the access on the service’s page too." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desconectado. Quita también el acceso en la página del servicio." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Déconnecté. Retire aussi l’accès sur la page du service." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已断开连接。请同时在该服务的页面上移除访问权限。" } }
+      }
+    },
+    "settings.connectors.form.client_id" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Client ID (optional)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "ID de cliente (opcional)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Identifiant client (facultatif)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "客户端 ID（可选）" } }
+      }
+    },
+    "settings.connectors.form.client_id.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only if the service gave you one: otherwise the server registers itself." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo si el servicio te dio uno: si no, el servidor se registra solo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Seulement si le service t’en a donné un : sinon le serveur s’enregistre lui-même." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅当服务提供了客户端 ID 时填写，否则服务器会自行注册。" } }
+      }
+    },
+    "settings.connectors.form.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The service’s page opens here. The server keeps the access, never the app." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "La página del servicio se abre aquí. El servidor guarda el acceso, nunca la app." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "La page du service s’ouvre ici. Le serveur garde l’accès, jamais l’app." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务的页面会在此打开。访问权限由服务器保存，绝不保存在应用中。" } }
+      }
+    },
+    "settings.connectors.form.go" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the login page" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir la página de inicio de sesión" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir la page de connexion" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开登录页面" } }
+      }
+    },
+    "settings.connectors.form.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Service name" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre del servicio" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom du service" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务名称" } }
+      }
+    },
+    "settings.connectors.form.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Short name" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre corto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom court" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "简称" } }
+      }
+    },
+    "settings.connectors.form.scope" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Scopes (optional)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Scopes (opcional)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Scopes (facultatif)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Scope（可选）" } }
+      }
+    },
+    "settings.connectors.form.scope.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Empty: what the service asks for. Grant as little as you can." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vacío: lo que pide el servicio. Concede lo mínimo posible." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vide : ce que le service demande. Accorde le moins possible." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "留空则使用服务要求的范围。请尽量少授权。" } }
+      }
+    },
+    "settings.connectors.form.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to a service" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Iniciar sesión en un servicio" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connexion à un service" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录服务" } }
+      }
+    },
+    "settings.connectors.form.url" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "MCP server address" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Dirección del servidor MCP" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adresse du serveur MCP" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "MCP 服务器地址" } }
+      }
+    },
+    "settings.connectors.form.writes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Changes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cambios" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Modifications" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "修改" } }
+      }
+    },
+    "settings.connectors.form.writes.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On my yes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Con mi visto bueno" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur mon accord" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "经我同意" } }
+      }
+    },
+    "settings.connectors.form.writes.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Read only" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo lectura" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lecture seule" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只读" } }
+      }
+    },
+    "settings.connectors.sign_in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in to a service" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Iniciar sesión en un servicio" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Se connecter à un service" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录服务" } }
+      }
+    },
+    "settings.connectors.signed_in %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ is connected." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ está conectado." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ est connecté." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 已连接。" } }
+      }
+    },
+    "settings.connectors.web_only" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in from the web app or with scripts/mcp_login.py." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Inicia sesión desde la app web o con scripts/mcp_login.py." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connecte-toi depuis l’app web ou avec scripts/mcp_login.py." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请在网页版应用中或使用 scripts/mcp_login.py 登录。" } }
+      }
+    },
+    "settings.connectors.wrong_state" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This answer is not from this sign-in: nothing was sent." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta respuesta no viene de este inicio de sesión: no se ha enviado nada." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce retour ne vient pas de cette connexion : rien n’a été envoyé." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此返回不属于本次登录：未发送任何内容。" } }
+      }
+    },
     "settings.configure.objects.empty" : {
       "extractionState" : "manual",
       "localizations" : {

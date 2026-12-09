@@ -120,6 +120,9 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
     public var fields: [SheetField]
     /// A sign-in made on another screen of the app (`accounts`).
     public var target: String?
+    /// A list of connectors whose items the server signs in from the app (hub-api.md §2.9, API
+    /// level 6): each item then says `signed_in`.
+    public var offersSignIn: Bool
 
     public var id: String { key }
 
@@ -127,8 +130,9 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
         key: String, kind: Kind, label: String, help: String? = nil, required: Bool = false, from: String? = nil,
         set: Bool? = nil, value: JSONValue? = nil, placeholder: String? = nil, choices: [SheetChoice] = [],
         minimum: Int? = nil, maximum: Int? = nil, lan: Bool? = nil, item: Kind? = nil, keyField: String? = nil,
-        fields: [SheetField] = [], target: String? = nil
+        fields: [SheetField] = [], target: String? = nil, offersSignIn: Bool = false
     ) {
+        self.offersSignIn = offersSignIn
         self.key = key
         self.kind = kind
         self.label = label
@@ -152,6 +156,7 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
         case key, kind, label, help, required, from, set, value, placeholder, choices, minimum, maximum, lan, item
         case fields, target
         case keyField = "key_field"
+        case offersSignIn = "sign_in"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -173,6 +178,7 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
         keyField = try? container.decodeIfPresent(String.self, forKey: .keyField)
         fields = Self.lenientList(try? container.decodeIfPresent([JSONValue].self, forKey: .fields))
         target = try? container.decodeIfPresent(String.self, forKey: .target)
+        offersSignIn = (try? container.decodeIfPresent(Bool.self, forKey: .offersSignIn)) ?? false
     }
 
     /// Written back as the hub sends it: what it leaves out stays out.
@@ -195,6 +201,7 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
         try container.encodeIfPresent(keyField, forKey: .keyField)
         if !fields.isEmpty { try container.encode(fields, forKey: .fields) }
         try container.encodeIfPresent(target, forKey: .target)
+        if offersSignIn { try container.encode(true, forKey: .offersSignIn) }
     }
 
     /// The fields that decode; one this build cannot read is left out rather than the sheet.
@@ -391,6 +398,8 @@ public struct SheetDraft: Hashable, Sendable {
         return .array(
             items.map { item in
                 guard case .object(var object) = item else { return item }
+                // What the server says of a sign-in is read, never sent: the server keeps it.
+                object[ConnectorSignedIn.key] = nil
                 for key in secrets {
                     if case .object = object[key] { object[key] = nil }
                     if case .string(let text)? = object[key], text.isEmpty { object[key] = nil }

@@ -70,8 +70,8 @@ public actor MockServer: HubTransport {
     }
 
     /// What `GET /about` answers in mock mode: every feature (none listed to hide), at the API
-    /// level of the followed repositories (docs/compat.md).
-    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"], apiLevel: 4)
+    /// level of the connectors signed in from the app and the computers asked (docs/compat.md).
+    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"], apiLevel: 6)
 
     private func respond(to request: MockRequest, headers: [String: String]) -> MockResponse {
         if request.method == "GET", request.path == "/about" { return .json(Self.about) }
@@ -126,7 +126,10 @@ public actor MockServer: HubTransport {
         case "kb": return try knowledgeRoute(request, parts: Array(parts.dropFirst()))
         case "devices", "pairing-codes": return try devicesRoute(request, parts: parts)
         case "settings", "refresh", "notifications": return try miscRoute(request, parts: parts)
+        case "features" where parts.count >= 3 && parts[1] == "connectors" && parts[2] == "sign-in":
+            return try connectorSignInRoute(request, parts: parts)
         case "features": return try featuresRoute(request, parts: parts)
+        case "handoff-trust": return try handoffTrustRoute(request, parts: parts)
         case "to-connect": return try toConnectRoute(request, parts: parts)
         case "restart":
             guard request.method == "POST", parts.count == 1 else { throw .notFound }
