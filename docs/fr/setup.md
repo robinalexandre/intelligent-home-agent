@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: 341075e20586e9845610443dff999770d27e57af7b47cc96076862d507f253ce
+source-sha256: 8614d1d70e293a73e6e382e42e47a83508bb4e322b77498026b99dcf248da009
 ---
 
 # L'installation, pas à pas
@@ -516,6 +516,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 | Fonction | Ce que ça vous donne | Ce qu'il faut | Page |
 |---|---|---|---|
 | Connecteurs | n'importe quel service avec un serveur MCP (une banque, un outil de comptabilité, un fournisseur cloud) : lu librement, modifié seulement sur votre oui | l'adresse du serveur et une connexion | [connectors.md](../connectors.md) |
+| Plugins | du code Python à vous : des outils, des boucles, des routes, des mots pour ses instructions, et un fichier de persona, sans fork. Pour les personnes qui codent | un module avec un `setup(ctx)`, `PLUGINS` ou `PLUGINS_DIR` | [plugins.md](../plugins.md) |
 | Vos serveurs | état, mesures, sauvegardes, projets Docker ; un redémarrage ou un instantané sur votre oui | un jeton d'API chez Hostinger ou Hetzner Cloud (les autres : un connecteur) | [hosting.md](../hosting.md) |
 | Placements | votre portefeuille, les plus-values, l'historique de sa valeur et les transactions, en lecture seule ; Trade Republic d'abord | un compte Trade Republic, l'extra `investments` (une API non officielle) | [investments.md](investments.md) |
 

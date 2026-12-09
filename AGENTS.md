@@ -42,6 +42,8 @@ src/lineup_agent/
                     chatgpt-subscription): Codex's app-server, every tool of its own off,
                     the agent's tools as its dynamic tools (docs/chatgpt-subscription.md)
   prompts.py        system prompt, built from what is configured
+  plugins.py        the owner's own code loaded at startup (setup(ctx): tools, loops,
+                    routes, prompt words, settings) and PERSONA_FILE (docs/plugins.md)
   i18n.py           every word the code says to the user, per language
   when.py           dates and times as people say them ("tomorrow at 9:00", "samedi 28
                     nov. à 9 h"), for every line a person reads; JSON fields stay ISO

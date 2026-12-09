@@ -595,6 +595,9 @@ class Settings(BaseSettings):
     assistant_name: str = "Assistant"
     # What the assistant calls the user; empty: no name.
     user_name: str | None = None
+    # A text file the owner writes about the assistant, the home and how to answer, added
+    # to the system prompt (docs/plugins.md).
+    persona_file: str | None = None
     language: str = "en"
     timezone: str = "UTC"
     conversation_ttl_seconds: int = 300
@@ -1129,6 +1132,12 @@ class Settings(BaseSettings):
     # builds it there; missing, /lineup/ answers 404.
     lineup_web_dir: str = "web/lineup/dist"
 
+    # --- Plugins: code of your own loaded at startup (docs/plugins.md) -----------------
+    # Python modules with a setup(ctx), comma-separated; plus every module and package of
+    # PLUGINS_DIR, and every installed package's lineup_agent.plugins entry point.
+    plugins: CsvList = []
+    plugins_dir: str | None = None
+
     # --- What the agent keeps on disk --------------------------------------------------
     # Where the agent keeps what must survive a restart (the journal, a connector's rotated
     # login); a volume in Docker.
@@ -1423,6 +1432,7 @@ class Settings(BaseSettings):
         "dreams_leave_out",
         "browser_vpn_sites",
         "browser_home_sites",
+        "plugins",
         mode="before",
     )
     @classmethod

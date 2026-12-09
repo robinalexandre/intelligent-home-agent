@@ -492,7 +492,7 @@ def test_the_api_serves_the_last_reports(monkeypatch, data_dir):
     monkeypatch.setattr(
         main,
         "build_agent",
-        lambda settings, ha, http, home=None, hub=None, location=None, accounts=None: StubAgent(),
+        lambda settings, ha, http, *args, **kwargs: StubAgent(),
     )
     try:
         with TestClient(main.app) as client:

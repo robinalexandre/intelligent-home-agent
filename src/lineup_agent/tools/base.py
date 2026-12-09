@@ -667,6 +667,11 @@ class ToolRegistry:
         # What runs by itself (a watcher, an alert), on or off as the app started it: set
         # by main's lifespan, read by what_i_can_do (tools/capabilities.py).
         self.watching: dict[str, bool] = {}
+        # What plugins add to what_i_can_do (plugins.py): a tool's domain by its name, a
+        # domain's words (label, summary), a watcher's words (label, does).
+        self.tool_domains: dict[str, str] = {}
+        self.domain_words: dict[str, tuple[str, str]] = {}
+        self.watcher_words: dict[str, tuple[str, str]] = {}
         # Every repo the user reaches on GitHub (owned, shared, their organisations'), when
         # the agent may read them: the Lineup app's list of the repos a handoff may work in.
         self.reachable_repos: Callable[[], Awaitable[list[dict[str, Any]]]] | None = None

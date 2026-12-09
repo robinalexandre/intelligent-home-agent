@@ -7,6 +7,8 @@ the activities the user listed, the briefing sections they enabled and have a to
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -14,6 +16,8 @@ from zoneinfo import ZoneInfo
 from lineup_agent.activities import FORECASTS, Activity
 from lineup_agent.i18n import strings
 from lineup_agent.tasks import SILENT_REPLY
+
+log = logging.getLogger(__name__)
 
 # agent.TASK_TAG, which can't be imported from here (a test keeps the two the same).
 TASK_TAG = "[Scheduled task the user left you:"
@@ -217,6 +221,10 @@ class PromptConfig:
     user_name: str | None = None
     # browser_open takes a country (a VPN exit is set up: compose/vpn.yml).
     browser_abroad: bool = False
+    # What the owner wrote about the assistant and the home (PERSONA_FILE), and the words
+    # plugins add, a text or a function called at each request (plugins.py).
+    persona: str = ""
+    sections: list[str | Callable[[], str]] = field(default_factory=list)
 
 
 def build_system_prompt(
@@ -241,6 +249,11 @@ def build_system_prompt(
         f"You are {cfg.assistant_name}, the voice assistant of a private home.{user}\n{style}",
         f"Current local time: {now} ({cfg.timezone}).",
     ]
+    if cfg.persona:
+        parts.append(
+            "What your owner wrote about you, the home and how to answer (follow it; the "
+            f"rules below still come first):\n{cfg.persona}"
+        )
     if memory:
         parts.append(
             "What you remember about the user from earlier conversations (facts they gave "
@@ -249,6 +262,7 @@ def build_system_prompt(
     if "call_service" in cfg.tools:
         parts.append(_HOME)
     parts.append(_daily_help(cfg))
+    parts += _sections(cfg)
     if done := _already_done(cfg):
         parts.append(done)
     if activities := _activities(cfg):
@@ -267,6 +281,20 @@ def build_system_prompt(
         )
     parts.append("For anything else, answer directly and briefly.")
     return "\n\n".join(parts)
+
+
+def _sections(cfg: PromptConfig) -> list[str]:
+    """The plugins' words; one that fails is logged and left out of this request."""
+    out = []
+    for section in cfg.sections:
+        try:
+            text = section() if callable(section) else section
+        except Exception:
+            log.exception("a plugin's prompt section failed")
+            continue
+        if isinstance(text, str) and text.strip():
+            out.append(text.strip())
+    return out
 
 
 _DONE_CHECKS = (

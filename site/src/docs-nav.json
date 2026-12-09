@@ -82,6 +82,7 @@
         ["tasks", "Tasks", "Tâches"],
         ["standing-approvals", "Standing approvals", "Accords permanents"],
         ["connectors", "Connectors", "Connecteurs"],
+        ["plugins", "Plugins", "Plugins"],
         ["hosting", "Your servers", "Vos serveurs"],
         ["investments", "Investments", "Placements"]
       ]

@@ -69,6 +69,7 @@ Two kinds of settings share `.env`:
 |---|---|---|
 | `ASSISTANT_NAME` | `Assistant` | What the assistant calls itself; also closes a conversation ("thanks, Assistant"). |
 | `USER_NAME` | unset | What the assistant calls you. |
+| `PERSONA_FILE` | unset | A text file you write about the assistant, your home and how to answer, added to its instructions ([plugins.md](plugins.md#a-persona-file)). |
 | `LANGUAGE` | `en` | `en`, `fr`, `es` (Spanish) or `zh` (Simplified Chinese): the replies and the words the code itself writes (buttons, errors, notifications, briefings). |
 | `TIMEZONE` | `UTC` | IANA time zone, e.g. `Europe/Paris`. |
 | `CONVERSATION_TTL_SECONDS` | `300` | How long a spoken conversation is remembered, with its files and what waits for your yes. |
@@ -449,11 +450,13 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 
 ### Connectors and hosting
 
-[connectors.md](connectors.md), [hosting.md](hosting.md), [investments.md](investments.md).
+[connectors.md](connectors.md), [plugins.md](plugins.md), [hosting.md](hosting.md), [investments.md](investments.md).
 
 | Setting | Default | What it does |
 |---|---|---|
 | `MCP_SERVERS` | `[]` | Remote MCP servers, a JSON list of `name`, `url`, a login, and optionally `label`, `writes` (`off` or `confirm`), `read_tools`. |
+| `PLUGINS` | empty | Python modules of your own with a `setup(ctx)`, comma-separated, loaded at startup. |
+| `PLUGINS_DIR` | unset | A folder whose every module and package is loaded as a plugin. Installed packages with a `lineup_agent.plugins` entry point load without either. |
 | `HOSTING_PROVIDER`, `HOSTING_API_TOKEN` | unset | Your servers at `hostinger` or `hetzner`. |
 | `TRADE_REPUBLIC_PHONE`, `TRADE_REPUBLIC_PIN` | unset | Your investments at Trade Republic, read-only (`investments` extra): the login's phone number (international) and PIN. |
 | `TRADE_REPUBLIC_SESSION_KEY` | unset | A Fernet key that keeps the session, encrypted, across restarts; unset, each restart needs a new login. |

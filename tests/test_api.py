@@ -66,7 +66,7 @@ def make_client(monkeypatch):
         monkeypatch.setattr(
             main,
             "build_agent",
-            lambda settings, ha, http, home=None, hub=None, location=None, accounts=None: stub,
+            lambda settings, ha, http, *args, **kwargs: stub,
         )
         test_client = TestClient(main.app)
         test_client.__enter__()
@@ -1012,7 +1012,7 @@ def test_what_the_tools_do_in_the_background_runs_while_the_app_does(monkeypatch
     monkeypatch.setattr(
         main,
         "build_agent",
-        lambda settings, ha, http, home=None, hub=None, location=None, accounts=None: stub,
+        lambda settings, ha, http, *args, **kwargs: stub,
     )
     with TestClient(main.app) as client:
         assert client.get("/health").status_code == 200

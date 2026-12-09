@@ -212,11 +212,12 @@ def overview(
         key: (label.format(name=assistant), summary)
         for key, (label, summary) in s.capability_domains.items()
     }
+    words |= registry.domain_words
     grouped: dict[str, list[Tool]] = {}
     modules: dict[str, set[str]] = {}
     for tool in registry.tools():
         module = module_of(tool)
-        key = domain_key(module)
+        key = registry.tool_domains.get(tool.name) or domain_key(module)
         grouped.setdefault(key, []).append(tool)
         modules.setdefault(key, set()).add(module)
     order = [k for k in DOMAINS if k in grouped] + sorted(k for k in grouped if k not in DOMAINS)
@@ -238,16 +239,18 @@ def overview(
     def matching(key: str) -> bool:
         return _matches(wanted, key, *modules[key], *words.get(key, ()))
 
+    watcher_words = {key: s.capability_watchers[key] for key in WATCHERS}
+    watcher_words |= registry.watcher_words
     watchers = [
         (
             key,
             {
-                "label": s.capability_watchers[key][0],
+                "label": label,
                 "on": bool(registry.watching.get(key, False)),
-                "does": s.capability_watchers[key][1],
+                "does": does,
             },
         )
-        for key in WATCHERS
+        for key, (label, does) in watcher_words.items()
     ]
     everything = {"domains": [entry(k) for k in order], "watchers": [w for _, w in watchers]}
     if not wanted:

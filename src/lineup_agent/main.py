@@ -196,6 +196,7 @@ from lineup_agent.notes_folder import FolderNotes, FolderReader
 from lineup_agent.notify import NotifyError, Ntfy
 from lineup_agent.password_fill import Filler
 from lineup_agent.pet_alerts import PetAlerts
+from lineup_agent.plugins import Plugins, load_plugins, read_persona
 from lineup_agent.progress import Tracker
 from lineup_agent.prompts import PromptConfig
 from lineup_agent.review import NightlyReview, lessons, review_note, reviewed_day
@@ -607,6 +608,7 @@ def build_registry(
     hub: HubStore | None = None,
     location: HubLocation | None = None,
     accounts: AccountsRuntime | None = None,
+    plugins: Plugins | None = None,
 ) -> ToolRegistry:
     # The mailboxes, calendars and contacts of .env and of the app's Accounts screen.
     accounts = accounts or open_accounts(settings, http)
@@ -1084,6 +1086,9 @@ def build_registry(
         registry.extend(
             build_hub_pairing_tools(hub, settings.public_url, settings.timezone, settings.language)
         )
+    if plugins is not None:
+        # The plugins' tools and loops (docs/plugins.md).
+        plugins.install(registry)
     # The core's own tools, last: the writes waiting for the user's go (the registry parks
     # them whatever is configured), the long results read part by part, and what the agent
     # can do, from the tools above.
@@ -1448,7 +1453,7 @@ def build_connectors(settings: Settings, http: httpx.AsyncClient) -> list[Connec
     return connectors
 
 
-def prompt_config(settings: Settings) -> PromptConfig:
+def prompt_config(settings: Settings, plugins: Plugins | None = None) -> PromptConfig:
     spots = [*settings.wind_spots, *settings.surf_spots]
     return PromptConfig(
         assistant_name=settings.assistant_name,
@@ -1460,6 +1465,8 @@ def prompt_config(settings: Settings) -> PromptConfig:
         spot_example=spots[0].name if spots else None,
         user_name=settings.user_name,
         browser_abroad=bool(settings.vpn_control_key and settings.browser_abroad_proxy),
+        persona=read_persona(settings),
+        sections=list(plugins.sections) if plugins is not None else [],
     )
 
 
@@ -3352,6 +3359,7 @@ def build_agent(
     hub: HubStore | None = None,
     location: HubLocation | None = None,
     accounts: AccountsRuntime | None = None,
+    plugins: Plugins | None = None,
 ) -> Agent:
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
     check_subscription(settings)
@@ -3374,11 +3382,11 @@ def build_agent(
             else f"the API ({settings.llm_model}) for the rest",
         )
     kept = build_kept(settings, http)
-    registry = build_registry(settings, ha, http, llm, home, kept, hub, location, accounts)
+    registry = build_registry(settings, ha, http, llm, home, kept, hub, location, accounts, plugins)
     return Agent(
         llm,
         registry,
-        prompt_config(settings),
+        prompt_config(settings, plugins),
         model=settings.llm_model,
         max_tokens=settings.max_tokens,
         max_tool_iterations=settings.max_tool_iterations,
@@ -3961,7 +3969,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.supervisor = open_supervisor(settings)
     # Where the user is, from Lineup (docs/location.md): before the agent, for its tools.
     location = open_location(app, settings, home_today_of(settings), place_namer(settings, http))
-    app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location, accounts)
+    # Code of the owner's own: tools, loops, routes, prompt words (docs/plugins.md).
+    plugins = load_plugins(settings, http)
+    app.state.plugins = plugins
+    app.state.agent = build_agent(
+        settings, ha, http, home, app.state.hub, location, accounts, plugins=plugins
+    )
+    plugins.serve(app)
     # The engine's program (Claude Code), fetched at the first start, checked at each.
     app.state.engine_program = engine_program(settings)
     if app.state.engine_program is not None:
@@ -4004,6 +4018,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if app.state.chats:
         log.info("main chats: %s", ", ".join(main_chats.choice.main()))
     app.state.delivery = build_delivery(settings, app.state.ntfy, main=main_chats)
+    plugins.teller = lambda title, text: tell_user(app, title, text)
     if isinstance(autonomy, Autonomy):
         ask_about_standing_approvals(main_chats, autonomy)
     if isinstance(outbox := getattr(registry, "mail_outbox", None), MailOutbox):
@@ -4175,6 +4190,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
+        await plugins.stop()
+        plugins.withdraw(app)
         if (outbox := getattr(app.state, "mail_outbox", None)) is not None:
             # A held email is not sent once the server stops.
             await outbox.aclose()
