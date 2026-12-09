@@ -1,6 +1,8 @@
 {
   "features": [
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "push",
       "label": "Notifications",
       "setting": "HUB_PUSH",
@@ -17,13 +19,21 @@
       "doc": "hub.md"
     },
     {
+      "configure": {
+        "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "reminders",
       "label": "Rappels",
       "setting": "NOTES_REPO",
       "on": true,
       "default": true,
       "served": true,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -33,13 +43,21 @@
       "doc": "tasks.md"
     },
     {
+      "configure": {
+        "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "handoffs",
       "label": "Passations",
       "setting": "NOTES_REPO",
       "on": true,
       "default": true,
       "served": true,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -49,13 +67,21 @@
       "doc": "tasks.md"
     },
     {
+      "configure": {
+        "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "tasks",
       "label": "Tâches de l'assistant",
       "setting": "NOTES_REPO",
       "on": true,
       "default": true,
       "served": true,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -65,6 +91,8 @@
       "doc": "tasks.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "requests",
       "label": "Demandes à l'assistant",
       "setting": "HUB_CHAT, WAHA_URL or TELEGRAM_BOT_TOKEN",
@@ -81,6 +109,8 @@
       "doc": "hub.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "chat",
       "label": "Discussion avec l'assistant",
       "setting": "HUB_CHAT",
@@ -97,6 +127,8 @@
       "doc": "hub.md"
     },
     {
+      "configure": null,
+      "not_in_app": "Les tâches de code tournent dans leur propre conteneur ou chez Anthropic, installés sur le serveur avec scripts/jobs_setup.py.",
       "name": "jobs",
       "label": "Tâches de code",
       "setting": "JOBS_RUNNER",
@@ -113,6 +145,8 @@
       "doc": "jobs.md"
     },
     {
+      "configure": null,
+      "not_in_app": "Une note signée se lance seule sur tes ordinateurs : seuls les réglages du serveur l'activent, pour qu'un téléphone perdu ne le puisse jamais.",
       "name": "handoff_signing",
       "label": "Passations qui se lancent seules",
       "setting": "HUB_SIGNING",
@@ -129,6 +163,8 @@
       "doc": "hub.md"
     },
     {
+      "configure": null,
+      "not_in_app": "La base de connaissances est un conteneur à côté de l'agent (compose/kb.yml), ajouté sur le serveur.",
       "name": "kb",
       "label": "Base de connaissances",
       "setting": "KB_URL",
@@ -145,6 +181,8 @@
       "doc": "knowledge.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "guides",
       "label": "Séances et recettes",
       "setting": "GUIDES_ENABLED",
@@ -161,6 +199,8 @@
       "doc": "guides.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "meals",
       "label": "Repas",
       "setting": "MEALS_ENABLED",
@@ -177,6 +217,8 @@
       "doc": "meals.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "location",
       "label": "Position et lieux",
       "setting": "LOCATION_ENABLED",
@@ -193,6 +235,8 @@
       "doc": "location.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "sessions",
       "label": "Sessions de code",
       "setting": "HUB_SESSIONS",
@@ -209,13 +253,21 @@
       "doc": "sessions.md"
     },
     {
+      "configure": {
+        "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "dev",
       "label": "Activité de dev",
       "setting": "HUB_DEV",
       "on": false,
       "default": false,
       "served": false,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -225,6 +277,8 @@
       "doc": "dev-activity.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "autonomy",
       "label": "Accords permanents",
       "setting": "STANDING_APPROVALS",
@@ -241,6 +295,14 @@
       "doc": "standing-approvals.md"
     },
     {
+      "configure": {
+        "what": "Une boîte mail en écriture, ajoutée dans Comptes.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "followups",
       "label": "Relances d'e-mails",
       "setting": "FOLLOW_UPS",
@@ -257,6 +319,8 @@
       "doc": "mail-calendar.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "sentinel",
       "label": "Sentinelle de la maison",
       "setting": "SENTINEL",
@@ -273,6 +337,14 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": {
+        "what": "Sa mémoire activée, gardée sur ce serveur.",
+        "configured": true,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "portrait",
       "label": "Ce que l'assistant sait de toi",
       "setting": "MEMORY_STORE or FORESIGHT_ENABLED",
@@ -289,6 +361,8 @@
       "doc": "memory.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "dreams",
       "label": "Rêves de la nuit",
       "setting": "DREAMS_ENABLED",
@@ -305,13 +379,15 @@
       "doc": "dreams.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "foresight",
       "label": "Prévisions et idées",
       "setting": "FORESIGHT_ENABLED",
       "on": false,
       "default": false,
       "served": false,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -321,6 +397,14 @@
       "doc": "foresight.md"
     },
     {
+      "configure": {
+        "what": "Une boîte mail en écriture, ajoutée dans Comptes.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "mail_realtime",
       "label": "Nouveaux mails en temps réel",
       "setting": "MAIL_REALTIME",
@@ -337,13 +421,15 @@
       "doc": "mail-calendar.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "memory_notes",
       "label": "La mémoire de l'assistant sur la carte des connaissances",
       "setting": "MEMORY_NOTES",
       "on": false,
       "default": false,
       "served": false,
-      "switchable": true,
+      "switchable": false,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -353,6 +439,14 @@
       "doc": "memory-notes.md"
     },
     {
+      "configure": {
+        "what": "Une application développeur Withings, puis une connexion par un lien.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "workouts",
       "label": "Séances de sport Withings",
       "setting": "WITHINGS_CLIENT_ID",
@@ -369,6 +463,14 @@
       "doc": "health.md"
     },
     {
+      "configure": {
+        "what": "Ta connexion Trade Republic ; l'assistant demande ensuite le code de l'app.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "investments",
       "label": "Placements (Trade Republic)",
       "setting": "TRADE_REPUBLIC_PHONE",
@@ -385,6 +487,14 @@
       "doc": "investments.md"
     },
     {
+      "configure": {
+        "what": "Le VIN de la voiture et un jeton de connexion de scripts/audi_login.py.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "car",
       "label": "Voiture",
       "setting": "CAR_PROVIDER",
@@ -401,6 +511,14 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": {
+        "what": "Le flux RTSP de chaque caméra sur ton réseau local.",
+        "configured": false,
+        "available": false,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": "Il faut la partie video de l'image du serveur : ajoute video à EXTRAS sur le serveur.",
       "name": "cameras",
       "label": "Photos des caméras",
       "setting": "CAMERAS_RTSP",
@@ -417,6 +535,14 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": {
+        "what": "Le mot de passe admin de ta box, sur ton réseau local.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "router",
       "label": "Box (appareils du réseau)",
       "setting": "ROUTER_PROVIDER",
@@ -433,6 +559,8 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
       "name": "leaving_home",
       "label": "Vérifier la maison quand tu quittes la zone de la maison",
       "setting": "DEPARTURE_ON_LEAVING_HOME",
@@ -449,6 +577,14 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": {
+        "what": "La box configurée, et le nom de ton téléphone dessus.",
+        "configured": false,
+        "available": true,
+        "test": false,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "leaving_home_wifi",
       "label": "Vérifier la maison quand ton téléphone quitte le Wi-Fi",
       "setting": "DEPARTURE_WIFI_MINUTES",
@@ -465,6 +601,14 @@
       "doc": "home-devices.md"
     },
     {
+      "configure": {
+        "what": "Une clé d'API ElevenLabs.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "voice_replies",
       "label": "Réponses vocales",
       "setting": "ELEVENLABS_API_KEY",
@@ -481,6 +625,8 @@
       "doc": "chat.md"
     },
     {
+      "configure": null,
+      "not_in_app": "Le navigateur est un conteneur à côté de l'agent (compose/browser.yml), ajouté sur le serveur ; sur une installation en un clic, son interrupteur est ici.",
       "name": "browser",
       "label": "Navigateur à distance",
       "setting": "BROWSER_CDP_HOST",
@@ -497,6 +643,14 @@
       "doc": "browser.md"
     },
     {
+      "configure": {
+        "what": "Un bot créé avec @BotFather et ton identifiant de discussion.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "telegram",
       "label": "Telegram",
       "setting": "TELEGRAM_BOT_TOKEN",
@@ -506,45 +660,69 @@
       "switchable": false,
       "missing": "Il faut un bot Telegram (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS) : lancez l'assistant de configuration sur le serveur (python scripts/setup.py).",
       "restart_needed": false,
-      "set_in": "server",
+      "set_in": "app",
       "description": "Parle à l'assistant par ton propre bot Telegram.",
       "group": "talk",
       "group_label": "Où lui parler",
       "doc": "chat.md"
     },
     {
+      "configure": {
+        "what": "Un sujet ntfy, sur ntfy.sh ou ton propre serveur.",
+        "configured": true,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "ntfy",
       "label": "Notifications push (ntfy)",
       "setting": "NTFY_URL",
       "on": true,
       "default": true,
       "served": true,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
-      "set_in": "server",
+      "set_in": "app",
       "description": "Briefings, comptes rendus et alertes poussés sur tout téléphone ou ordinateur.",
       "group": "talk",
       "group_label": "Où lui parler",
       "doc": "setup.md"
     },
     {
+      "configure": {
+        "what": "Son adresse et un jeton d'accès longue durée.",
+        "configured": true,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "home_assistant",
       "label": "Home Assistant",
       "setting": "HA_TOKEN",
       "on": true,
       "default": true,
-      "served": true,
-      "switchable": false,
+      "served": false,
+      "switchable": true,
       "missing": null,
-      "restart_needed": false,
-      "set_in": "server",
+      "restart_needed": true,
+      "set_in": "app",
       "description": "Tout ce que pilote ton Home Assistant, lu et commandé.",
       "group": "home_car",
       "group_label": "Maison et voiture",
       "doc": "setup.md"
     },
     {
+      "configure": {
+        "what": "L'adresse du serveur MCP du service et son jeton d'API.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
       "name": "connectors",
       "label": "Connecteurs (MCP) : ta banque, tes outils",
       "setting": "MCP_SERVERS",
@@ -554,11 +732,15 @@
       "switchable": false,
       "missing": "Il faut le serveur MCP du service et une connexion (MCP_SERVERS) : lancez l'assistant de configuration sur le serveur (python scripts/setup.py).",
       "restart_needed": false,
-      "set_in": "server",
+      "set_in": "app",
       "description": "Qonto ou tout service avec un serveur MCP : lu librement, modifié sur ton accord.",
       "group": "money",
       "group_label": "Argent",
       "doc": "connectors.md"
     }
-  ]
+  ],
+  "restart": {
+    "available": true,
+    "needed": true
+  }
 }

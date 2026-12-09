@@ -1,0 +1,68 @@
+{
+  "settings": {
+    "name": "connectors",
+    "what": "The service's MCP server address and its API token.",
+    "fields": [
+      {
+        "key": "MCP_SERVERS",
+        "kind": "objects",
+        "label": "Connectors",
+        "help": "A service with a browser login (Qonto) is added once with scripts/mcp_login.py.",
+        "required": true,
+        "from": null,
+        "value": [],
+        "key_field": "name",
+        "fields": [
+          {
+            "key": "name",
+            "kind": "text",
+            "label": "Short name",
+            "required": true,
+            "placeholder": "bank"
+          },
+          {
+            "key": "label",
+            "kind": "text",
+            "label": "Shown as",
+            "required": false,
+            "placeholder": "Qonto"
+          },
+          {
+            "key": "url",
+            "kind": "url",
+            "label": "MCP server address",
+            "required": true,
+            "placeholder": "https://mcp.example.com/mcp"
+          },
+          {
+            "key": "token",
+            "kind": "secret",
+            "label": "API token",
+            "required": false
+          },
+          {
+            "key": "writes",
+            "kind": "choice",
+            "label": "Changes",
+            "required": false,
+            "choices": [
+              {
+                "value": "off",
+                "label": "Read only"
+              },
+              {
+                "value": "confirm",
+                "label": "On my yes"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "one_of": [],
+    "configured": false,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

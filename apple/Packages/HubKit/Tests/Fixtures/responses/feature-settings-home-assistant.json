@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "name": "home_assistant",
+    "what": "Son adresse et un jeton d'accès longue durée.",
+    "fields": [
+      {
+        "key": "HA_URL",
+        "kind": "url",
+        "label": "Adresse",
+        "help": "Sur ton réseau local : une adresse privée convient.",
+        "required": true,
+        "from": "app",
+        "value": "http://192.168.1.5:8123",
+        "placeholder": "http://homeassistant.local:8123",
+        "lan": true
+      },
+      {
+        "key": "HA_TOKEN",
+        "kind": "secret",
+        "label": "Jeton d'accès longue durée",
+        "help": "Home Assistant > ton profil > Sécurité > Jetons d'accès longue durée.",
+        "required": true,
+        "from": "app",
+        "set": true
+      }
+    ],
+    "one_of": [],
+    "configured": true,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

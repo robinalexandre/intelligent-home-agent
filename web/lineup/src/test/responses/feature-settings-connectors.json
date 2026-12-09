@@ -1,0 +1,68 @@
+{
+  "settings": {
+    "name": "connectors",
+    "what": "L'adresse du serveur MCP du service et son jeton d'API.",
+    "fields": [
+      {
+        "key": "MCP_SERVERS",
+        "kind": "objects",
+        "label": "Connecteurs",
+        "help": "Un service à connexion par navigateur (Qonto) s'ajoute une fois avec scripts/mcp_login.py.",
+        "required": true,
+        "from": null,
+        "value": [],
+        "key_field": "name",
+        "fields": [
+          {
+            "key": "name",
+            "kind": "text",
+            "label": "Nom court",
+            "required": true,
+            "placeholder": "bank"
+          },
+          {
+            "key": "label",
+            "kind": "text",
+            "label": "Affiché comme",
+            "required": false,
+            "placeholder": "Qonto"
+          },
+          {
+            "key": "url",
+            "kind": "url",
+            "label": "Adresse du serveur MCP",
+            "required": true,
+            "placeholder": "https://mcp.example.com/mcp"
+          },
+          {
+            "key": "token",
+            "kind": "secret",
+            "label": "Jeton d'API",
+            "required": false
+          },
+          {
+            "key": "writes",
+            "kind": "choice",
+            "label": "Modifications",
+            "required": false,
+            "choices": [
+              {
+                "value": "off",
+                "label": "Lecture seule"
+              },
+              {
+                "value": "confirm",
+                "label": "Sur mon accord"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "one_of": [],
+    "configured": false,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

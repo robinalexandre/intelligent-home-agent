@@ -1,0 +1,33 @@
+{
+  "settings": {
+    "name": "home_assistant",
+    "what": "Its address and a long-lived access token.",
+    "fields": [
+      {
+        "key": "HA_URL",
+        "kind": "url",
+        "label": "Address",
+        "help": "On your home network: a private address is fine.",
+        "required": true,
+        "from": "app",
+        "value": "http://192.168.1.5:8123",
+        "placeholder": "http://homeassistant.local:8123",
+        "lan": true
+      },
+      {
+        "key": "HA_TOKEN",
+        "kind": "secret",
+        "label": "Long-lived access token",
+        "help": "Home Assistant > your profile > Security > Long-lived access tokens.",
+        "required": true,
+        "from": "app",
+        "set": true
+      }
+    ],
+    "one_of": [],
+    "configured": true,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

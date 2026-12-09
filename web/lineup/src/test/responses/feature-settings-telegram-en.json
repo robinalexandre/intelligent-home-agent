@@ -1,0 +1,34 @@
+{
+  "settings": {
+    "name": "telegram",
+    "what": "A bot from @BotFather and your chat ID.",
+    "fields": [
+      {
+        "key": "TELEGRAM_BOT_TOKEN",
+        "kind": "secret",
+        "label": "Bot token",
+        "help": "From @BotFather in Telegram, after /newbot.",
+        "required": true,
+        "from": null,
+        "set": false
+      },
+      {
+        "key": "TELEGRAM_CHAT_IDS",
+        "kind": "list",
+        "label": "Your chat IDs",
+        "help": "The numbers @userinfobot gives you; only these chats are answered.",
+        "required": true,
+        "from": null,
+        "value": [],
+        "minimum": null,
+        "maximum": null,
+        "item": "number"
+      }
+    ],
+    "one_of": [],
+    "configured": false,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}
