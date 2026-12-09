@@ -34,6 +34,7 @@ import {
   weekTitle,
 } from './model';
 import { Chip, LogCard, SportSkeleton, WeekStrip } from './parts';
+import { ScheduleSection } from './ScheduleSection';
 import { todayKey, useLogDeletes, useRecentLogs, useWeekLogs, useWorkouts } from './useSport';
 import './sport.css';
 
@@ -204,6 +205,7 @@ function SportHome({ now, today, onLog }: { now: Date; today: string; onLog: () 
         />
       </ListSection>
       {programmes}
+      <ScheduleSection />
     </div>
   );
 }

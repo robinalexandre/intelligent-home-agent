@@ -8,7 +8,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import { guideQuery, guidesQuery, isWorkout } from '../../api/guides';
+import { guideQuery, guidesQuery, isWorkout, type WorkoutSchedule } from '../../api/guides';
 import { hub } from '../../api/hub';
 import { mealsQuery } from '../../api/meals';
 import type { LastWorkout } from '../../api/overview';
@@ -26,7 +26,14 @@ import { chooseHero, nextSessionOf, recentProgramme, type HeroChoice, type HeroM
 
 const MOMENT_ICON: Record<HeroMoment, IconName> = { breakfast: 'cup', lunch: 'meals', dinner: 'moon' };
 
-export function PersoHero({ lastWorkout }: { lastWorkout: LastWorkout | null }) {
+export function PersoHero({
+  lastWorkout,
+  schedule,
+}: {
+  lastWorkout: LastWorkout | null;
+  /** Undefined from a server older than the planned sessions. */
+  schedule?: WorkoutSchedule | null;
+}) {
   const timers = useTimers();
   const now = useNow(timers.length > 0 ? 1000 : 30_000);
   const savedRun = savedRunStore.use();
@@ -59,9 +66,10 @@ export function PersoHero({ lastWorkout }: { lastWorkout: LastWorkout | null }) 
       cooking,
       mealsLogged,
       nextSession: nextSessionOf(programme, lastWorkout, sessions),
+      schedule,
       now,
     });
-  }, [hasGuides, hasMeals, cookingSteps, summaries, meals.data, plan.data, programme, lastWorkout, savedRun, timers, now]);
+  }, [hasGuides, hasMeals, cookingSteps, summaries, meals.data, plan.data, programme, lastWorkout, schedule, savedRun, timers, now]);
 
   if (!choice) return null;
   return <PersoHeroCard choice={choice} now={Date.now()} />;

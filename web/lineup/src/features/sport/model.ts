@@ -14,6 +14,7 @@ import type {
   LogSource,
   WorkoutGuide,
   WorkoutSession,
+  WorkoutSlot,
 } from '../../api/guides';
 import type { LocalDay } from '../../api/types';
 import { compareText, locale } from '../../shared/i18n';
@@ -394,6 +395,26 @@ export function logSortKey(log: Log): number {
 
 export function sortLogs(logs: Log[]): Log[] {
   return [...logs].sort((a, b) => logSortKey(b) - logSortKey(a));
+}
+
+/** "Mardi" for 2: weekdays from 1 (Monday) to 7 (Sunday), as the planned sessions count them. */
+export function weekdayName(weekday: number): string {
+  // 1 January 2024 was a Monday.
+  const text = new Intl.DateTimeFormat(locale(), { weekday: 'long' }).format(new Date(2024, 0, weekday));
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** The planned sessions in the week's order, one per day and time. */
+export function sortedSlots(slots: WorkoutSlot[]): WorkoutSlot[] {
+  const seen = new Set<string>();
+  return [...slots]
+    .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time))
+    .filter((slot) => {
+      const key = `${slot.weekday} ${slot.time}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 /** "mar. 24", or "lun. 23 nov." with the month. */

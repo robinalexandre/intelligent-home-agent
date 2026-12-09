@@ -100,7 +100,7 @@ export function TodayScreen() {
       now={now}
       fetchedAt={overview.dataUpdatedAt}
       retry={() => void overview.refetch()}
-      hero={<PersoHero lastWorkout={value.today.last_workout} />}
+      hero={<PersoHero lastWorkout={value.today.last_workout} schedule={value.today.workout_schedule} />}
       reads={reads}
     />
   );

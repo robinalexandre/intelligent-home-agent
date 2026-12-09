@@ -1,10 +1,10 @@
 /**
  * The one card the Perso hero shows (HubCore `PersoHeroChoice`, DESIGN §7.1), first match
  * wins: a run to resume, a timer, a cooking stepper to resume, a meal not noted yet in its
- * window, the next session of the most recent programme.
+ * window, the next session of the most recent programme around a planned session.
  */
 
-import type { GuideSummary, WorkoutSession } from '../../api/guides';
+import type { GuideSummary, WorkoutSchedule, WorkoutSession } from '../../api/guides';
 import type { LastWorkout } from '../../api/overview';
 import { resumableRun, type SavedRun } from '../../shared/persoState';
 import { sortedTimers, type KitchenTimer } from '../../shared/timers';
@@ -35,7 +35,22 @@ export interface HeroInputs {
   /** The moments noted today; null while today's journal is unknown, so it never guesses. */
   mealsLogged: Set<string> | null;
   nextSession: NextSession | null;
+  /** The overview's `workout_schedule`: undefined from a server older than the planned sessions. */
+  schedule?: WorkoutSchedule | null;
   now: Date;
+}
+
+/**
+ * Whether the next session is offered now: always from a server older than the planned
+ * sessions, else only inside a planned session's window (none planned: never; the session
+ * is started from Sport).
+ */
+export function sessionOffered(schedule: WorkoutSchedule | null | undefined, now: Date): boolean {
+  if (schedule === undefined) return true;
+  const window = schedule?.window;
+  if (!window) return false;
+  const at = now.getTime();
+  return Date.parse(window.from) <= at && at < Date.parse(window.until);
 }
 
 /** The meal windows, start included and end excluded, in minutes since midnight. */
@@ -59,7 +74,8 @@ export function chooseHero(inputs: HeroInputs): HeroChoice | null {
   if (inputs.cooking) return { kind: 'cooking', ...inputs.cooking };
   const moment = mealWindow(inputs.now);
   if (moment && inputs.mealsLogged && !inputs.mealsLogged.has(moment)) return { kind: 'meal', moment };
-  return inputs.nextSession ? { kind: 'next', next: inputs.nextSession } : null;
+  if (!inputs.nextSession || !sessionOffered(inputs.schedule, inputs.now)) return null;
+  return { kind: 'next', next: inputs.nextSession };
 }
 
 /**

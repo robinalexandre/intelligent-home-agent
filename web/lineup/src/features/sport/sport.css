@@ -470,6 +470,27 @@ button.effort-pill {
   background: var(--fill-quaternary);
 }
 
+.sport-schedule {
+  gap: var(--space-s);
+  padding: 0 var(--space-m);
+}
+.sport-schedule .form-card {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sport-schedule__add {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+.sport-schedule__add .form-row__end {
+  margin-inline-start: auto;
+  gap: var(--space-xs);
+}
+.sport-schedule__help {
+  margin: 0;
+}
+
 /* --- Programme */
 .resume-card {
   display: flex;

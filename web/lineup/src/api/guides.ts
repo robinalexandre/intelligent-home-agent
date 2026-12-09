@@ -167,6 +167,25 @@ export interface ExerciseHistory {
   entries: ExerciseHistoryEntry[];
 }
 
+/** A planned session: `weekday` 1 (Monday) to 7 (Sunday), `time` "HH:MM" in the schedule's zone. */
+export interface WorkoutSlot {
+  weekday: number;
+  time: string;
+}
+
+/** When Aujourd'hui offers the next session: from 2 h before a planned one to the end of its day. */
+export interface WorkoutWindow extends WorkoutSlot {
+  day: LocalDay;
+  from: Instant;
+  until: Instant;
+}
+
+export interface WorkoutSchedule {
+  slots: WorkoutSlot[];
+  tz: string;
+  window: WorkoutWindow | null;
+}
+
 const enc = encodeURIComponent;
 const guidePath = (id: string) => `/guides/${enc(id)}`;
 const logPath = (id: string) => `/logs/${enc(id)}`;
@@ -244,6 +263,27 @@ export function deleteLog(client: HubClient, id: string) {
 
 export function exerciseHistory(client: HubClient, name: string, guideId?: string, limit = 20) {
   return client.request<ExerciseHistory>('/exercises/history', { query: { name, guide_id: guideId, limit } });
+}
+
+// --- Planned sessions ----------------------------------------------------------------------
+
+/** `404 not_found` on a server older than the planned sessions: nothing to show. */
+export function getWorkoutSchedule(client: HubClient) {
+  return client.request<WorkoutSchedule>('/workouts/schedule');
+}
+
+export function workoutScheduleQuery(client: HubClient) {
+  return queryOptions({
+    queryKey: ['workout-schedule'] as const,
+    queryFn: () => getWorkoutSchedule(client),
+    staleTime: 60_000,
+    retry: false,
+  });
+}
+
+/** Replaces the planned sessions whole, in the device's zone. */
+export function putWorkoutSchedule(client: HubClient, slots: WorkoutSlot[], tz: string) {
+  return client.request<WorkoutSchedule>('/workouts/schedule', { method: 'PUT', body: { slots, tz } });
 }
 
 export function exerciseHistoryQuery(client: HubClient, name: string, guideId?: string) {

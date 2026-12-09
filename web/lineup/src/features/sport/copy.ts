@@ -34,6 +34,18 @@ const fr = {
     programmes: 'Programmes',
   },
 
+  schedule: {
+    title: 'Séances prévues',
+    help: `Aujourd’hui te propose ta séance à partir de 2${NB}h avant chaque créneau. Sans créneau, lance-la d’ici quand tu veux.`,
+    empty: `Aucun créneau${NN}: la séance ne s’affiche pas sur Aujourd’hui.`,
+    add: 'Ajouter un créneau',
+    remove: 'Retirer',
+    removeNamed: (slot: string) => `Retirer le créneau ${slot}`,
+    day: 'Jour',
+    time: 'Heure',
+    slot: (day: string, time: string) => `${day} · ${time}`,
+  },
+
   programme: {
     noSession: 'Ce programme n’a pas encore de séance.',
     recent: 'Dernières séances',
@@ -287,6 +299,18 @@ const en: typeof fr = {
     historyWeek: (n: number) => `${n} ${pluralEn(n, 'session this week', 'sessions this week')}`,
     latest: (session: string, ago: string) => `${session} · ${ago}`,
     programmes: 'Programmes',
+  },
+
+  schedule: {
+    title: 'Planned sessions',
+    help: 'Today offers your session from 2 hours before each slot. With no slot, start it from here whenever you like.',
+    empty: 'No slot: the session doesn’t show on Today.',
+    add: 'Add a slot',
+    remove: 'Remove',
+    removeNamed: (slot: string) => `Remove the slot ${slot}`,
+    day: 'Day',
+    time: 'Time',
+    slot: (day: string, time: string) => `${day} · ${time}`,
   },
 
   programme: {
@@ -544,6 +568,18 @@ const es: typeof fr = {
     programmes: 'Programas',
   },
 
+  schedule: {
+    title: 'Sesiones previstas',
+    help: 'Hoy te propone tu sesión desde 2 horas antes de cada franja. Sin franja, iníciala desde aquí cuando quieras.',
+    empty: 'Ninguna franja: la sesión no aparece en Hoy.',
+    add: 'Añadir una franja',
+    remove: 'Quitar',
+    removeNamed: (slot: string) => `Quitar la franja ${slot}`,
+    day: 'Día',
+    time: 'Hora',
+    slot: (day: string, time: string) => `${day} · ${time}`,
+  },
+
   programme: {
     noSession: 'Este programa aún no tiene sesiones.',
     recent: 'Últimas sesiones',
@@ -797,6 +833,18 @@ const zh: typeof fr = {
     historyWeek: (n: number) => `本周 ${n} 次训练`,
     latest: (session: string, ago: string) => `${session} · ${ago}`,
     programmes: '训练计划',
+  },
+
+  schedule: {
+    title: '计划的训练',
+    help: '“今天”会在每个时段前 2 小时提醒你开始训练。没有设置时段时，随时从这里开始。',
+    empty: '未设置时段：训练不会显示在“今天”。',
+    add: '添加时段',
+    remove: '移除',
+    removeNamed: (slot: string) => `移除时段 ${slot}`,
+    day: '星期',
+    time: '时间',
+    slot: (day: string, time: string) => `${day} · ${time}`,
   },
 
   programme: {

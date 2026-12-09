@@ -98,6 +98,51 @@ describe('Sport', () => {
     expect(screen.getByRole('button', { name: 'Semaine suivante' })).toBeDisabled();
   });
 
+  it('lists the planned sessions and adds one in the phone’s zone', async () => {
+    const schedule = { slots: [{ weekday: 2, time: '14:00' }], tz: 'Europe/Paris', window: null };
+    const added = { ...schedule, slots: [...schedule.slots, { weekday: 5, time: '07:30' }] };
+    const { calls } = open('/sport', {
+      'GET /hub/v1/workouts/schedule': { body: schedule },
+      'PUT /hub/v1/workouts/schedule': { body: added },
+    });
+    const section = await screen.findByRole('region', { name: 'Séances prévues' });
+    expect(within(section).getByText('Mardi · 14:00')).toBeInTheDocument();
+    expect(section).toHaveTextContent('Aujourd’hui te propose ta séance à partir de 2 h avant chaque créneau.');
+    fireEvent.change(within(section).getByLabelText('Jour'), { target: { value: '5' } });
+    fireEvent.change(within(section).getByLabelText('Heure'), { target: { value: '07:30' } });
+    await userEvent.click(within(section).getByRole('button', { name: 'Ajouter un créneau' }));
+    await waitFor(() => expect(writes(calls)).toHaveLength(1));
+    const put = writes(calls)[0]!;
+    expect(`${put.method} ${put.path}`).toBe('PUT /hub/v1/workouts/schedule');
+    expect(put.body).toEqual({
+      slots: [
+        { weekday: 2, time: '14:00' },
+        { weekday: 5, time: '07:30' },
+      ],
+      tz: 'Europe/Paris',
+    });
+    expect(await within(section).findByText('Vendredi · 07:30')).toBeInTheDocument();
+  });
+
+  it('removes a planned session, and says the session no longer shows on Aujourd’hui', async () => {
+    const schedule = { slots: [{ weekday: 2, time: '14:00' }], tz: 'Europe/Paris', window: null };
+    const { calls } = open('/sport', {
+      'GET /hub/v1/workouts/schedule': { body: schedule },
+      'PUT /hub/v1/workouts/schedule': { body: { ...schedule, slots: [] } },
+    });
+    const section = await screen.findByRole('region', { name: 'Séances prévues' });
+    await userEvent.click(within(section).getByRole('button', { name: 'Retirer le créneau Mardi · 14:00' }));
+    await waitFor(() => expect(writes(calls).map((call) => call.body)).toEqual([{ slots: [], tz: 'Europe/Paris' }]));
+    expect(await within(section).findByText('Aucun créneau : la séance ne s’affiche pas sur Aujourd’hui.')).toBeInTheDocument();
+  });
+
+  it('hides the planned sessions on a server that does not know them', async () => {
+    open('/sport', { 'GET /hub/v1/workouts/schedule': { status: 404, body: { detail: 'Not found', code: 'not_found' } } });
+    await screen.findByRole('link', { name: /Programme haut du corps/ });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('region', { name: 'Séances prévues' })).toBeNull();
+  });
+
   it('shows a day with no session', async () => {
     open('/sport?day=2026-11-25');
     expect(await screen.findByText('Pas de séance ce jour-là.')).toBeInTheDocument();

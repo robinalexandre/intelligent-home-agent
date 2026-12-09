@@ -2,6 +2,7 @@
 
 import { queryOptions } from '@tanstack/react-query';
 import type { HubClient, HubResponse } from './client';
+import type { WorkoutSchedule } from './guides';
 import type { Host, Instant, LocalDay, LocalMoment, Scope, Sources, Space } from './types';
 
 export type AttentionKind = 'pr' | 'review' | 'build' | 'issue' | 'reminder' | 'handoff' | 'task';
@@ -146,6 +147,11 @@ export interface Overview {
     tasks: AssistantTask[];
     meals: MealsToday | null;
     last_workout: LastWorkout | null;
+    /**
+     * The planned sessions; absent on an older server, where the next session is always offered.
+     * Null without guides or outside Perso.
+     */
+    workout_schedule?: WorkoutSchedule | null;
   };
   recent_sessions: SessionSummary[];
   sources: Sources;

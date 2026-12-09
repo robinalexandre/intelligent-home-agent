@@ -5,7 +5,8 @@ import { cookingStore, savedRunStore, type SavedRun } from '../../shared/persoSt
 import { timers, timersStore, type KitchenTimer } from '../../shared/timers';
 import { fixtures } from '../../test/fixtures';
 import { mockFetch, renderApp, signIn, type MockRoutes } from '../../test/renderApp';
-import { estimatedSeconds, mealWindow, nextSessionIndex } from './heroModel';
+import type { WorkoutSchedule } from '../../api/guides';
+import { estimatedSeconds, mealWindow, nextSessionIndex, sessionOffered } from './heroModel';
 
 const AFTERNOON = new Date('2026-11-26T14:35:00Z'); // 15:35 in Paris: between meals
 const LUNCH = new Date('2026-11-26T11:00:00Z'); // 12:00 in Paris
@@ -38,6 +39,11 @@ function open(routes: MockRoutes = {}, scope: 'perso' | 'all' | 'pro' = 'perso')
 }
 
 const hero = () => screen.findByRole('region', { name: 'À la une en Perso' });
+
+/** The overview of a server that knows the planned sessions. */
+function withSchedule(schedule: WorkoutSchedule) {
+  return { ...fixtures.overview, today: { ...fixtures.overview.today, workout_schedule: schedule } };
+}
 
 function timer(partial: Partial<KitchenTimer> & { key: string; label: string }): KitchenTimer {
   const now = Date.now();
@@ -75,6 +81,18 @@ describe('the hero rules', () => {
     expect(nextSessionIndex('Gone', ['Séance A', 'Séance B'])).toBe(0);
     expect(nextSessionIndex(null, ['Séance A'])).toBe(0);
     expect(nextSessionIndex('x', [])).toBeNull();
+  });
+
+  it('offers the next session always from an older server, else only in a planned window', () => {
+    const now = new Date('2026-11-26T14:35:00Z');
+    const window = { day: '2026-11-26', weekday: 4, time: '16:00', from: '2026-11-26T14:00:00Z', until: '2026-11-26T23:00:00Z' };
+    const schedule = { slots: [{ weekday: 4, time: '16:00' }], tz: 'Europe/Paris', window };
+    expect(sessionOffered(undefined, now)).toBe(true);
+    expect(sessionOffered(null, now)).toBe(false);
+    expect(sessionOffered({ slots: [], tz: 'Europe/Paris', window: null }, now)).toBe(false);
+    expect(sessionOffered(schedule, now)).toBe(true);
+    expect(sessionOffered(schedule, new Date('2026-11-26T13:59:59Z'))).toBe(false);
+    expect(sessionOffered(schedule, new Date('2026-11-26T23:00:00Z'))).toBe(false);
   });
 
   it('estimates a session from its timeline, 45 s per reps set', () => {
@@ -163,6 +181,31 @@ describe('the Perso hero of Aujourd’hui', () => {
   it('stays out of Pro, and out of the way while nothing is known', async () => {
     open({}, 'pro');
     await screen.findByRole('heading', { level: 1, name: '10 choses t’attendent.' });
+    expect(screen.queryByRole('region', { name: 'À la une en Perso' })).toBeNull();
+  });
+
+  it('leaves the next session to Sport when nothing is planned', async () => {
+    open({ 'GET /hub/v1/overview': { body: withSchedule({ slots: [], tz: 'Europe/Paris', window: null }) } });
+    await screen.findByRole('heading', { level: 1, name: '3 choses t’attendent.' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('region', { name: 'À la une en Perso' })).toBeNull();
+  });
+
+  it('offers the next session on a planned day, from 2 h before', async () => {
+    // Thursday 26 November, planned at 17:00 in Paris: from 15:00 to midnight.
+    const window = { day: '2026-11-26', weekday: 4, time: '17:00', from: '2026-11-26T14:00:00Z', until: '2026-11-26T23:00:00Z' };
+    open({ 'GET /hub/v1/overview': { body: withSchedule({ slots: [{ weekday: 4, time: '17:00' }], tz: 'Europe/Paris', window }) } });
+    const card = await hero();
+    await waitFor(() => expect(card).toHaveTextContent('Prochaine séance'));
+    expect(card).toHaveTextContent('Séance B');
+  });
+
+  it('waits for the window of the next planned session', async () => {
+    // Planned at 18:00: the window opens at 16:00, after the 15:35 of the test.
+    const window = { day: '2026-11-26', weekday: 4, time: '18:00', from: '2026-11-26T15:00:00Z', until: '2026-11-26T23:00:00Z' };
+    open({ 'GET /hub/v1/overview': { body: withSchedule({ slots: [{ weekday: 4, time: '18:00' }], tz: 'Europe/Paris', window }) } });
+    await screen.findByRole('heading', { level: 1, name: '3 choses t’attendent.' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('region', { name: 'À la une en Perso' })).toBeNull();
   });
 
