@@ -36,6 +36,7 @@ public actor MockServer: HubTransport {
         self.unpaired = options.scenario == .unpaired
         self.db = MockDatabase(
             clock: MockClock(options.clock), empty: options.scenario == .empty, words: MockWords(language: options.language))
+        if !options.plansWorkout { db.workoutSlots = [] }
         failures = options.failures
         if options.scenario == .failing {
             failures.append(MockFailure("GET *"))
@@ -120,6 +121,7 @@ public actor MockServer: HubTransport {
         case "dev": return try devRoute(request, parts: Array(parts.dropFirst()))
         case "sessions": return try sessionsRoute(request, parts: Array(parts.dropFirst()))
         case "guides", "logs", "exercises": return try guidesRoute(request, parts: parts, ifMatch: ifMatch)
+        case "workouts": return try workoutScheduleRoute(request, parts: parts)
         case "assistant": return try assistantRoute(request, parts: Array(parts.dropFirst()))
         case "meals": return try mealsRoute(request, parts: Array(parts.dropFirst()))
         case "images", "meal-photos": return try imagesRoute(request, parts: parts)

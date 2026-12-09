@@ -200,21 +200,55 @@ public struct TodayBlock: Codable, Hashable, Sendable {
     /// `nil` in Pro scope or without a food journal.
     public var meals: MealsToday?
     public var lastWorkout: LastWorkout?
+    /// The planned sessions; `nil` in Pro scope, without guides, or on an older server.
+    public var workoutSchedule: WorkoutSchedule?
+    /// Whether the server sent `workout_schedule` at all (even `null`): an older server does
+    /// not plan sessions, and the hero keeps offering the next one.
+    public var plansSessions: Bool
 
     public init(
         remindersLater: [Reminder] = [], tasks: [AssistantTask] = [], meals: MealsToday? = nil,
-        lastWorkout: LastWorkout? = nil
+        lastWorkout: LastWorkout? = nil, workoutSchedule: WorkoutSchedule? = nil, plansSessions: Bool = false
     ) {
         self.remindersLater = remindersLater
         self.tasks = tasks
         self.meals = meals
         self.lastWorkout = lastWorkout
+        self.workoutSchedule = workoutSchedule
+        self.plansSessions = plansSessions || workoutSchedule != nil
     }
 
     enum CodingKeys: String, CodingKey {
         case tasks, meals
         case remindersLater = "reminders_later"
         case lastWorkout = "last_workout"
+        case workoutSchedule = "workout_schedule"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        remindersLater = try c.decode([Reminder].self, forKey: .remindersLater)
+        tasks = try c.decode([AssistantTask].self, forKey: .tasks)
+        meals = try c.decodeIfPresent(MealsToday.self, forKey: .meals)
+        lastWorkout = try c.decodeIfPresent(LastWorkout.self, forKey: .lastWorkout)
+        plansSessions = c.contains(.workoutSchedule)
+        workoutSchedule = (try? c.decodeIfPresent(WorkoutSchedule.self, forKey: .workoutSchedule)) ?? nil
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(remindersLater, forKey: .remindersLater)
+        try c.encode(tasks, forKey: .tasks)
+        try c.encodeIfPresent(meals, forKey: .meals)
+        try c.encodeIfPresent(lastWorkout, forKey: .lastWorkout)
+        if plansSessions {
+            try c.encode(workoutSchedule, forKey: .workoutSchedule)
+        }
+    }
+
+    /// When the hero may offer the next session (`SessionGate`).
+    public var sessionGate: SessionGate {
+        plansSessions ? .scheduled(workoutSchedule?.window) : .always
     }
 }
 

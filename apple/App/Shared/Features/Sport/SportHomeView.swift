@@ -3,7 +3,8 @@ import HubDesign
 import HubStore
 import SwiftUI
 
-/// Sport home (DESIGN §7.2): "Historique des séances", then one row per programme.
+/// Sport home (DESIGN §7.2): "Historique des séances", one row per programme, then the planned
+/// sessions.
 struct SportHomeView: View {
     @Environment(GuidesStore.self) private var guides
     @Environment(LogsStore.self) private var logs
@@ -27,6 +28,8 @@ struct SportHomeView: View {
             }
 
             programmes
+
+            PlannedSessionsSection()
         }
         .sportListStyle()
         .navigationTitle(SportCopy.title)
@@ -116,7 +119,8 @@ struct SportHomeView: View {
         async let list: Void = guides.refresh()
         async let week: Void = logs.refresh(week: today)
         async let recent: Void = logs.refreshRecent()
-        _ = await (list, week, recent)
+        async let schedule: Void = guides.refreshSchedule()
+        _ = await (list, week, recent, schedule)
     }
 
     private func reload() {

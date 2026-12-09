@@ -1,7 +1,8 @@
 import Foundation
 
 /// The one card `PersoHero` shows (DESIGN §7.1), first match wins: a run to resume, a timer,
-/// a cooking stepper to resume, a meal not noted yet in its window, the next session.
+/// a cooking stepper to resume, a meal not noted yet in its window, the next session (only in a
+/// planned session's window, on a server that plans them).
 public enum PersoHeroChoice: Hashable, Sendable {
     /// "Reprendre · Séance A", "étape 14 sur 42".
     case resumeRun(SavedRun)
@@ -84,12 +85,14 @@ public enum PersoHeroChoice: Hashable, Sendable {
         public var localTime: LocalTime
         public var mealsLogged: Set<Moment>?
         public var nextSession: NextSession?
+        /// The next session shows only when the planned sessions allow it now.
+        public var sessionGate: SessionGate
         public var now: Date
 
         public init(
             savedRun: SavedRun? = nil, timers: TimerBoard = TimerBoard(), cooking: SavedCooking? = nil,
             localTime: LocalTime, mealsLogged: Set<Moment>? = nil, nextSession: NextSession? = nil,
-            now: Date = HubClock.now
+            sessionGate: SessionGate = .always, now: Date = HubClock.now
         ) {
             self.savedRun = savedRun
             self.timers = timers
@@ -97,6 +100,7 @@ public enum PersoHeroChoice: Hashable, Sendable {
             self.localTime = localTime
             self.mealsLogged = mealsLogged
             self.nextSession = nextSession
+            self.sessionGate = sessionGate
             self.now = now
         }
     }
@@ -114,6 +118,7 @@ public enum PersoHeroChoice: Hashable, Sendable {
         if let moment = Moment.window(at: inputs.localTime), let logged = inputs.mealsLogged, !logged.contains(moment) {
             return .meal(moment)
         }
+        guard inputs.sessionGate.allows(at: inputs.now) else { return nil }
         return inputs.nextSession.map { .nextSession($0) }
     }
 

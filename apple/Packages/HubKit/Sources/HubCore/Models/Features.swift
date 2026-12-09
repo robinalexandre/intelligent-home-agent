@@ -407,7 +407,10 @@ extension Overview {
         if !offers(.reminders) { copy.today.remindersLater = [] }
         if !offers(.tasks) { copy.today.tasks = [] }
         if !offers(.meals) { copy.today.meals = nil }
-        if !offers(.guides) { copy.today.lastWorkout = nil }
+        if !offers(.guides) {
+            copy.today.lastWorkout = nil
+            copy.today.workoutSchedule = nil
+        }
         if !offers(.sessions) { copy.recentSessions = [] }
         return copy
     }

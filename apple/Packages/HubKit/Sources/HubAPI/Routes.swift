@@ -574,6 +574,14 @@ public enum Routes {
             query.append(QueryItem("limit", String(max(1, limit))))
             return .get("/exercises/history", query: query)
         }
+
+        /// The planned sessions; `404` on a server that does not plan them.
+        public static func schedule() -> Endpoint<WorkoutSchedule> { .get("/workouts/schedule") }
+
+        /// Replaces the planned sessions whole, in the phone's zone.
+        public static func setSchedule(_ schedule: WorkoutScheduleIn) -> Endpoint<WorkoutSchedule> {
+            .send(.put, "/workouts/schedule", body: schedule)
+        }
     }
 
     // MARK: Meals (§9.2). Uploads get 60 s (ARCHITECTURE §6).

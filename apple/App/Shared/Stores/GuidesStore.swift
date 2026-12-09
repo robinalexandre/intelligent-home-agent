@@ -226,6 +226,31 @@ final class GuidesStore {
     }
     #endif
 
+    // MARK: Planned sessions (API §9.1)
+
+    /// Read with `refreshSchedule()`; nil until then.
+    private(set) var schedule: WorkoutSchedule?
+    /// False once the server answered `404`: it plans no sessions (an older one, or the guides
+    /// off), and Sport shows no planned sessions.
+    private(set) var plansSessions = true
+
+    func refreshSchedule() async {
+        do throws(APIError) {
+            schedule = try await repository.client.send(Routes.Guides.schedule())
+            plansSessions = true
+        } catch .notFound {
+            plansSessions = false
+            schedule = nil
+        } catch {
+            // Offline or a failure: what was read stays, and the next visit reads again.
+        }
+    }
+
+    /// Replaces the planned sessions, in the phone's zone.
+    func saveSchedule(_ slots: [WorkoutSlot]) async throws(APIError) {
+        schedule = try await repository.client.send(Routes.Guides.setSchedule(WorkoutScheduleIn(slots: slots.sorted())))
+    }
+
     /// The session that comes after the latest one done, or the first.
     func nextSession(of guide: Guide, after latest: WorkoutLog?) -> Int {
         guard !guide.sessions.isEmpty else { return 0 }

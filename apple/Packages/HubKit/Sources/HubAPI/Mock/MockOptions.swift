@@ -40,10 +40,13 @@ public struct MockOptions: Sendable, Hashable {
     /// The language the demo content speaks (`MockWords`): `fr`, `en`, `es`, `zh-Hans`. Nil serves
     /// the fixtures as written, which tests and previews read.
     public var language: String?
+    /// Whether the mock starts with a session planned an hour from now (`soonSlot`); without
+    /// one, Aujourd'hui never offers the next session.
+    public var plansWorkout: Bool
 
     public init(
         scenario: Scenario = .standard, latency: Duration = .zero, clock: Clock = .live, failures: [MockFailure] = [],
-        isDemo: Bool = false, language: String? = nil
+        isDemo: Bool = false, language: String? = nil, plansWorkout: Bool = true
     ) {
         self.scenario = scenario
         self.latency = latency
@@ -51,6 +54,7 @@ public struct MockOptions: Sendable, Hashable {
         self.failures = failures
         self.isDemo = isDemo
         self.language = language
+        self.plansWorkout = plansWorkout
     }
 
     /// The app's own language (`Bundle.main`), the one its screens are shown in.
@@ -140,7 +144,8 @@ public enum HubMode: Sendable, Hashable {
     /// `-HubMockScenario standard|empty|offline|failing|unpaired` (any case), `-HubMockLatency <ms>`,
     /// `-HubMockClock live|fixed`, `-HubMockFail "GET /dev,PUT /reminders/*=changed_elsewhere,POST /meals=413"`
     /// (see `MockFailure(rule:)`), `-HubMockLanguage fr|en|es|zh-Hans|app` (the demo content in that
-    /// language, `app` for the app's own; unset, as written). Screenshots meant to be compared use `-HubMockClock fixed`: with the
+    /// language, `app` for the app's own; unset, as written), `-HubMockWorkoutSchedule soon|none` (a
+    /// session planned an hour from now, the default, or none). Screenshots meant to be compared use `-HubMockClock fixed`: with the
     /// live clock they depend on the hour of the run. A value the mock does not know, a key with no
     /// value and a key in the wrong case (keys are case-sensitive) are logged and ignored.
     public static func from(arguments: [String]) -> HubMode {
@@ -149,7 +154,10 @@ public enum HubMode: Sendable, Hashable {
         return mode
     }
 
-    static let keys = ["HubMock", "HubMockScenario", "HubMockLatency", "HubMockClock", "HubMockFail", "HubMockLanguage"]
+    static let keys = [
+        "HubMock", "HubMockScenario", "HubMockLatency", "HubMockClock", "HubMockFail", "HubMockLanguage",
+        "HubMockWorkoutSchedule",
+    ]
 
     /// `from(arguments:)` with the warnings it logs, for tests.
     static func resolve(arguments: [String]) -> (mode: HubMode, warnings: [String]) {
@@ -207,6 +215,13 @@ public enum HubMode: Sendable, Hashable {
         }
         if let raw = value("HubMockLanguage", in: arguments) {
             options.language = raw
+        }
+        if let raw = value("HubMockWorkoutSchedule", in: arguments) {
+            switch raw.lowercased() {
+            case "soon": options.plansWorkout = true
+            case "none": options.plansWorkout = false
+            default: warnings.append("-HubMockWorkoutSchedule \(raw): expected soon or none")
+            }
         }
         return (.mock(options), warnings)
     }

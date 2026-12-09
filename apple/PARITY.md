@@ -42,6 +42,8 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | Tâches de l'assistant | same |
 | Sessions: list, filters, search, transcript, outline, sub-agents | same; the coder's state chip **ported** in #80 |
 | Sport: home, programme, exercise, history, log form, runner, Bilan | same |
+| Sport › Séances prévues: the days and times the user plans their sessions (several slots, "Mardi · 14:00"), added from a sheet (day, time) and removed by a swipe, kept on the hub in the phone's zone | here only, hub-driven (`GET`/`PUT /workouts/schedule`, hub-api.md §9.1); hidden on a hub that answers `404` (an older one, or the guides off). The web app has the same section on `/sport` |
+| Aujourd'hui's Perso hero offers the next session only in a planned session's window (two hours before it to the end of its day, until a session is logged for it); with no slot, never: the session starts from Sport | here only (hub-driven: `today.workout_schedule` of the overview); a hub without that field keeps the earlier behaviour, the next session always offered. The web app follows the same rule |
 | Recettes and guides: lists, overview, stepper, timers, "Demander à l'assistant" | same; asking only while the hub serves `requests` (hub-driven) |
 | Journal alimentaire: day, meal sheet with camera, estimates, the assistant's advice | same |
 | Savoir: map, list, note, search | same |

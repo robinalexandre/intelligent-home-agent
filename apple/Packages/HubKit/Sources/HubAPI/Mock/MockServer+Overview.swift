@@ -33,7 +33,8 @@ extension MockServer {
             lastWorkout: showPerso
                 ? lastLog.map {
                     LastWorkoutOut(logId: $0.id, day: $0.day.description, guideTitle: $0.guideTitle, session: $0.session)
-                } : nil)
+                } : nil,
+            workoutSchedule: showPerso ? workoutSchedule() : nil)
 
         let recentSessions = scope.contains(.pro)
             ? Array(

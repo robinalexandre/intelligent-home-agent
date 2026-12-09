@@ -29,6 +29,9 @@ struct MockDatabase: Sendable {
     /// When each recent request to the assistant was sent, for the rate limit.
     var assistantSent: [Date] = []
     var logs: [WorkoutLog] = []
+    /// The planned sessions (`GET`/`PUT /workouts/schedule`) and their zone.
+    var workoutSlots: [WorkoutSlot] = []
+    var workoutZone = "Europe/Paris"
     var meals: [Meal] = []
     /// Meal id → when its estimate was asked for. Estimates finish four seconds later.
     var estimating: [String: Date] = [:]
@@ -223,6 +226,7 @@ struct MockDatabase: Sendable {
         graph = load("kb-graph", as: KBGraphResponse.self)
         noteDetail = load("kb-note", as: KBNoteDetail.self)
         logs = Self.seedLogs(guides: guides, clock: clock, words: words)
+        workoutSlots = [Self.soonSlot(clock: clock)]
         meals = Self.seedMeals(clock: clock, words: words)
         settleOnNow()
         estimating = meals.filter { $0.estimate == nil && $0.date.description == clock.today }

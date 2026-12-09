@@ -55,7 +55,8 @@ struct PersoHeroResolver {
             savedRun: live && model.workout.live != nil ? nil : savedRun,
             timers: live ? TimerBoard() : model.timers.board,
             cooking: live ? nil : cooking,
-            localTime: LocalTime(now), mealsLogged: mealsLogged, nextSession: nextSession, now: now)
+            localTime: LocalTime(now), mealsLogged: mealsLogged, nextSession: nextSession,
+            sessionGate: model.overview.state.value?.today.sessionGate ?? .scheduled(nil), now: now)
     }
 
     var nextSessionGuideID: String? { programme?.id }

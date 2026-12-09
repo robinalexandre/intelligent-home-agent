@@ -364,6 +364,21 @@ struct TodayOut: Encodable {
     var tasks: [AssistantTask]
     var meals: TodayMealsOut?
     var lastWorkout: LastWorkoutOut?
+    /// Always written, `null` in Pro scope, as the server does.
+    var workoutSchedule: WorkoutSchedule?
+
+    enum CodingKeys: String, CodingKey {
+        case remindersLater, tasks, meals, lastWorkout, workoutSchedule
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(remindersLater, forKey: .remindersLater)
+        try c.encode(tasks, forKey: .tasks)
+        try c.encodeIfPresent(meals, forKey: .meals)
+        try c.encodeIfPresent(lastWorkout, forKey: .lastWorkout)
+        try c.encode(workoutSchedule, forKey: .workoutSchedule)
+    }
 }
 
 struct OverviewOut: Encodable {
