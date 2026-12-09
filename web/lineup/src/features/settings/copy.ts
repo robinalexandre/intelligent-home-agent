@@ -614,7 +614,7 @@ const en: typeof fr = {
       tapField: 'Tap the login field in the remote browser first.',
       originChanged: 'The page moved to another site since this opened: nothing was typed. Open it again.',
       inFrame: 'That field sits in a frame of the page: nothing was typed.',
-      insecure: "This page isn't secure (no https): logins are never filled there.",
+      insecure: 'This page isn’t secure (no https): logins are never filled there.',
       noLogin: 'The vault has no login for this site.',
       severalLogins: 'The vault has several logins for this site: keep only one.',
       failed: 'Filling didn’t work. Try again in a moment.',
