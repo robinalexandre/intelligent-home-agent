@@ -69,30 +69,23 @@ public struct TrustedComputer: Codable, Hashable, Sendable, Identifiable {
     public var canAsk: Bool { status != .waiting && status != .approved }
 }
 
-/// The request note on that computer, and the lines to run there.
+/// The request note on that computer. The server sends no command: the lines to run there are
+/// built here (`TrustCommands`), never taken from an answer.
 public struct TrustRequest: Codable, Hashable, Sendable {
     public var id: String
     public var requestedAt: String?
     public var requestedBy: String?
     public var closedAt: String?
-    /// The one line the computer runs to say yes.
-    public var approve: String
-    public var refuse: String
 
-    public init(
-        id: String, requestedAt: String? = nil, requestedBy: String? = nil, closedAt: String? = nil,
-        approve: String, refuse: String
-    ) {
+    public init(id: String, requestedAt: String? = nil, requestedBy: String? = nil, closedAt: String? = nil) {
         self.id = id
         self.requestedAt = requestedAt
         self.requestedBy = requestedBy
         self.closedAt = closedAt
-        self.approve = approve
-        self.refuse = refuse
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, approve, refuse
+        case id
         case requestedAt = "requested_at"
         case requestedBy = "requested_by"
         case closedAt = "closed_at"
@@ -104,8 +97,26 @@ public struct TrustRequest: Codable, Hashable, Sendable {
         requestedAt = try? container.decodeIfPresent(String.self, forKey: .requestedAt)
         requestedBy = try? container.decodeIfPresent(String.self, forKey: .requestedBy)
         closedAt = try? container.decodeIfPresent(String.self, forKey: .closedAt)
-        approve = (try? container.decodeIfPresent(String.self, forKey: .approve)) ?? ""
-        refuse = (try? container.decodeIfPresent(String.self, forKey: .refuse)) ?? ""
+    }
+}
+
+/// The lines the user may copy to run on the computer, from a fixed template and only from a
+/// request id and the hub's fingerprint that read exactly as expected: a compromised server
+/// can never make the app hand the user a command of its choosing to paste.
+public struct TrustCommands: Hashable, Sendable {
+    public let approve: String
+    public let refuse: String
+
+    static let runner = "bash ~/.claude/skills/handoff/handoff.sh"
+
+    /// Nil when the id or the fingerprint is anything else than the hub writes.
+    public init?(requestID: String, fingerprint: String) {
+        guard requestID.wholeMatch(of: /[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9._-]{1,100}/) != nil,
+            fingerprint.wholeMatch(of: /SHA256:[A-Za-z0-9+\/]{43}=*/) != nil
+        else { return nil }
+        let runner = Self.runner
+        approve = "\(runner) trust lineup '\(fingerprint)' && \(runner) sign '\(requestID)' && \(runner) done '\(requestID)'"
+        refuse = "\(runner) cancel '\(requestID)'"
     }
 }
 

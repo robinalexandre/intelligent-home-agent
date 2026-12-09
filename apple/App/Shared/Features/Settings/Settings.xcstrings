@@ -15763,10 +15763,28 @@
     "settings.computers.approve_line" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "To run on that computer to say yes" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Para ejecutar en ese ordenador y decir que sí" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "À lancer sur cet ordinateur pour dire oui" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在那台电脑上运行以表示同意" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Or, in a terminal on that computer" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "O bien, en un terminal de ese ordenador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ou, dans un terminal de cet ordinateur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "或者，在那台电脑的终端中运行" } }
+      }
+    },
+    "settings.computers.approve_there %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Approve it on %@: its handoff list shows this request at the next session." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Apruébalo en %@: su lista de handoffs muestra esta solicitud en la próxima sesión." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Valide-le sur %@ : sa liste de passations montre cette demande à la prochaine session." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请在 %@ 上批准：下次会话时，它的交接列表会显示此请求。" } }
+      }
+    },
+    "settings.computers.open_there %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the handoff on %@." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Abre el handoff en %@." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvre la passation sur %@." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请在 %@ 上打开该交接。" } }
       }
     },
     "settings.computers.ask %@" : {

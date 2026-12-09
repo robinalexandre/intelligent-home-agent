@@ -105,12 +105,35 @@ struct ConnectorSignInTests {
         let trust = try Fixtures.decode(HandoffTrust.self, from: "handoff-trust")
         let byName = Dictionary(uniqueKeysWithValues: trust.computers.map { ($0.computer, $0) })
         #expect(byName["mac"]?.status == .waiting && byName["mac"]?.canAsk == false)
-        #expect(byName["mac"]?.request?.approve.contains("handoff.sh trust lineup SHA256:") == true)
+        #expect(byName["mac"]?.request?.id == "2026-12-09-mac-allow-lineup-handoffs-to-self-run")
         #expect(byName["windows"]?.status == .approved && byName["windows"]?.canAsk == false)
         #expect(byName["linux"]?.status == TrustedComputer.Status.none && byName["linux"]?.canAsk == true && byName["linux"]?.request == nil)
         let newer = #"{"fingerprint": "SHA256:x", "computers": [{"computer": "pc", "status": "paused"}, {"status": "waiting"}]}"#
         let read = try HubJSON.decode(HandoffTrust.self, from: Data(newer.utf8))
         #expect(read.computers.map(\.computer) == ["pc"] && read.computers[0].status == .unknown && read.computers[0].canAsk)
+    }
+
+    @Test("The line to copy comes from a fixed template, only from an id and a key that read as the hub writes them")
+    func commands() throws {
+        let fingerprint = "SHA256:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5tA"
+        let id = "2026-12-09-mac-allow-lineup-handoffs-to-self-run"
+        let lines = try #require(TrustCommands(requestID: id, fingerprint: fingerprint))
+        let runner = "bash ~/.claude/skills/handoff/handoff.sh"
+        #expect(lines.approve == "\(runner) trust lineup '\(fingerprint)' && \(runner) sign '\(id)' && \(runner) done '\(id)'")
+        #expect(lines.refuse == "\(runner) cancel '\(id)'")
+        #expect(TrustCommands(requestID: id, fingerprint: fingerprint + "=") != nil)
+        for bad in [
+            "x; rm -rf ~", "2026-12-09-a$(id)", "2026-12-09-Mac", "2026-12-09-a b", "2026-12-09-a'b", "2026-12-09-",
+            "26-12-09-mac", "2026-12-09-" + String(repeating: "a", count: 101), "2026-12-09-mac\n", "2026-12-09-mac && id",
+        ] {
+            #expect(TrustCommands(requestID: bad, fingerprint: fingerprint) == nil, "\(bad)")
+        }
+        for bad in [
+            "", "SHA256:short", "sha256:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5tA", "MD5:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5tA",
+            fingerprint + "'; id; '", fingerprint + "x", "SHA256:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5t$",
+        ] {
+            #expect(TrustCommands(requestID: id, fingerprint: bad) == nil, "\(bad)")
+        }
     }
 
     @Test("The demo signs in, disconnects, and asking a computer only ever makes it wait")

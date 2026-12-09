@@ -29,7 +29,7 @@ struct HandoffTrustSheet: View {
                     ForEach(trust.computers) { computer in
                         Section {
                             TrustedComputerRow(
-                                computer: computer, working: working == computer.computer,
+                                computer: computer, fingerprint: trust.fingerprint, working: working == computer.computer,
                                 ask: { Task { await ask(computer.computer) } },
                                 withdraw: { Task { await withdraw(computer) } })
                         }
@@ -114,10 +114,13 @@ struct HandoffTrustSheet: View {
     }
 }
 
-/// One computer: its state in words, the line to run there while it waits, and what the app
-/// may do (ask, withdraw).
+/// One computer: its state in words, where to approve while it waits (its handoff list, and a
+/// line built here from a fixed template as a convenience), and what the app may do (ask,
+/// withdraw). No text of the server is ever offered as a command.
 struct TrustedComputerRow: View {
     let computer: TrustedComputer
+    /// The hub's key, the only server value the line to copy is built from, once checked.
+    let fingerprint: String
     var working = false
     let ask: () -> Void
     let withdraw: () -> Void
@@ -130,17 +133,24 @@ struct TrustedComputerRow: View {
             Image(systemName: symbol).foregroundStyle(tone)
         }
         if computer.status == .waiting, let request = computer.request {
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                Text(SettingsCopy.string("settings.computers.approve_line"))
-                    .font(.hub.footnote)
-                    .foregroundStyle(.secondary)
-                Text(request.approve)
-                    .font(.hub.footnote.monospaced())
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("computer.approve.\(computer.computer)")
-                Button(CommonCopy.copy, systemImage: "doc.on.doc") { Clipboard.copy(request.approve) }
-                    .buttonStyle(.borderless)
-                    .font(.hub.footnote.weight(.semibold))
+            if let commands = TrustCommands(requestID: request.id, fingerprint: fingerprint) {
+                Text(SettingsCopy.string("settings.computers.approve_there \(computer.computer)"))
+                    .accessibilityIdentifier("computer.where.\(computer.computer)")
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Text(SettingsCopy.string("settings.computers.approve_line"))
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                    Text(commands.approve)
+                        .font(.hub.footnote.monospaced())
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("computer.approve.\(computer.computer)")
+                    Button(CommonCopy.copy, systemImage: "doc.on.doc") { Clipboard.copy(commands.approve) }
+                        .buttonStyle(.borderless)
+                        .font(.hub.footnote.weight(.semibold))
+                }
+            } else {
+                Text(SettingsCopy.string("settings.computers.open_there \(computer.computer)"))
+                    .accessibilityIdentifier("computer.where.\(computer.computer)")
             }
             Button(SettingsCopy.string("settings.computers.withdraw"), role: .destructive, action: withdraw)
                 .disabled(working)

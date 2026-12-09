@@ -69,7 +69,11 @@ final class ConnectorSignInTests: XCTestCase {
         XCTAssertTrue(mac.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertEqual(mac.label, "En attente de validation sur mac")
         XCTAssertEqual(app.staticTexts["computer.status.windows"].firstMatch.label, "Validé sur windows")
-        XCTAssertTrue(app.staticTexts["computer.approve.mac"].firstMatch.label.contains("handoff.sh trust lineup SHA256:"))
+        XCTAssertEqual(
+            app.staticTexts["computer.where.mac"].firstMatch.label,
+            "Valide-le sur mac\u{202F}: sa liste de passations montre cette demande à la prochaine session.")
+        // The line to copy is built by the app from a fixed template, never taken from the server.
+        XCTAssertTrue(app.staticTexts["computer.approve.mac"].firstMatch.label.contains("handoff.sh trust lineup 'SHA256:"))
         XCTAssertFalse(app.buttons["computer.ask.windows"].exists)
         snapshot("iphone-computers")
         let ask = app.buttons["computer.ask.linux"].firstMatch

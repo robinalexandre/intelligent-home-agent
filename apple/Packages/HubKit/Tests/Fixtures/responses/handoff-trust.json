@@ -10,9 +10,7 @@
         "id": "2026-12-09-mac-allow-lineup-handoffs-to-self-run",
         "requested_at": "2026-12-09 10:00",
         "requested_by": "iphone",
-        "closed_at": null,
-        "approve": "bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5tA && bash ~/.claude/skills/handoff/handoff.sh sign 2026-12-09-mac-allow-lineup-handoffs-to-self-run && bash ~/.claude/skills/handoff/handoff.sh done 2026-12-09-mac-allow-lineup-handoffs-to-self-run",
-        "refuse": "bash ~/.claude/skills/handoff/handoff.sh cancel 2026-12-09-mac-allow-lineup-handoffs-to-self-run"
+        "closed_at": null
       }
     },
     {
@@ -23,9 +21,7 @@
         "id": "2026-12-08-windows-allow-lineup-handoffs-to-self-run",
         "requested_at": "2026-12-08 18:30",
         "requested_by": "iphone",
-        "closed_at": "2026-12-08 18:42",
-        "approve": "bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:Wb3cY3m1d6qQb0n6cFQe4d2l0pXo8sXJm3r1h0Yc5tA && bash ~/.claude/skills/handoff/handoff.sh sign 2026-12-08-windows-allow-lineup-handoffs-to-self-run && bash ~/.claude/skills/handoff/handoff.sh done 2026-12-08-windows-allow-lineup-handoffs-to-self-run",
-        "refuse": "bash ~/.claude/skills/handoff/handoff.sh cancel 2026-12-08-windows-allow-lineup-handoffs-to-self-run"
+        "closed_at": "2026-12-08 18:42"
       }
     },
     {

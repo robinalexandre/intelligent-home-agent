@@ -122,7 +122,7 @@ extension MockServer {
             let id = "\(db.clock.today)-\(computer)-allow-lineup-handoffs-to-self-run"
             let asked = TrustedComputer(
                 computer: computer, status: .waiting, published: index.map { trust.computers[$0].published } ?? false,
-                request: Self.trustRequest(id: id, at: db.clock.nowStamp, fingerprint: trust.fingerprint))
+                request: TrustRequest(id: id, requestedAt: db.clock.nowStamp, requestedBy: "iphone"))
             if let index { trust.computers[index] = asked } else { trust.computers.append(asked) }
             db.handoffTrust = trust
             return .json(TrustAnswer(computer: asked), status: 201)
@@ -141,14 +141,6 @@ extension MockServer {
         default:
             throw .notFound
         }
-    }
-
-    static func trustRequest(id: String, at: String, fingerprint: String) -> TrustRequest {
-        let runner = "bash ~/.claude/skills/handoff/handoff.sh"
-        return TrustRequest(
-            id: id, requestedAt: at, requestedBy: "iphone",
-            approve: "\(runner) trust lineup \(fingerprint) && \(runner) sign \(id) && \(runner) done \(id)",
-            refuse: "\(runner) cancel \(id)")
     }
 
     /// The demo's computers: the Mac waits, the PC said yes (Fixtures "handoff-trust").
