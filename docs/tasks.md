@@ -240,7 +240,8 @@ the folder ID `claude-sync`. The knowledge base indexes the folder's `knowledge/
   your computers within seconds.
 - The files are in clear on the server, as on your computers. The memory's notes go only
   to a folder that stays private: one the folder's `.gitattributes` encrypts for its git
-  copy, or any folder with `NOTES_DIR_PRIVATE=true` when it never goes to a git host.
+  copy, or any folder with `NOTES_DIR_PRIVATE=true` when it never goes to a git host
+  (never with the bridge below, which pushes the folder to one).
 - `NOTES_REPO` and `GITHUB_TOKEN`, when set too, still serve what lives on GitHub alone:
   pr-watch's shared snapshot, on its own branch.
 - A computer that can't run Syncthing (a work computer whose IT forbids it) can stay on
