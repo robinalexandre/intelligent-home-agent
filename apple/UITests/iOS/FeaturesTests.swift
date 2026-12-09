@@ -120,6 +120,68 @@ final class FeaturesTests: XCTestCase {
         XCTAssertFalse(heading("money", in: app).exists)
     }
 
+    /// Telegram is not set up: its switch opens its sheet, where the bot's token is typed once and
+    /// a chat id added; saved, the switch is on and the token never shows again.
+    func testASwitchOpensTheSheetOfWhatIsNotSetUp() {
+        let app = launch(open: "talk")
+        XCTAssertTrue(app.staticTexts["3 choses à connecter"].waitForExistence(timeout: 15), app.debugDescription)
+        let telegram = app.switches["Telegram"].firstMatch
+        reveal(telegram, in: app)
+        XCTAssertEqual(telegram.value as? String, "0")
+        reveal(app.buttons["Configurer Telegram"].firstMatch, in: app)
+        snapshot("iphone-features")
+        telegram.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+
+        let token = app.secureTextFields["configure.secret.TELEGRAM_BOT_TOKEN"].firstMatch
+        XCTAssertTrue(token.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertFalse(app.buttons["configure.save"].isEnabled)
+        token.tap()
+        token.typeText("123456:telegram-secret-token")
+        let chat = app.textFields["configure.add.TELEGRAM_CHAT_IDS"].firstMatch
+        chat.tap()
+        chat.typeText("42\n")
+        XCTAssertTrue(app.staticTexts["42"].waitForExistence(timeout: 5), app.debugDescription)
+        app.buttons["configure.save"].tap()
+
+        XCTAssertTrue(telegram.waitForExistence(timeout: 10), app.debugDescription)
+        let on = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: telegram)
+        wait(for: [on], timeout: 10)
+        XCTAssertFalse(app.staticTexts["123456:telegram-secret-token"].exists)
+    }
+
+    /// Home Assistant set up from the app: its token reads "•••• enregistrée" with Replace and
+    /// Remove (Remove off, it is required); an address the server never calls is refused under
+    /// the field, in the app's language.
+    func testASecretShowsAsSetAndTheServerSaysWhatItRefuses() {
+        let app = launch(open: "home_car")
+        XCTAssertTrue(app.staticTexts["3 choses à connecter"].waitForExistence(timeout: 15), app.debugDescription)
+        let configure = app.buttons["Configurer Home Assistant"].firstMatch
+        reveal(configure, in: app)
+        configure.tap()
+
+        let state = app.staticTexts["configure.secret_state.HA_TOKEN"].firstMatch
+        XCTAssertTrue(state.waitForExistence(timeout: 10), app.debugDescription)
+        // The token itself is never on screen, only that one is set.
+        XCTAssertTrue(state.label.hasSuffix("•••• enregistrée"), state.label)
+        XCTAssertTrue(app.buttons["configure.replace.HA_TOKEN"].exists, app.debugDescription)
+        XCTAssertFalse(app.buttons["configure.remove.HA_TOKEN"].isEnabled)
+        snapshot("iphone-configure-secret")
+
+        let url = app.textFields["configure.field.HA_URL"].firstMatch
+        url.tap()
+        url.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "http://127.0.0.1:8123")
+        // A new address asks the token again.
+        let token = app.secureTextFields["configure.secret.HA_TOKEN"].firstMatch
+        XCTAssertTrue(token.waitForExistence(timeout: 5), app.debugDescription)
+        token.tap()
+        token.typeText("new-long-lived-token")
+        app.buttons["configure.save"].tap()
+        let refused = app.descendants(matching: .any)["configure.problem.HA_URL"].firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(refused.label.contains("127.0.0.1"), refused.label)
+        snapshot("iphone-validation")
+    }
+
     func testPushOpensTheNotificationSettings() {
         let app = launch(open: "talk")
         XCTAssertTrue(app.staticTexts["3 choses à connecter"].waitForExistence(timeout: 15), app.debugDescription)

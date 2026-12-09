@@ -62,6 +62,7 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 |---|---|
 | Espaces | same |
 | Fonctionnalités (turn a hub feature off and on for every device; a search over names, lines and groups, accents ignored; the groups folded with their counts, the open ones kept on the device) | here only (hub-driven); the web app has the same search and folded groups |
+| Configurer (a feature's settings set from the app: the sheet the hub describes, text, addresses, numbers, choices, lists and small forms, a secret shown only as "•••• enregistrée" with Remplacer and Retirer, a test of the connection, the hub's refusals under their field; the switch of a feature not set up opens it; Redémarrer when a change waits for the server's next start) | here only (hub-driven): from API level 5 (`configure` in `GET /features`, hub-api.md §2.8); an older hub shows no Configure action and the switches as before. The web app has the same sheet |
 | Comptes (every mail, calendar and contacts account: add one at iCloud, Google, Microsoft, Fastmail, Hostinger, OVH or another IMAP host; per service on, paused, read or write; calendars shown, allowed for new events, the default; pause or remove the account) | here only, hub-driven (`accounts` in `GET /about`, hub-api.md §28). Google signs in through `ASWebAuthenticationSession` with PKCE, the code exchanged by the hub; Microsoft through its device code; a password is sent once and never kept on the device. The web app has the same screen, Google there through the hub's own redirect |
 | Notifications, with "hide work titles" | same; the stored choice is read whatever the earlier build named its key (see §6) |
 | Séances, Journal alimentaire, Sessions | same |
@@ -136,6 +137,7 @@ the generic ones (aliases added there, nothing removed), and this app reads what
 | `<assistant>_job` on a handoff | `assistant_job` | the job a note was sent to | hub-driven: sent by the hub |
 | `hide_<work>_titles` in a device's settings | `hide_work_titles` | `PATCH /devices/me`, `PUT /devices/me/push` | hub-driven: read and answered by the hub |
 | no `GET /about` name, no `/features` | `assistant_name`, `features`, `GET/PUT /features` | the assistant's name, Fonctionnalités | hub-driven: served by the hub (its features not switchable from the app) |
+| no settings from the app | `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | Configurer, Redémarrer | hub-driven: from API level 5; every request says the app's language (`Accept-Language`) so the hub's errors read in it |
 | KB root named after the assistant | `assistant` | Savoir's sources | **ported** in #83: a root equal to `/about`'s `assistant_name` (case ignored) reads as the assistant's |
 | meal author, task agent, push thread id named after the assistant | | Journal alimentaire, Tâches, notifications | same: shown or grouped as they come, nothing keyed on the name |
 

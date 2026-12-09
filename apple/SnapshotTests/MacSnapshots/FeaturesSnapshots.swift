@@ -25,9 +25,47 @@ final class FeaturesSnapshots: XCTestCase {
     }
 
     func testTheListFromTheHub() throws {
-        let features = try Fixtures.decode(FeatureList.self, from: "features").features
+        let hub = try Fixtures.decode(FeatureList.self, from: "features")
         let toConnect = try Fixtures.decode(ToConnectList.self, from: "to-connect").items
-        try snapshot(list(features, toConnect), named: "settings-features-list", size: CGSize(width: 640, height: 2200))
+        try snapshot(
+            list(hub.features, toConnect, restart: hub.restart), named: "settings-features-list",
+            size: CGSize(width: 640, height: 2400))
+    }
+
+    /// Where the proof of the Configure sheets starts: a group with switches, Configure, and
+    /// what waits for the restart.
+    func testTheSwitchesAndConfigure() throws {
+        let hub = try Fixtures.decode(FeatureList.self, from: "features")
+        let view = list(hub.features, [], isOpen: { .constant($0 == "talk" || $0 == "home_car") }, restart: hub.restart)
+        try snapshot(view, named: "mac-features", size: CGSize(width: 640, height: 1500))
+    }
+
+    func testTheConfigureSheetWithASecretSet() throws {
+        let sheet = try Fixtures.decode(FeatureSheetAnswer.self, from: "feature-settings-home-assistant").settings
+        try snapshot(form(SheetDraft(sheet: sheet), title: "Home Assistant"), named: "mac-configure-secret", size: CGSize(width: 520, height: 560))
+    }
+
+    func testAFieldTheServerRefused() throws {
+        let sheet = try Fixtures.decode(FeatureSheetAnswer.self, from: "feature-settings-home-assistant").settings
+        var draft = SheetDraft(sheet: sheet)
+        draft.set("HA_URL", .string("http://127.0.0.1:8123"))
+        draft.set("HA_TOKEN", .string("new-token"))
+        let refused = APIError.invalid(
+            field: "HA_URL", detail: "127.0.0.1 est une adresse que le serveur n'appelle jamais (la sienne, ou celle du cloud).")
+        try snapshot(
+            form(draft, title: "Home Assistant", error: refused, replacing: ["HA_TOKEN"]), named: "mac-validation",
+            size: CGSize(width: 520, height: 600))
+    }
+
+    func testAListAndAListOfForms() throws {
+        let telegram = try Fixtures.decode(FeatureSheetAnswer.self, from: "feature-settings-telegram").settings
+        var draft = SheetDraft(sheet: telegram)
+        draft.set("TELEGRAM_CHAT_IDS", .array([.number(42), .number(1_234_567)]))
+        try snapshot(form(draft, title: "Telegram", showProblems: true), named: "settings-configure-telegram", size: CGSize(width: 520, height: 560))
+        let connectors = try Fixtures.decode(FeatureSheetAnswer.self, from: "feature-settings-connectors").settings
+        var servers = SheetDraft(sheet: connectors)
+        servers.set("MCP_SERVERS", .array([.object(["name": .string("bank"), "label": .string("Qonto"), "url": .string("https://mcp.qonto.com/mcp")])]))
+        try snapshot(form(servers, title: "Connecteurs"), named: "settings-configure-connectors", size: CGSize(width: 520, height: 560))
     }
 
     func testTheGroupsFoldedAsTheyStart() throws {
@@ -63,15 +101,29 @@ final class FeaturesSnapshots: XCTestCase {
 
     private func list(
         _ features: [FeatureState], _ toConnect: [ToConnect], query: String = "",
-        isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) }
+        isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) }, restart: FeatureRestart? = nil
     ) -> some View {
         NavigationStack {
             Form {
                 FeaturesList(
                     features: features, toConnect: toConnect, assistant: "Sam", query: .constant(query), isOpen: isOpen,
-                    isOn: { .constant($0.on) })
+                    isOn: { .constant($0.on) }, restart: restart)
             }
             .formStyle(.grouped)
+        }
+    }
+
+    private func form(
+        _ draft: SheetDraft, title: String, error: APIError? = nil, replacing: Set<String> = [], showProblems: Bool = false
+    ) -> some View {
+        NavigationStack {
+            Form {
+                FeatureSheetForm(
+                    draft: .constant(draft), showProblems: showProblems || error != nil, serverError: error,
+                    replacing: .constant(replacing))
+            }
+            .formStyle(.grouped)
+            .navigationTitle(title)
         }
     }
 

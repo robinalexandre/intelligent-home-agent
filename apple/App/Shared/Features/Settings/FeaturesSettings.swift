@@ -14,7 +14,11 @@ import UIKit
 /// leaves the tabs, the sidebar, Aujourd'hui, the widgets and the shortcuts at once.
 struct FeaturesSettings: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @State private var features: [FeatureState]?
+    @State private var restart: FeatureRestart?
+    @State private var configuring: Configuring?
+    @State private var confirmRestart = false
     @State private var toConnect: [ToConnect] = []
     @State private var error: APIError?
     @State private var query = ""
@@ -50,10 +54,29 @@ struct FeaturesSettings: View {
             if let features {
                 FeaturesList(
                     features: features, toConnect: toConnect, assistant: model.capabilities.assistantName,
-                    query: $query, isOpen: isOpen, isOn: binding)
+                    query: $query, isOpen: isOpen, isOn: binding, restart: restart,
+                    onRestart: { confirmRestart = true },
+                    configure: { configuring = Configuring(feature: $0, turnOn: false) })
             }
         }
         .onChange(of: query) { foldedInSearch = [] }
+        .sheet(item: $configuring) { item in
+            FeatureConfigureSheet(
+                feature: item.feature, turnOnAfterSave: item.turnOn,
+                openAccounts: { router.open(.settings(.section(.accounts))) }
+            ) { after in
+                if let after { replace(with: after) }
+                Task { await load() }
+            }
+        }
+        .confirmationDialog(
+            SettingsCopy.string("settings.configure.restart.confirm"), isPresented: $confirmRestart, titleVisibility: .visible
+        ) {
+            Button(SettingsCopy.string("settings.configure.restart")) { Task { await restartServer() } }
+            Button(CommonCopy.cancel, role: .cancel) {}
+        } message: {
+            Text(SettingsCopy.string("settings.configure.restart.message"))
+        }
         .task { await load() }
         .refreshable { await load() }
     }
@@ -87,14 +110,34 @@ struct FeaturesSettings: View {
     private func binding(_ feature: FeatureState) -> Binding<Bool> {
         Binding(
             get: { features?.first { $0.name == feature.name }?.on ?? feature.on },
-            set: { on in Task { await turn(feature, on: on) } }
+            set: { on in
+                let current = features?.first { $0.name == feature.name } ?? feature
+                // Not set up yet: the sheet first, which turns it on once saved.
+                if on && current.needsSetup {
+                    configuring = Configuring(feature: current, turnOn: true)
+                } else {
+                    Task { await turn(current, on: on) }
+                }
+            }
         )
+    }
+
+    private func restartServer() async {
+        do {
+            _ = try await model.repository.client.send(Routes.Features.restart())
+            model.toasts.show(ToastItem(SettingsCopy.string("settings.configure.restarting"), symbol: "arrow.clockwise"))
+            restart?.needed = false
+        } catch {
+            model.toasts.show(ToastItem(FeatureConfigureSheet.message(for: error), symbol: "exclamationmark.triangle.fill"))
+        }
     }
 
     private func load() async {
         let client = model.repository.client
         do {
-            features = try await client.send(Routes.Features.list()).features
+            let list = try await client.send(Routes.Features.list())
+            features = list.features
+            restart = list.restart
             error = nil
         } catch {
             self.error = error
@@ -122,6 +165,13 @@ struct FeaturesSettings: View {
     private func replace(with feature: FeatureState) {
         features = features?.map { $0.name == feature.name ? feature : $0 }
     }
+
+    /// The sheet open, and whether saving it turns the feature on (opened from its switch).
+    struct Configuring: Identifiable {
+        let feature: FeatureState
+        let turnOn: Bool
+        var id: String { feature.name }
+    }
 }
 
 /// The sections of the list: an intro and a search, what is still to connect, then one section
@@ -135,12 +185,20 @@ struct FeaturesList: View {
     /// Whether a group is open (its key; `other` for a feature newer than the app).
     let isOpen: (String) -> Binding<Bool>
     let isOn: (FeatureState) -> Binding<Bool>
+    /// What waits for the server's next start (API level 5), and the restart it offers.
+    let restart: FeatureRestart?
+    let onRestart: @MainActor @Sendable () -> Void
+    let configure: (FeatureState) -> Void
 
     init(
         features: [FeatureState], toConnect: [ToConnect], assistant: String, query: Binding<String> = .constant(""),
         isOpen: @escaping (String) -> Binding<Bool> = { _ in .constant(true) },
-        isOn: @escaping (FeatureState) -> Binding<Bool>
+        isOn: @escaping (FeatureState) -> Binding<Bool>, restart: FeatureRestart? = nil,
+        onRestart: @escaping @MainActor @Sendable () -> Void = {}, configure: @escaping (FeatureState) -> Void = { _ in }
     ) {
+        self.restart = restart
+        self.onRestart = onRestart
+        self.configure = configure
         self.features = features
         self.toConnect = toConnect
         self.assistant = assistant
@@ -160,6 +218,15 @@ struct FeaturesList: View {
                 .foregroundStyle(.secondary)
                 .listRowBackground(Color.clear)
             FeatureSearchField(query: $query)
+        }
+        if restart?.needed == true {
+            Section {
+                SettingsNotice(
+                    symbol: "clock.arrow.circlepath", tone: .secondary,
+                    text: SettingsCopy.string("settings.configure.restart_banner"),
+                    action: restart?.available == true ? (title: SettingsCopy.string("settings.configure.restart"), perform: onRestart) : nil)
+                .accessibilityIdentifier("features.restart")
+            }
         }
         if searching && groups.isEmpty && waiting.isEmpty {
             Section {
@@ -183,7 +250,9 @@ struct FeaturesList: View {
             Section {
                 if open.wrappedValue || group.label == nil {
                     ForEach(group.features) { feature in
-                        FeatureRow(feature: feature, assistant: assistant, isOn: isOn(feature))
+                        FeatureRow(
+                            feature: feature, assistant: assistant, isOn: isOn(feature),
+                            configure: feature.hasConfigure ? { configure(feature) } : nil)
                     }
                 }
             } header: {
@@ -385,6 +454,8 @@ struct FeatureRow: View {
     let feature: FeatureState
     let assistant: String
     let isOn: Binding<Bool>
+    /// Its Configure sheet, when the hub describes one.
+    var configure: (() -> Void)?
 
     var body: some View {
         if feature.kind == .onEachDevice {
@@ -402,16 +473,29 @@ struct FeatureRow: View {
         ) {
             trailing
         } actions: {
-            if feature.kind == .toConnect { GuideLink(doc: feature.doc, label: feature.label) }
+            if let configure {
+                Button(SettingsCopy.string("settings.features.configure"), action: configure)
+                    .font(.hub.footnote.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(SettingsCopy.string("settings.features.configure_for \(feature.label)"))
+                    .accessibilityIdentifier("configure.\(feature.name)")
+            } else if feature.kind == .toConnect {
+                GuideLink(doc: feature.doc, label: feature.label)
+            }
         }
     }
 
     private var details: [String] {
         var lines: [String] = []
         switch feature.kind {
-        case .toConnect: if let missing = feature.missing { lines.append(missing) }
+        case .toConnect: if let needed = feature.neededLine { lines.append(needed) }
         case .onEachDevice: lines.append(SettingsCopy.string("settings.features.per_device.open"))
-        case .on, .off: if feature.setOnServerOnly { lines.append(SettingsCopy.string("settings.features.server_only")) }
+        case .on, .off:
+            if let notInApp = feature.notInApp, !feature.hasSwitch {
+                lines.append(notInApp)
+            } else if feature.setOnServerOnly {
+                lines.append(SettingsCopy.string("settings.features.server_only"))
+            }
         }
         if let note = FeaturesSettings.note(feature, assistant: assistant) { lines.append(note) }
         return lines
