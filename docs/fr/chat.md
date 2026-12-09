@@ -1,6 +1,6 @@
 ---
 source: docs/chat.md
-source-sha256: cb97d6b7c6538cfaf133d682c2bfbca7927f7663c677d9f2f55183ba0343a695
+source-sha256: d0d33afd9277566fb58013bc7634866e4ca519f2ffb3a38c77a115a0fa209e7c
 ---
 
 # Les messageries
@@ -142,8 +142,11 @@ est dans [hub-api.md §20](../hub-api.md#20-chat).
   principales, en boutons à toucher, en disant où elle a été posée : un geste y répond
   exactement comme un geste dans ce sondage, et la réponse arrive dans cette discussion. La
   première réponse, d'un côté ou de l'autre, ferme l'autre. La copie n'envoie pas de push.
+  Seule une question posée avant que l'agent ait lu quoi que ce soit venant d'autres
+  personnes est copiée, et aucune tant que des actions attendent votre accord dans cette
+  discussion ; le geste ne les approuve jamais.
 - **Un geste sur un choix est gardé** : un geste fait juste avant un redémarrage
-  s'exécute quand même après.
+  s'exécute quand même après (dans les dix minutes ; un geste arrêté, jamais).
 - **Les réponses** arrivent en messages entiers par un flux d'événements, avec un
   indicateur de travail et les lignes d'avancement en attendant ; vous pouvez arrêter une
   réponse en cours.

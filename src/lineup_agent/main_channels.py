@@ -351,9 +351,16 @@ class MainChats:
             if name == APP:
                 continue
 
-            async def copy(question: dict, sent: str, name: str = name) -> None:
+            async def copy(
+                question: dict, sent: str, name: str = name, session: ChatSession = session
+            ) -> None:
                 app = self._app()
                 if app is None or not hasattr(app, "copy_choice"):
+                    return
+                # Only a question the agent asked from the user's own words, in a chat where
+                # nothing waits for a go: a tap in the app is never taken for one.
+                waiting = any(p.shown for p in session.conversation().open_proposals())
+                if question.get("clean") is not True or waiting:
                     return
                 question["copies"] = {
                     APP: app.copy_choice(

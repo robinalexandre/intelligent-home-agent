@@ -160,6 +160,7 @@ class Agent:
         job_grant: JobGrant | None = None,
         journal_text: str | None = None,
         locked: bool = False,
+        taps_only: bool = False,
     ) -> AgentReply:
         """Run one user turn to completion and return the reply.
 
@@ -192,6 +193,8 @@ class Agent:
         the text carries what must not last (where the user went, for a zone task).
         ``locked``: sent from a locked device: the turn reads, and every write waits for the
         user's tap (ToolRegistry.run).
+        ``taps_only``: started by a tap in the app on a copy of this chat's question: only a
+        card's tap approves what waits, never this turn's words (run_proposals).
         """
         conv.turn += 1
         kept = text if journal_text is None else journal_text
@@ -246,6 +249,7 @@ class Agent:
         )
         ctx.job_grant = job_grant if scheduled else None
         ctx.locked = locked
+        ctx.taps_only = taps_only
         ctx.tells_positions = tells_positions
         request_context.set(ctx)
         ctx.name_hosts(own)

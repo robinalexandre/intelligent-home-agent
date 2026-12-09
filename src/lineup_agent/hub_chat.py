@@ -111,6 +111,8 @@ PUSHED = frozenset({"text", "voice", "report", "result", "choice", "proposals"})
 # Kept on a message for the server alone: which chat's question a copy answers, and an
 # answer taken here that has not started yet.
 HIDDEN = frozenset({"answers", "to_run"})
+# An answer a restart stopped runs after it only this soon: later, the user has moved on.
+RESUME_SECONDS = 600
 
 
 def _now() -> str:
@@ -310,6 +312,8 @@ class Turn:
     finished_at: str | None = None
     cancel_requested: bool = False
     counted: bool = True
+    # The choice message whose answer this turn runs (AppChat.take_answer), if any.
+    answer: str | None = None
     ended: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
 
     def as_json(self) -> dict[str, Any]:
@@ -523,19 +527,23 @@ class AppChat:
 
     # --- Answers taken here, run once ---------------------------------------------------
 
-    def take_answer(self, message: dict[str, Any], selected: list[str], picked: list[str]) -> None:
+    def take_answer(
+        self, message: dict[str, Any], selected: list[str], picked: list[str], locked: bool
+    ) -> None:
         """A tap on a choice: answered here before anything runs, with what is left to run
-        (``picked``) kept until it starts, so a restart in between runs it after all."""
+        (``picked``, and whether the device was locked) kept until it starts, so a restart
+        in between runs it after all, as locked as it was."""
         choice = {**message["choice"], "answered": selected}
-        self.changed(self.log.update(message["id"], choice=choice, to_run=picked))
+        to_run = {"picked": picked, "locked": locked, "at": time.time()}
+        self.changed(self.log.update(message["id"], choice=choice, to_run=to_run))
 
     def running(self, message_id: str) -> None:
-        """The answer taken here starts: a restart from now on does not run it again."""
+        """The answer taken here starts, or was stopped: a restart does not run it again."""
         message = self.log.get(message_id)
         if message is not None and message.get("to_run") is not None:
             self.log.update(message_id, to_run=None)
 
-    def run_answer(self, message: dict[str, Any], picked: list[str], locked: bool = False) -> Turn:
+    def run_answer(self, message: dict[str, Any], picked: list[str], locked: bool) -> Turn:
         """The answer, run as a turn of this thread, or in the background for a copy of
         another chat's question (that chat's conversation answers it, and says so there)."""
         sessions = self.sessions()
@@ -546,24 +554,42 @@ class AppChat:
 
         async def run() -> None:
             self.running(message["id"])
-            await session.chose(choice_id, picked)
+            if answers:
+                await session.chose(choice_id, picked, from_app=True)
+            else:
+                await session.chose(choice_id, picked)
 
         async def aside() -> None:
             # This thread's turn only hands it over: the other chat's conversation answers.
+            self.running(message["id"])
             self.background(as_device(locked, run()))
 
         work = aside if answers else run
-        return self.submit(None, lambda _t: as_device(locked, work()), counted=False)
+        turn = self.submit(None, lambda _t: as_device(locked, work()), counted=False)
+        turn.answer = message["id"]
+        return turn
 
     def resume_answers(self) -> int:
-        """Answers taken here that a restart stopped before they started: run now."""
+        """Answers taken here that a restart stopped before they started, run now if they
+        are recent; an older one is dropped (the user has moved on)."""
         resumed = 0
         for message in self.log.waiting_answers():
-            choice = message.get("choice")
-            if not choice:
+            to_run, choice = message["to_run"], message.get("choice")
+            self.running(message["id"])
+            if (
+                not choice
+                or not isinstance(to_run, dict)
+                or not isinstance(to_run.get("picked"), list)
+            ):
+                continue
+            if time.time() - float(to_run.get("at") or 0) > RESUME_SECONDS:
+                log.info(
+                    "An answer to %s from before the restart is too old: dropped", choice["id"]
+                )
                 continue
             log.info("Running the answer to %s taken before the restart", choice["id"])
-            self.run_answer(message, list(message["to_run"]))
+            # What was not kept counts as locked: the stricter case.
+            self.run_answer(message, list(to_run["picked"]), to_run.get("locked") is not False)
             resumed += 1
         return resumed
 
@@ -846,6 +872,9 @@ class AppChat:
         return self._turns.get(turn_id)
 
     def cancel(self, turn: Turn) -> None:
+        if turn.answer is not None:
+            # Stopped: the answer it carried never runs, not even after a restart.
+            self.running(turn.answer)
         if turn.status == "queued":
             turn.status, turn.finished_at = "cancelled", _now()
             turn.ended.set()
@@ -1431,8 +1460,9 @@ async def answer_choice(choice_id: str, request: Request, me: AppDevice) -> Resp
     if answers and answers.get("thread") not in _sessions(request):
         raise not_found("The chat this question was asked in is no longer set up.")
     picked = [*selected, chat._s.poll_validate] if choice["multiple"] else list(selected)
-    chat.take_answer(message, selected, picked)
-    turn = chat.run_answer(message, picked, positions_locked_for(request, me))
+    locked = positions_locked_for(request, me)
+    chat.take_answer(message, selected, picked, locked)
+    turn = chat.run_answer(message, picked, locked)
     return respond(request, {"turn": turn.as_json()}, 202)
 
 

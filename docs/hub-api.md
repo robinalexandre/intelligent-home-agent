@@ -2994,14 +2994,18 @@ is always there. One answer per choice (`409 answered`);
 
 `choice.thread` (optional, absent from older hubs and for this thread's own questions):
 the other chat (`whatsapp`, `telegram`) a question of the assistant's was asked in, shown
-here too while `lineup` and that chat are main chats (§20.8). A tap answers that chat's
-poll: its conversation takes the answer and replies there, this thread's turn only hands
-it over. The first answer in either place closes the other (here, `answered` set and
+here too while `lineup` and that chat are main chats (§20.8), for a question asked before
+the request read anything of others' and while nothing waits for a go in that chat. A tap
+answers that chat's poll: its conversation takes the answer and replies there, this
+thread's turn only hands it over; the turn it starts there approves nothing waiting but by
+a card's tap, as in this thread. The first answer in either place closes the other (here, `answered` set and
 `409 answered` after). Such a copy sends no push. An app that does not know the field
 shows the copy as any choice; its tap works the same. `404` once that chat is no longer
 set up.
 
-An answer taken here is kept until it starts, so a restart in between runs it after all.
+An answer taken here is kept until it starts (with whether the device was locked), so a
+restart in between runs it after all, within ten minutes; a stopped turn's answer never
+runs.
 
 New writes waiting in another chat publish `proposals` for that thread on the stream
 (§20.5), and push `chat.proposal` ("2 actions wait for your go in WhatsApp") while no app

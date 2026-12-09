@@ -38,7 +38,8 @@ def build_proposal_tools(
 
     async def run_proposals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         conv = ctx.conversation
-        if (conv.taps_only or conv.id == TAPS_ONLY_CONVERSATION) and not ctx.tapped:
+        taps_only = conv.taps_only or conv.id == TAPS_ONLY_CONVERSATION or ctx.taps_only
+        if taps_only and not ctx.tapped:
             # Words can come from a paste or a dictation: there only the card's buttons go.
             raise ToolError(
                 "In this chat the user approves only with the buttons of the card under your "

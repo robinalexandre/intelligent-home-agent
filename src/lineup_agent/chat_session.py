@@ -207,6 +207,8 @@ class ChatSession:
         self.question_sent: list[Callable[[dict, str], Awaitable[None]]] = []
         self.question_answered: list[Callable[[dict, list[str]], None]] = []
         self.writes_sent: list[Callable[[int], Awaitable[None]]] = []
+        # Questions answered by a tap on the app's copy, until their turn starts.
+        self._from_app: set[str] = set()
 
     @property
     def name(self) -> str:
@@ -227,9 +229,21 @@ class ChatSession:
         await self.send_choices()
         await self.run_plans()
 
-    async def chose(self, choice_id: str, selected: list[str]) -> None:
+    async def chose(self, choice_id: str, selected: list[str], *, from_app: bool = False) -> None:
         """Once the user ticks the send option, run exactly the writes they ticked; the
-        cancel option drops the choice's writes. Answered under the choice."""
+        cancel option drops the choice's writes. Answered under the choice. ``from_app``:
+        a tap on the app's copy of a question of this chat's: it answers that question
+        alone, and the turn it starts approves nothing but by a card's tap."""
+        if from_app:
+            question = next(
+                (q for q in self.conversation().questions if same_message(q["poll_id"], choice_id)),
+                None,
+            )
+            if question is None:
+                return
+            self._from_app.add(_key(choice_id))
+            await self._answer_question_choice(choice_id, selected)
+            return
         for code_answer in self.code_answers:
             said = await code_answer(choice_id, selected)
             if said is None:
@@ -379,6 +393,7 @@ class ChatSession:
         may_be_silent: bool = False,
         follow_up_to: str = "",
         locked: bool = False,
+        taps_only: bool = False,
     ) -> str | None:
         """Answer a message written in the chat, with the files it carries; what waits for
         the user's go is listed under the reply by the code.
@@ -418,6 +433,7 @@ class ChatSession:
                     approved_plan=approved_plan,
                     **({"follow_up_to": follow_up_to} if follow_up_to else {}),
                     **({"locked": True} if locked else {}),
+                    **({"taps_only": True} if taps_only else {}),
                 )
             except asyncio.CancelledError:
                 # Stopped by the user or a shutdown: what it parked was never shown.
@@ -635,7 +651,10 @@ class ChatSession:
         return True
 
     async def _reply_under(self, choice_id: str, text: str) -> None:
-        await self.channel.send(await self.ask(text) or "", reply_to=choice_id)
+        taps_only = _key(choice_id) in self._from_app
+        self._from_app.discard(_key(choice_id))
+        reply = await self.ask(text, taps_only=taps_only) if taps_only else await self.ask(text)
+        await self.channel.send(reply or "", reply_to=choice_id)
         await self.channel.mark(choice_id, DONE)
         await self.after_reply()
 

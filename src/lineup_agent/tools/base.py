@@ -212,6 +212,9 @@ class ToolContext:
         # The user's tap on the choice that listed the writes, not words in a message: the
         # only go a chat with ``Conversation.taps_only`` takes.
         self.tapped = False
+        # Started by a tap in the app on a copy of another chat's question: only a tap on a
+        # card is a go then, as in the app's own chat, never this request's words.
+        self.taps_only = False
         # The country a browsing tool's pages of this request are seen from, "" at home.
         self.abroad = ""
         # The task running is allowed to start coding jobs by itself (JobGrant), or None.

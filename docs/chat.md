@@ -120,7 +120,10 @@ iPhone shows on the Mac. Its contract is [hub-api.md §20](hub-api.md#20-chat).
   the app's chat while both are main chats, as buttons to tap, saying where it was asked:
   one tap answers it exactly as a tap in that poll, and the reply comes in that chat. The
   first answer, in either place, closes the other. The copy brings no push of its own.
-- **A tap on a choice is kept**: one taken just before a restart still runs after it.
+  Only a question asked before the agent read anything of others' is copied, and none
+  while writes wait for your go in that chat; the tap never approves those.
+- **A tap on a choice is kept**: one taken just before a restart still runs after it
+  (within ten minutes; a stopped one never does).
 - **Replies** arrive as whole messages over an event stream, with a working indicator and
   the progress lines meanwhile; you can stop a running answer.
 - **Pushes** (`chat.reply`, `chat.proposal`) come only when no app has the chat open;
