@@ -275,15 +275,23 @@ if [ -n "$LINEUP_TAILSCALE_AUTHKEY" ]; then
 fi
 ln -sf "$LINEUP_DIR/deploy/lineup" /usr/local/bin/lineup
 for unit in lineup.service lineup-apply.path lineup-apply.service lineup-update.path \
-  lineup-update.service; do
+  lineup-update.service lineup-supervisor.service; do
   install -m 644 "$LINEUP_DIR/deploy/$unit" "/etc/systemd/system/$unit"
 done
+if [ ! -s /etc/lineup/supervisor.key ]; then
+  # The secret the agent signs its asks to the supervisor with (deploy/supervisor.py), made
+  # here once, root's alone; lineup start gives the agent its read-only copy.
+  (umask 077 && python3 -c 'import secrets; print(secrets.token_hex(32))' >/etc/lineup/supervisor.key)
+fi
 install -m 755 "$LINEUP_DIR/deploy/motd.sh" /etc/update-motd.d/99-lineup 2>/dev/null || true
 systemctl daemon-reload
 systemctl enable lineup.service >/dev/null 2>&1
 systemctl enable --now lineup-apply.path >/dev/null 2>&1
 # The updates the agent asks for, once the user said yes (docs/updates.md).
 systemctl enable --now lineup-update.path >/dev/null 2>&1
+# The parts added from the app (docs/install.md): started by lineup start, which makes its
+# folders, at every boot after.
+systemctl enable lineup-supervisor.service >/dev/null 2>&1
 
 if lineup configured; then
   say "already set up: starting it"

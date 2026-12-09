@@ -1,0 +1,19 @@
+# The parts of the server the owner adds from the Lineup app (docs/install.md, "Adding a part
+# from the app"): root's answer to the agent, on a Unix socket only the agent's container
+# reaches, signed with the key the install made; a closed list of parts, rolled back when
+# the agent does not answer (deploy/supervisor.py). deploy/install.sh installs it; lineup
+# start does on a server installed before.
+[Unit]
+Description=Lineup: the parts added from the app
+Requires=docker.service
+After=docker.service
+
+[Service]
+ExecStart=/usr/local/bin/lineup supervisor
+Restart=on-failure
+RestartSec=10
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

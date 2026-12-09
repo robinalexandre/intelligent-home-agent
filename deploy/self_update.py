@@ -26,6 +26,7 @@ file, so the run that started finishes with the code it started with.
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 import re
@@ -71,8 +72,10 @@ class Updater:
         sleep: Callable[[float], None] = time.sleep,
         minutes: float = 5,
         agent_gid: int = AGENT_UID,
+        lock: Path | None = None,
     ) -> None:
         self.folder, self.status = folder, status
+        self.lock = lock
         self.run = run or self._run
         self.opener, self.clock, self.sleep = opener, clock, sleep
         self.minutes = minutes
@@ -124,7 +127,18 @@ class Updater:
         return self.ok("deploy/lineup", "start")
 
     def install(self, version: str, *, by_hand: bool = False) -> str:
-        """Installs ``version`` and says how it went: done, rolled_back, failed or broken."""
+        """Installs ``version`` and says how it went: done, rolled_back, failed or broken.
+        Under the stack's lock, once a part the supervisor is adding is in or rolled back."""
+        if self.lock is None:
+            return self._install(version, by_hand=by_hand)
+        fd = os.open(self.lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return self._install(version, by_hand=by_hand)
+        finally:
+            os.close(fd)
+
+    def _install(self, version: str, *, by_hand: bool = False) -> str:
         try:
             current = self.checked(version, by_hand=by_hand)
         except Refused as error:
@@ -199,8 +213,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--status", type=Path, required=True, help="root's status folder")
     parser.add_argument("--dir", type=Path, required=True, help="the clone (LINEUP_DIR)")
     parser.add_argument("--minutes", type=float, default=5, help="to answer once started")
+    parser.add_argument("--lock", type=Path, help="the stack's lock, shared with the supervisor")
     args = parser.parse_args(argv)
-    updater = Updater(args.dir, args.status, minutes=args.minutes)
+    updater = Updater(args.dir, args.status, minutes=args.minutes, lock=args.lock)
     try:
         if args.what == "take":
             if args.requests is None:

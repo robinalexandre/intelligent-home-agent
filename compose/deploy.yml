@@ -16,9 +16,15 @@ services:
       # how it went in its own folder, read-only here.
       SELF_UPDATE_REQUESTS: /app/update/request
       SELF_UPDATE_STATUS: /app/update/status/update.json
+      # The parts the owner adds from the app (docs/install.md): root's supervisor answers on
+      # a socket in this folder, read-only here and in no other container; the agent signs
+      # each ask with the key beside it (deploy/supervisor.py, server_bricks.py).
+      SUPERVISOR_SOCKET: /app/supervisor/supervisor.sock
+      SUPERVISOR_KEY_FILE: /app/supervisor/key
     volumes:
       - ${LINEUP_UPDATE_STATE:-/var/lib/lineup/update}/request:/app/update/request
       - ${LINEUP_UPDATE_STATE:-/var/lib/lineup/update}/status:/app/update/status:ro
+      - ${LINEUP_SUPERVISOR_STATE:-/var/lib/lineup/supervisor}/agent:/app/supervisor:ro
 
   caddy:
     image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b

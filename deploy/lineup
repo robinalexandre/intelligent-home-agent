@@ -13,6 +13,8 @@
 #   lineup update            on a release: the newest release (checked, rolled back if it
 #                            does not answer); on a branch: its newest code and images
 #   lineup self-update       what the agent asked for (lineup-update.path runs it)
+#   lineup supervisor        the parts added from the app (lineup-supervisor.service runs it)
+#   lineup stack ARGS...     docker compose on the stack as lineup start makes it
 #   lineup configured        exit 0 once .env is written
 # The images are pulled, never built here; start, update and setup --terminal take --build
 # to build them from the code instead (LINEUP_BUILD=yes in lineup.conf: always).
@@ -31,6 +33,12 @@ UPDATE=/var/lib/lineup/update
 REQUESTS=$UPDATE/request
 UPDATE_STATUS=$UPDATE/status
 AGENT_UID=10001
+# The parts added from the app (deploy/supervisor.py): root's unit answers the agent on a
+# socket in agent/, the only folder mounted into the agent (read-only), with root's key; the
+# agent's copy of the key sits next to the socket. The stack's lock is shared with the updates.
+SUPERVISOR=/var/lib/lineup/supervisor
+SUPERVISOR_KEY=/etc/lineup/supervisor.key
+STACK_LOCK=/var/lib/lineup/stack.lock
 if [ -r "$CONF" ]; then
   LINEUP_DIR=$(sed -n 's/^LINEUP_DIR=//p' "$CONF")
   LINEUP_ADDRESS=$(sed -n 's/^LINEUP_ADDRESS=//p' "$CONF")
@@ -108,10 +116,26 @@ update_dirs() {
   install -d -m 750 -o root -g "$AGENT_UID" "$UPDATE_STATUS"
 }
 
+supervisor_dirs() {
+  # The key, made once, root's alone; the agent's folder (root:agent 750) with its copy of
+  # the key, which it reads but cannot change (read-only in its container).
+  install -d -m 755 -o root -g root /var/lib/lineup "$SUPERVISOR"
+  [ -d "$SUPERVISOR/agent" ] && [ ! -L "$SUPERVISOR/agent" ] \
+    || { rm -f "$SUPERVISOR/agent"; install -d -m 750 -o root -g "$AGENT_UID" "$SUPERVISOR/agent"; }
+  chown root:"$AGENT_UID" "$SUPERVISOR/agent" && chmod 750 "$SUPERVISOR/agent"
+  if [ ! -s "$SUPERVISOR_KEY" ]; then
+    install -d -m 755 /etc/lineup
+    (umask 077 && python3 -c 'import secrets; print(secrets.token_hex(32))' >"$SUPERVISOR_KEY")
+  fi
+  chown root:root "$SUPERVISOR_KEY" && chmod 600 "$SUPERVISOR_KEY"
+  install -m 600 -o "$AGENT_UID" -g "$AGENT_UID" "$SUPERVISOR_KEY" "$SUPERVISOR/agent/key"
+}
+
 update_units() {
-  # A server installed before the updates gets their units at its next start.
+  # A server installed before the updates (or the supervisor) gets their units at its next
+  # start.
   changed=""
-  for unit in lineup-update.path lineup-update.service; do
+  for unit in lineup-update.path lineup-update.service lineup-supervisor.service; do
     if ! cmp -s "deploy/$unit" "/etc/systemd/system/$unit" 2>/dev/null; then
       install -m 644 "deploy/$unit" "/etc/systemd/system/$unit" && changed=yes
     fi
@@ -119,6 +143,15 @@ update_units() {
   if [ -n "$changed" ]; then
     systemctl daemon-reload >/dev/null 2>&1 || true
     systemctl enable --now lineup-update.path >/dev/null 2>&1 || true
+  fi
+  # The supervisor runs the code checked out: started again (not waited for) when it changed
+  # with an update, and never while it works (the stack's lock: lineup start runs under it
+  # only from the updates).
+  code=$(cat deploy/supervisor.py deploy/setup_drop.py 2>/dev/null | sha256sum | cut -c1-64)
+  if [ "$code" != "$(cat "$SUPERVISOR/code.sha256" 2>/dev/null)" ]; then
+    printf '%s\n' "$code" >"$SUPERVISOR/code.sha256"
+    systemctl enable lineup-supervisor.service >/dev/null 2>&1 || true
+    systemctl restart --no-block lineup-supervisor.service >/dev/null 2>&1 || true
   fi
 }
 
@@ -133,6 +166,7 @@ start() {
     return 0
   fi
   update_dirs
+  supervisor_dirs
   update_units
   stack_env "${1:-}"
   if building "${1:-}"; then
@@ -446,7 +480,8 @@ case "$command" in
       # A release's clone follows releases: the newest one, checked and rolled back if
       # the agent does not answer (deploy/self_update.py), with that release's images.
       update_dirs
-      python3 deploy/self_update.py latest --status "$UPDATE_STATUS" --dir "$LINEUP_DIR"
+      python3 deploy/self_update.py latest --status "$UPDATE_STATUS" --dir "$LINEUP_DIR" \
+        --lock "$STACK_LOCK"
     else
       git pull --ff-only
       if building "${2:-}"; then
@@ -466,10 +501,29 @@ case "$command" in
     need_root self-update
     update_dirs
     python3 deploy/self_update.py take --requests "$REQUESTS" --status "$UPDATE_STATUS" \
-      --dir "$LINEUP_DIR"
+      --dir "$LINEUP_DIR" --lock "$STACK_LOCK"
+    ;;
+  supervisor)
+    # Run by lineup-supervisor.service: root's answer to the agent's asks for a part from
+    # the app's list (deploy/supervisor.py), on a socket only the agent reaches.
+    need_root supervisor
+    supervisor_dirs
+    build=""
+    if building; then build=--build; fi
+    exec python3 -I deploy/supervisor.py serve --dir "$LINEUP_DIR" --state "$SUPERVISOR" \
+      --key "$SUPERVISOR_KEY" $build
+    ;;
+  stack)
+    # deploy/supervisor.py's way to the stack: docker compose with the files and the images
+    # lineup start would use, so that what it adds is what a start would make.
+    need_root stack
+    shift
+    configured || fail "not set up yet"
+    stack_env
+    scripts/dc "$@"
     ;;
   *)
-    sed -n '2,15p;17,18p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,15p;19,20p' "$0" | sed 's/^# \{0,1\}//'
     [ "$command" = help ] || exit 2
     ;;
 esac
