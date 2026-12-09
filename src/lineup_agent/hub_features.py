@@ -592,14 +592,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "mail_send",
         "MAIL_SEND",
-        {"en": "Sending emails", "fr": "Envoi de mails"},
+        {
+            "en": "Sending emails",
+            "fr": "Envoi de mails",
+            "es": "Envío de correos",
+            "zh": "发送邮件",
+        },
         _wizard(
             "Needs a mailbox with write access and an SMTP server",
             "Il faut une boîte mail en écriture et un serveur SMTP",
+            "Necesita un buzón con acceso de escritura y un servidor SMTP",
+            "需要一个可写入的邮箱和一个 SMTP 服务器",
         ),
         _about(
             "A draft leaves only when you tap Send on that exact email.",
             "Un brouillon ne part que quand tu appuies sur Envoyer pour ce mail précis.",
+            "Un borrador solo sale cuando tocas Enviar en ese mismo correo.",
+            "只有当你在这封邮件上点按“发送”时，草稿才会发出。",
         ),
         # Turned off in the app, every send still held is cancelled at once
         # (MailOutbox.enabled), so its cancel route has nothing left to stop.
