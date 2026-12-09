@@ -44,6 +44,9 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "mail-automations-undone": MailActionResponse.self,
     // Written by the server's own code (watches.py, a demo world run over a few days) for the
     // Watches screen of docs/hub-api.md §26.
+    // The Activity screen of docs/hub-api.md §30.
+    "goals": GoalsPage.self,
+    "activity": ActivityPage.self,
     "watches": WatchesPage.self,
     "watches-empty": WatchesPage.self,
     "watch": WatchResponse.self,
@@ -306,6 +309,11 @@ private let nullable: [String: Set<String>] = [
     "last": ["at"],
     // The Mails screen's offers (§25) and a watch's (§26).
     "offers": ["sender", "price", "available"],
+    // The Activity screen (§30): a figure no source gives is null, and so is a body goal's period.
+    "goals": ["label", "start", "period"],
+    "progress": ["value", "fraction", "period", "elapsed"],
+    "days": ["sessions", "minutes", "steps", "active_minutes"],
+    "week": ["sessions"],
     // The Watches screen (§26).
     "watches": ["best", "change", "last_run", "next_run"],
     "watch": ["best", "change", "last_run", "next_run", "created"],

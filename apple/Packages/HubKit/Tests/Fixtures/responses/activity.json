@@ -1,0 +1,42 @@
+{
+  "week": {
+    "first": "2026-12-07", "last": "2026-12-13", "today": "2026-12-09", "sessions": 2,
+    "days": [
+      {"date": "2026-12-07", "future": false, "sessions": 1, "minutes": 45, "steps": 9400, "active_minutes": 52},
+      {"date": "2026-12-08", "future": false, "sessions": 0, "minutes": 0, "steps": 6100, "active_minutes": 24},
+      {"date": "2026-12-09", "future": false, "sessions": 1, "minutes": 30, "steps": 3800, "active_minutes": null},
+      {"date": "2026-12-10", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null},
+      {"date": "2026-12-11", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null},
+      {"date": "2026-12-12", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null},
+      {"date": "2026-12-13", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null}
+    ]
+  },
+  "goals": [
+    {
+      "id": "g0123456789ab", "metric": "sessions", "period": "week", "target": 3, "label": "Sport",
+      "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 2, "target": 3, "unit": "sessions", "fraction": 0.667,
+        "status": "on_track", "period": {"first": "2026-12-07", "last": "2026-12-13"}, "elapsed": 0.43,
+        "mention": false
+      }
+    },
+    {
+      "id": "g0123456789ad", "metric": "weight_kg", "period": null, "target": 72, "label": null,
+      "start": 80.0, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 77.4, "target": 72, "unit": "kg", "fraction": 0.325,
+        "status": "on_track", "period": null, "elapsed": null, "mention": false
+      }
+    }
+  ],
+  "metrics": {
+    "sessions": {"unit": "sessions", "body": false, "available": true},
+    "steps": {"unit": "steps a day", "body": false, "available": true},
+    "active_minutes": {"unit": "minutes", "body": false, "available": true},
+    "meal_days": {"unit": "days", "body": false, "available": true},
+    "weight_kg": {"unit": "kg", "body": true, "available": true},
+    "fat_percent": {"unit": "%", "body": true, "available": false}
+  },
+  "periods": ["week", "month", "year"]
+}

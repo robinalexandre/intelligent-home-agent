@@ -80,6 +80,9 @@ enum DeepLink: Hashable, Sendable {
         case "watches" where segments.isEmpty:
             self = .route(.watches(.list))
             return
+        case "activity" where segments.isEmpty:
+            self = .route(.activity)
+            return
         case "repos" where segments.isEmpty:
             self = .route(.dev(.repos(nil)))
             return
@@ -168,6 +171,7 @@ enum DeepLink: Hashable, Sendable {
         case .settings(.dreams): components.host = "dreams"
         case .settings(.placesHome): components.host = "places"
         case .settings(.mailsHome): components.host = "mails"
+        case .activity: components.host = "activity"
         case .watches(.list): components.host = "watches"
         case .watches(.detail(let id)): components.host = "watch"; components.path = "/\(id)"
         case .dev(.repos(nil)), .settings(.repos): components.host = "repos"

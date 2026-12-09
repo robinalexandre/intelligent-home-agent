@@ -64,6 +64,10 @@ struct MockDatabase: Sendable {
     static let watchFixtures = ["watch", "watch-flights", "watch-flat", "watch-coffee", "watch-hotel", "watch-car"]
     /// The "now" the watches' fixtures were written at (the server's demo world).
     static let watchFixturesNow = Instant.parse("2026-12-09T09:00:00Z") ?? Date(timeIntervalSince1970: 0)
+    /// The Activity screen (§30): the goals with the progress they were written with, and what
+    /// the hub can measure.
+    var goals: [Goal] = []
+    var goalCatalog = GoalCatalog()
     /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
     var mailSend = MockMailSend()
     /// The Accounts screen (§28): the providers this hub signs in to, the accounts, and the
@@ -162,6 +166,9 @@ struct MockDatabase: Sendable {
         let watchPage = loadWatches("watches", as: WatchesPage.self)
         watchSites = watchPage?.sites ?? []
         watchLimits = watchPage?.limits ?? WatchLimits()
+        let goalsPage = try? Fixtures.decode(GoalsPage.self, from: "goals")
+        goals = empty ? [] : (goalsPage?.goals ?? [])
+        goalCatalog = goalsPage?.catalog ?? GoalCatalog()
         mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
         mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
         accounts = load("accounts", as: AccountsPage.self) ?? AccountsPage()

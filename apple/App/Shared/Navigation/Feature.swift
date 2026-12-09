@@ -70,7 +70,7 @@ extension Route {
     var feature: Feature? {
         switch self {
         case .today: .today
-        case .hub, .guide, .watches: nil
+        case .hub, .guide, .watches, .activity: nil
         case .dev: .dev
         case .reminders: .reminders
         case .handoffs: .handoffs

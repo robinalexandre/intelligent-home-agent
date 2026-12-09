@@ -1,0 +1,384 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "activity.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Goals and activity are turned off on your server." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los objetivos y la actividad están desactivados en tu servidor." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les objectifs et l’activité sont désactivés sur ton serveur." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "目标与活动在你的服务器上已关闭。" } }
+      }
+    },
+    "activity.goal.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New goal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nuevo objetivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouvel objectif" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新目标" } }
+      }
+    },
+    "activity.goal.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Modificar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Modifier" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑" } }
+      }
+    },
+    "activity.week.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This week" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta semana" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cette semaine" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本周" } }
+      }
+    },
+    "activity.week.sessions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sport sessions done" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sesiones de deporte hechas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Séances de sport faites" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已完成的运动次数" } }
+      }
+    },
+    "activity.week.steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pasos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步数" } }
+      }
+    },
+    "activity.week.active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Active minutes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Minutos activos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Minutes actives" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "活动分钟数" } }
+      }
+    },
+    "activity.week.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing measured yet this week. Log a session or connect a source of steps." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no se ha medido nada esta semana. Registra una sesión o conecta una fuente de pasos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien de mesuré pour l’instant cette semaine. Note une séance ou connecte une source de pas." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本周还没有测量到任何数据。记录一次运动或连接步数来源。" } }
+      }
+    },
+    "activity.goals.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Goals" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Objetivos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Objectifs" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "目标" } }
+      }
+    },
+    "activity.empty.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No goal yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay objetivos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore d’objectif" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有目标" } }
+      }
+    },
+    "activity.empty.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a long-term goal, such as three sport sessions a week, and follow it here." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añade un objetivo a largo plazo, como tres sesiones de deporte a la semana, y síguelo aquí." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajoute un objectif à long terme, comme trois séances de sport par semaine, et suis-le ici." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加一个长期目标，例如每周三次运动，并在这里跟踪。" } }
+      }
+    },
+    "activity.metric.sessions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sport sessions" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sesiones de deporte" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Séances de sport" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "运动次数" } }
+      }
+    },
+    "activity.metric.steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps a day" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pasos al día" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas par jour" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每日步数" } }
+      }
+    },
+    "activity.metric.active_minutes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Active minutes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Minutos activos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Minutes actives" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "活动分钟数" } }
+      }
+    },
+    "activity.metric.meal_days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Days with meals noted" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Días con comidas anotadas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jours avec repas notés" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "记录了饮食的天数" } }
+      }
+    },
+    "activity.metric.weight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weight" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Peso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Poids" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "体重" } }
+      }
+    },
+    "activity.metric.fat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Body fat" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Grasa corporal" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Masse grasse" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "体脂率" } }
+      }
+    },
+    "activity.metric.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Goal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Objetivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Objectif" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "目标" } }
+      }
+    },
+    "activity.figure.minutes %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ min" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ min" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ min" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 分钟" } }
+      }
+    },
+    "activity.figure.kg %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ kg" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ kg" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ kg" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ 公斤" } }
+      }
+    },
+    "activity.figure.percent %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ %%" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ %%" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ %%" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@%%" } }
+      }
+    },
+    "activity.period.week" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "this week" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "esta semana" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "cette semaine" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本周" } }
+      }
+    },
+    "activity.period.month" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "this month" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "este mes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "ce mois-ci" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本月" } }
+      }
+    },
+    "activity.period.year" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "this year" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "este año" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "cette année" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "今年" } }
+      }
+    },
+    "activity.sentence.body %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@: reach %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@: llegar a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ : atteindre %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@：达到 %@" } }
+      }
+    },
+    "activity.sentence.period %@ %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@: %@ %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@: %@ %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ : %@ %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%1$@：%3$@%2$@" } }
+      }
+    },
+    "activity.standing %@ %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ of %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ de %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ sur %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@ / %@" } }
+      }
+    },
+    "activity.standing.to_reach" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "to reach" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "por alcanzar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "à atteindre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "待达成" } }
+      }
+    },
+    "activity.status.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reached" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Conseguido" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Atteint" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已达成" } }
+      }
+    },
+    "activity.status.on_track" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On track" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Buen ritmo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dans les temps" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "进度正常" } }
+      }
+    },
+    "activity.status.behind" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Behind" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Con retraso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En retard" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "落后" } }
+      }
+    },
+    "activity.status.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No data yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún sin datos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore de données" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂无数据" } }
+      }
+    },
+    "activity.form.title.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New goal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nuevo objetivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouvel objectif" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新目标" } }
+      }
+    },
+    "activity.form.title.edit" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Edit goal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Modificar el objetivo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Modifier l’objectif" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "编辑目标" } }
+      }
+    },
+    "activity.form.metric" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What to measure" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué medir" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce qu’on mesure" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "衡量内容" } }
+      }
+    },
+    "activity.form.period" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Over" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Durante" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "周期" } }
+      }
+    },
+    "activity.form.target" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Target" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Meta" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Cible" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "目标值" } }
+      }
+    },
+    "activity.form.target.placeholder" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Number" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Número" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nombre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "数字" } }
+      }
+    },
+    "activity.form.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Name (optional)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre (opcional)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom (facultatif)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "名称（可选）" } }
+      }
+    },
+    "activity.form.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Only what your server can measure now is offered. A week runs from Monday; a month and a year are calendar ones." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo se ofrece lo que tu servidor puede medir ahora. La semana empieza el lunes; el mes y el año son los naturales." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Seul ce que ton serveur sait mesurer est proposé. La semaine commence le lundi ; le mois et l’année sont ceux du calendrier." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "仅提供你的服务器当前能测量的内容。一周从周一开始；月和年按日历计算。" } }
+      }
+    },
+    "activity.form.footer.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A target to reach, measured from your latest reading. It has no period." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Una meta que alcanzar, medida desde tu última lectura. No tiene periodo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une cible à atteindre, mesurée depuis ta dernière mesure. Elle n’a pas de période." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从你最近一次读数开始计算的目标值，没有周期。" } }
+      }
+    },
+    "activity.form.invalid %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The server refused it: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "El servidor lo ha rechazado: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le serveur l’a refusé : %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器拒绝了：%@" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

@@ -1,0 +1,57 @@
+{
+  "goals": [
+    {
+      "id": "g0123456789ab", "metric": "sessions", "period": "week", "target": 3, "label": "Sport",
+      "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 2, "target": 3, "unit": "sessions", "fraction": 0.667,
+        "status": "on_track", "period": {"first": "2026-12-07", "last": "2026-12-13"}, "elapsed": 0.43,
+        "mention": false
+      }
+    },
+    {
+      "id": "g0123456789ac", "metric": "steps", "period": "month", "target": 8000, "label": null,
+      "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 5200, "target": 8000, "unit": "steps a day", "fraction": 0.65,
+        "status": "behind", "period": {"first": "2026-12-01", "last": "2026-12-31"}, "elapsed": 0.29,
+        "mention": true
+      }
+    },
+    {
+      "id": "g0123456789ad", "metric": "weight_kg", "period": null, "target": 72, "label": null,
+      "start": 80.0, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 77.4, "target": 72, "unit": "kg", "fraction": 0.325,
+        "status": "on_track", "period": null, "elapsed": null, "mention": false
+      }
+    },
+    {
+      "id": "g0123456789ae", "metric": "meal_days", "period": "week", "target": 5, "label": "Journal",
+      "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 3, "target": 5, "unit": "days", "fraction": 1.0,
+        "status": "done", "period": {"first": "2026-12-07", "last": "2026-12-13"}, "elapsed": 0.43,
+        "mention": true
+      }
+    },
+    {
+      "id": "g0123456789af", "metric": "active_minutes", "period": "year", "target": 9000, "label": null,
+      "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": null, "target": 9000, "unit": "minutes", "fraction": null,
+        "status": "unknown", "period": {"first": "2026-01-01", "last": "2026-12-31"}, "elapsed": 0.94,
+        "mention": false
+      }
+    }
+  ],
+  "metrics": {
+    "sessions": {"unit": "sessions", "body": false, "available": true},
+    "steps": {"unit": "steps a day", "body": false, "available": true},
+    "active_minutes": {"unit": "minutes", "body": false, "available": true},
+    "meal_days": {"unit": "days", "body": false, "available": true},
+    "weight_kg": {"unit": "kg", "body": true, "available": true},
+    "fat_percent": {"unit": "%", "body": true, "available": false}
+  },
+  "periods": ["week", "month", "year"]
+}
