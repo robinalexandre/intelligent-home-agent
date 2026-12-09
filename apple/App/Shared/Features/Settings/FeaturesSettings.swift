@@ -243,7 +243,13 @@ private struct FeatureSearchField: View {
     var body: some View {
         HStack(spacing: Spacing.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
-            TextField(SettingsCopy.string("settings.features.search"), text: $query)
+            // A prompt and no label: a Mac form would set a label apart and push the text right.
+            TextField(
+                SettingsCopy.string("settings.features.search"), text: $query,
+                prompt: Text(SettingsCopy.string("settings.features.search"))
+            )
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
                 .textFieldStyle(.plain)
                 .accessibilityIdentifier("features.search")
                 .autocorrectionDisabled()
@@ -289,6 +295,11 @@ private struct FeatureGroupHeader: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(label)
+                        #if os(macOS)
+                            // The Mac draws the headings of a grouped form unevenly; one weight for all.
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        #endif
                     Text(FeaturesList.countText(total: counts.total, on: counts.on))
                         .font(.hub.footnote)
                         .textCase(nil)
