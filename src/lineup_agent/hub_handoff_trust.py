@@ -58,15 +58,17 @@ STAMP = "%Y-%m-%d %H:%M"
 
 def approve_command(fingerprint: str, note_id: str) -> str:
     """The one line the computer runs to say yes: trust the hub's key, sign the request with
-    its own key, close it."""
+    its own key, close it. Written into the note only: the API never serves a command, so a
+    server can't hand the apps a line to paste; they build theirs from the id and the
+    fingerprint, checked, with this same template."""
     return (
-        f"{RUNNER} trust {SIGNER} {fingerprint} && {RUNNER} sign {note_id} && "
-        f"{RUNNER} done {note_id}"
+        f"{RUNNER} trust {SIGNER} '{fingerprint}' && {RUNNER} sign '{note_id}' && "
+        f"{RUNNER} done '{note_id}'"
     )
 
 
 def refuse_command(note_id: str) -> str:
-    return f"{RUNNER} cancel {note_id}"
+    return f"{RUNNER} cancel '{note_id}'"
 
 
 def request_note(computer: str, fingerprint: str, author: str, now: Any, note_id: str) -> str:
@@ -189,8 +191,6 @@ def _computer(
             "requested_at": meta.get("date") or None,
             "requested_by": meta.get("from") or None,
             "closed_at": meta.get("closed") or None,
-            "approve": approve_command(fingerprint, note_id),
-            "refuse": refuse_command(note_id),
         },
     }
 

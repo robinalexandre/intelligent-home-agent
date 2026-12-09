@@ -1190,8 +1190,7 @@ Computer = {
   "published": true,
   "request": {"id": "2026-12-09-mac-allow-lineup-handoffs-to-self-run",
               "requested_at": "2026-12-09 10:00", "requested_by": "iphone",
-              "closed_at": null, "approve": "bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && …",
-              "refuse": "bash ~/.claude/skills/handoff/handoff.sh cancel …"} | null
+              "closed_at": null} | null
 }
 ```
 
@@ -1200,8 +1199,14 @@ Computer = {
 - **The request** is a plain handoff note for that computer (`for`, `kind: trust-request`,
   never a `run`, so nothing runs it), which its handoff skill lists at the next session. Its
   body names the signer and the hub's fingerprint and gives the one line to run there:
-  `handoff.sh trust lineup <fingerprint> && handoff.sh sign <id> && handoff.sh done <id>`
-  (`approve`), or `handoff.sh cancel <id>` (`refuse`).
+  `handoff.sh trust lineup '<fingerprint>' && handoff.sh sign '<id>' && handoff.sh done '<id>'`,
+  or `handoff.sh cancel '<id>'` to refuse.
+- **No command in the answer.** The API never serves a line to paste: a server that could
+  would choose what the user runs on their computer. The apps build the same lines from a
+  fixed template, with only the request's `id` (`^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9._-]{1,100}$`)
+  and `fingerprint` (`^SHA256:[A-Za-z0-9+/]{43}=*$`), single-quoted; when either does not
+  match, they show no command, only "open the handoff on <computer>". Their first
+  instruction is to approve on that computer, where its handoff list shows the request.
 - **Status**, from the latest request for that computer: `approved` only when the note
   carries a valid signature of that computer's own key (`signed_by` the computer, checked
   against `machines/<computer>.pub`) over a body naming the hub's current fingerprint;

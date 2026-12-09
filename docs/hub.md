@@ -124,11 +124,14 @@ so nothing runs it), which its handoff skill lists at the next session, and the 
 "Waiting for approval on mac". On the Mac, the note gives the one line to run there:
 
 ```bash
-bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && bash ~/.claude/skills/handoff/handoff.sh sign <id> && bash ~/.claude/skills/handoff/handoff.sh done <id>
+bash ~/.claude/skills/handoff/handoff.sh trust lineup 'SHA256:…' && bash ~/.claude/skills/handoff/handoff.sh sign '<id>' && bash ~/.claude/skills/handoff/handoff.sh done '<id>'
 ```
 
 It trusts the hub's key, signs the request with the Mac's own key and closes it; the app
-then shows "Approved on mac". `handoff.sh cancel <id>` refuses. The app reads "approved"
+then shows "Approved on mac". `handoff.sh cancel '<id>'` refuses. The app offers the same
+line to copy, built by the app itself from the request's id and the fingerprint once both
+are checked, never a line the server sends: compare its fingerprint with the one
+`python -m lineup_agent.hub_signing` prints on the server. The app reads "approved"
 only from that signature, checked against the key the Mac published, over a request that
 names the hub's current fingerprint, so neither a phone nor the server can make it: the
 trust itself is the pin in `~/.claude/handoff-runs/trusted`, on the Mac only. The handoff

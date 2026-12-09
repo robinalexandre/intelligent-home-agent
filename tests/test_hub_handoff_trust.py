@@ -96,17 +96,20 @@ async def test_the_app_only_asks_with_a_plain_note_for_that_computer(trust):
     request = computer["request"]
     assert request["id"] == REQUEST and request["requested_by"] == "iphone"
     fingerprint = trust.key.fingerprint
-    assert request["approve"] == (
-        f"bash ~/.claude/skills/handoff/handoff.sh trust lineup {fingerprint} && "
-        f"bash ~/.claude/skills/handoff/handoff.sh sign {REQUEST} && "
-        f"bash ~/.claude/skills/handoff/handoff.sh done {REQUEST}"
-    )
+    # The API never serves a command to paste: the apps build theirs from id and fingerprint.
+    assert set(request) == {"id", "requested_at", "requested_by", "closed_at"}
+    assert "handoff.sh" not in answer.text
     text = trust.github.text(f"{H}{REQUEST}.md")
     meta, body = parse(text)
     assert (meta["for"], meta["kind"]) == ("mac", "trust-request")
     # Never a run, never a signature: nothing runs it, nothing vouches for it.
     assert "run" not in meta and "signed_by" not in meta and "signature" not in meta
-    assert f"Fingerprint: {fingerprint}" in body and request["approve"] in body
+    approve = (
+        f"bash ~/.claude/skills/handoff/handoff.sh trust lineup '{fingerprint}' && "
+        f"bash ~/.claude/skills/handoff/handoff.sh sign '{REQUEST}' && "
+        f"bash ~/.claude/skills/handoff/handoff.sh done '{REQUEST}'"
+    )
+    assert f"Fingerprint: {fingerprint}" in body and approve in body
     # Asked again while it waits: the same request, no new note.
     again = await _ask(trust)
     assert again.status_code == 200 and again.json()["computer"]["request"]["id"] == REQUEST

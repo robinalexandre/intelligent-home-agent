@@ -139,11 +139,15 @@ la session suivante, et l'app affiche « En attente de validation sur mac ». Su
 note donne la ligne à y lancer :
 
 ```bash
-bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && bash ~/.claude/skills/handoff/handoff.sh sign <id> && bash ~/.claude/skills/handoff/handoff.sh done <id>
+bash ~/.claude/skills/handoff/handoff.sh trust lineup 'SHA256:…' && bash ~/.claude/skills/handoff/handoff.sh sign '<id>' && bash ~/.claude/skills/handoff/handoff.sh done '<id>'
 ```
 
 Elle fait confiance à la clé du hub, signe la demande avec la clé propre au Mac et la ferme ;
-l'app affiche alors « Validé sur mac ». `handoff.sh cancel <id>` refuse. L'app ne lit
+l'app affiche alors « Validé sur mac ». `handoff.sh cancel '<id>'` refuse. L'app propose la
+même ligne à copier, construite par l'app elle-même à partir de l'identifiant de la demande
+et de l'empreinte une fois les deux vérifiés, jamais une ligne envoyée par le serveur :
+comparez son empreinte avec celle qu'affiche `python -m lineup_agent.hub_signing` sur le
+serveur. L'app ne lit
 « validé » que dans cette signature, vérifiée avec la clé que le Mac a publiée, sur une
 demande qui nomme l'empreinte actuelle du hub : ni un téléphone ni le serveur ne peuvent la
 produire, et la confiance elle-même est l'épingle dans `~/.claude/handoff-runs/trusted`, sur
