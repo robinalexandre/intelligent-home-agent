@@ -42,6 +42,18 @@ def test_a_clock_time_with_a_colon_and_the_first_of_the_month_in_french():
     assert for_speech("RDV 1/12 à 14:00", "fr") == "RDV 1er décembre à 14 heures."
 
 
+def test_units_are_said_in_spanish():
+    said = for_speech("15°C, 12 km/h, 30 %, 1 240 kg, 18 nudos y 20 min.", "es")
+    assert said == (
+        "15 grados, 12 kilómetros por hora, 30 por ciento, 1240 kilos, 18 nudos y 20 minutos."
+    )
+
+
+def test_units_are_said_in_chinese_and_its_full_stop_ends_a_line():
+    said = for_speech("15°C，风速 12 km/h，30 分钟。\n湿度 80%", "zh")
+    assert said == "15摄氏度，风速 12公里每小时，30 分钟。 湿度 80%。"
+
+
 def test_another_language_only_loses_what_is_not_said():
     assert for_speech("**Ja**, um 18:30 👍", "de") == "Ja, um 18:30."
 

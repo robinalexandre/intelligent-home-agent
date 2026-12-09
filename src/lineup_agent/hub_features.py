@@ -61,9 +61,9 @@ class Feature:
       (``MEALS_ENABLED``), the app may turn the feature on as well as off, and the switch
       replaces that setting at startup. Otherwise (``NOTES_REPO``) the app may only hide
       it, and only once the server runs it.
-    - ``label``: its name for the user, ``{"en", "fr"}``.
-    - ``needs``: what to do on the server when the app cannot turn it on, ``{"en", "fr"}``.
-    - ``about``: what it does, in one short line for the app's list, ``{"en", "fr"}``; the
+    - ``label``: its name for the user, ``{"en", "fr", "es", "zh"}``.
+    - ``needs``: what to do on the server when the app cannot turn it on, in the same four.
+    - ``about``: what it does, in one short line for the app's list, in the same four; the
       catalogue's line (docs/features.md) said shorter.
     - ``paths``: its routes under ``/hub/v1``, answered ``404`` while it is off; ``*`` is one
       path segment, and a path also covers what is under it.
@@ -126,16 +126,19 @@ class Feature:
         return words.get(language) or words["en"]
 
 
-def _wizard(en: str, fr: str) -> dict[str, str]:
+def _wizard(en: str, fr: str, es: str, zh: str) -> dict[str, str]:
     return {
         "en": f"{en}: run the setup wizard on the server (python scripts/setup.py).",
         "fr": f"{fr} : lancez l'assistant de configuration sur le serveur "
         "(python scripts/setup.py).",
+        "es": f"{es}: ejecuta el asistente de configuración en el servidor "
+        "(python scripts/setup.py).",
+        "zh": f"{zh}：请在服务器上运行配置向导（python scripts/setup.py）。",
     }
 
 
-def _about(en: str, fr: str) -> dict[str, str]:
-    return {"en": en, "fr": fr}
+def _about(en: str, fr: str, es: str, zh: str) -> dict[str, str]:
+    return {"en": en, "fr": fr, "es": es, "zh": zh}
 
 
 def _writable_mail(settings: Settings) -> bool:
@@ -169,11 +172,18 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "push",
         "HUB_PUSH",
-        {"en": "Notifications", "fr": "Notifications"},
-        _wizard("Needs HUB_PUSH and its keys", "Il faut HUB_PUSH et ses clés"),
+        {"en": "Notifications", "fr": "Notifications", "es": "Notificaciones", "zh": "通知"},
+        _wizard(
+            "Needs HUB_PUSH and its keys",
+            "Il faut HUB_PUSH et ses clés",
+            "Necesita HUB_PUSH y sus claves",
+            "需要 HUB_PUSH 及其密钥",
+        ),
         _about(
             "A push when something needs you, with its actions.",
             "Une notification quand quelque chose t'attend, avec ses actions.",
+            "Un aviso cuando algo te necesita, con sus acciones.",
+            "有事需要你时推送通知，并附上可执行的操作。",
         ),
         switch=False,
         per_device=True,
@@ -181,33 +191,59 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "reminders",
         "NOTES_REPO",
-        {"en": "Reminders", "fr": "Rappels"},
-        _wizard("Needs a notes repository (NOTES_REPO)", "Il faut un dépôt de notes (NOTES_REPO)"),
+        {"en": "Reminders", "fr": "Rappels", "es": "Recordatorios", "zh": "提醒"},
+        _wizard(
+            "Needs a notes repository (NOTES_REPO)",
+            "Il faut un dépôt de notes (NOTES_REPO)",
+            "Necesita un repositorio de notas (NOTES_REPO)",
+            "需要一个笔记仓库（NOTES_REPO）",
+        ),
         _about(
             "Your reminders, added, snoozed and closed from the app.",
             "Tes rappels, ajoutés, reportés et terminés depuis l'app.",
+            "Tus recordatorios: los añades, pospones y cierras desde la app.",
+            "在 App 中添加、推迟和完成你的提醒。",
         ),
         paths=("/reminders",),
     ),
     Feature(
         "handoffs",
         "NOTES_REPO",
-        {"en": "Handoffs", "fr": "Passations"},
-        _wizard("Needs a notes repository (NOTES_REPO)", "Il faut un dépôt de notes (NOTES_REPO)"),
+        {"en": "Handoffs", "fr": "Passations", "es": "Handoffs", "zh": "交接"},
+        _wizard(
+            "Needs a notes repository (NOTES_REPO)",
+            "Il faut un dépôt de notes (NOTES_REPO)",
+            "Necesita un repositorio de notas (NOTES_REPO)",
+            "需要一个笔记仓库（NOTES_REPO）",
+        ),
         _about(
             "Notes to pick a piece of work up on another computer.",
             "Des notes pour reprendre un travail sur un autre ordinateur.",
+            "Notas para retomar un trabajo en otro ordenador.",
+            "用笔记在另一台电脑上接着做之前的工作。",
         ),
         paths=("/handoffs", "/repos"),
     ),
     Feature(
         "tasks",
         "NOTES_REPO",
-        {"en": "Assistant tasks", "fr": "Tâches de l'assistant"},
-        _wizard("Needs a notes repository (NOTES_REPO)", "Il faut un dépôt de notes (NOTES_REPO)"),
+        {
+            "en": "Assistant tasks",
+            "fr": "Tâches de l'assistant",
+            "es": "Tareas del asistente",
+            "zh": "助手的任务",
+        },
+        _wizard(
+            "Needs a notes repository (NOTES_REPO)",
+            "Il faut un dépôt de notes (NOTES_REPO)",
+            "Necesita un repositorio de notas (NOTES_REPO)",
+            "需要一个笔记仓库（NOTES_REPO）",
+        ),
         _about(
             "What the assistant will run by itself, and when.",
             "Ce que l'assistant lancera de lui-même, et quand.",
+            "Lo que el asistente hará por su cuenta, y cuándo.",
+            "助手会自行执行的事情，以及执行时间。",
         ),
         paths=("/tasks",),
     ),
@@ -217,50 +253,87 @@ FEATURES: tuple[Feature, ...] = (
         # app's own (HUB_CHAT, on by default), Telegram or WhatsApp. Not one boolean, so the
         # app's switch hides it and never turns HUB_CHAT off.
         "HUB_CHAT, WAHA_URL or TELEGRAM_BOT_TOKEN",
-        {"en": "Requests to the assistant", "fr": "Demandes à l'assistant"},
+        {
+            "en": "Requests to the assistant",
+            "fr": "Demandes à l'assistant",
+            "es": "Peticiones al asistente",
+            "zh": "交给助手的请求",
+        },
         _wizard(
             "Needs a chat: the app's (HUB_CHAT), Telegram or WhatsApp",
             "Il faut une discussion : celle de l'app (HUB_CHAT), Telegram ou WhatsApp",
+            "Necesita un chat: el de la app (HUB_CHAT), Telegram o WhatsApp",
+            "需要一个聊天渠道：App 内聊天（HUB_CHAT）、Telegram 或 WhatsApp",
         ),
         _about(
             "Hand something to the assistant; it answers in your chat.",
             "Confie quelque chose à l'assistant ; il répond dans ta discussion.",
+            "Encárgale algo al asistente; te responde en tu chat.",
+            "把事情交给助手，它会在你的聊天里回复。",
         ),
         paths=("/assistant/requests",),
     ),
     Feature(
         "chat",
         "HUB_CHAT",
-        {"en": "Chat with the assistant", "fr": "Discussion avec l'assistant"},
-        _wizard("Needs HUB_CHAT", "Il faut HUB_CHAT"),
+        {
+            "en": "Chat with the assistant",
+            "fr": "Discussion avec l'assistant",
+            "es": "Chat con el asistente",
+            "zh": "与助手聊天",
+        },
+        _wizard("Needs HUB_CHAT", "Il faut HUB_CHAT", "Necesita HUB_CHAT", "需要 HUB_CHAT"),
         _about(
             "Write or talk to the assistant right in the app.",
             "Écris ou parle à l'assistant directement dans l'app.",
+            "Escribe o habla con el asistente desde la propia app.",
+            "直接在 App 里给助手发消息或语音。",
         ),
         paths=("/chat",),
     ),
     Feature(
         "jobs",
         "JOBS_RUNNER",
-        {"en": "Coding jobs", "fr": "Tâches de code"},
-        _wizard("Needs coding jobs (JOBS_RUNNER)", "Il faut les tâches de code (JOBS_RUNNER)"),
+        {
+            "en": "Coding jobs",
+            "fr": "Tâches de code",
+            "es": "Trabajos de código",
+            "zh": "编程任务",
+        },
+        _wizard(
+            "Needs coding jobs (JOBS_RUNNER)",
+            "Il faut les tâches de code (JOBS_RUNNER)",
+            "Necesita los trabajos de código (JOBS_RUNNER)",
+            "需要编程任务（JOBS_RUNNER）",
+        ),
         _about(
             "A note or a pull request handed to a coding job.",
             "Une note ou une pull request confiée à une tâche de code.",
+            "Una nota o una pull request encargada a un trabajo de código.",
+            "把一条笔记或一个拉取请求交给编程任务处理。",
         ),
         paths=("/handoffs/*/assistant", "/handoffs/*/scope"),
     ),
     Feature(
         "handoff_signing",
         "HUB_SIGNING",
-        {"en": "Handoffs that run by themselves", "fr": "Passations qui se lancent seules"},
+        {
+            "en": "Handoffs that run by themselves",
+            "fr": "Passations qui se lancent seules",
+            "es": "Handoffs que se ejecutan solos",
+            "zh": "自动运行的交接",
+        },
         _wizard(
             "Needs a notes repository (NOTES_REPO) and HUB_SIGNING",
             "Il faut un dépôt de notes (NOTES_REPO) et HUB_SIGNING",
+            "Necesita un repositorio de notas (NOTES_REPO) y HUB_SIGNING",
+            "需要一个笔记仓库（NOTES_REPO）和 HUB_SIGNING",
         ),
         _about(
             "A handoff runs on one of your computers with no one there.",
             "Une passation se lance sur un de tes ordinateurs, sans personne devant.",
+            "Un handoff se ejecuta en uno de tus ordenadores sin que nadie esté delante.",
+            "交接会在你的某台电脑上自动运行，无需有人在场。",
         ),
         paths=("/handoffs/*/launch", "/handoff-key"),
         requires=lambda s: bool(s.notes_repo),
@@ -269,14 +342,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "kb",
         "KB_URL",
-        {"en": "Knowledge base", "fr": "Base de connaissances"},
+        {
+            "en": "Knowledge base",
+            "fr": "Base de connaissances",
+            "es": "Base de conocimiento",
+            "zh": "知识库",
+        },
         _wizard(
             "Needs the kb service (compose/kb.yml, KB_URL)",
             "Il faut le service kb (compose/kb.yml, KB_URL)",
+            "Necesita el servicio kb (compose/kb.yml, KB_URL)",
+            "需要 kb 服务（compose/kb.yml，KB_URL）",
         ),
         _about(
             "Your notes, searched and drawn as a map.",
             "Tes notes, cherchées et dessinées en carte.",
+            "Tus notas, con búsqueda y dibujadas como un mapa.",
+            "你的笔记，可搜索，并绘成一张地图。",
         ),
         paths=("/kb",),
         also=("knowledge",),
@@ -284,58 +366,110 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "guides",
         "GUIDES_ENABLED",
-        {"en": "Workouts and recipes", "fr": "Séances et recettes"},
-        _wizard("Needs GUIDES_ENABLED", "Il faut GUIDES_ENABLED"),
+        {
+            "en": "Workouts and recipes",
+            "fr": "Séances et recettes",
+            "es": "Entrenamientos y recetas",
+            "zh": "训练和食谱",
+        },
+        _wizard(
+            "Needs GUIDES_ENABLED",
+            "Il faut GUIDES_ENABLED",
+            "Necesita GUIDES_ENABLED",
+            "需要 GUIDES_ENABLED",
+        ),
         _about(
             "Workout programmes, recipes and guides to follow.",
             "Programmes de sport, recettes et guides à suivre.",
+            "Programas de entrenamiento, recetas y guías para seguir.",
+            "可照着做的训练计划、食谱和指南。",
         ),
         paths=("/guides", "/logs", "/exercises", "/images"),
     ),
     Feature(
         "meals",
         "MEALS_ENABLED",
-        {"en": "Meals", "fr": "Repas"},
-        _wizard("Needs MEALS_ENABLED", "Il faut MEALS_ENABLED"),
+        {"en": "Meals", "fr": "Repas", "es": "Comidas", "zh": "饮食"},
+        _wizard(
+            "Needs MEALS_ENABLED",
+            "Il faut MEALS_ENABLED",
+            "Necesita MEALS_ENABLED",
+            "需要 MEALS_ENABLED",
+        ),
         _about(
             "Meals noted with a photo or a few words, and the day's totals.",
             "Tes repas notés d'une photo ou de quelques mots, et le total du jour.",
+            "Tus comidas, anotadas con una foto o unas palabras, y el total del día.",
+            "用一张照片或几句话记下每餐，并汇总当天的总量。",
         ),
         paths=("/meals", "/meal-photos"),
     ),
     Feature(
         "location",
         "LOCATION_ENABLED",
-        {"en": "Location and places", "fr": "Position et lieux"},
-        _wizard("Needs LOCATION_ENABLED", "Il faut LOCATION_ENABLED"),
+        {
+            "en": "Location and places",
+            "fr": "Position et lieux",
+            "es": "Ubicación y lugares",
+            "zh": "位置和地点",
+        },
+        _wizard(
+            "Needs LOCATION_ENABLED",
+            "Il faut LOCATION_ENABLED",
+            "Necesita LOCATION_ENABLED",
+            "需要 LOCATION_ENABLED",
+        ),
         _about(
             "Where you are, your places and what waits for one.",
             "Où tu es, tes lieux et ce qui attend que tu y sois.",
+            "Dónde estás, tus lugares y lo que espera a que llegues a uno.",
+            "你在哪里、你的地点，以及等你到达某处时要做的事。",
         ),
         paths=("/location",),
     ),
     Feature(
         "sessions",
         "HUB_SESSIONS",
-        {"en": "Coding sessions", "fr": "Sessions de code"},
-        _wizard("Needs HUB_SESSIONS", "Il faut HUB_SESSIONS"),
+        {
+            "en": "Coding sessions",
+            "fr": "Sessions de code",
+            "es": "Sesiones de código",
+            "zh": "编程会话",
+        },
+        _wizard(
+            "Needs HUB_SESSIONS",
+            "Il faut HUB_SESSIONS",
+            "Necesita HUB_SESSIONS",
+            "需要 HUB_SESSIONS",
+        ),
         _about(
             "Your coding sessions from every computer, read and searched.",
             "Tes sessions de code de chaque ordinateur, lues et cherchées.",
+            "Tus sesiones de código de todos tus ordenadores, para leerlas y buscar en ellas.",
+            "来自每台电脑的编程会话，可阅读和搜索。",
         ),
         paths=("/sessions",),
     ),
     Feature(
         "dev",
         "HUB_DEV",
-        {"en": "Dev activity", "fr": "Activité de dev"},
+        {
+            "en": "Dev activity",
+            "fr": "Activité de dev",
+            "es": "Actividad de desarrollo",
+            "zh": "开发动态",
+        },
         _wizard(
             "Needs HUB_DEV, a notes repository (NOTES_REPO) and GITHUB_TOKEN",
             "Il faut HUB_DEV, un dépôt de notes (NOTES_REPO) et GITHUB_TOKEN",
+            "Necesita HUB_DEV, un repositorio de notas (NOTES_REPO) y GITHUB_TOKEN",
+            "需要 HUB_DEV、一个笔记仓库（NOTES_REPO）和 GITHUB_TOKEN",
         ),
         _about(
             "Pull requests, reviews and pipeline runs that need you.",
             "Les pull requests, revues et pipelines qui t'attendent.",
+            "Las pull requests, revisiones y pipelines que te esperan.",
+            "等你处理的拉取请求、审查和流水线。",
         ),
         paths=("/dev", "/github"),
         requires=lambda s: bool(s.notes_repo and s.github_token),
@@ -343,25 +477,46 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "autonomy",
         "STANDING_APPROVALS",
-        {"en": "Standing approvals", "fr": "Accords permanents"},
-        _wizard("Needs STANDING_APPROVALS", "Il faut STANDING_APPROVALS"),
+        {
+            "en": "Standing approvals",
+            "fr": "Accords permanents",
+            "es": "Autorizaciones permanentes",
+            "zh": "长期授权",
+        },
+        _wizard(
+            "Needs STANDING_APPROVALS",
+            "Il faut STANDING_APPROVALS",
+            "Necesita STANDING_APPROVALS",
+            "需要 STANDING_APPROVALS",
+        ),
         _about(
             "Small jobs the assistant may do without asking you.",
             "Les petites actions que l'assistant peut faire sans te demander.",
+            "Las pequeñas tareas que el asistente puede hacer sin preguntarte.",
+            "助手无需问你就能做的小事。",
         ),
         paths=("/autonomy",),
     ),
     Feature(
         "followups",
         "FOLLOW_UPS",
-        {"en": "Email follow-ups", "fr": "Relances d'e-mails"},
+        {
+            "en": "Email follow-ups",
+            "fr": "Relances d'e-mails",
+            "es": "Seguimiento de correos",
+            "zh": "邮件跟进",
+        },
         _wizard(
             "Needs a mailbox with write access and a chat",
             "Il faut une boîte mail en écriture et une discussion",
+            "Necesita un buzón con permiso de escritura y un chat",
+            "需要一个可写入的邮箱和一个聊天渠道",
         ),
         _about(
             "An email you sent with no reply gets a follow-up on your tap.",
             "Un mail envoyé resté sans réponse est relancé d'un tap.",
+            "Un correo que enviaste y sigue sin respuesta se reenvía con un toque.",
+            "发出后没有回音的邮件，轻点一下即可跟进。",
         ),
         paths=("/followups",),
         requires=_writable_mail,
@@ -369,11 +524,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "mail_folders",
         "MAIL_FOLDER_SUGGESTIONS",
-        {"en": "Folder suggestions for emails", "fr": "Suggestions de dossier pour les mails"},
-        _wizard("Needs a mailbox with write access", "Il faut une boîte mail en écriture"),
+        {
+            "en": "Folder suggestions for emails",
+            "fr": "Suggestions de dossier pour les mails",
+            "es": "Carpetas sugeridas para los correos",
+            "zh": "邮件文件夹建议",
+        },
+        _wizard(
+            "Needs a mailbox with write access",
+            "Il faut une boîte mail en écriture",
+            "Necesita un buzón con permiso de escritura",
+            "需要一个可写入的邮箱",
+        ),
         _about(
             "The email you read gets one of your folders, filed on your tap.",
             "Le mail que tu lis se voit proposer un de tes dossiers, rangé d'un tap.",
+            "Al correo que lees se le propone una de tus carpetas; se archiva con un toque.",
+            "为你正在读的邮件推荐一个文件夹，轻点一下即可归档。",
         ),
         paths=("/mail",),
         requires=lambda s: any(account.write for account in s.mail_accounts),
@@ -383,14 +550,23 @@ FEATURES: tuple[Feature, ...] = (
         # A screen over the standing approvals of mail writes: the app may hide it, and it
         # goes with them when they are turned off.
         "STANDING_APPROVALS and a mailbox with write access",
-        {"en": "Mail automations", "fr": "Automatismes des mails"},
+        {
+            "en": "Mail automations",
+            "fr": "Automatismes des mails",
+            "es": "Automatizaciones del correo",
+            "zh": "邮件自动处理",
+        },
         _wizard(
             "Needs STANDING_APPROVALS and a mailbox with write access",
             "Il faut STANDING_APPROVALS et une boîte mail en écriture",
+            "Necesita STANDING_APPROVALS y un buzón con permiso de escritura",
+            "需要 STANDING_APPROVALS 和一个可写入的邮箱",
         ),
         _about(
             "What the assistant does to your emails by itself, paused or undone in a tap.",
             "Ce que l'assistant fait seul sur tes mails, mis en pause ou annulé d'un tap.",
+            "Lo que el asistente hace solo con tus correos; lo pausas o deshaces con un toque.",
+            "助手自动处理你邮件的操作，轻点一下即可暂停或撤销。",
         ),
         paths=("/mail/automations",),
         within="autonomy",
@@ -398,14 +574,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "sentinel",
         "SENTINEL",
-        {"en": "Home sentinel", "fr": "Sentinelle de la maison"},
+        {
+            "en": "Home sentinel",
+            "fr": "Sentinelle de la maison",
+            "es": "Centinela de la casa",
+            "zh": "家中哨兵",
+        },
         _wizard(
             "Needs Netatmo or Nuki and a way to reach you (a chat or ntfy)",
             "Il faut Netatmo ou Nuki et un moyen de vous joindre (une discussion ou ntfy)",
+            "Necesita Netatmo o Nuki y una forma de avisarte (un chat o ntfy)",
+            "需要 Netatmo 或 Nuki，以及一种联系你的方式（聊天或 ntfy）",
         ),
         _about(
             "An alert for a new device, motion while you're away, a low battery.",
             "Une alerte pour un nouvel appareil, un mouvement en ton absence, une pile faible.",
+            "Un aviso por un dispositivo nuevo, movimiento en tu ausencia o una pila baja.",
+            "出现新设备、你不在家时有动静或电池电量低时提醒你。",
         ),
         paths=("/sentinel",),
         requires=_sentinel_ready,
@@ -413,14 +598,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "portrait",
         "MEMORY_STORE or FORESIGHT_ENABLED",
-        {"en": "What the assistant knows of you", "fr": "Ce que l'assistant sait de toi"},
+        {
+            "en": "What the assistant knows of you",
+            "fr": "Ce que l'assistant sait de toi",
+            "es": "Lo que el asistente sabe de ti",
+            "zh": "助手对你的了解",
+        },
         _wizard(
             "Needs the memory (MEMORY_STORE) or foresight (FORESIGHT_ENABLED)",
             "Il faut la mémoire (MEMORY_STORE) ou les prévisions (FORESIGHT_ENABLED)",
+            "Necesita la memoria (MEMORY_STORE) o las previsiones (FORESIGHT_ENABLED)",
+            "需要记忆（MEMORY_STORE）或预见（FORESIGHT_ENABLED）",
         ),
         _about(
             "What the assistant learned about you, line by line.",
             "Ce que l'assistant a appris de toi, ligne par ligne.",
+            "Lo que el asistente ha aprendido de ti, línea a línea.",
+            "助手了解到的关于你的事，逐条列出。",
         ),
         paths=("/portrait",),
     ),
@@ -429,11 +623,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "dreams",
         "DREAMS_ENABLED",
-        {"en": "Night dreams", "fr": "Rêves de la nuit"},
-        _wizard("Needs DREAMS_ENABLED", "Il faut DREAMS_ENABLED"),
+        {
+            "en": "Night dreams",
+            "fr": "Rêves de la nuit",
+            "es": "Sueños de la noche",
+            "zh": "夜间梦境",
+        },
+        _wizard(
+            "Needs DREAMS_ENABLED",
+            "Il faut DREAMS_ENABLED",
+            "Necesita DREAMS_ENABLED",
+            "需要 DREAMS_ENABLED",
+        ),
         _about(
             "Each night it goes over your day and keeps one thought.",
             "Chaque nuit, il repasse ta journée et en garde une pensée.",
+            "Cada noche repasa tu día y se queda con una idea.",
+            "每晚回顾你的一天，并留下一个想法。",
         ),
         paths=("/dreams",),
         runs=lambda s: s.dreams_enabled,
@@ -441,11 +647,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "foresight",
         "FORESIGHT_ENABLED",
-        {"en": "Foresight and ideas", "fr": "Prévisions et idées"},
-        _wizard("Needs the night dreams (DREAMS_ENABLED)", "Il faut les rêves (DREAMS_ENABLED)"),
+        {
+            "en": "Foresight and ideas",
+            "fr": "Prévisions et idées",
+            "es": "Previsiones e ideas",
+            "zh": "预见和想法",
+        },
+        _wizard(
+            "Needs the night dreams (DREAMS_ENABLED)",
+            "Il faut les rêves (DREAMS_ENABLED)",
+            "Necesita los sueños de la noche (DREAMS_ENABLED)",
+            "需要夜间梦境（DREAMS_ENABLED）",
+        ),
         _about(
             "It guesses your next day and keeps the kinds of guesses that come true.",
             "Il devine ton lendemain et garde les intuitions qui se vérifient.",
+            "Adivina cómo será tu día siguiente y se queda con las intuiciones que aciertan.",
+            "它会预测你的第二天，并保留那些应验的推测。",
         ),
         requires=lambda s: s.dreams_enabled,
         runs=lambda s: s.foresight_enabled and s.dreams_enabled,
@@ -453,15 +671,24 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "mail_realtime",
         "MAIL_REALTIME",
-        {"en": "New mail as it arrives", "fr": "Nouveaux mails en temps réel"},
+        {
+            "en": "New mail as it arrives",
+            "fr": "Nouveaux mails en temps réel",
+            "es": "Correo nuevo al momento",
+            "zh": "新邮件实时提醒",
+        },
         _wizard(
             "Needs a mailbox (MAIL_ACCOUNTS) and a way to reach you (a chat or ntfy)",
             "Il faut une boîte mail (MAIL_ACCOUNTS) et un moyen de vous joindre (une "
             "discussion ou ntfy)",
+            "Necesita un buzón (MAIL_ACCOUNTS) y una forma de avisarte (un chat o ntfy)",
+            "需要一个邮箱（MAIL_ACCOUNTS）和一种联系你的方式（聊天或 ntfy）",
         ),
         _about(
             "New mail that matters, told within a minute.",
             "Les nouveaux mails importants, signalés dans la minute.",
+            "Los correos nuevos importantes, avisados en menos de un minuto.",
+            "重要的新邮件，一分钟内告诉你。",
         ),
         requires=_mail_watch_ready,
         runs=lambda s: s.mail_realtime and _mail_watch_ready(s),
@@ -472,14 +699,20 @@ FEATURES: tuple[Feature, ...] = (
         {
             "en": "The assistant's memory on the knowledge map",
             "fr": "La mémoire de l'assistant sur la carte des connaissances",
+            "es": "La memoria del asistente en el mapa del conocimiento",
+            "zh": "助手的记忆显示在知识地图上",
         },
         _wizard(
             "Needs the knowledge base (compose/kb.yml) and the memory on",
             "Il faut la base de connaissances (compose/kb.yml) et la mémoire",
+            "Necesita la base de conocimiento (compose/kb.yml) y la memoria activada",
+            "需要知识库（compose/kb.yml）并开启记忆",
         ),
         _about(
             "What it remembers, filed by subject among your notes.",
             "Ce qu'il retient, rangé par sujet parmi tes notes.",
+            "Lo que recuerda, ordenado por temas entre tus notas.",
+            "它记住的内容，按主题归入你的笔记中。",
         ),
         requires=_memory_notes_ready,
         runs=lambda s: s.memory_notes and _memory_notes_ready(s),
@@ -487,11 +720,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "workouts",
         "WITHINGS_CLIENT_ID",
-        {"en": "Sport sessions from Withings", "fr": "Séances de sport Withings"},
-        _wizard("Needs the Withings login", "Il faut la connexion Withings"),
+        {
+            "en": "Sport sessions from Withings",
+            "fr": "Séances de sport Withings",
+            "es": "Entrenamientos de Withings",
+            "zh": "来自 Withings 的运动记录",
+        },
+        _wizard(
+            "Needs the Withings login",
+            "Il faut la connexion Withings",
+            "Necesita iniciar sesión en Withings",
+            "需要登录 Withings",
+        ),
         _about(
             "Your weight, sleep and workouts from Withings.",
             "Ton poids, ton sommeil et tes séances depuis Withings.",
+            "Tu peso, tu sueño y tus entrenamientos desde Withings.",
+            "来自 Withings 的体重、睡眠和训练数据。",
         ),
         runs=lambda s: bool(s.withings_client_id and s.withings_client_secret),
         off={"withings_client_id": None},
@@ -499,11 +744,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "investments",
         "TRADE_REPUBLIC_PHONE",
-        {"en": "Investments (Trade Republic)", "fr": "Placements (Trade Republic)"},
-        _wizard("Needs the Trade Republic login", "Il faut la connexion Trade Republic"),
+        {
+            "en": "Investments (Trade Republic)",
+            "fr": "Placements (Trade Republic)",
+            "es": "Inversiones (Trade Republic)",
+            "zh": "投资（Trade Republic）",
+        },
+        _wizard(
+            "Needs the Trade Republic login",
+            "Il faut la connexion Trade Republic",
+            "Necesita iniciar sesión en Trade Republic",
+            "需要登录 Trade Republic",
+        ),
         _about(
             "Positions, gains and cash, read only.",
             "Positions, plus-values et liquidités, en lecture seule.",
+            "Posiciones, plusvalías y efectivo, solo lectura.",
+            "持仓、收益和现金，只读。",
         ),
         runs=lambda s: bool(s.trade_republic_phone and s.trade_republic_pin),
         off={"trade_republic_phone": None},
@@ -511,11 +768,18 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "car",
         "CAR_PROVIDER",
-        {"en": "Car", "fr": "Voiture"},
-        _wizard("Needs CAR_PROVIDER and the car's login", "Il faut CAR_PROVIDER et la connexion"),
+        {"en": "Car", "fr": "Voiture", "es": "Coche", "zh": "汽车"},
+        _wizard(
+            "Needs CAR_PROVIDER and the car's login",
+            "Il faut CAR_PROVIDER et la connexion",
+            "Necesita CAR_PROVIDER y el inicio de sesión del coche",
+            "需要 CAR_PROVIDER 和汽车账号登录",
+        ),
         _about(
             "Locked or not, fuel or charge, range and service due.",
             "Verrouillée ou non, carburant ou charge, autonomie et entretien.",
+            "Si está cerrado, el combustible o la carga, la autonomía y la próxima revisión.",
+            "是否已上锁、油量或电量、续航和保养时间。",
         ),
         runs=lambda s: s.car_enabled,
         off={"car_provider": ""},
@@ -523,11 +787,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "cameras",
         "CAMERAS_RTSP",
-        {"en": "Camera snapshots", "fr": "Photos des caméras"},
-        _wizard("Needs CAMERAS_RTSP", "Il faut CAMERAS_RTSP"),
+        {
+            "en": "Camera snapshots",
+            "fr": "Photos des caméras",
+            "es": "Fotos de las cámaras",
+            "zh": "摄像头快照",
+        },
+        _wizard(
+            "Needs CAMERAS_RTSP",
+            "Il faut CAMERAS_RTSP",
+            "Necesita CAMERAS_RTSP",
+            "需要 CAMERAS_RTSP",
+        ),
         _about(
             "A fresh picture from a camera, with a line describing it.",
             "Une photo prise à l'instant par une caméra, avec une ligne qui la décrit.",
+            "Una foto recién tomada por una cámara, con una línea que la describe.",
+            "摄像头刚拍下的照片，附一句描述。",
         ),
         runs=lambda s: s.cameras_rtsp is not None,
         off={"cameras_rtsp": None},
@@ -535,13 +811,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "router",
         "ROUTER_PROVIDER",
-        {"en": "Home router (devices on the network)", "fr": "Box (appareils du réseau)"},
+        {
+            "en": "Home router (devices on the network)",
+            "fr": "Box (appareils du réseau)",
+            "es": "Router de casa (dispositivos de la red)",
+            "zh": "家用路由器（网络中的设备）",
+        },
         _wizard(
-            "Needs ROUTER_PROVIDER and its password", "Il faut ROUTER_PROVIDER et son mot de passe"
+            "Needs ROUTER_PROVIDER and its password",
+            "Il faut ROUTER_PROVIDER et son mot de passe",
+            "Necesita ROUTER_PROVIDER y su contraseña",
+            "需要 ROUTER_PROVIDER 及其密码",
         ),
         _about(
             "The devices on your network and who is home.",
             "Les appareils de ton réseau et qui est à la maison.",
+            "Los dispositivos de tu red y quién está en casa.",
+            "你网络中的设备，以及谁在家。",
         ),
         runs=lambda s: s.router_enabled,
         off={"router_provider": ""},
@@ -552,14 +838,20 @@ FEATURES: tuple[Feature, ...] = (
         {
             "en": "Check the home when you leave your home zone",
             "fr": "Vérifier la maison quand tu quittes la zone de la maison",
+            "es": "Revisar la casa cuando sales de la zona de casa",
+            "zh": "离开家附近区域时检查家里",
         },
         _wizard(
             "Needs LOCATION_ENABLED and DEPARTURE_CHECK",
             "Il faut LOCATION_ENABLED et DEPARTURE_CHECK",
+            "Necesita LOCATION_ENABLED y DEPARTURE_CHECK",
+            "需要 LOCATION_ENABLED 和 DEPARTURE_CHECK",
         ),
         _about(
             "What is still open or on, said as you go.",
             "Ce qui est encore ouvert ou allumé, dit au moment où tu pars.",
+            "Lo que sigue abierto o encendido, dicho justo cuando te vas.",
+            "你出门时，告诉你还有什么开着。",
         ),
         requires=lambda s: s.location_enabled and s.departure_check,
         runs=lambda s: s.departure_on_leaving_home and s.location_enabled and s.departure_check,
@@ -570,14 +862,20 @@ FEATURES: tuple[Feature, ...] = (
         {
             "en": "Check the home when your phone leaves the Wi-Fi",
             "fr": "Vérifier la maison quand ton téléphone quitte le Wi-Fi",
+            "es": "Revisar la casa cuando tu teléfono sale del Wi-Fi",
+            "zh": "手机断开 Wi-Fi 时检查家里",
         },
         _wizard(
             "Needs DEPARTURE_WIFI_MINUTES and the router (ROUTER_PROVIDER)",
             "Il faut DEPARTURE_WIFI_MINUTES et la box (ROUTER_PROVIDER)",
+            "Necesita DEPARTURE_WIFI_MINUTES y el router (ROUTER_PROVIDER)",
+            "需要 DEPARTURE_WIFI_MINUTES 和路由器（ROUTER_PROVIDER）",
         ),
         _about(
             "The same check, started when your phone is gone a few minutes.",
             "La même vérification, quand ton téléphone est parti depuis quelques minutes.",
+            "La misma revisión, cuando tu teléfono lleva unos minutos fuera.",
+            "同样的检查，在手机离开几分钟后开始。",
         ),
         runs=lambda s: (
             s.departure_wifi_minutes > 0
@@ -590,11 +888,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "voice_replies",
         "ELEVENLABS_API_KEY",
-        {"en": "Spoken replies", "fr": "Réponses vocales"},
-        _wizard("Needs ELEVENLABS_API_KEY", "Il faut ELEVENLABS_API_KEY"),
+        {
+            "en": "Spoken replies",
+            "fr": "Réponses vocales",
+            "es": "Respuestas habladas",
+            "zh": "语音回复",
+        },
+        _wizard(
+            "Needs ELEVENLABS_API_KEY",
+            "Il faut ELEVENLABS_API_KEY",
+            "Necesita ELEVENLABS_API_KEY",
+            "需要 ELEVENLABS_API_KEY",
+        ),
         _about(
             "A voice message gets a voice note back.",
             "Un message vocal reçoit une réponse vocale.",
+            "Un mensaje de voz recibe una nota de voz como respuesta.",
+            "发语音消息，就收到语音回复。",
         ),
         runs=lambda s: s.elevenlabs_api_key is not None,
         off={"elevenlabs_api_key": None},
@@ -602,14 +912,23 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "browser",
         "BROWSER_CDP_HOST",
-        {"en": "Remote browser", "fr": "Navigateur à distance"},
+        {
+            "en": "Remote browser",
+            "fr": "Navigateur à distance",
+            "es": "Navegador remoto",
+            "zh": "远程浏览器",
+        },
         _wizard(
             "Needs the browser container (BROWSER_CDP_HOST)",
             "Il faut le navigateur (BROWSER_CDP_HOST)",
+            "Necesita el contenedor del navegador (BROWSER_CDP_HOST)",
+            "需要浏览器容器（BROWSER_CDP_HOST）",
         ),
         _about(
             "A real browser it uses on sites behind your login.",
             "Un vrai navigateur pour les sites où tu te connectes.",
+            "Un navegador de verdad para los sitios en los que inicias sesión.",
+            "一个真正的浏览器，用于需要你登录的网站。",
         ),
         runs=lambda s: bool(s.browser_cdp_host),
         off={"browser_cdp_host": None},
@@ -618,13 +937,18 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "whatsapp",
         "WAHA_URL",
-        {"en": "WhatsApp", "fr": "WhatsApp"},
+        {"en": "WhatsApp", "fr": "WhatsApp", "es": "WhatsApp", "zh": "WhatsApp"},
         _wizard(
-            "Needs the WhatsApp gateway (WAHA_URL)", "Il faut la passerelle WhatsApp (WAHA_URL)"
+            "Needs the WhatsApp gateway (WAHA_URL)",
+            "Il faut la passerelle WhatsApp (WAHA_URL)",
+            "Necesita la pasarela de WhatsApp (WAHA_URL)",
+            "需要 WhatsApp 网关（WAHA_URL）",
         ),
         _about(
             "Talk to the assistant on WhatsApp, linked from here by its QR code.",
             "Parle à l'assistant sur WhatsApp, relié d'ici par son code QR.",
+            "Habla con el asistente por WhatsApp, vinculado desde aquí con su código QR.",
+            "在 WhatsApp 上和助手聊天，在这里扫描二维码即可关联。",
         ),
         runs=lambda s: bool(s.waha_url and s.waha_api_key),
         off={"waha_url": None},

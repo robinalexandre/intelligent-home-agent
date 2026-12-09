@@ -35,7 +35,7 @@ servers, no remote access added "for support".
 | Piece | Where | Reused for |
 |---|---|---|
 | The terminal wizard | `scripts/setup.py`: `ask_identity`, `ask_model`, `ask_home`, `ask_access`, `ask_channels`, `ask_features`; `MODELS`, `ACCESS`, `COMPOSE_ORDER`, `GROUPS`, `SECRET_KEYS`; `render`, `merge_env`, `write_private` (mode 600 before the first byte) | The setup page asks the same questions with the same choices and writes the same `.env` through the same `render` and `write_private`. The questions move to data both front ends read (below). |
-| Words for the user | `i18n.py`, English and French | The page's labels and help. |
+| Words for the user | `i18n.py`, English, French, Spanish and Chinese | The page's labels and help. |
 | City lookup | `geocode()` (Open-Meteo) | The same, from the page. |
 | Telegram chat id | `telegram_chat()` | The same: the page reads the id from the bot token. |
 | One-time pages | The iCloud login page (`/v1/icloud/login`): valid ten minutes and once, loads nothing, posts only to itself, its state kept out of the access log ([apple.md](../apple.md#logging-in-again-from-the-chat)) | The setup page follows the same rules. |

@@ -342,7 +342,7 @@ def test_chat_display_memory_and_user_name():
     ("language", "name", "example"),
     [("es", "Spanish", "sal a las ocho"), ("zh", "Simplified Chinese", "八点二十")],
 )
-def test_a_language_only_the_model_speaks_is_named_with_examples_in_it(language, name, example):
+def test_spanish_and_chinese_are_named_with_examples_in_them(language, name, example):
     cfg = PromptConfig("Nova", language, "UTC", tools={"get_weather", "get_travel_time"})
     text = build_system_prompt(cfg, display="chat")
     assert f"the language of the user's message ({name} when unsure" in text

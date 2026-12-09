@@ -53,7 +53,7 @@ It remembers what you tell it, keeps track of your past conversations and search
 A chat in the app, Siri, WhatsApp, Telegram, Home Assistant Assist, Google Home and Alexa, voice notes understood and answered aloud, push notifications, a morning briefing, your own client.
 
 - **Questions in plain words**: ask anything and follow up on the answer; replies are written to be spoken, shown as a notification or read in a chat. _Built in._ [More](setup.md#5-talking-to-it)
-- **English, French, Spanish and Chinese**: the assistant answers in your language and the apps speak all four; the words its code writes itself are in English and French for now. _Built in._ [More](settings.md)
+- **English, French, Spanish and Chinese**: the assistant answers in your language, and the apps and the words its code writes itself (notifications, briefings, buttons, the setup page) speak all four. _Built in._ [More](settings.md)
 - **What can you do?**: it lists what it can really do right now, from the tools you turned on, and what runs by itself. _Built in._ [More](setup.md#6-check-update-back-up) <!-- tools: capabilities -->
 - **Morning briefing and evening recap**: the first appointment and when to leave, emails waiting for an answer, pull requests to review, reminders, the weather and outdoor windows, the night's thought; the sections are yours to pick. _Built in._ [More](tasks.md#the-briefing-and-the-recap-by-themselves)
 - **Siri and Shortcuts**: ask from an iPhone, a HomePod, a Mac or CarPlay; Siri keeps listening after each reply until you say "no thanks", and a Mac builds the Shortcuts for you. _Optional: the agent reachable from your phone._ [More](siri-shortcut.md)

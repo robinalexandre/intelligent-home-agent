@@ -69,7 +69,7 @@ Two kinds of settings share `.env`:
 |---|---|---|
 | `ASSISTANT_NAME` | `Assistant` | What the assistant calls itself; also closes a conversation ("thanks, Assistant"). |
 | `USER_NAME` | unset | What the assistant calls you. |
-| `LANGUAGE` | `en` | `en` or `fr`: the replies and the words the code itself writes. `es` (Spanish) or `zh` (Simplified Chinese): the replies; the words the code writes itself (buttons, errors, notifications) stay in English. |
+| `LANGUAGE` | `en` | `en`, `fr`, `es` (Spanish) or `zh` (Simplified Chinese): the replies and the words the code itself writes (buttons, errors, notifications, briefings). |
 | `TIMEZONE` | `UTC` | IANA time zone, e.g. `Europe/Paris`. |
 | `CONVERSATION_TTL_SECONDS` | `300` | How long a spoken conversation is remembered, with its files and what waits for your yes. |
 | `CHAT_CONVERSATION_TTL_SECONDS` | `43200` | The same for a chat (`"display": "chat"`). |

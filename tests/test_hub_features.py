@@ -90,22 +90,23 @@ def switch(client, name: str, on: bool) -> dict:
 # --- The list ----------------------------------------------------------------------------
 
 
-def test_every_feature_has_a_unique_name_and_both_languages():
+def test_every_feature_has_a_unique_name_and_every_language():
     names = [name for feature in FEATURES for name in feature.names]
     assert len(names) == len(set(names))
     assert not set(names) & hub_features.CORE
     for feature in FEATURES:
-        assert set(feature.label) >= {"en", "fr"} and set(feature.needs) >= {"en", "fr"}
+        for words in (feature.label, feature.needs, feature.about):
+            assert set(words) == {"en", "fr", "es", "zh"}, feature.name
         assert re.fullmatch(r"[a-z][a-z_]*", feature.name)
 
 
 def test_every_feature_says_what_it_does_in_one_short_line():
     """Each row of the app's list gets its own line, never one shared sentence."""
-    for language in ("en", "fr"):
+    for language in ("en", "fr", "es", "zh"):
         lines = [feature.about[language] for feature in FEATURES]
         assert len(lines) == len(set(lines))
         for feature, line in zip(FEATURES, lines, strict=True):
-            assert line.endswith(".") and len(line) <= 90, (feature.name, line)
+            assert line.endswith((".", "。")) and len(line) <= 90, (feature.name, line)
 
 
 def test_every_name_the_server_can_list_is_in_the_list():
@@ -330,6 +331,16 @@ def test_the_features_speak_the_callers_language(app):
     answer = app.get(f"{BASE}/features?lang=fr", headers={"Accept-Language": "en"})
     assert answer.json()["features"][0]["label"] == "Notifications"
     assert {f["name"]: f for f in answer.json()["features"]}["meals"]["label"] == "Repas"
+
+
+@pytest.mark.parametrize(
+    ("accepted", "language"), [("es-ES,es;q=0.9", "es"), ("zh-Hans-CN", "zh"), ("de-DE", "en")]
+)
+def test_spanish_and_chinese_callers_get_their_words_and_others_english(app, accepted, language):
+    meals = next(f for f in FEATURES if f.name == "meals")
+    state = features(app, **{"Accept-Language": accepted})
+    assert state["meals"]["label"] == meals.label[language]
+    assert state["meals"]["description"] == meals.about[language]
 
 
 @pytest.mark.parametrize(

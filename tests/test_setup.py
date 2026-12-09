@@ -107,7 +107,7 @@ def test_the_essential_path_alone_asks_little_and_writes_a_working_env(tmp_path,
 
 
 @pytest.mark.parametrize("language", ["es", "zh"])
-def test_the_wizard_takes_a_language_only_the_model_speaks(tmp_path, language):
+def test_the_wizard_takes_spanish_and_chinese(tmp_path, language):
     answers = essentials(identity=["", "", "de", language, "UTC"], channels=("",))
     env, output = run_with(tmp_path, answers, ["sk-secret"])
     assert env["LANGUAGE"] == language

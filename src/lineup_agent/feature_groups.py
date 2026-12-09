@@ -63,19 +63,24 @@ class Group:
     categories: tuple[str, ...]
 
 
-def _l(en: str, fr: str) -> dict[str, str]:
-    return {"en": en, "fr": fr}
+def _l(en: str, fr: str, es: str, zh: str) -> dict[str, str]:
+    return {"en": en, "fr": fr, "es": es, "zh": zh}
 
 
 GROUPS: tuple[Group, ...] = (
     Group(
         "learns",
         "🧠",
-        _l("What it learns from you", "Ce qu'il apprend de vous"),
+        _l(
+            "What it learns from you",
+            "Ce qu'il apprend de vous",
+            "Lo que aprende de ti",
+            "它从你身上学到的",
+        ),
         (
             Item(
                 "memory",
-                _l("Its memory of you", "Sa mémoire de vous"),
+                _l("Its memory of you", "Sa mémoire de vous", "Su memoria de ti", "它对你的记忆"),
                 hub=("portrait",),
                 off={"MEMORY_STORE": "off"},
                 default=True,
@@ -84,7 +89,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "dreams",
-                _l("Night dreams", "Rêves de la nuit"),
+                _l("Night dreams", "Rêves de la nuit", "Sueños de la noche", "夜间梦境"),
                 hub=("dreams",),
                 on={"DREAMS_ENABLED": "true"},
                 default=True,
@@ -93,7 +98,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "foresight",
-                _l("Habits, ideas and a portrait", "Habitudes, idées et portrait"),
+                _l(
+                    "Habits, ideas and a portrait",
+                    "Habitudes, idées et portrait",
+                    "Costumbres, ideas y un retrato",
+                    "习惯、想法和画像",
+                ),
                 hub=("foresight",),
                 on={"FORESIGHT_ENABLED": "true"},
                 requires=("dreams",),
@@ -103,7 +113,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "autonomy",
-                _l("Standing approvals", "Accords permanents"),
+                _l(
+                    "Standing approvals",
+                    "Accords permanents",
+                    "Autorizaciones permanentes",
+                    "长期授权",
+                ),
                 hub=("autonomy",),
                 on={"STANDING_APPROVALS": "true"},
                 default=True,
@@ -114,7 +129,12 @@ GROUPS: tuple[Group, ...] = (
             # with is an option of its own (the wizard's question, the page's detail).
             Item(
                 "kb",
-                _l("Your notes (knowledge base)", "Vos notes (base de connaissances)"),
+                _l(
+                    "Your notes (knowledge base)",
+                    "Vos notes (base de connaissances)",
+                    "Tus notas (base de conocimiento)",
+                    "你的笔记（知识库）",
+                ),
                 hub=("kb",),
                 compose="kb",
                 default=True,
@@ -123,7 +143,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "memory_notes",
-                _l("Its memory filed by subject", "Sa mémoire rangée par sujet"),
+                _l(
+                    "Its memory filed by subject",
+                    "Sa mémoire rangée par sujet",
+                    "Su memoria, ordenada por temas",
+                    "它的记忆，按主题归类",
+                ),
                 hub=("memory_notes",),
                 on={"MEMORY_NOTES": "true"},
                 requires=("kb",),
@@ -137,11 +162,11 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "talk",
         "💬",
-        _l("Where to talk to it", "Où lui parler"),
+        _l("Where to talk to it", "Où lui parler", "Dónde hablarle", "在哪里和它聊天"),
         (
             Item(
                 "lineup",
-                _l("The Lineup app", "L'app Lineup"),
+                _l("The Lineup app", "L'app Lineup", "La app Lineup", "Lineup App"),
                 hub=("chat", "requests"),
                 default=True,
                 fixed=True,
@@ -150,7 +175,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "push",
-                _l("The app's notifications", "Les notifications de l'app"),
+                _l(
+                    "The app's notifications",
+                    "Les notifications de l'app",
+                    "Las notificaciones de la app",
+                    "App 通知",
+                ),
                 hub=("push",),
                 # On by default, through the published app's relay: nothing to connect.
                 off={"HUB_PUSH": "off"},
@@ -160,7 +190,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "whatsapp",
-                _l("WhatsApp", "WhatsApp"),
+                _l("WhatsApp", "WhatsApp", "WhatsApp", "WhatsApp"),
                 hub=("whatsapp",),
                 connect=("WHATSAPP_CHAT_ID",),
                 wizard="whatsapp",
@@ -168,21 +198,31 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "telegram",
-                _l("Telegram", "Telegram"),
+                _l("Telegram", "Telegram", "Telegram", "Telegram"),
                 connect=("TELEGRAM_BOT_TOKEN",),
                 wizard="telegram",
                 doc="chat.md",
             ),
             Item(
                 "ntfy",
-                _l("Push notifications (ntfy)", "Notifications push (ntfy)"),
+                _l(
+                    "Push notifications (ntfy)",
+                    "Notifications push (ntfy)",
+                    "Notificaciones push (ntfy)",
+                    "推送通知（ntfy）",
+                ),
                 connect=("NTFY_URL",),
                 wizard="push",
                 doc="setup.md",
             ),
             Item(
                 "voice",
-                _l("Voice messages understood", "Messages vocaux compris"),
+                _l(
+                    "Voice messages understood",
+                    "Messages vocaux compris",
+                    "Entiende los mensajes de voz",
+                    "听懂语音消息",
+                ),
                 on={"WHISPER_MODEL": "small"},
                 extra="voice",
                 wizard="voice",
@@ -190,7 +230,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "voice_replies",
-                _l("Spoken replies (ElevenLabs)", "Réponses vocales (ElevenLabs)"),
+                _l(
+                    "Spoken replies (ElevenLabs)",
+                    "Réponses vocales (ElevenLabs)",
+                    "Respuestas habladas (ElevenLabs)",
+                    "语音回复（ElevenLabs）",
+                ),
                 hub=("voice_replies",),
                 connect=("ELEVENLABS_API_KEY",),
                 requires=("voice",),
@@ -203,11 +248,16 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "mail_calendar",
         "✉️",
-        _l("Mail and calendar", "Mails et agenda"),
+        _l("Mail and calendar", "Mails et agenda", "Correo y agenda", "邮件和日历"),
         (
             Item(
                 "mail",
-                _l("Mail, new mail and follow-ups", "Mails, nouveaux mails et relances"),
+                _l(
+                    "Mail, new mail and follow-ups",
+                    "Mails, nouveaux mails et relances",
+                    "Correo, correos nuevos y seguimientos",
+                    "邮件、新邮件和跟进",
+                ),
                 hub=("mail_realtime", "followups", "mail_folders", "mail_automations"),
                 connect=("MAIL_ACCOUNTS",),
                 wizard="mail",
@@ -215,14 +265,24 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "calendar",
-                _l("Calendar and birthdays", "Agenda et anniversaires"),
+                _l(
+                    "Calendar and birthdays",
+                    "Agenda et anniversaires",
+                    "Agenda y cumpleaños",
+                    "日历和生日",
+                ),
                 connect=("CALDAV_URL",),
                 wizard="calendar",
                 doc="mail-calendar.md",
             ),
             Item(
                 "apple",
-                _l("Apple Reminders, Notes and Find My", "Rappels, Notes et Localiser d'Apple"),
+                _l(
+                    "Apple Reminders, Notes and Find My",
+                    "Rappels, Notes et Localiser d'Apple",
+                    "Recordatorios, Notas y Buscar de Apple",
+                    "Apple 提醒事项、备忘录和查找",
+                ),
                 connect=("ICLOUD_APPLE_ID",),
                 wizard="apple",
                 doc="apple.md",
@@ -233,18 +293,33 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "files",
         "📁",
-        _l("Files and documents", "Fichiers et documents"),
+        _l(
+            "Files and documents",
+            "Fichiers et documents",
+            "Archivos y documentos",
+            "文件和文档",
+        ),
         (
             Item(
                 "drives",
-                _l("Your drives", "Vos espaces de stockage"),
+                _l(
+                    "Your drives",
+                    "Vos espaces de stockage",
+                    "Tus espacios de almacenamiento",
+                    "你的云盘和存储",
+                ),
                 connect=("DRIVES",),
                 wizard="drives",
                 doc="drives.md",
             ),
             Item(
                 "pictures",
-                _l("Pictures and clips made for you", "Images et clips créés pour vous"),
+                _l(
+                    "Pictures and clips made for you",
+                    "Images et clips créés pour vous",
+                    "Imágenes y clips hechos para ti",
+                    "为你生成的图片和短片",
+                ),
                 connect=("GENERATION_GEMINI_API_KEY", "GENERATION_OPENAI_API_KEY"),
                 wizard="documents",
                 doc="documents.md",
@@ -255,13 +330,15 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "home_car",
         "🏠",
-        _l("Home and car", "Maison et voiture"),
+        _l("Home and car", "Maison et voiture", "Casa y coche", "家和车"),
         (
             Item(
                 "devices",
                 _l(
                     "Lights, lock, TV, speaker, pets",
                     "Lumières, serrure, télé, enceinte, animaux",
+                    "Luces, cerradura, tele, altavoz, mascotas",
+                    "灯、门锁、电视、音箱、宠物",
                 ),
                 connect=(
                     "HUE_BRIDGE_URL",
@@ -277,14 +354,14 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "home_assistant",
-                _l("Home Assistant", "Home Assistant"),
+                _l("Home Assistant", "Home Assistant", "Home Assistant", "Home Assistant"),
                 connect=("HA_TOKEN",),
                 wizard="home-assistant",
                 doc="setup.md",
             ),
             Item(
                 "cameras",
-                _l("Cameras", "Caméras"),
+                _l("Cameras", "Caméras", "Cámaras", "摄像头"),
                 hub=("cameras",),
                 connect=("CAMERAS_RTSP", "AQARA_TOKEN"),
                 wizard="devices",
@@ -292,7 +369,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "router",
-                _l("Who is home (the router)", "Qui est à la maison (la box)"),
+                _l(
+                    "Who is home (the router)",
+                    "Qui est à la maison (la box)",
+                    "Quién está en casa (el router)",
+                    "谁在家（路由器）",
+                ),
                 hub=("router", "leaving_home_wifi"),
                 connect=("ROUTER_PROVIDER",),
                 wizard="devices",
@@ -300,7 +382,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "sentinel",
-                _l("The home sentinel", "La sentinelle de la maison"),
+                _l(
+                    "The home sentinel",
+                    "La sentinelle de la maison",
+                    "El centinela de la casa",
+                    "家中哨兵",
+                ),
                 hub=("sentinel",),
                 on={"SENTINEL": "true"},
                 wizard="sentinel",
@@ -308,7 +395,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "leaving_home",
-                _l("The home checked when you leave", "La maison vérifiée quand vous partez"),
+                _l(
+                    "The home checked when you leave",
+                    "La maison vérifiée quand vous partez",
+                    "La casa revisada cuando sales",
+                    "出门时检查家里",
+                ),
                 hub=("leaving_home",),
                 on={"DEPARTURE_ON_LEAVING_HOME": "true"},
                 requires=("location", "departure"),
@@ -317,7 +409,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "car",
-                _l("The car", "La voiture"),
+                _l("The car", "La voiture", "El coche", "汽车"),
                 hub=("car",),
                 connect=("CAR_REFRESH_TOKEN",),
                 wizard="devices",
@@ -329,11 +421,21 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "health_outdoors",
         "🏃",
-        _l("Health, sport, outdoors", "Santé, sport, dehors"),
+        _l(
+            "Health, sport, outdoors",
+            "Santé, sport, dehors",
+            "Salud, deporte, aire libre",
+            "健康、运动、户外",
+        ),
         (
             Item(
                 "guides",
-                _l("Workouts, recipes and guides", "Séances, recettes et guides"),
+                _l(
+                    "Workouts, recipes and guides",
+                    "Séances, recettes et guides",
+                    "Entrenamientos, recetas y guías",
+                    "训练、食谱和指南",
+                ),
                 hub=("guides",),
                 on={"GUIDES_ENABLED": "true"},
                 default=True,
@@ -342,7 +444,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "meals",
-                _l("Food journal", "Journal des repas"),
+                _l("Food journal", "Journal des repas", "Diario de comidas", "饮食日志"),
                 hub=("meals",),
                 on={"MEALS_ENABLED": "true"},
                 wizard="meals",
@@ -350,7 +452,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "workouts",
-                _l("Withings: weight, sleep, workouts", "Withings : poids, sommeil, séances"),
+                _l(
+                    "Withings: weight, sleep, workouts",
+                    "Withings : poids, sommeil, séances",
+                    "Withings: peso, sueño, entrenamientos",
+                    "Withings：体重、睡眠、训练",
+                ),
                 hub=("workouts",),
                 connect=("WITHINGS_CLIENT_ID",),
                 wizard="health",
@@ -358,7 +465,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "outdoor",
-                _l("Wind, surf and weather windows", "Vent, surf et créneaux météo"),
+                _l(
+                    "Wind, surf and weather windows",
+                    "Vent, surf et créneaux météo",
+                    "Viento, surf y ventanas de buen tiempo",
+                    "风、浪和适宜天气时段",
+                ),
                 connect=("OUTDOOR_ACTIVITIES",),
                 wizard="outdoor",
                 doc="outdoor.md",
@@ -369,11 +481,11 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "places",
         "📍",
-        _l("Places", "Lieux"),
+        _l("Places", "Lieux", "Lugares", "地点"),
         (
             Item(
                 "location",
-                _l("Where you are", "Où vous êtes"),
+                _l("Where you are", "Où vous êtes", "Dónde estás", "你在哪里"),
                 hub=("location",),
                 on={"LOCATION_ENABLED": "true"},
                 wizard="location",
@@ -381,7 +493,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "place_names",
-                _l("Streets and towns named", "Rues et villes nommées"),
+                _l(
+                    "Streets and towns named",
+                    "Rues et villes nommées",
+                    "Calles y ciudades con nombre",
+                    "街道和城镇名称",
+                ),
                 on={"LOCATION_PLACE_NAMES": "true"},
                 requires=("location",),
                 wizard="location",
@@ -389,7 +506,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "departure",
-                _l("The check before you leave", "Le point avant de partir"),
+                _l(
+                    "The check before you leave",
+                    "Le point avant de partir",
+                    "La revisión antes de salir",
+                    "出门前检查",
+                ),
                 off={"DEPARTURE_CHECK": "false"},
                 default=True,
                 doc="home-devices.md",
@@ -400,13 +522,15 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "work_code",
         "💻",
-        _l("Work and code", "Travail et code"),
+        _l("Work and code", "Travail et code", "Trabajo y código", "工作和代码"),
         (
             Item(
                 "github",
                 _l(
                     "Reminders, handoffs and tasks (GitHub)",
                     "Rappels, passations et tâches (GitHub)",
+                    "Recordatorios, handoffs y tareas (GitHub)",
+                    "提醒、交接和任务（GitHub）",
                 ),
                 hub=("reminders", "handoffs", "tasks"),
                 connect=("NOTES_REPO",),
@@ -415,7 +539,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "dev",
-                _l("Dev activity", "Activité de dev"),
+                _l("Dev activity", "Activité de dev", "Actividad de desarrollo", "开发动态"),
                 hub=("dev",),
                 on={"HUB_DEV": "true"},
                 requires=("github",),
@@ -424,7 +548,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "sessions",
-                _l("Coding sessions", "Sessions de code"),
+                _l("Coding sessions", "Sessions de code", "Sesiones de código", "编程会话"),
                 hub=("sessions",),
                 on={"HUB_SESSIONS": "true"},
                 wizard="sessions",
@@ -432,7 +556,12 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "signing",
-                _l("Handoffs that run by themselves", "Passations qui se lancent seules"),
+                _l(
+                    "Handoffs that run by themselves",
+                    "Passations qui se lancent seules",
+                    "Handoffs que se ejecutan solos",
+                    "自动运行的交接",
+                ),
                 hub=("handoff_signing",),
                 on={"HUB_SIGNING": "true"},
                 requires=("github",),
@@ -441,7 +570,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "jobs",
-                _l("Coding jobs", "Tâches de code"),
+                _l("Coding jobs", "Tâches de code", "Trabajos de código", "编程任务"),
                 hub=("jobs",),
                 connect=("JOBS_RUNNER",),
                 wizard="jobs",
@@ -449,7 +578,7 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "hosting",
-                _l("Your servers", "Vos serveurs"),
+                _l("Your servers", "Vos serveurs", "Tus servidores", "你的服务器"),
                 connect=("HOSTING_API_TOKEN",),
                 wizard="hosting",
                 doc="hosting.md",
@@ -460,11 +589,16 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "money",
         "💶",
-        _l("Money", "Argent"),
+        _l("Money", "Argent", "Dinero", "财务"),
         (
             Item(
                 "investments",
-                _l("Investments (Trade Republic)", "Placements (Trade Republic)"),
+                _l(
+                    "Investments (Trade Republic)",
+                    "Placements (Trade Republic)",
+                    "Inversiones (Trade Republic)",
+                    "投资（Trade Republic）",
+                ),
                 hub=("investments",),
                 connect=("TRADE_REPUBLIC_PHONE",),
                 wizard="investments",
@@ -476,11 +610,16 @@ GROUPS: tuple[Group, ...] = (
     Group(
         "web_browser",
         "🌐",
-        _l("The web", "Le web"),
+        _l("The web", "Le web", "La web", "网络"),
         (
             Item(
                 "web_pages",
-                _l("Public web pages read", "Pages web publiques lues"),
+                _l(
+                    "Public web pages read",
+                    "Pages web publiques lues",
+                    "Lectura de páginas web públicas",
+                    "阅读公开网页",
+                ),
                 off={"WEB_PAGES_ENABLED": "false"},
                 default=True,
                 wizard="web",
@@ -488,14 +627,19 @@ GROUPS: tuple[Group, ...] = (
             ),
             Item(
                 "investigations",
-                _l("Investigations", "Enquêtes"),
+                _l("Investigations", "Enquêtes", "Investigaciones", "调查"),
                 on={"INVESTIGATIONS_ENABLED": "true"},
                 wizard="web",
                 doc="web.md",
             ),
             Item(
                 "browser",
-                _l("A remote browser", "Un navigateur à distance"),
+                _l(
+                    "A remote browser",
+                    "Un navigateur à distance",
+                    "Un navegador remoto",
+                    "远程浏览器",
+                ),
                 hub=("browser",),
                 connect=("BROWSER_CDP_HOST",),
                 wizard="browser",

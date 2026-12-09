@@ -164,7 +164,7 @@ class LostPhoneWatch:
         if home is None:
             return s.lost_phone_somewhere
         km = f"{distance_m(here, (home['latitude'], home['longitude'])) / 1000:.1f}"
-        if self._language == "fr":
+        if self._language in ("fr", "es"):
             km = km.replace(".", ",")
         return s.lost_phone_from_home.format(km=km, home=self._home)
 

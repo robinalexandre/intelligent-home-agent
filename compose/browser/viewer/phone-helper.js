@@ -18,6 +18,18 @@
       hide: 'Masquer', enter: 'Entrée', erase: 'Effacer',
       note: "Touchez d'abord le champ du site, puis envoyez.",
       sent: 'Envoyé dans le champ du site.', offline: 'Pas encore connecté, réessayez.'
+    },
+    es: {
+      open: '⌨︎ Escribir / pegar', placeholder: 'Pega o escribe aquí', send: 'Enviar',
+      hide: 'Ocultar', enter: 'Intro', erase: 'Borrar',
+      note: 'Toca primero el campo del sitio y luego envía.',
+      sent: 'Enviado al campo del sitio.', offline: 'Aún no hay conexión, vuelve a intentarlo.'
+    },
+    zh: {
+      open: '⌨︎ 输入 / 粘贴', placeholder: '在此粘贴或输入', send: '发送',
+      hide: '隐藏', enter: '回车', erase: '删除',
+      note: '先点一下网站的输入框，再发送。',
+      sent: '已发送到网站的输入框。', offline: '还没有连上，请重试。'
     }
   };
   var lang = (navigator.language || 'en').slice(0, 2).toLowerCase();

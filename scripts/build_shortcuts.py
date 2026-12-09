@@ -42,6 +42,20 @@ STRINGS = {
         "reminders": "Rappels non terminés (titre · échéance) :",
         "departure": "Départ",
     },
+    "es": {
+        "prompt": "¿Sí?",
+        "briefing": ("Resumen", "Dame el resumen de la mañana"),
+        "recap": ("Repaso", "Dame el repaso de la tarde"),
+        "reminders": "Recordatorios pendientes (título · fecha):",
+        "departure": "Salgo de casa",
+    },
+    "zh": {
+        "prompt": "请说",
+        "briefing": ("早间简报", "给我来一份早间简报"),
+        "recap": ("今日回顾", "给我来一份今日回顾"),
+        "reminders": "未完成的提醒（标题 · 截止时间）：",
+        "departure": "出门",
+    },
 }
 
 

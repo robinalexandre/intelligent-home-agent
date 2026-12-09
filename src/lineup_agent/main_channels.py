@@ -56,7 +56,12 @@ NEEDS = {
     "whatsapp": "WAHA_URL, WAHA_API_KEY, WHATSAPP_CHAT_ID",
     "telegram": "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS",
 }
-_MISSING = {"en": "Needs {settings} on the server.", "fr": "Il faut {settings} sur le serveur."}
+_MISSING = {
+    "en": "Needs {settings} on the server.",
+    "fr": "Il faut {settings} sur le serveur.",
+    "es": "Hace falta {settings} en el servidor.",
+    "zh": "需要在服务器上设置 {settings}。",
+}
 
 # A code question's answer: (chat tapped in, the question's id, the copy's id there,
 # the options picked) -> what to say under the copy, "" for nothing, None when the

@@ -2,7 +2,8 @@
 
 The text is made fit to be heard first: no chat formatting, emojis, links or list marks
 read aloud, and, in French, times, dates, amounts and units written out the way they are
-said (in English the voice already reads them well; units are spelled out). The audio
+said (in English, Spanish and Chinese the voice already reads them well; units are spelled
+out). The audio
 comes back as Ogg Opus, the format of a voice note in WhatsApp and Telegram.
 
 Speech is a nicety: without a key, when ElevenLabs fails or the plan's monthly characters
@@ -68,9 +69,35 @@ _UNITS = {
         (r"(?<=\d)\s?min\b", " minutes"),
         (r"(?<=\d)\s?kcal\b", " kilocalories"),
     ),
+    "es": (
+        (r"km/h", " kilómetros por hora"),
+        (r"°C", " grados"),
+        (r"°", " grados"),
+        (r"€", " euros"),
+        (r"%", " por ciento"),
+        (r"(?<=\d)\s?km\b", " kilómetros"),
+        (r"(?<=\d)\s?kg\b", " kilos"),
+        (r"(?<=\d)\s?(?:kts?|nudos)\b", " nudos"),
+        (r"(?<=\d)\s?min\b", " minutos"),
+        (r"(?<=\d)\s?kcal\b", " kilocalorías"),
+    ),
+    # A percentage is said before its number in Chinese ("百分之三十"): the voice reads
+    # "30%" right as it is.
+    "zh": (
+        (r"\s?km/h", "公里每小时"),
+        (r"\s?°C", "摄氏度"),
+        (r"\s?°", "度"),
+        (r"\s?€", "欧元"),
+        (r"(?<=\d)\s?km\b", "公里"),
+        (r"(?<=\d)\s?kg\b", "公斤"),
+        (r"(?<=\d)\s?kts?\b", "节"),
+        (r"(?<=\d)\s?min\b", "分钟"),
+        (r"(?<=\d)\s?kcal\b", "千卡"),
+    ),
 }
 _EMOJI = re.compile("[\U0001f000-\U0001faff\U00002600-\U000027bf\U0001f1e6-\U0001f1ff‍️←-⇿⬀-⯿⌀-⏿]")
 _URL = re.compile(r"(?:https?://|www\.)\S+")
+_PUNCTUATION = (".", "!", "?", ":", ",", ";", "。", "！", "？", "：", "，", "；")
 
 
 def for_speech(text: str, language: str = "en") -> str:
@@ -88,7 +115,7 @@ def for_speech(text: str, language: str = "en") -> str:
         text = re.sub(pattern, said, text)
     lines = [line.strip() for line in text.splitlines()]
     text = " ".join(
-        line if line.endswith((".", "!", "?", ":", ",", ";")) else f"{line}."
+        line if line.endswith(_PUNCTUATION) else f"{line}{'。' if language == 'zh' else '.'}"
         for line in lines
         if line
     )

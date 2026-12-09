@@ -181,7 +181,7 @@ Device = {
 `GET /about`, with or without a token (the app calls it before pairing):
 
 ```json
-{"assistant_name": "Nova", "languages": ["en", "fr"], "features": ["devices", "push", "settings"], "api_level": 1, "version": "1.4.0"}
+{"assistant_name": "Nova", "languages": ["en", "fr", "es", "zh"], "features": ["devices", "push", "settings"], "api_level": 1, "version": "1.4.0"}
 ```
 
 - `api_level`: what the app may rely on beyond `features` ([compat.md](compat.md#api-levels)).
@@ -2777,9 +2777,9 @@ Suggestion = {
 }
 ```
 
-- **Copy.** `label` is the whole question in the asked language (English and French), with
-  the account in brackets when the folder is in another one. An app may write its own from
-  `name`, `account` and `create`.
+- **Copy.** `label` is the whole question in the asked language (English, French, Spanish or
+  Simplified Chinese), with the account in brackets when the folder is in another one. An
+  app may write its own from `name`, `account` and `create`.
 - **In the chat** the same suggestion is a card (§20.5) of the reply that showed the email:
   `create_email_folder` then `move_email`; declining the move dismisses the sender too.
   Under a rule the user gave for the whole folder (§25) it is filed at once instead, and

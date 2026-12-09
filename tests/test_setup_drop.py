@@ -12,6 +12,8 @@ from pathlib import Path
 
 import pytest
 
+from lineup_agent.i18n import SUPPORTED_LANGUAGES
+
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("setup_drop", ROOT / "deploy" / "setup_drop.py")
 drop = importlib.util.module_from_spec(spec)
@@ -294,6 +296,13 @@ def test_a_value_out_of_its_form_refuses_the_file(folder, tmp_path, line):
     (folder / "apply.env").write_text(base + "\n" + line + "\n")
     code, out = run(folder, tmp_path)
     assert code == 1 and not out.exists()
+
+
+@pytest.mark.parametrize("language", SUPPORTED_LANGUAGES)
+def test_every_language_the_page_offers_is_taken(folder, tmp_path, language):
+    (folder / "apply.env").write_text(GOOD + f"LANGUAGE={language}\n")
+    code, out = run(folder, tmp_path)
+    assert code == 0 and f"LANGUAGE={language}\n" in out.read_text()
 
 
 def test_roots_acme_directory_is_kept_and_the_pages_is_not(folder, tmp_path):

@@ -161,6 +161,23 @@ def test_french_closing_words(make_client):
     assert follow_up("C’est tout, merci !") is None
 
 
+@pytest.mark.parametrize(
+    ("language", "goes_on", "closes"),
+    [
+        ("es", ["No, ¿y mañana?", "Más"], ["Eso es todo, ¡gracias!", "No, gracias"]),
+        ("zh", ["不用了，明天呢？", "还有吗"], ["不用了谢谢", "好的，谢谢！", "没事了再见"]),
+    ],
+)
+def test_spanish_and_chinese_closing_words(make_client, language, goes_on, closes):
+    client = make_client(LANGUAGE=language)
+
+    def follow_up(text):
+        return client.post("/v1/ask", json={"text": text}, headers=AUTH).json().get("follow_up")
+
+    assert [follow_up(text) for text in goes_on] == [True] * len(goes_on)
+    assert [follow_up(text) for text in closes] == [None] * len(closes)
+
+
 def test_the_display_is_passed_to_the_agent(client):
     client.post("/v1/ask", json={"text": "Briefing", "display": "notification"}, headers=AUTH)
     client.post("/v1/ask", json={"text": "Weather"}, headers=AUTH)

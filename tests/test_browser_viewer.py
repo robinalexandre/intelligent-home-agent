@@ -141,6 +141,10 @@ async def test_the_helper_speaks_the_phones_language(browser):
     page = await open_viewer(browser, IPHONE, locale="fr-FR")
 
     assert "Saisir" in await page.text_content("#agent-input .agent-open")
+    page = await open_viewer(browser, IPHONE, locale="es-ES")
+    assert "Escribir" in await page.text_content("#agent-input .agent-open")
+    page = await open_viewer(browser, IPHONE, locale="zh-CN")
+    assert "粘贴" in await page.text_content("#agent-input .agent-open")
     page = await open_viewer(browser, IPHONE, locale="de-DE")
     assert "Type / paste" in await page.text_content("#agent-input .agent-open")
 

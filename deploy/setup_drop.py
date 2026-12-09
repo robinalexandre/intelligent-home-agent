@@ -74,7 +74,7 @@ FORMS: dict[str, re.Pattern[str] | set[str]] = {
     "SUBSCRIPTION_DISPLAYS": re.compile(r"(chat|notification|voice)(,(chat|notification|voice))*"),
     "ASSISTANT_NAME": _TEXT,
     "USER_NAME": _TEXT,
-    "LANGUAGE": {"en", "fr"},
+    "LANGUAGE": {"en", "fr", "es", "zh"},
     "TIMEZONE": re.compile(r"[A-Za-z0-9_+/-]{1,60}"),
     "HOME_CITY": _TEXT,
     "HOME_COUNTRY": re.compile(r"[A-Z]{2}"),

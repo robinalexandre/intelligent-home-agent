@@ -1097,7 +1097,7 @@ def test_about_answers_without_a_token_and_with_one(client):
     assert public.status_code == 200
     assert public.json() == {
         "assistant_name": "Nova",
-        "languages": ["en", "fr"],
+        "languages": ["en", "fr", "es", "zh"],
         # The app's chat comes with the hub, and the requests answered in it; the
         # portrait with the memory, local by default; the main chats with the hub.
         "features": [
@@ -1138,7 +1138,7 @@ def test_about_names_the_server_language_first_and_push_when_it_is_on(env, monke
                 time.sleep(0.01)
     assert registered.call_count == 1
     assert json.loads(registered.calls[0].request.content) == {"name": "Home hub"}
-    assert about["languages"] == ["fr", "en"]
+    assert about["languages"] == ["fr", "en", "es", "zh"]
     assert about["features"] == [
         "chat",
         "devices",

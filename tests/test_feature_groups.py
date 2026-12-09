@@ -47,10 +47,10 @@ def test_ten_groups_of_items_with_their_words_and_real_settings():
     assert len(keys) == len(set(keys)) == len(ITEMS)
     fields = set(Settings.model_fields)
     for group in GROUPS:
-        assert set(group.label) == {"en", "fr"} and group.emoji
+        assert set(group.label) == {"en", "fr", "es", "zh"} and group.emoji
     for item in ITEMS.values():
         assert re.fullmatch(r"[a-z][a-z_]*", item.key)
-        assert set(item.label) == {"en", "fr"}
+        assert set(item.label) == {"en", "fr", "es", "zh"}
         assert set(item.requires) <= set(ITEMS) and item.key not in item.requires
         for name in (*item.on, *item.off, *item.connect):
             assert name.lower() in fields, (item.key, name)
