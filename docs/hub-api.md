@@ -2260,13 +2260,15 @@ first, so a hub cannot push to someone else's phone. What a hub should expect:
 - `POST /relay/v1/devices` answers `201`, or `200` when this hub has the token already.
   A token belongs to the first hub that registers it until that hub removes it
   (`DELETE /relay/v1/devices`, sent when the device unregisters), deletes itself, Apple
-  says the token is gone, or the hub has pushed nothing at all for 30 days; until then
+  says the token is gone, or Apple took no push of the hub's for 30 days; until then
   another hub gets `409 taken`. A hub holds 100 tokens at most (`409 too_many`).
 - A push to a token this hub has not registered is `403`: the hub registers it and tries
   once more (`hub_relay.py`), which is also how a hub recovers its claims after the relay
   forgot them.
-- A hub that has not sent one push 7 days after registering is deleted with its tokens;
-  its secret then answers `401`, and the hub registers again.
+- A hub that holds no token is deleted 7 days after registering if Apple took none of its
+  pushes, and 30 days after the last one it took otherwise; a hub that holds a token is
+  never deleted by itself. A deleted hub's secret answers `401`, and the hub registers
+  again.
 - The token travels in the body, never in a path, so no access log keeps it.
 
 **What the relay keeps.** Nothing about a push: no payload, no token, no count on disk

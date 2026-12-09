@@ -31,9 +31,9 @@ services:
       RELAY_REGISTRATIONS_PER_DAY_TOTAL: ${RELAY_REGISTRATIONS_PER_DAY_TOTAL:-100}
       RELAY_PUSHES_PER_MINUTE: ${RELAY_PUSHES_PER_MINUTE:-60}
       RELAY_PUSHES_PER_DAY: ${RELAY_PUSHES_PER_DAY:-2000}
-      # The proxy whose X-Forwarded-For is trusted: the registration limits count callers
-      # by their address.
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      # The proxy whose X-Forwarded-For is trusted, required: the limits count callers by
+      # their address, which only the proxy knows (docs/relay.md, "Running it").
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?set it to the address of the proxy in front of the relay}
     volumes:
       - relay_data:/app/data
     read_only: true

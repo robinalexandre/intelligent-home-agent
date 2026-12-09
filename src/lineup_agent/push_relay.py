@@ -113,9 +113,11 @@ CREATE INDEX IF NOT EXISTS devices_hub ON devices (hub_id);
 """
 # A hub serves one household: this many device tokens at most.
 DEVICES_PER_HUB = 100
-# A hub that has not pushed once this long after registering is deleted, so registrations
-# that are never used do not fill the cap.
+# A hub that holds no device is deleted once it has not pushed this long after registering,
+# and once its last push that Apple took is this old: registrations no phone uses (a test
+# run, a demo) do not fill the cap. A hub that holds a device is never deleted by itself.
 UNUSED_HUB_LIFETIME = timedelta(days=7)
+IDLE_HUB_LIFETIME = timedelta(days=30)
 EXPIRE_EVERY_SECONDS = 60.0
 # A hub's device-token claims lapse when it has pushed nothing this long.
 CLAIM_LIFETIME = timedelta(days=30)
@@ -155,19 +157,21 @@ class RelayStore:
             self._db.close()
 
     def _expire(self) -> None:
-        """Deletes the hubs that never pushed within ``UNUSED_HUB_LIFETIME``, with their
-        devices. Called with the lock held, inside a transaction."""
-        before = iso(self.now() - UNUSED_HUB_LIFETIME)
-        self._db.execute(
-            "DELETE FROM devices WHERE hub_id IN "
-            "(SELECT id FROM hubs WHERE last_push_on IS NULL AND created_at < ?)",
-            (before,),
-        )
+        """Deletes the hubs that hold no device and either never pushed within
+        ``UNUSED_HUB_LIFETIME`` or last pushed more than ``IDLE_HUB_LIFETIME`` ago. Called
+        with the lock held, inside a transaction."""
+        now = self.now()
+        unused = iso(now - UNUSED_HUB_LIFETIME)
+        idle_day = (now - IDLE_HUB_LIFETIME).date().isoformat()
+        idle = iso(now - IDLE_HUB_LIFETIME)
         gone = self._db.execute(
-            "DELETE FROM hubs WHERE last_push_on IS NULL AND created_at < ?", (before,)
+            "DELETE FROM hubs WHERE NOT EXISTS (SELECT 1 FROM devices WHERE hub_id = hubs.id) "
+            "AND ((last_push_on IS NULL AND created_at < ?) "
+            "OR (last_push_on IS NOT NULL AND last_push_on < ? AND created_at < ?))",
+            (unused, idle_day, idle),
         ).rowcount
         if gone:
-            log.info("Push relay: %d hubs that never pushed in 7 days deleted", gone)
+            log.info("Push relay: %d hubs with no device and no recent push deleted", gone)
         self._expired_at = time.monotonic()
 
     def expire(self) -> None:
@@ -629,7 +633,9 @@ async def send_push(request: Request) -> Response:
     except Exception as exc:
         log.warning("Push relay: hub %s to %s failed: %s", hub.id, device, type(exc).__name__)
         raise HubError(502, "upstream", "Apple did not take this push.") from None
-    relay.store.touch(hub.id)
+    if result.ok:
+        # Only a push Apple took keeps the hub and its claims alive.
+        relay.store.touch(hub.id)
     if result.gone:
         relay.store.release(hub.id, push.token)
     if result.ok:

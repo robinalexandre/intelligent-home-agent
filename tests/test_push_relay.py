@@ -261,21 +261,62 @@ async def test_ipv6_addresses_of_one_48_share_a_registration_budget(tmp_path):
     await register(app, address="2001:db8:2::1")
 
 
-async def test_a_hub_that_never_pushed_is_deleted_after_7_days(tmp_path):
+async def test_a_hub_with_no_device_that_never_pushed_is_deleted_after_7_days(tmp_path):
     now = [datetime(2026, 12, 1, tzinfo=UTC)]
-    app = relay_app(tmp_path, Apple(), limits=Limits(max_hubs=2))
+    app = relay_app(tmp_path, Apple(), limits=Limits(max_hubs=3))
     store = app.state.push_relay.store
     store.now = lambda: now[0]
-    idle = await register(app, token=TOKEN, address="10.0.0.1")
-    busy = await register(app, token=OTHER, address="10.0.0.2")
+    unused = await register(app, address="10.0.0.1")
+    waiting = await register(app, token=TOKEN, address="10.0.0.2")
+    busy = await register(app, token=OTHER, address="10.0.0.3")
     assert (await call(app, "POST", "/push", busy, push_body(token=OTHER))).status_code == 200
     now[0] += timedelta(days=6)
     assert (await call(app, "POST", "/hubs", body={"name": "x"})).status_code == 409
     now[0] += timedelta(days=2)
-    # The idle hub's device went with it: the third may register it.
-    await register(app, address="10.0.0.3", token=TOKEN)
-    assert (await call(app, "DELETE", "/hubs/me", idle)).status_code == 401
+    await register(app, address="10.0.0.4")
+    assert (await call(app, "DELETE", "/hubs/me", unused)).status_code == 401
+    # A hub that holds a device is kept, pushed or not.
+    assert (await call(app, "POST", "/push", waiting, push_body())).status_code == 200
     assert (await call(app, "POST", "/push", busy, push_body(token=OTHER))).status_code == 200
+
+
+async def test_a_hub_with_no_device_and_no_push_for_30_days_is_deleted(tmp_path):
+    now = [datetime(2026, 12, 1, tzinfo=UTC)]
+    app = relay_app(tmp_path, Apple())
+    store = app.state.push_relay.store
+    store.now = lambda: now[0]
+    gone = await register(app, token=TOKEN, address="10.0.0.1")
+    kept = await register(app, token=OTHER, address="10.0.0.2")
+    for secret, token in ((gone, TOKEN), (kept, OTHER)):
+        sent = await call(app, "POST", "/push", secret, push_body(token=token))
+        assert sent.status_code == 200
+    assert (await call(app, "DELETE", "/devices", gone, {"device_token": TOKEN})).status_code == 204
+    now[0] += timedelta(days=29)
+    store.expire()
+    assert len(store.hubs()) == 2
+    now[0] += timedelta(days=2)
+    store.expire()
+    # The hub still holding a device stays, however long it was quiet.
+    assert [hub.name for hub in store.hubs()] == ["Maison de Sam"]
+    assert (await call(app, "DELETE", "/hubs/me", gone)).status_code == 401
+    assert (await call(app, "POST", "/push", kept, push_body(token=OTHER))).status_code == 200
+
+
+async def test_only_a_push_apple_took_counts_as_the_hubs_last_push(tmp_path):
+    apple = Apple(
+        httpx.Response(400, json={"reason": "BadTopic"}),
+        httpx.Response(500, json={"reason": "InternalServerError"}),
+        httpx.Response(500, json={"reason": "InternalServerError"}),
+    )
+    app = relay_app(tmp_path, apple)
+    secret = await register(app, token=TOKEN)
+    assert (await call(app, "POST", "/push", secret, push_body())).status_code == 422
+    assert (await call(app, "POST", "/push", secret, push_body())).status_code == 502
+    [hub] = app.state.push_relay.store.hubs()
+    assert hub.last_push_on is None
+    assert (await call(app, "POST", "/push", secret, push_body())).status_code == 200
+    [hub] = app.state.push_relay.store.hubs()
+    assert hub.last_push_on is not None
 
 
 # --- Device tokens -----------------------------------------------------------------------

@@ -16,9 +16,9 @@
   day of its last push;
 - each device token a hub registered, as a SHA-256, with the hub that holds it.
 
-Device tokens appear in its log only as the first 12 characters of their hash. A hub that
-never pushes is deleted 7 days after it registered; a token's claim lapses once its hub
-pushed nothing for 30 days.
+Device tokens appear in its log only as the first 12 characters of their hash. A token's
+claim lapses once its hub had no push taken by Apple for 30 days (another hub may then
+claim it); when hubs are deleted is under "Routes".
 
 ## Routes
 
@@ -34,7 +34,11 @@ Under `/relay/v1` ([hub-api.md](hub-api.md#11-push-notifications)):
 The limits, all settings: 1000 hubs; 5 registrations a day per address, 10 per network
 (an IPv4 /24, an IPv6 /32), 100 for every address together; 60 pushes a minute and 2000 a
 day per hub. A limit reached answers `429` with `Retry-After`. Callers are counted by
-their address, so the proxy in front must be in `FORWARDED_ALLOW_IPS`.
+their address, so the proxy in front must be in `FORWARDED_ALLOW_IPS` (see below).
+
+A hub that holds no device is deleted 7 days after it registered if it never pushed, and
+30 days after its last push Apple took otherwise; a push Apple refused does not count. A
+hub that holds a device is never deleted by itself (`revoke` does it).
 
 ## Running it
 
@@ -42,6 +46,14 @@ their address, so the proxy in front must be in `FORWARDED_ALLOW_IPS`.
 cp relay/relay.env.example relay/relay.env      # then fill it in
 docker compose -f relay/compose.yml --env-file relay/relay.env up -d
 ```
+
+`FORWARDED_ALLOW_IPS` is required, and Compose refuses to start without it: it is the
+address of the proxy in front (Traefik), the only one whose `X-Forwarded-For` the relay
+believes. Without it every caller would look like the proxy, and one caller could spend
+everyone's registrations; with a wrong one, anyone could pick their own address. For a
+Traefik on the host network it is the gateway of the stack's network (`docker network
+inspect lineup-relay_default -f '{{(index .IPAM.Config 0).Gateway}}'`); for a Traefik in
+a container, that container's address on the network it reaches the relay through.
 
 The stack (`lineup-relay`) runs the agent's published image with another command; it reads
 only its own `RELAY_*` settings and keeps its file in the `relay_data` volume. Traefik
