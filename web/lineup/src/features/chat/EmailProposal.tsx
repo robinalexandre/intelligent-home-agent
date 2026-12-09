@@ -6,7 +6,7 @@
  */
 
 import { useId, useState } from 'react';
-import type { CardItem, Decision, EmailPreview, Outcome } from '../../api/chat';
+import type { CardItem, Chosen, Decision, EmailPreview, Outcome } from '../../api/chat';
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
 import { cancelHold, refusalCode } from '../../api/mailSend';
@@ -41,7 +41,7 @@ type After =
 export interface EmailProposalProps {
   item: CardItem;
   email: EmailPreview;
-  onDecide: (decision: Decision, items: { number: number; rev: string }[]) => Promise<unknown>;
+  onDecide: (decision: Decision, items: Chosen[]) => Promise<unknown>;
 }
 
 function failureText(error: unknown): string {
@@ -74,7 +74,9 @@ export function EmailProposal({ item, email, onDecide }: EmailProposalProps) {
     setBusy(decision);
     setProblem(null);
     try {
-      const outcome = outcomeOf(await onDecide(decision, [{ number: item.number, rev: item.rev }]));
+      const chosen: Chosen = { number: item.number, rev: item.rev };
+      if (decision === 'approve') chosen.email = email.digest;
+      const outcome = outcomeOf(await onDecide(decision, [chosen]));
       const failed = outcome?.failed.find((entry) => entry.number === item.number);
       if (failed) {
         setProblem(failed.error);

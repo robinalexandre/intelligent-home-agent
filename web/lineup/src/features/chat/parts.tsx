@@ -1,7 +1,7 @@
 /** One message of the thread, by kind (docs/hub-api.md §20.2), and what it carries. */
 
 import { useEffect, useRef, useState } from 'react';
-import { chatFile, type ChatFile, type ChatMessage, type Decision } from '../../api/chat';
+import { chatFile, type ChatFile, type ChatMessage, type Chosen, type Decision } from '../../api/chat';
 import { hub } from '../../api/hub';
 import { Icon } from '../../design/Icon';
 import { clock, parseInstant } from '../../shared/format';
@@ -188,7 +188,7 @@ function ChoiceView({ message, onAnswer }: { message: ChatMessage; onAnswer: (id
 export interface MessageProps {
   message: ChatMessage;
   first: boolean;
-  onDecide: (decision: Decision, items: { number: number; rev: string }[]) => Promise<unknown>;
+  onDecide: (decision: Decision, items: Chosen[]) => Promise<unknown>;
   onAnswer: (id: string, selected: string[]) => Promise<void>;
 }
 

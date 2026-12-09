@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { emailOf, type CardItem, type Decision } from '../../api/chat';
+import { emailOf, isEmailItem, type CardItem, type Chosen, type Decision } from '../../api/chat';
 import { isHubError } from '../../api/errors';
 import { Icon, type IconName } from '../../design/Icon';
 import { errorMessage } from '../../shared/copy';
@@ -28,15 +28,16 @@ const GLYPH: Record<CardItem['status'], IconName> = {
 export interface CardProps {
   items: CardItem[];
   /** Sends the decision; rejects with the hub's error. */
-  onDecide: (decision: Decision, items: { number: number; rev: string }[]) => Promise<unknown>;
+  onDecide: (decision: Decision, items: Chosen[]) => Promise<unknown>;
   /** Under the buttons: where the result goes, for another chat's actions. */
   note?: string;
   title?: string;
 }
 
 export function ProposalCard({ items, onDecide, note, title }: CardProps) {
-  // An email to send is approved on its own (EmailProposal): never ticked, never in Accept all.
-  const plain = items.filter((item) => !emailOf(item));
+  // An email to send is approved on its own (EmailProposal): never ticked, never in Accept all,
+  // and one this app can't draw is only ever declined.
+  const plain = items.filter((item) => !isEmailItem(item));
   const waiting = pendingItems(items).length;
   const pending = pendingItems(plain);
   const read = cardRead(plain);
@@ -130,6 +131,38 @@ export function ProposalCard({ items, onDecide, note, title }: CardProps) {
             return (
               <li key={item.number} className={`proposal-item proposal-item--email proposal-item--${item.status}`}>
                 <EmailProposal item={item} email={email} onDecide={onDecide} />
+              </li>
+            );
+          }
+          if (isEmailItem(item)) {
+            const open = item.status === 'pending';
+            return (
+              <li key={item.number} className={`proposal-item proposal-item--email proposal-item--${item.status}`}>
+                <span className="proposal-item__status" aria-hidden="true">
+                  <Icon name={GLYPH[item.status]} size={14} />
+                </span>
+                <div className="proposal-item__text">
+                  <span className="proposal-item__number t-caption">{item.number}</span>
+                  <span className="proposal-item__summary">{item.summary}</span>
+                  {open ? (
+                    <>
+                      <span className="proposal-item__state t-footnote">{chatCopy.email.unshown}</span>
+                      <button
+                        type="button"
+                        className="button button--plain email-proposal__decline"
+                        onClick={() => void run('decline', [item], 'decline')}
+                        disabled={busy !== null}
+                      >
+                        {chatCopy.email.dontSend}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="proposal-item__state t-footnote">
+                      {statusWord(item.status)}
+                      {item.note ? ` · ${item.note}` : ''}
+                    </span>
+                  )}
+                </div>
               </li>
             );
           }

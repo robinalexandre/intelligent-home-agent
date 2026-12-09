@@ -57,7 +57,18 @@ export interface EmailPreview {
   /** The whole text, line breaks kept. */
   preview: string;
   attachments: EmailAttachment[];
-  digest: string | null;
+  /** What the go names to say this card was shown. */
+  digest: string;
+}
+
+const DIGEST = /^[0-9a-f]{64}$/;
+
+/**
+ * Whether a card item is an email to send, drawable or not: one this app can't draw is still
+ * never approved, only declined.
+ */
+export function isEmailItem(item: Pick<CardItem, 'email'>): boolean {
+  return item.email !== undefined && item.email !== null;
 }
 
 const strings = (value: unknown): string[] | null =>
@@ -68,8 +79,9 @@ const strings = (value: unknown): string[] | null =>
       : null;
 
 /**
- * The email of a card item, or null when there is none or it is not of the shape this app
- * knows: the item then shows as any other action (docs/compat.md).
+ * The email of a card item, or null when there is none or this app can't draw all of it: a
+ * missing field, a file it can't read, no digest. Such an item is never approved here
+ * (`isEmailItem`), only declined (docs/hub-api.md §26).
  */
 export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
   const raw = item.email;
@@ -80,19 +92,20 @@ export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
   const bcc = strings(email.bcc);
   if (typeof email.from !== 'string' || typeof email.subject !== 'string' || typeof email.preview !== 'string') return null;
   if (!to || !cc || !bcc || to.length + cc.length + bcc.length === 0) return null;
-  const attachments = Array.isArray(email.attachments)
-    ? email.attachments.flatMap((entry): EmailAttachment[] => {
-        if (!entry || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') return [];
-        const { name, type, size } = entry as { name: string; type?: unknown; size?: unknown };
-        return [
-          {
-            name,
-            type: typeof type === 'string' ? type : null,
-            size: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
-          },
-        ];
-      })
-    : [];
+  if (typeof email.digest !== 'string' || !DIGEST.test(email.digest)) return null;
+  if (email.attachments !== undefined && email.attachments !== null && !Array.isArray(email.attachments)) return null;
+  const files: unknown[] = Array.isArray(email.attachments) ? email.attachments : [];
+  const attachments: EmailAttachment[] = [];
+  for (const entry of files) {
+    // A file left out would be a file sent unseen.
+    if (!entry || typeof entry !== 'object' || typeof (entry as { name?: unknown }).name !== 'string') return null;
+    const { name, type, size } = entry as { name: string; type?: unknown; size?: unknown };
+    attachments.push({
+      name,
+      type: typeof type === 'string' ? type : null,
+      size: typeof size === 'number' && Number.isFinite(size) && size >= 0 ? size : null,
+    });
+  }
   return {
     account: typeof email.account === 'string' ? email.account : null,
     from: email.from,
@@ -104,7 +117,7 @@ export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
     subject: email.subject,
     preview: email.preview,
     attachments,
-    digest: typeof email.digest === 'string' ? email.digest : null,
+    digest: email.digest,
   };
 }
 
@@ -238,11 +251,21 @@ export function listProposals(client: HubClient, thread = LINEUP_THREAD) {
 
 export type Decision = 'approve' | 'decline';
 
+/**
+ * One action of a decision. An email also names the digest of the card this app drew, which
+ * the hub requires before it sends it (`409 card_unseen` otherwise).
+ */
+export interface Chosen {
+  number: number;
+  rev: string;
+  email?: string;
+}
+
 /** Each action by number and rev, all or nothing (`409 proposal_changed` with `current`). */
 export function decide(
   client: HubClient,
   decision: Decision,
-  items: { number: number; rev: string }[],
+  items: Chosen[],
   thread = LINEUP_THREAD,
   key = newIdempotencyKey(),
 ) {

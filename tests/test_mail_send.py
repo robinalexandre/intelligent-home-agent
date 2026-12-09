@@ -842,6 +842,30 @@ async def asked_to_send(hub) -> dict:
     return await card_of(hub)
 
 
+def seen(item: dict, email: str | None = "card") -> dict:
+    """An app's go on an email, naming the digest of the card it showed."""
+    chosen = {"number": item["number"], "rev": item["rev"]}
+    if email is not None:
+        chosen["email"] = item["email"]["digest"] if email == "card" else email
+    return {"thread": "lineup", "items": [chosen]}
+
+
+@pytest.mark.parametrize("email", [None, "0" * 64])
+async def test_an_app_that_did_not_show_the_card_cannot_send_it(app_chat, email):
+    # An older app knows nothing of the card and sends {number, rev} only; a newer one
+    # that could not draw it has no digest to give. Both fail closed, and may decline.
+    item = (await asked_to_send(app_chat))["items"][0]
+
+    went = await app_chat("POST", "/chat/proposals/approve", seen(item, email))
+
+    assert went.status_code == 409 and went.json()["code"] == "card_unseen"
+    assert app_chat.outbox.holds == {} and app_chat.smtp.sent == []
+    assert (await card_of(app_chat))["items"][0]["status"] == "pending"
+    script(app_chat.llm, text_response(SILENT_REPLY))
+    declined = await app_chat("POST", "/chat/proposals/decline", seen(item, None))
+    assert declined.json()["outcome"]["declined"] == [1]
+
+
 async def test_the_apps_card_shows_the_email_counts_down_and_cancels(app_chat):
     card = await asked_to_send(app_chat)
     (item,) = card["items"]
@@ -852,11 +876,7 @@ async def test_the_apps_card_shows_the_email_counts_down_and_cancels(app_chat):
     assert listed[0]["email"] == item["email"]
 
     script(app_chat.llm, text_response(SILENT_REPLY))
-    went = await app_chat(
-        "POST",
-        "/chat/proposals/approve",
-        {"thread": "lineup", "items": [{"number": 1, "rev": item["rev"]}]},
-    )
+    went = await app_chat("POST", "/chat/proposals/approve", seen(item))
     assert went.status_code == 200, went.text
     assert went.json()["outcome"]["done"][0]["note"].startswith("sending in 30 s")
     held = (await card_of(app_chat))["items"][0]
@@ -881,11 +901,7 @@ async def test_a_send_from_the_app_ends_done_and_is_listed(app_chat):
     app_chat.outbox.undo_seconds = 0
     item = (await asked_to_send(app_chat))["items"][0]
     script(app_chat.llm, text_response(SILENT_REPLY))
-    await app_chat(
-        "POST",
-        "/chat/proposals/approve",
-        {"thread": "lineup", "items": [{"number": 1, "rev": item["rev"]}]},
-    )
+    await app_chat("POST", "/chat/proposals/approve", seen(item))
     await settled(app_chat.outbox)
     await asyncio.sleep(0.05)
 

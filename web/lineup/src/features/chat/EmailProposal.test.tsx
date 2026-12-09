@@ -10,6 +10,7 @@ import { chatTiming } from './useChat';
 
 const NOW = new Date('2026-11-26T14:35:00Z');
 const HOLD = 'h_0123456789ab';
+const DIGEST = '9b2f6c1d0e8a4f7b3c5d2e1f0a9b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b';
 
 const THREAD: Thread = {
   id: 'lineup',
@@ -110,7 +111,7 @@ describe('an email to send in the card', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/hub/v1/chat/proposals/approve')).toBe(true));
     expect(calls.find((c) => c.path === '/hub/v1/chat/proposals/approve')!.body).toEqual({
       thread: 'lineup',
-      items: [{ number: 1, rev: mailItem().rev }],
+      items: [{ number: 1, rev: mailItem().rev, email: DIGEST }],
     });
     expect(await within(email).findByText('Envoi dans 10 s : tu peux encore annuler.')).toBeInTheDocument();
     expect(within(email).queryByRole('button', { name: 'Envoyer' })).toBeNull();
@@ -224,13 +225,31 @@ describe('a send held after the tap', () => {
 });
 
 describe('an email of a shape this app does not know', () => {
-  it('falls back to the plain action line', async () => {
+  it('is never approved, only declined, and stays out of Accept all', async () => {
     const odd: CardItem = { ...mailItem(), email: { from: 42, subject: 'x' } };
-    open([odd, fileItem()]);
+    const { calls } = open([odd, fileItem()], {
+      'POST /hub/v1/chat/proposals/approve': outcome({}),
+      'POST /hub/v1/chat/proposals/decline': outcome({ declined: [1] }),
+    });
     const region = await screen.findByRole('region', { name: /2 actions attendent ton accord/ });
     expect(within(region).queryByRole('region')).toBeNull();
-    expect(within(region).getAllByRole('checkbox')).toHaveLength(2);
+    expect(within(region).getAllByRole('checkbox')).toHaveLength(1);
     expect(within(region).getByText(odd.summary)).toBeInTheDocument();
+    expect(within(region).getByText(/ne peut pas être envoyé d’ici/)).toBeInTheDocument();
+    expect(within(region).queryByRole('button', { name: 'Envoyer' })).toBeNull();
+
+    await userEvent.click(within(region).getByRole('button', { name: 'Tout accepter' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/hub/v1/chat/proposals/approve')).toBe(true));
+    expect(calls.find((c) => c.path === '/hub/v1/chat/proposals/approve')!.body).toEqual({
+      thread: 'lineup',
+      items: [{ number: 2, rev: fileItem().rev }],
+    });
+    await userEvent.click(within(region).getByRole('button', { name: 'Ne pas envoyer' }));
+    await waitFor(() => expect(calls.some((c) => c.path === '/hub/v1/chat/proposals/decline')).toBe(true));
+    expect(calls.find((c) => c.path === '/hub/v1/chat/proposals/decline')!.body).toEqual({
+      thread: 'lineup',
+      items: [{ number: 1, rev: odd.rev }],
+    });
   });
 
   it('reads only what it can trust', () => {
@@ -241,8 +260,13 @@ describe('an email of a shape this app does not know', () => {
     expect(emailOf({ email: { ...email, to: 'max@example.com' } })).toBeNull();
     expect(emailOf({ email: { ...email, to: [], cc: [], bcc: [] } })).toBeNull();
     expect(emailOf({ email: { ...email, preview: null } })).toBeNull();
-    // Optional parts may be missing; a file of an unknown shape is skipped.
-    const lean = emailOf({ email: { ...email, cc: undefined, bcc: undefined, account: undefined, attachments: [{ size: 3 }, { name: 'a.txt' }], later: 1 } });
+    // Without its digest, or with a file it can't read, it can't be shown whole: no card.
+    expect(emailOf({ email: { ...email, digest: undefined } })).toBeNull();
+    expect(emailOf({ email: { ...email, digest: 'abc' } })).toBeNull();
+    expect(emailOf({ email: { ...email, attachments: [{ size: 3 }, { name: 'a.txt' }] } })).toBeNull();
+    expect(emailOf({ email: { ...email, attachments: 'a.txt' } })).toBeNull();
+    // Optional parts may be missing.
+    const lean = emailOf({ email: { ...email, cc: undefined, bcc: undefined, account: undefined, attachments: [{ name: 'a.txt' }], later: 1 } });
     expect(lean).toMatchObject({ cc: [], bcc: [], account: null, attachments: [{ name: 'a.txt', type: null, size: null }] });
     expect(emailOf({ email })!.recipients).toBe(4);
     for (const recipients of [undefined, '4', 0, 2.5]) expect(emailOf({ email: { ...email, recipients } })!.recipients).toBeNull();
