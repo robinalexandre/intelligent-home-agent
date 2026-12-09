@@ -276,9 +276,7 @@ private let nullable: [String: Set<String>] = [
     "github": ["refreshed_at", "refreshed_by"],
     "ado": ["refreshed_at", "refreshed_by"],
     "gitlab": ["refreshed_at", "refreshed_by"],
-    // The followed repositories (§29).
-    "accounts": ["org", "login", "error", "added"],
-    "account": ["org", "login", "error", "added"],
+    // The followed repositories (§29); their "accounts" and "account" are with the Accounts screen's below.
     "repos": ["added", "description", "pushed_at", "followed"],
     "repo": ["added"],
     "followed": ["added"],
@@ -341,12 +339,13 @@ private let nullable: [String: Set<String>] = [
     "items": ["note", "email", "hold", "undo_until"],
     "done": ["note"],
     "proposals": ["message", "email", "hold", "undo_until"],
-    // Sending emails (`mail_send`) and the Accounts screen (§28): both have "accounts".
-    "accounts": ["why", "error", "added_at"],
+    // Sending emails (`mail_send`), the Accounts screen (§28) and the followed repositories (§29)
+    // all have "accounts".
+    "accounts": ["why", "error", "added_at", "org", "login", "added"],
     "sends": ["at", "error", "sent_copy", "draft"],
     "attachments": ["size"],
     "providers": ["password_services", "help_url", "imap", "smtp", "oauth"],
-    "account": ["error", "added_at"],
+    "account": ["error", "added_at", "org", "login", "added"],
     "calendars": ["color"],
     "services": ["mail", "calendar", "contacts"],
     "oauth": ["app"],
