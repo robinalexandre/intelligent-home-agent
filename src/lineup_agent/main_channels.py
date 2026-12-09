@@ -355,7 +355,7 @@ class MainChats:
                 question: dict, sent: str, name: str = name, session: ChatSession = session
             ) -> None:
                 app = self._app()
-                if app is None or not hasattr(app, "copy_choice"):
+                if app is None or not hasattr(app, "copy_choice") or name not in self.choice.main():
                     return
                 # Only a question the agent asked from the user's own words, in a chat where
                 # nothing waits for a go: a tap in the app is never taken for one.

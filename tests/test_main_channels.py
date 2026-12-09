@@ -384,6 +384,13 @@ async def test_no_copy_while_the_app_is_not_a_main_chat(rig, tmp_path):
     assert [m for m in await rig.messages() if m["kind"] == "choice"] == []
 
 
+async def test_no_copy_while_whatsapp_is_not_a_main_chat(rig, tmp_path):
+    _, session = beside_whatsapp(rig, tmp_path, env="lineup")
+    ask_in(session, "Tuesday or Thursday?", ["Tuesday", "Thursday"])
+    await session.send_choices()
+    assert [m for m in await rig.messages() if m["kind"] == "choice"] == []
+
+
 async def test_no_copy_of_a_question_asked_after_a_read_or_beside_writes_waiting(rig, tmp_path):
     _, session = beside_whatsapp(rig, tmp_path)
     ask_in(session, "Reply to Jo?", ["Yes", "No"], clean=False)
