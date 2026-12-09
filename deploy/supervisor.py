@@ -117,7 +117,7 @@ PUBLISHED_EXTRAS = {"documents", "subscription", "browser"}
 FULL_EXTRAS = {
     *PUBLISHED_EXTRAS,
     *("voice", "video", "icloud", "browser", "devices", "curation", "investments"),
-    *("petkit", "android-tv", "apple"),
+    *("petkit", "android-tv", "apple", "bitwarden", "onepassword"),
 }
 # The order of compose/'s files in COMPOSE_FILE (scripts/setup.py, COMPOSE_ORDER).
 COMPOSE_ORDER = [

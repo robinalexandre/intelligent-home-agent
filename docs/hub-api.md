@@ -2282,7 +2282,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `DELETE /devices/{id}` | `app` | §2.3 |
 | `GET /features`, `PUT /features/{name}` | `app` | §2.5 |
 | `GET /whatsapp/link`, `POST /browser/door` | `app` | §2.5 |
-| `GET /browser/login-field`, `POST /browser/fill`, `POST /browser/vault-fill` | `app` | §2.9 |
+| `GET /browser/login-field`, `POST /browser/fill`, `POST /browser/vault-fill` | `app` | §2.11 |
 | `GET /to-connect` | `app` | §2.6 |
 | `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | `app` | §2.8 |
 | `GET`/`POST /server/bricks`, `POST /server/restart` (API level 6) | `app` | §2.9 |

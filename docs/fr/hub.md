@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 8962172ab964935fef25cce26e97c8aa60908f24509fec9942e8d2c19f7af26e
+source-sha256: 74d3ef8bb73a81d46e22cfd1e50842e71f2c8319f751029912fe23b395afbe5e
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -379,7 +379,7 @@ qui nomme le site. Le serveur ne la tape que si la page est toujours sur ce site
 un cadre, et ne garde rien ; un coffre Bitwarden ou 1Password activé dans le même écran
 ajoute un bouton **Remplir depuis** qui ne fait passer aucun mot de passe par le téléphone
 ([browser.md](../browser.md#logins-from-your-phones-passwords),
-[hub-api.md §2.9](../hub-api.md#29-logins-filled-in-the-remote-browser)).
+[hub-api.md §2.11](../hub-api.md#211-logins-filled-in-the-remote-browser)).
 
 ## Notifications push
 

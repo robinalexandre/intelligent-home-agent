@@ -337,7 +337,7 @@ the sheet, which names the site. The server types it only if the page is still o
 never into a frame, and keeps nothing; a Bitwarden or 1Password vault turned on in the same
 screen adds a **Fill from** button that sends no password through the phone
 ([browser.md](browser.md#logins-from-your-phones-passwords),
-[hub-api.md §2.9](hub-api.md#29-logins-filled-in-the-remote-browser)).
+[hub-api.md §2.11](hub-api.md#211-logins-filled-in-the-remote-browser)).
 
 ## Push notifications
 
