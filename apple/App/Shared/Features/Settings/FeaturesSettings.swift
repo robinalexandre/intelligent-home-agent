@@ -30,6 +30,50 @@ struct FeaturesSettings: View {
     @State private var serverJob = ServerJobProgress()
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form.onChange(of: serverJob.following) { _, name in
+                guard let name else { return }
+                withAnimation { proxy.scrollTo(ServerJobRow.id(name), anchor: .center) }
+            }
+        }
+        .onChange(of: query) { foldedInSearch = [] }
+        // An alert, not a confirmation dialog: iOS 26 shows a dialog's Cancel only as a tap outside.
+        .alert(
+            SettingsCopy.string("settings.features.server_add.confirm"),
+            isPresented: Binding(get: { addAsked != nil }, set: { if !$0 { addAsked = nil } }),
+            presenting: addAsked
+        ) { feature in
+            Button(CommonCopy.cancel, role: .cancel) {}
+                .accessibilityIdentifier("server-add.cancel")
+            Button(SettingsCopy.string("settings.features.server_add.add")) { Task { await addToServer(feature) } }
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("server-add.confirm")
+        } message: { feature in
+            Text(feature.serverAdd?.confirm ?? "")
+        }
+        .task(id: serverJob.following) { await followServerJob() }
+        .sheet(item: $configuring) { item in
+            FeatureConfigureSheet(
+                feature: item.feature, turnOnAfterSave: item.turnOn,
+                openAccounts: { router.open(.settings(.section(.accounts))) }
+            ) { after in
+                if let after { replace(with: after) }
+                Task { await load() }
+            }
+        }
+        .confirmationDialog(
+            SettingsCopy.string("settings.configure.restart.confirm"), isPresented: $confirmRestart, titleVisibility: .visible
+        ) {
+            Button(SettingsCopy.string("settings.configure.restart")) { Task { await restartServer() } }
+            Button(CommonCopy.cancel, role: .cancel) {}
+        } message: {
+            Text(SettingsCopy.string("settings.configure.restart.message"))
+        }
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private var form: some View {
         Form {
             if let error, features == nil {
                 Section {
@@ -63,38 +107,6 @@ struct FeaturesSettings: View {
                     addToServer: { addAsked = $0 }, serverJob: serverJob)
             }
         }
-        .onChange(of: query) { foldedInSearch = [] }
-        .confirmationDialog(
-            SettingsCopy.string("settings.features.server_add.confirm"),
-            isPresented: Binding(get: { addAsked != nil }, set: { if !$0 { addAsked = nil } }),
-            titleVisibility: .visible, presenting: addAsked
-        ) { feature in
-            Button(SettingsCopy.string("settings.features.server_add.add")) { Task { await addToServer(feature) } }
-                .accessibilityIdentifier("server-add.confirm")
-            Button(CommonCopy.cancel, role: .cancel) {}
-        } message: { feature in
-            Text(feature.serverAdd?.confirm ?? "")
-        }
-        .task(id: serverJob.following) { await followServerJob() }
-        .sheet(item: $configuring) { item in
-            FeatureConfigureSheet(
-                feature: item.feature, turnOnAfterSave: item.turnOn,
-                openAccounts: { router.open(.settings(.section(.accounts))) }
-            ) { after in
-                if let after { replace(with: after) }
-                Task { await load() }
-            }
-        }
-        .confirmationDialog(
-            SettingsCopy.string("settings.configure.restart.confirm"), isPresented: $confirmRestart, titleVisibility: .visible
-        ) {
-            Button(SettingsCopy.string("settings.configure.restart")) { Task { await restartServer() } }
-            Button(CommonCopy.cancel, role: .cancel) {}
-        } message: {
-            Text(SettingsCopy.string("settings.configure.restart.message"))
-        }
-        .task { await load() }
-        .refreshable { await load() }
     }
 
     /// Open as this device keeps it; while searching, every group found is open until folded.
@@ -320,6 +332,7 @@ struct FeaturesList: View {
                             configure: feature.hasConfigure ? { configure(feature) } : nil,
                             addToServer: feature.canAddToServer ? { addToServer(feature) } : nil,
                             serverJob: serverJob.shown(for: feature.name))
+                        .id(ServerJobRow.id(feature.name))
                     }
                 }
             } header: {
@@ -536,7 +549,8 @@ struct FeatureRow: View {
             VStack(alignment: .leading, spacing: Spacing.s) {
                 content.accessibilityIdentifier("feature.\(feature.name)")
                 if let serverJob {
-                    ServerJobRow(progress: serverJob).accessibilityIdentifier("server-job.\(feature.name)")
+                    ServerJobRow(progress: serverJob)
+                        .accessibilityIdentifier("server-job.\(feature.name)")
                 }
             }
         }
@@ -632,6 +646,9 @@ struct ServerJobProgress: Hashable {
 struct ServerJobRow: View {
     let progress: ServerJobProgress
 
+    /// The row the screen scrolls to once a part of `name` is asked for.
+    static func id(_ name: String) -> String { "server-job.\(name)" }
+
     var body: some View {
         let job = progress.job
         let failed = job?.isFinal == true && job?.succeeded == false
@@ -656,6 +673,11 @@ struct ServerJobRow: View {
                 Text(reason).font(.hub.footnote).foregroundStyle(.secondary)
             }
         }
+        .padding(Spacing.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+        .padding(.top, Spacing.xs)
+        .padding(.bottom, Spacing.s)
         .accessibilityElement(children: .combine)
     }
 }
