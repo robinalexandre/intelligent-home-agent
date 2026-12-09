@@ -1,0 +1,129 @@
+/* Activity (Perso): this week's bars and a ring per goal. */
+.activity {
+  max-width: 720px;
+  padding: var(--space-l) var(--screen-margin) var(--space-3xl);
+  display: grid;
+  gap: var(--section-gap);
+}
+.activity__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.activity-week,
+.activity-goals {
+  display: grid;
+  gap: var(--space-m);
+}
+.activity-week {
+  padding: var(--space-m) var(--space-l);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+.activity-week__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+.activity-bars {
+  display: grid;
+  gap: var(--space-xs);
+}
+.activity-bars__days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-s);
+}
+.activity-bar {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xxs);
+}
+.activity-bar__track {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 28px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  background: var(--fill-tertiary);
+  overflow: hidden;
+}
+.activity-bar__fill {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--domain-sport);
+}
+.activity-bar[data-kind='active_minutes'] .activity-bar__fill {
+  background: var(--tint);
+}
+.activity-bar--empty .activity-bar__track {
+  background: transparent;
+  border: 1px dashed var(--separator-strong);
+}
+.activity-bar--future {
+  opacity: 0.4;
+}
+.activity-goals__list {
+  display: grid;
+  gap: var(--space-s);
+}
+.goal-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-m) var(--space-l);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+.goal-card__ring {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+}
+.goal-card__none {
+  color: var(--label-tertiary);
+  font-size: var(--text-title2);
+}
+.goal-card__body {
+  flex: 1;
+  min-width: 0;
+}
+.goal-card__name {
+  overflow-wrap: anywhere;
+}
+.goal-card__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.goal-ring__track {
+  stroke: var(--fill-tertiary);
+}
+.goal-ring--done .goal-ring__fill {
+  stroke: var(--status-ok);
+}
+.goal-ring--on_track .goal-ring__fill {
+  stroke: var(--tint);
+}
+.goal-ring--behind .goal-ring__fill {
+  stroke: var(--status-attention);
+}
+.goal-status--done {
+  color: var(--status-ok-text);
+}
+.goal-status--on_track {
+  color: var(--tint);
+}
+.goal-status--behind {
+  color: var(--status-attention-text);
+}
+.goal-status--unknown {
+  color: var(--label-secondary);
+}

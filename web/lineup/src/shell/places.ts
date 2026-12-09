@@ -248,6 +248,18 @@ export const PERSO_PLACES: Place[] = [
     matches: under('/meals'),
   },
   {
+    id: 'activity',
+    feature: 'goals',
+    get title() {
+      return shellCopy.place.activity;
+    },
+    icon: 'goals',
+    color: 'var(--domain-sport)',
+    to: paths.activity(),
+    space: 'perso',
+    matches: under('/activity'),
+  },
+  {
     id: 'recipes',
     feature: 'guides',
     get title() {

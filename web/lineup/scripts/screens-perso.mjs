@@ -146,6 +146,9 @@ export const PERSO_SCREENS = [
       await page.getByRole('menuitem', { name: 'Demander à Sam' }).click();
     },
   },
+  // --- activity
+  { name: 'activity', path: '/lineup/activity', narrow: true },
+  { name: 'activity-new', path: '/lineup/activity', click: 'Nouvel objectif' },
   // --- meals
   { name: 'meals', path: '/lineup/meals', narrow: true },
   { name: 'meals-previous-day', path: '/lineup/meals/2026-11-24' },
