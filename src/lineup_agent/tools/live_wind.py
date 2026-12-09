@@ -38,6 +38,7 @@ import httpx
 from lineup_agent.config import HomeNow, Place, home_now, in_season
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
 from lineup_agent.tools.weather import (
+    COMPASS_POINTS,
     compass_degrees,
     compass_point,
     direction_matches,
@@ -415,6 +416,26 @@ def build_live_sources(
 
 Reporter = Callable[[Any, datetime], Awaitable[dict[str, Any]]]
 
+_NOT_A_STATION = re.compile(r"[^\w '#-]+")
+_BUILT_IN: tuple[type, ...] = (OpenWindMap, Metar, MeteoFrance)
+
+
+def _sanitised(report: dict[str, Any]) -> dict[str, Any]:
+    """A reading as the model may read it, whatever its source (a plugin's too): names
+    reduced to plain words, the direction one of the compass points, numbers as numbers."""
+    out = dict(report)
+    for key in ("source", "station"):
+        # A beacon's number may be written #7.
+        text = _NOT_A_STATION.sub(" ", str(out.get(key) or ""))
+        out[key] = " ".join(text.split())[:_STATION_NAME_CHARS].strip()
+    direction = out.get("direction")
+    out["direction"] = direction if direction in COMPASS_POINTS else None
+    for key in ("avg_knots", "gust_knots", "distance_km", "minutes_ago"):
+        if key in out:
+            out[key] = _number(out[key])
+    out["observed_at"] = str(out.get("observed_at") or "")[:5]
+    return out
+
 
 def live_wind_reporter(sources: list[LiveSource], *, timezone: str, radius_km: float) -> Reporter:
     """What the anemometers near a spot measure now: get_live_wind's reports, and the
@@ -429,14 +450,16 @@ def live_wind_reporter(sources: list[LiveSource], *, timezone: str, radius_km: f
         )
         readings, problems = [], []
         for source, result in zip(sources, results, strict=True):
-            if isinstance(result, ToolError):
-                problems.append(f"{source.name}: {result}")
+            name = plain_name(str(source.name)) or "source"
+            if isinstance(result, ToolError) and isinstance(source, _BUILT_IN):
+                problems.append(f"{name}: {result}")
             elif isinstance(result, BaseException):
-                problems.append(f"{source.name}: unavailable")
+                # A plugin's error text is its site's words, never the model's to read.
+                problems.append(f"{name}: unavailable")
             elif result is None:
-                problems.append(f"{source.name}: no recent reading within {radius_km:g} km")
+                problems.append(f"{name}: no recent reading within {radius_km:g} km")
             else:
-                readings.append(result.report(now, tz))
+                readings.append(_sanitised(result.report(now, tz)))
         report: dict[str, Any] = {"name": spot.name, "readings": readings}
         directions = getattr(spot, "directions", None)
         if hasattr(spot, "min_knots"):

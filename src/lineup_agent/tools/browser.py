@@ -68,7 +68,7 @@ import socket
 import time
 import weakref
 import zipfile
-from contextlib import AbstractAsyncContextManager, nullcontext
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -1820,9 +1820,15 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
     async def browser_click(args: dict[str, Any], ctx: ToolContext) -> Any:
         if args.get("download") and ctx.abroad:
             raise ToolError("Files download only in the shared window: open it without a country.")
-        async with browser.lock:
+        async with browser.lock, AsyncExitStack() as paces:
             page = await browser.tab(ctx)
             _check_loaded(page)
+            # The pause comes first: what the checks below read is the page as it is when
+            # the click happens, and the site paced is the one that page is on.
+            host = _host_of(page.url)
+            await paces.enter_async_context(paced(host))
+            if _host_of(page.url) != host:
+                raise ToolError("The page changed while the click waited its turn: look again.")
             browser.check_action(ctx, page.url)
             browser.bind(ctx)
             if not ctx.abroad:
@@ -1844,19 +1850,16 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 if verdict != "ok":
                     raise ToolError(f"{what} can't be clicked now. {held}")
             try:
-                async with paced(_host_of(page.url)):
-                    if args.get("double"):
-                        position = await approach(page, locator)
-                        await locator.dblclick(position=position, delay=_press_ms(), timeout=10_000)
-                    elif args.get("right"):
-                        position = await approach(page, locator)
-                        await locator.click(
-                            button="right", position=position, delay=_press_ms(), timeout=10_000
-                        )
-                    else:
-                        await plain_click(page, locator)
-            except ToolError:
-                raise
+                if args.get("double"):
+                    position = await approach(page, locator)
+                    await locator.dblclick(position=position, delay=_press_ms(), timeout=10_000)
+                elif args.get("right"):
+                    position = await approach(page, locator)
+                    await locator.click(
+                        button="right", position=position, delay=_press_ms(), timeout=10_000
+                    )
+                else:
+                    await plain_click(page, locator)
             except Exception as exc:
                 raise ToolError(f"Couldn't click {what}: {exc}") from exc
             await asyncio.sleep(SETTLE_SECONDS)
