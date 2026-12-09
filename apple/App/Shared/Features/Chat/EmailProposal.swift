@@ -24,9 +24,12 @@ struct EmailProposalRow: View {
                     Text(item.summary)
                         .font(.hub.body)
                         .fixedSize(horizontal: false, vertical: true)
-                    Label(ChatCopy.string("chat.email.unreadable"), systemImage: "envelope.badge")
-                        .font(.hub.footnote)
-                        .foregroundStyle(.secondary)
+                    if item.status == .pending {
+                        Label(ChatCopy.string("chat.email.unshown"), systemImage: "envelope.badge")
+                            .font(.hub.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             state
@@ -49,12 +52,15 @@ struct EmailProposalRow: View {
         }
     }
 
+    /// Envoyer only under an email drawn whole: the hub sends only what the app showed.
     @ViewBuilder private var buttons: some View {
-        Button(action: send) {
-            Label(ChatCopy.string("chat.email.send"), systemImage: "paperplane.fill")
+        if item.email != nil {
+            Button(action: send) {
+                Label(ChatCopy.string("chat.email.send"), systemImage: "paperplane.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .accessibilityIdentifier("EmailSend")
         }
-        .buttonStyle(.borderedProminent)
-        .accessibilityIdentifier("EmailSend")
         Button(ChatCopy.string("chat.email.dont_send"), role: .destructive, action: decline)
             .buttonStyle(.bordered)
             .accessibilityIdentifier("EmailDontSend")

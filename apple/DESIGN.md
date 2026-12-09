@@ -1760,8 +1760,12 @@ also holds other actions says "Un mail part seulement avec son propre bouton Env
 their buttons. After the tap, no dialog: "Envoi dans 8 s" counts down beside "Annuler
 l'envoi" (red, prominent) while the hub holds it; then "Envoi…", then "Envoyé", "Pas envoyé"
 with the hub's reason, or "Annulé : rien n'a été envoyé." A cancel too late says "Trop tard :
-le mail est déjà parti." An email whose preview this build cannot read shows its sentence
-and "Pas d'aperçu de ce mail ici", still with its own buttons.
+le mail est déjà parti." An email this build cannot draw whole (a field missing, a file it
+cannot read, no digest) shows its sentence, "Ce mail ne peut pas être affiché en entier ici,
+donc il ne peut pas être envoyé d'ici. Envoie-le depuis ton app de mail, ou depuis l'app web."
+and "Ne pas envoyer" alone: never an "Envoyer". The go on an email names its card's digest;
+a hub's `409 card_unseen` says "Ce mail n'est pas parti, car il n'a pas pu être affiché en
+entier ici."
 
 **Voice.** Shown when `voice.transcription` is on. Hold the microphone to talk, release to
 send; slide up to the lock to keep talking hands-free, then send or bin; slide left to

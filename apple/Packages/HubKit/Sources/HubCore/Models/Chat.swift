@@ -585,10 +585,14 @@ public struct ChatProposalSelection: Codable, Hashable, Sendable {
     public struct Item: Codable, Hashable, Sendable {
         public var number: Int
         public var rev: String
+        /// The digest of the email card this app drew, on an approve only: the hub sends no email
+        /// without it (`409 card_unseen`). Absent from every other item, which older hubs reject.
+        public var email: String?
 
-        public init(number: Int, rev: String) {
+        public init(number: Int, rev: String, email: String? = nil) {
             self.number = number
             self.rev = rev
+            self.email = email
         }
     }
 
@@ -600,13 +604,20 @@ public struct ChatProposalSelection: Codable, Hashable, Sendable {
         self.items = items
     }
 
-    /// The items of a card of the `lineup` thread.
+    /// The items of a card of the `lineup` thread, each email naming the card drawn.
     public init(cardItems: [ChatItem]) {
-        self.init(thread: ChatThread.lineup, items: cardItems.map { Item(number: $0.number, rev: $0.rev) })
+        self.init(thread: ChatThread.lineup, items: cardItems.map { Item(number: $0.number, rev: $0.rev, email: $0.email?.digest) })
     }
 
     public init(_ proposals: [ChatProposal]) {
-        self.init(thread: proposals.first?.thread ?? ChatThread.lineup, items: proposals.map { Item(number: $0.number, rev: $0.rev) })
+        self.init(
+            thread: proposals.first?.thread ?? ChatThread.lineup,
+            items: proposals.map { Item(number: $0.number, rev: $0.rev, email: $0.email?.digest) })
+    }
+
+    /// The same items without the cards' digests: a decline names none.
+    public var declining: ChatProposalSelection {
+        ChatProposalSelection(thread: thread, items: items.map { Item(number: $0.number, rev: $0.rev) })
     }
 }
 

@@ -772,7 +772,10 @@ State/
   `Routes.FollowUps`, `Routes.Sentinel`, `Routes.Autonomy`, `Routes.MailSend`; the mock in
   `MockServer+Assistant.swift` and `MockServer+MailSend.swift`. An email to send is a proposal
   approved alone (`Features/Chat/EmailProposal.swift`): its own tap, never a selection, then
-  `POST /mail/send/holds/{hold}/cancel` while the hub holds it. Switches and steppers answer at once and are put back on a
+  `POST /mail/send/holds/{hold}/cancel` while the hub holds it. The go names the card's
+  `digest` as the item's `email` (`ChatProposalSelection`; a decline never does); an email
+  that decodes to `nil` (no valid digest, a field missing, any file unreadable) is never
+  approved from the app, only declined. Switches and steppers answer at once and are put back on a
   refusal. Names, subjects, device names and the rules' folder names come from outside and
   are shown with `Text(String)`, never as Markdown. `AssistantErrorRow` says « off on the hub »
   for a `404` or `503 disabled`, and words `409 closed`, `409 too_many`, `503 storage` and

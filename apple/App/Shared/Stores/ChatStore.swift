@@ -297,6 +297,10 @@ final class ChatStore {
     private func answer(_ items: [ChatItem], on card: ChatMessage, approve: Bool) async -> Answer {
         let waiting = items.filter { $0.status == .pending }
         guard !waiting.isEmpty, !answering.contains(card.id) else { return .changed }
+        // An email this app could not draw is never approved from here, only declined.
+        if approve, waiting.contains(where: { $0.sendsEmail && $0.email == nil }) {
+            return .failed(.server(status: 409, code: "card_unseen", detail: ""))
+        }
         answering.insert(card.id)
         defer { answering.remove(card.id) }
         let selection = ChatProposalSelection(cardItems: waiting)
@@ -396,6 +400,9 @@ final class ChatStore {
 
     func answer(_ proposals: [ChatProposal], approve: Bool) async -> Result<ChatOutcome, APIError> {
         guard !proposals.isEmpty else { return .failure(.invalid(field: "items", detail: "")) }
+        if approve, proposals.contains(where: { $0.sendsEmail && $0.email == nil }) {
+            return .failure(.server(status: 409, code: "card_unseen", detail: ""))
+        }
         do {
             let selection = ChatProposalSelection(proposals)
             let outcome = try await client.send(approve ? Routes.Chat.approve(selection) : Routes.Chat.decline(selection)).outcome

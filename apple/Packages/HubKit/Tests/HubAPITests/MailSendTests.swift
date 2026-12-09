@@ -14,8 +14,8 @@ struct MailSendTests {
          "email": {"account": "Home", "from": "Sam <sam@example.com>", "to": ["max@example.com"],
                    "cc": ["kim@example.com"], "bcc": [], "recipients": 2, "subject": "Order 1042 at the bookshop",
                    "preview": "Hello Max,\n\nThe total comes to 120.50.\n\nSam",
-                   "attachments": [{"name": "receipt.pdf", "type": "application/pdf", "size": 48213}, {"size": 3}],
-                   "digest": "abc", "later": {"x": 1}},
+                   "attachments": [{"name": "receipt.pdf", "type": "application/pdf", "size": 48213}],
+                   "digest": "9b1f0c7e3a5d2846e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7", "later": {"x": 1}},
          "hold": "h_0123456789ab", "undo_until": "2026-12-09T10:00:10Z"}
         """#
 
@@ -30,6 +30,7 @@ struct MailSendTests {
         #expect(counted.recipientCount == 3)
         #expect(email.preview.contains("\n\nThe total"))
         #expect(email.attachments == [ChatEmailAttachment(name: "receipt.pdf", type: "application/pdf", size: 48213)])
+        #expect(email.digest == Self.digest)
         #expect(item.hold == "h_0123456789ab")
         let until = try #require(item.undoUntil)
         #expect(until == Instant.parse("2026-12-09T10:00:10Z"))
@@ -37,9 +38,28 @@ struct MailSendTests {
         #expect(!item.isHeld(at: until))
     }
 
-    @Test("An email of a shape this build does not read is left out; the item still asks for its own tap")
+    private static let digest = "9b1f0c7e3a5d2846e0f1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7"
+
+    @Test("An email this build cannot draw whole is left out, so it can only be declined; the item still asks for its own tap")
     func malformedEmail() throws {
-        for email in [#""a string""#, #"{"from": "Sam", "to": [], "subject": "x"}"#, #"{"to": ["a@b"], "subject": "x"}"#, #"[1, 2]"#] {
+        let fine = #""from": "Sam", "to": ["a@b"], "subject": "x""#
+        let digest = #""digest": "\#(Self.digest)""#
+        let cases = [
+            #""a string""#, #"[1, 2]"#,
+            #"{"from": "Sam", "to": [], "subject": "x", \#(digest)}"#,
+            #"{"to": ["a@b"], "subject": "x", \#(digest)}"#,
+            // No digest, or one that is not 64 lowercase hex digits.
+            #"{\#(fine)}"#,
+            #"{\#(fine), "digest": "abc"}"#,
+            #"{\#(fine), "digest": "\#(Self.digest.uppercased())"}"#,
+            #"{\#(fine), "digest": "\#(Self.digest)0"}"#,
+            #"{\#(fine), "digest": 7}"#,
+            // A file it cannot read would be a file sent unseen.
+            #"{\#(fine), \#(digest), "attachments": [{"name": "a.pdf"}, {"size": 3}]}"#,
+            #"{\#(fine), \#(digest), "attachments": [{"name": 4}]}"#,
+            #"{\#(fine), \#(digest), "attachments": "a.pdf"}"#,
+        ]
+        for email in cases {
             let json = #"{"number": 1, "rev": "r", "summary": "s", "status": "pending", "email": \#(email), "hold": 7, "undo_until": "soon"}"#
             let item = try HubJSON.decode(ChatItem.self, from: Data(json.utf8))
             #expect(item.email == nil, "\(email)")
@@ -118,6 +138,41 @@ struct MailSendTests {
         let cancel = Routes.MailSend.cancel(hold: "h_0123456789ab")
         #expect(cancel.method == .post && cancel.path == "/mail/send/holds/h_0123456789ab/cancel")
         #expect(bodyObject(cancel.body).isEmpty && cancel.body != nil)
+    }
+
+    @Test("The go on an email names its card's digest; a decline and any other action never do")
+    func approveNamesTheCard() throws {
+        let drawn = try HubJSON.decode(
+            ChatEmail.self, from: Data(#"{"from": "Sam", "to": ["a@b"], "subject": "x", "attachments": null, "digest": "\#(Self.digest)"}"#.utf8))
+        #expect(drawn.attachments.isEmpty && drawn.digest == Self.digest)
+        let email = ChatItem(number: 4, rev: "r4", summary: "Send", status: .pending, email: drawn)
+        let plain = ChatItem(number: 5, rev: "r5", summary: "File", status: .pending)
+        let unshown = ChatItem(number: 6, rev: "r6", summary: "Send", status: .pending, sendsEmail: true)
+
+        func items(_ endpoint: Endpoint<ChatOutcomeResponse>) -> [[String: Any]] {
+            bodyObject(endpoint.body)["items"] as? [[String: Any]] ?? []
+        }
+        let approve = items(Routes.Chat.approve(ChatProposalSelection(cardItems: [email])))
+        #expect(approve.count == 1 && approve[0]["email"] as? String == Self.digest && approve[0]["rev"] as? String == "r4")
+        let decline = items(Routes.Chat.decline(ChatProposalSelection(cardItems: [email, plain])))
+        #expect(decline.count == 2 && decline.allSatisfy { $0["email"] == nil && $0.count == 2 })
+        let others = items(Routes.Chat.approve(ChatProposalSelection(cardItems: [plain, unshown])))
+        #expect(others.count == 2 && others.allSatisfy { $0["email"] == nil && $0.count == 2 })
+    }
+
+    @Test("A go on an email without its card's digest, or with another, sends nothing: 409 card_unseen")
+    func cardUnseen() async throws {
+        let mock = fixedMock()
+        let email = try #require(try await mock.send(Routes.Chat.proposals()).proposals.first { $0.sendsEmail })
+        let unseen = APIError.server(status: 409, code: "card_unseen", detail: "This email was not shown whole: nothing was sent.")
+        for digest in [nil, String(repeating: "0", count: 64)] {
+            let selection = ChatProposalSelection(thread: email.thread, items: [.init(number: email.number, rev: email.rev, email: digest)])
+            await #expect(throws: unseen) { _ = try await mock.send(Routes.Chat.approve(selection)) }
+        }
+        #expect(try await mock.send(Routes.Chat.proposals()).proposals.contains { $0.id == email.id })
+        #expect(await mock.server.recordedHolds.isEmpty)
+        let declined = try await mock.send(Routes.Chat.decline(ChatProposalSelection([email]))).outcome
+        #expect(declined.declined == [email.number])
     }
 
     // MARK: The mock

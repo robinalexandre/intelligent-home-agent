@@ -2959,31 +2959,60 @@
         }
       }
     },
-    "chat.email.unreadable" : {
+    "chat.email.unseen" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No preview of this email here: check it in your mailbox before sending it."
+            "value" : "This email was not sent, because it could not be shown whole here."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay vista previa de este correo aquí: revísalo en tu buzón antes de enviarlo."
+            "value" : "Este correo no se envió, porque no se pudo mostrar entero aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas d’aperçu de ce mail ici : vérifie-le dans ta boîte avant de l’envoyer."
+            "value" : "Ce mail n’est pas parti, car il n’a pas pu être affiché en entier ici."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这里无法预览这封邮件：发送前请在邮箱中查看。"
+            "value" : "这封邮件没有发出，因为它无法在这里完整显示。"
+          }
+        }
+      }
+    },
+    "chat.email.unshown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This email can’t be shown whole here, so it can’t be sent from here. Send it from your mail app, or from the web app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este correo no se puede mostrar entero aquí, así que no se puede enviar desde aquí. Envíalo desde tu app de correo o desde la app web."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce mail ne peut pas être affiché en entier ici, donc il ne peut pas être envoyé d’ici. Envoie-le depuis ton app de mail, ou depuis l’app web."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这封邮件无法在这里完整显示，所以不能从这里发送。请从你的邮件应用或网页版发送。"
           }
         }
       }

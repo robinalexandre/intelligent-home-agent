@@ -53,6 +53,7 @@ enum ChatCopy {
         switch error {
         case .server(409, "busy"?, _): string("chat.card.busy")
         case .server(409, "proposal_changed"?, _), .server(409, "answered"?, _): string("chat.card.changed")
+        case .server(409, "card_unseen"?, _): string("chat.email.unseen")
         case .notFound: string("chat.off")
         default: ErrorCopy.message(for: SessionsCopy.errorCase(error))
         }

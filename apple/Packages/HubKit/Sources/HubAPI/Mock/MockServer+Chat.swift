@@ -245,6 +245,14 @@ extension MockServer {
         if approve, chosen.filter(\.sendsEmail).count > 1 {
             throw .invalid(field: "items", detail: "One email per tap: approve each email on its own.")
         }
+        // An email goes only when the go names the digest of the card the app drew.
+        if approve {
+            for (item, proposal) in zip(selection.items, chosen) where proposal.sendsEmail {
+                guard let digest = proposal.email?.digest, item.email == digest else {
+                    throw .server(status: 409, code: "card_unseen", detail: "This email was not shown whole: nothing was sent.")
+                }
+            }
+        }
         db.chat.proposals.removeAll { proposal in chosen.contains { $0.id == proposal.id } }
 
         var outcome = ChatOutcome(thread: selection.thread)

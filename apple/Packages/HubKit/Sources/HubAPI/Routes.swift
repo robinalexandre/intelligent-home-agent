@@ -532,7 +532,7 @@ public enum Routes {
         }
 
         public static func decline(_ selection: ChatProposalSelection, idempotencyKey: String? = nil) -> Endpoint<ChatOutcomeResponse> {
-            Endpoint.send(.post, "/chat/proposals/decline", body: selection, creating: true).reusing(idempotencyKey)
+            Endpoint.send(.post, "/chat/proposals/decline", body: selection.declining, creating: true).reusing(idempotencyKey)
         }
 
         public static func choose(_ id: String, selected: [String]) -> Endpoint<ChatChoiceResponse> {

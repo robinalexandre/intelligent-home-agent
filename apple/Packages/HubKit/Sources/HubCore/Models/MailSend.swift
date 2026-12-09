@@ -71,8 +71,9 @@ public struct ChatEmail: Codable, Hashable, Sendable {
         case account, from, to, cc, bcc, recipients, subject, preview, attachments, digest
     }
 
-    /// Who it is from, who it goes to and its subject are what the tap approves: without them the
-    /// preview is not shown at all. The rest is read leniently.
+    /// Who it is from, who it goes to, its subject, every file and the digest the go names are what
+    /// the tap approves: missing one, the email is not drawn at all and can only be declined. A
+    /// file left out would be a file sent unseen. The rest is read leniently.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         from = try c.decode(String.self, forKey: .from)
@@ -81,14 +82,21 @@ public struct ChatEmail: Codable, Hashable, Sendable {
         guard !to.isEmpty else {
             throw DecodingError.dataCorruptedError(forKey: .to, in: c, debugDescription: "An email goes to someone.")
         }
+        digest = try c.decode(String.self, forKey: .digest)
+        guard Self.isDigest(digest) else {
+            throw DecodingError.dataCorruptedError(forKey: .digest, in: c, debugDescription: "Not a card digest.")
+        }
+        attachments = try c.decodeIfPresent([ChatEmailAttachment].self, forKey: .attachments) ?? []
         account = (try? c.decodeIfPresent(String.self, forKey: .account)) ?? ""
         cc = (try? c.decodeIfPresent([String].self, forKey: .cc)) ?? []
         bcc = (try? c.decodeIfPresent([String].self, forKey: .bcc)) ?? []
         recipients = try? c.decodeIfPresent(Int.self, forKey: .recipients)
         preview = (try? c.decodeIfPresent(String.self, forKey: .preview)) ?? ""
-        attachments = ((try? c.decodeIfPresent([LenientElement<ChatEmailAttachment>].self, forKey: .attachments)) ?? [])
-            .compactMap(\.value)
-        digest = (try? c.decodeIfPresent(String.self, forKey: .digest)) ?? ""
+    }
+
+    /// 64 lowercase hex digits.
+    static func isDigest(_ value: String) -> Bool {
+        value.utf8.count == 64 && value.utf8.allSatisfy { (0x30...0x39).contains($0) || (0x61...0x66).contains($0) }
     }
 }
 
