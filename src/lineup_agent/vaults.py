@@ -27,6 +27,7 @@ import hmac
 import logging
 import uuid
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -49,24 +50,54 @@ class VaultError(Exception):
     """A vault could not be read; the message names no secret."""
 
 
-def _parts(uri: str) -> tuple[str, int | None]:
-    uri = uri.strip()
-    if "://" not in uri:
-        uri = "https://" + uri
-    parts = urlsplit(uri)
+DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+@dataclass(frozen=True)
+class _Address:
+    scheme: str
+    host: str
+    # As written, and with the scheme's default filled in.
+    port: int | None
+    effective_port: int | None
+    path: str
+    query: str
+    userinfo: bool
+
+
+def _address(text: str) -> _Address | None:
+    """An address parsed for comparison: lower-case IDNA host without its final dot, ports
+    resolved; None when it can't be read. A bare name is taken as https."""
+    text = text.strip()
+    if "://" not in text:
+        text = "https://" + text
     try:
+        parts = urlsplit(text)
         port = parts.port
-    except ValueError:
-        return "", None
-    return (parts.hostname or "").lower().rstrip("."), port
-
-
-def _page_port(url: str) -> int | None:
-    parts = urlsplit(url)
-    try:
-        return parts.port or {"http": 80, "https": 443}.get(parts.scheme)
-    except ValueError:
+        host = (parts.hostname or "").rstrip(".")
+        host = host.encode("idna").decode("ascii").lower() if host else ""
+    except (ValueError, UnicodeError):
         return None
+    if not host:
+        return None
+    scheme = parts.scheme.lower()
+    return _Address(
+        scheme,
+        host,
+        port,
+        port or DEFAULT_PORTS.get(scheme),
+        parts.path or "/",
+        parts.query,
+        "@" in parts.netloc,
+    )
+
+
+def _path_starts(path: str, prefix: str) -> bool:
+    """``path`` is ``prefix`` or under it, on a ``/`` boundary (``/account`` covers
+    ``/account/x`` but never ``/accountevil``)."""
+    if path == prefix or prefix == "/":
+        return True
+    return path.startswith(prefix if prefix.endswith("/") else prefix + "/")
 
 
 def match(uri: str, url: str, rule: int | None = None) -> bool:
@@ -75,23 +106,34 @@ def match(uri: str, url: str, rule: int | None = None) -> bool:
     Without a rule of its own, the item's exact host (and port when it names one): a login
     for ``www.shop.example`` is not given to ``user-content.shop.example``. With Bitwarden's
     rules: ``BASE_DOMAIN`` the same registrable domain, ``HOST`` the same host and port,
-    ``STARTS_WITH`` and ``EXACT`` the address itself; ``REGEX`` and ``NEVER`` never match.
+    ``STARTS_WITH`` the same scheme, host and port, then a path under the item's on a ``/``
+    boundary, ``EXACT`` the same scheme, host, port, path and query; ``REGEX`` and ``NEVER``
+    never match. Both addresses are parsed, never compared as text, and a page address
+    carrying a user name (``https://shop.example@evil.example/``) matches nothing.
     """
     if not uri or not url or rule in (REGEX, NEVER):
         return False
-    page_host, _ = _parts(url)
-    page_port = _page_port(url)
-    host, port = _parts(uri)
-    if not host or not page_host:
+    page, item = _address(url), _address(uri)
+    if page is None or item is None or page.userinfo or item.userinfo:
         return False
     if rule == BASE_DOMAIN:
-        site = registrable(host)
-        return bool(site) and site == registrable(page_host)
-    if rule == STARTS_WITH:
-        return url.startswith(uri.strip())
-    if rule == EXACT:
-        return url == uri.strip()
-    return host == page_host and (port is None or port == page_port)
+        site = registrable(item.host)
+        return bool(site) and site == registrable(page.host)
+    if rule in (STARTS_WITH, EXACT):
+        if (item.scheme, item.host, item.effective_port) != (
+            page.scheme,
+            page.host,
+            page.effective_port,
+        ):
+            return False
+        if rule == EXACT or item.query:
+            return (item.path, item.query) == (page.path, page.query)
+        return _path_starts(page.path, item.path)
+    if item.host != page.host:
+        return False
+    # An item that names no port fills only the scheme's own port, never another service
+    # on the same host.
+    return item.port == page.effective_port if item.port else page.port is None
 
 
 def matches(uris: list[str], url: str) -> bool:

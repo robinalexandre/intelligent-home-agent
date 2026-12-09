@@ -571,6 +571,41 @@ def test_a_login_s_address_matches_its_exact_host_unless_its_rule_says_otherwise
     assert not match("https://www.shop.example.com/", "")
 
 
+@pytest.mark.parametrize(
+    "page",
+    [
+        "https://leclerc.fr.evil.example/",  # the stored host as a prefix of another
+        "https://leclerc.fr@evil.example/",  # the stored host as a user name
+        "https://evil.example/?https://leclerc.fr",
+        "https://leclerc.fr:8443/",  # another port
+        "http://leclerc.fr/",  # another scheme
+        "https://leclerc.fr/accountevil",  # not under /account on a slash
+    ],
+)
+def test_starts_with_and_exact_compare_parsed_addresses_never_text(page):
+    from lineup_agent.vaults import EXACT, HOST, STARTS_WITH, match
+
+    for rule in (STARTS_WITH, EXACT):
+        assert not match("https://leclerc.fr/account", page, rule)
+    if "accountevil" not in page and "?" not in page:
+        assert not match("https://leclerc.fr", page, STARTS_WITH)
+        assert not match("https://leclerc.fr", page, HOST) or page == "http://leclerc.fr/"
+        assert not match("https://leclerc.fr", page) or page == "http://leclerc.fr/"
+
+
+def test_starts_with_follows_the_path_on_a_slash_boundary():
+    from lineup_agent.vaults import EXACT, STARTS_WITH, match
+
+    assert match("https://leclerc.fr/account", "https://leclerc.fr/account", STARTS_WITH)
+    assert match("https://leclerc.fr/account", "https://leclerc.fr/account/login", STARTS_WITH)
+    assert match("https://leclerc.fr/account/", "https://leclerc.fr/account/x", STARTS_WITH)
+    assert match("https://leclerc.fr", "https://leclerc.fr/anything", STARTS_WITH)
+    assert match("https://LECLERC.fr:443/a", "https://leclerc.fr./a", EXACT)
+    assert match("https://bücher.example/", "https://xn--bcher-kva.example/")
+    # A user name in the page's address matches nothing, whatever the rule.
+    assert not match("https://leclerc.fr/", "https://user@leclerc.fr/")
+
+
 # --- The vaults ---------------------------------------------------------------------------------
 
 BW_EMAIL = "lineup@example.com"
