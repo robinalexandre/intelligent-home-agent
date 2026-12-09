@@ -327,6 +327,9 @@ class JobRunner:
         self._runs: dict[str, Run] = {}
         self._last_said: dict[str, str] = {}
         self._store = store
+        # The followed repositories (followed_repos), once the dev activity has them: a job
+        # runs only on a repository followed with coding jobs allowed.
+        self.followed: Any = None
         self._report = report
         self._gone = gone
         self._label = label
@@ -411,8 +414,15 @@ class JobRunner:
         quiet: bool = False,
         announce: bool = False,
         rubric: str | None = None,
+        followed_for: str = "jobs",
     ) -> Job:
         """``rubric`` is a template on ``{repo}``; the pull request rubric by default."""
+        followed = self.followed
+        if repo and followed is not None and not followed.allows_github(repo, followed_for):
+            raise ToolError(
+                f"Coding jobs are not allowed on {repo}: the user allows them in Lineup's "
+                "followed repositories."
+            )
         job_id = secrets.token_hex(2)
         rubric = (rubric or RUBRIC).format(repo=repo) if repo else ""
         model = self.model_for(complexity)

@@ -450,6 +450,10 @@ class GitHubSync:
         github.host = host
         github.runner = self.run
         github.on_approved = self.drop_review
+        # The followed repositories (followed_repos) and the dev activity's switch, once
+        # main wires them: a repository not followed is not asked about.
+        self.followed: Any = None
+        self.is_off: Callable[[], bool] = lambda: False
 
     @property
     def cache(self) -> HubCache:
@@ -618,6 +622,8 @@ class GitHubSync:
         """One run: what GitHub shows now, written where it changed. The paths written. A
         ``poll`` reads what is due, a ``manual`` refresh everything, a ``webhook`` run what
         the deliveries named; targets a run could not read stay for the next."""
+        if self.is_off() or self._paused():
+            return []
         targets, self._pending = self._pending, None
         if why == "webhook" and targets is None:
             return []
@@ -627,6 +633,29 @@ class GitHubSync:
             if targets is not None:
                 self._pending = targets if self._pending is None else targets.merge(self._pending)
             raise
+
+    def _paused(self) -> bool:
+        """The GitHub account paused, or removed by the user: GitHub is asked nothing."""
+        if self.followed is None:
+            return False
+        account = self.followed.account_for("github")
+        if account is None:
+            return "github-github.com" in self.followed.removed
+        return bool(account.get("paused"))
+
+    def _follows(self, url: str, kind: str) -> bool:
+        return self.followed is None or self.followed.allows(url, kind)
+
+    def _followed_for(self, kind: str) -> set[str]:
+        """The github.com repositories listed as followed for ``kind``."""
+        account = self.followed.account_for("github") if self.followed is not None else None
+        if account is None:
+            return set()
+        return {
+            path
+            for path, kinds in self.followed.followed(account["id"]).items()
+            if kind in kinds and _REPO.fullmatch(path)
+        }
 
     def _searches(self, why: str, targets: Targets | None, config: dict[str, Any]) -> set[str]:
         """The lists this run searches GitHub for: one at most, since the search API's limit
@@ -706,7 +735,11 @@ class GitHubSync:
         limited = any(part.limited for part in parts)
 
         records = watched(self.cache)
-        looked = [c for c in records if self._due(c, now, why, targets)]
+        looked = [
+            c
+            for c in records
+            if self._due(c, now, why, targets) and self._follows(c.data["url"], "prs")
+        ]
         ignore, bots = await github.ignored()
         since = {cached.path: github.asked(cached.path) for cached in looked}
         gate = asyncio.Semaphore(FETCH_CONCURRENCY)
@@ -1071,7 +1104,7 @@ class GitHubSync:
         for item in items:
             url = hub_prs.normalize(str(item.get("html_url") or ""))
             ref = pull_ref(url)
-            if ref is None or hub_prs.same_pr(url) in known:
+            if ref is None or hub_prs.same_pr(url) in known or not self._follows(url, "prs"):
                 continue
             if candidates is not None and not (
                 item.get("involved")
@@ -1136,7 +1169,7 @@ class GitHubSync:
         for item in items:
             url = str(item.get("html_url") or "")
             match = hub_prs.GITHUB_URL.match(url)
-            if match is None:
+            if match is None or not self._follows(url, "prs"):
                 continue
             rows.append(
                 {
@@ -1195,7 +1228,7 @@ class GitHubSync:
         rows = []
         for item in items.values():
             row = _issue_row(item)
-            if row is None or row["url"] in gone:
+            if row is None or row["url"] in gone or not self._follows(row["url"], "issues"):
                 continue
             closed = hub_prs.moment(row["closed"])
             if row["state"] != "open" and closed is not None and closed < oldest:
@@ -1281,6 +1314,9 @@ class GitHubSync:
                 return Found(errors=[f"pipeline runs: {exc}"], limited=True)
             except (HostDown, HostRefused) as exc:
                 errors.append(f"pipeline runs: {exc}")
+        if only is None:
+            repos |= self._followed_for("ci")
+        repos = {r for r in repos if self._follows(f"https://github.com/{r}", "ci")}
         kept = {r for r in repos if r.lower() in (quiet or set())}
         repos -= kept
         gate = asyncio.Semaphore(FETCH_CONCURRENCY)

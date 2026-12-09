@@ -399,6 +399,10 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `HUB_GITHUB_POLL_SECONDS` | `180` | How often the server pulls GitHub itself; `0` leaves GitHub to the computers' pr-watch. |
 | `HUB_GITHUB_RESYNC_SECONDS` | `1800` | How often a repo whose webhook speaks is read again anyway. |
 | `HUB_WEBHOOK_SECRET` | unset | The secret of GitHub's webhook to `PUBLIC_URL/hub/v1/github/webhook`; unset, the route answers `404`. |
+| `GITHUB_OAUTH_CLIENT_ID` | unset | The client id of a GitHub App (or OAuth app) with device flow on, for signing in to GitHub from the app's followed repositories. Unset: the app asks for a token. Not a secret. |
+| `GITLAB_OAUTH_CLIENT_ID` | unset | The same for a GitLab application on gitlab.com (scopes `read_api`, `read_user`, and `api` for actions). |
+| `DEV_OAUTH_CLIENTS` | unset | `host=client_id` pairs, comma-separated, for GitHub Enterprise Server and self-managed GitLab. |
+| `DEV_PROVIDER_POLL_SECONDS` | `300` | How often the server reads GitLab and Azure DevOps (signed in with a token) for the followed repositories; `0` turns it off. |
 
 ### Guides
 

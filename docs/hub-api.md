@@ -1021,9 +1021,26 @@ the user's from the payload without a search. The poll then reads a PR, or a rep
 only every `HUB_GITHUB_RESYNC_SECONDS` (1800) while its repo's webhook delivered in the
 last 24 hours, every poll otherwise.
 
-**Azure DevOps** is optional and read only from what the computers that reach it wrote:
-the server never calls it, its records and rows are shown as they are, and its host
-actions answer `409`.
+**Azure DevOps** is optional and read by default only from what the computers that reach
+it wrote: the server does not call it, its records and rows are shown as they are, and its
+host actions answer `409`. An Azure DevOps account added with a token in the followed
+repositories (§29) is read by the server itself, as GitLab is.
+
+**GitLab, and Azure DevOps with a token** (`dev_provider_sync.py`), every
+`DEV_PROVIDER_POLL_SECONDS` (300; `0` turns it off): each account signed in, not paused,
+asks its host for the followed repositories' open PRs the user opened, the review requests,
+the user's pipeline runs and (GitLab) the issues assigned to them. They make a `gitlab` or
+`ado` section beside GitHub's (`by: "assistant"`), and the user's PRs become records the
+server keeps in `HUB_DIR/dev-provider-sync.json` (mode `600`), never in the notes
+repository, whose pr-watch does not read GitLab. A PR a computer already tracks keeps the
+computer's record. Read, acknowledge, park and stop watching work on them as on the others;
+their host actions answer `409` (not built yet).
+
+**The followed repositories filter everything here** (§29): a PR, review request, run or
+issue of a repository not followed for it, or paused, or whose account is paused, is left
+out of `GET /dev`, the overview and the pushes, and GitHub's poll does not ask about it. A
+host no account covers is not filtered, so an older setup shows what it showed, unless the
+user removed its account: then nothing of that host is shown or asked.
 
 ### 7.1 Read
 
@@ -1040,7 +1057,7 @@ actions answer `409`.
 PR = {
   "id": "widgets-412-ab12cd34",
   "space": "perso",
-  "host": "github" | "ado",
+  "host": "github" | "ado" | "gitlab",   // "gitlab" from API level 4: show an unknown one neutrally
   "url": "https://github.com/acme/widgets/pull/412",
   "repo": "widgets", "number": 412,
   "title": "fix(deps): bump foo",
@@ -1171,7 +1188,7 @@ its next sync. Each answers the updated object.
 | `POST /dev/prs/{id}/read` | | Clears `unread` in the record; a merged or closed PR's record moves to `done/` |
 | `PUT /dev/prs/{id}/ack` | `{"until"?: "YYYY-MM-DD", "note"?: string (≤200), "remind"?: {"on": "YYYY-MM-DD"[ " HH:MM"]}}` | Stores the ack with the current alert in `acks.json`. `remind` also creates a reminder (group = the repo) |
 | `DELETE /dev/prs/{id}/ack` | | Removes the ack |
-| `POST /dev/prs/ack-all` | `{"repo": string, "host"?: "github" \| "ado"}` | Acks every PR of the repo that needs attention |
+| `POST /dev/prs/ack-all` | `{"repo": string, "host"?: "github" \| "ado" \| "gitlab"}` | Acks every PR of the repo that needs attention |
 | `PUT /dev/prs/{id}/park` | `{"why"?: string (≤200)}` | Sets `parked` and `parkedWhy` |
 | `DELETE /dev/prs/{id}/park` | | Unparks |
 | `DELETE /dev/prs/{id}` | | Stops watching: the record is removed and its URL added to `dismissed.txt` |
@@ -1909,6 +1926,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /dev`, `GET /dev/builds/{id}`, `GET /dev/prs/{id}/checks/{name}` | `app` | §7.1 |
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
+| `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
@@ -3260,3 +3278,92 @@ Flow = {
   minutes); the app reads the flow every few seconds meanwhile.
 - **Kept** in `DATA_DIR/accounts.json` (mode 600): the accounts, their choices and secrets,
   and the `.env` accounts removed in the app.
+
+## 29. Followed repositories
+
+Which repositories the dev activity (§7) follows, on which provider, for what
+(`hub_repos.py` over `followed_repos.py` and the adapters of `dev_providers.py`;
+[dev-activity.md](dev-activity.md#followed-repositories)).
+
+- **Feature detection.** `api_level` 4 or more, and `dev` in `GET /about`'s `features`.
+  The routes live under `/dev`: with the dev activity turned off (`PUT /features/dev`) they
+  answer `404` like the rest of it and no host is asked anything. An older app never calls
+  them and sees what it saw.
+- **Providers.** `github` (github.com and GitHub Enterprise Server), `gitlab` (gitlab.com
+  and self-managed) and `ado` (Azure DevOps). `later` names the ones planned
+  (`bitbucket`, `gitea`): an app shows none it does not know.
+- **Tokens are never served.** A token reaches the server once, in the body of `POST
+  /dev/accounts` or `PUT /dev/accounts/{id}`, and is kept in `HUB_DIR/dev-tokens.json`
+  (mode `600`), with the device flows waiting for the user. No answer holds a token, a
+  refresh token or a device code: an account says only `has_token`. A token the host
+  refuses is not kept (`422`, field `token`).
+- **Read-only by default.** A sign-in asks the provider's read scopes (`read_scopes`); the
+  write scopes are asked only when `write` is on, and the server acts on a host only with
+  the account's `write` (for GitHub, it replaces `HUB_GITHUB_ACTIONS`). GitHub's classic
+  OAuth scopes have no read-only access to private repositories: a GitHub App registered
+  read-only ignores the scopes and gets only its permissions (dev-activity.md).
+- **Migration.** On its first start with this list, a server with `GITHUB_TOKEN` gets a
+  `github` account `"auth": "server"`, `"everything": true`, `write` as
+  `HUB_GITHUB_ACTIONS` was, and one `ado` account `"auth": "computers"` per Azure DevOps
+  organization pr-watch names. Once the notes repository is read, the repositories of
+  pr-watch's records, runs and issues are listed on them, followed for everything. Nothing
+  shown before disappears.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /dev/accounts` | | `{"providers": [Provider], "later": ["bitbucket", "gitea"], "accounts": [Account]}` |
+| `POST /dev/accounts` | `{"provider", "host"?, "org"? (ado), "auth"?: "device" \| "token" \| "computers" \| "server", "token"? (auth token), "write"?: bool, "everything"?: bool}`; `Idempotency-Key` | `201 {"account": Account, "device"?: Device}`. `auth` defaults to `device` where the provider has it, else `token`. `device` starts the sign-in at once. `409 exists` for an account already there, `409 no_oauth_app` when the server has no OAuth application for that host (use a token), `422` for a token the host refused |
+| `PUT /dev/accounts/{id}` | `{"paused"?, "write"?, "everything"?: bool, "token"?: string}` | `{"account": Account}`. Paused, nothing of the account is asked or shown, its repositories kept. A new `token` is checked with the host first |
+| `DELETE /dev/accounts/{id}` | | `204`; its token and its followed repositories go with it |
+| `POST /dev/accounts/{id}/device` | `{"write"?: bool}` | `{"device": Device, "account": Account}`: a new sign-in (to allow actions, or after the token was refused). `409 no_device_flow`, `409 no_oauth_app` |
+| `POST /dev/accounts/{id}/device/poll` | | `{"state": "pending" \| "done" \| "expired" \| "denied" \| "none", "account": Account}`. The host is asked at most once per its `interval`; call it every `interval` seconds while `pending` |
+| `GET /dev/accounts/{id}/repos?q=` | | `{"repos": [ProviderRepo], "account": Account}`: what the account reaches (300 at most, `q`'s words in the path first). `409 host_unreachable` for an account followed through the computers (type the path instead), `409 signed_out`, `409 token_refused`, `502 upstream` |
+| `GET /dev/repos` | | `{"repos": [Repo], "accounts": [Account]}` |
+| `PUT /dev/repos` | `{"account", "path", "url"?, "follow"?: {"prs", "ci", "issues", "security", "jobs": bool}, "paused"?: bool}` | `201 {"repo": Repo}` when added, `200` when it was there. Without `follow`, a new one follows `prs`, `ci` and `issues` |
+| `PUT /dev/repos/{id}` | `{"follow"?, "paused"?}` | `{"repo": Repo}` |
+| `DELETE /dev/repos/{id}` | | `204`. With the account's `everything` on, the repository is then followed as everything else is: set its `follow` to all false to leave it out |
+
+```json
+Provider = {
+  "kind": "github" | "gitlab" | "ado", "label": "GitLab", "default_host": "gitlab.com",
+  "device_flow": true,          // the server has an OAuth application for default_host
+  "oauth_hosts": ["gitlab.com", "git.example.com"],  // the hosts it has one for
+  "needs_org": false,           // Azure DevOps: an organization
+  "via_computers": false,       // may be followed through the computers' pr-watch
+  "server_token": false,        // github: GITHUB_TOKEN may be used ("auth": "server")
+  "follows": ["prs", "ci", "issues"],  // what a repository there may be followed for
+  "read_scopes": ["read_api", "read_user"], "write_scopes": ["api"],
+  "token_url": "https://gitlab.com/-/user_settings/personal_access_tokens",
+  "token_read": "Scopes read_api and read_user", "token_write": "Scope api"
+}
+Account = {
+  "id": "gitlab-gitlab.com", "provider": "gitlab", "host": "gitlab.com", "org": null,
+  "label": "GitLab", "auth": "device" | "token" | "computers" | "server",
+  "login": "sam" | null, "has_token": true, "signing_in": false,
+  "write": false, "write_needs_sign_in": false,  // write on, but the sign-in lacks its scopes
+  "paused": false, "everything": false, "scopes": ["read_api", "read_user"],
+  "followed": 3, "error": null | "token_refused" | "signed_out", "added": "2026-12-09T10:00Z"
+}
+Device = {"user_code": "WDJB-MJHT", "verification_uri": "https://gitlab.com/oauth/device",
+          "verification_uri_complete": "…" | null, "interval": 5, "expires_in": 900}
+ProviderRepo = {"path": "acme/widgets", "name": "widgets", "url": "https://…",
+                "private": true, "description": "…", "archived": false,
+                "pushed_at": "2026-12-08T17:02Z" | null, "followed": Repo | null}
+Repo = {
+  "id": "r_3f9a1c2b4d", "account": "github-github.com", "provider": "github",
+  "path": "acme/widgets", "name": "widgets", "url": "https://github.com/acme/widgets",
+  "follow": {"prs": true, "ci": true, "issues": true, "security": false, "jobs": false},
+  "paused": false,              // true also while its account is paused
+  "added": "2026-12-09T10:00Z" | null
+}
+```
+
+- **What `follow` means.** `prs`: its pull requests and review requests (§7, the
+  briefing's PR list). `ci`: its pipeline runs. `issues`: its issues. `security`: the
+  security watch checks its dependencies and may start the upgrade's job. `jobs`: coding
+  jobs may run on it. A provider's `follows` lists those that apply there.
+- **`everything`.** An account with it follows every repository it reaches, for
+  everything, except those listed with their own `follow` or `paused`; without it, only the
+  listed ones. A host with no account is not filtered, unless the user removed its account.
+- **Paths.** `owner/name` on GitHub, the project's full path on GitLab
+  (`group/sub/name`), `org/project/repository` on Azure DevOps.

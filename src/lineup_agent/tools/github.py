@@ -33,6 +33,9 @@ class GitHub:
         self._token = token
         self._api_url = api_url.rstrip("/")
         self.limits = limits if limits is not None else GitHubLimits()
+        # The followed repositories (followed_repos), once the dev activity has them: a
+        # repository not followed for its PRs is left out, the briefing's included.
+        self.followed: Any = None
 
     async def search_pull_requests(self, query: str) -> dict[str, Any]:
         """One search, through the gate the process's searches share (one at a time), and
@@ -84,12 +87,20 @@ def build_github_tools(github: GitHub | None) -> list[Tool]:
     async def get_github_pull_requests(_args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
         results = await asyncio.gather(*(github.search_pull_requests(q) for q in QUERIES.values()))
         now = datetime.now(UTC)
+
+        def followed(data: dict[str, Any]) -> list[dict[str, Any]]:
+            items = data.get("items", [])
+            if github.followed is None:
+                return items
+            return [i for i in items if github.followed.allows(str(i.get("html_url", "")), "prs")]
+
         return {
             group: {
-                "count": data.get("total_count", 0),
-                "pull_requests": [_summary(item, now) for item in data.get("items", [])],
+                "count": data.get("total_count", 0) if github.followed is None else len(kept),
+                "pull_requests": [_summary(item, now) for item in kept],
             }
             for group, data in zip(QUERIES, results, strict=True)
+            for kept in [followed(data)]
         }
 
     return [

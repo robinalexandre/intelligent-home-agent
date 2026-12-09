@@ -73,7 +73,11 @@ SNAPSHOT_FILE = "pr-snapshot.json"
 SNAPSHOT_EVERY = timedelta(seconds=60)
 # How long a route waits for the snapshot before answering from the copy.
 SNAPSHOT_WAIT_SECONDS = 2.0
-STALE_AFTER = {"github": timedelta(hours=2), "ado": timedelta(hours=24)}
+STALE_AFTER = {
+    "github": timedelta(hours=2),
+    "ado": timedelta(hours=24),
+    "gitlab": timedelta(hours=2),
+}
 WRITE_ATTEMPTS = 3
 NOTE_LIMIT = 200
 DESCRIPTION = 1500
@@ -256,8 +260,15 @@ def context_of(request: Request) -> Context:
         now=utcnow(),
         zone=ZoneInfo(space.timezone),
         pro_groups=space.pro_groups(),
-        # Only with a token that can act: hub_github is on with GITHUB_TOKEN alone.
-        github_actions=bool(getattr(settings, "hub_github_actions", False))
+        # Only with a token that can act: hub_github is on with GITHUB_TOKEN alone. Its
+        # ``actions`` follows the GitHub account's own opt-in once the followed list has one.
+        github_actions=bool(
+            getattr(
+                getattr(request.app.state, "hub_github", None),
+                "actions",
+                getattr(settings, "hub_github_actions", False),
+            )
+        )
         and getattr(request.app.state, "hub_github", None) is not None,
         pro_kinds=space.pro_kinds(),
     )
@@ -550,6 +561,43 @@ def with_server_github(sources: dict[str, Any], request: Request) -> dict[str, A
     return {**sources, "github": found} if found is not None else sources
 
 
+def held_records(request: Request) -> Any:
+    """The server's own reads of GitLab and Azure DevOps (dev_provider_sync), if on."""
+    return getattr(request.app.state, "dev_provider_sync", None)
+
+
+def followed_store(request: Request) -> Any:
+    """The followed repositories (followed_repos), if on."""
+    return getattr(request.app.state, "followed_repos", None)
+
+
+def _with_held(watch: hub_prs.Watch, held: Any) -> None:
+    """The PRs the server reads itself, beside the notes repository's: a PR a computer
+    already tracks keeps the computer's record."""
+    known = {hub_prs.same_pr(e["url"]) for e in (*watch.records.values(), *watch.done.values())}
+    for name, entry in held.records.items():
+        if hub_prs.same_pr(entry["url"]) not in known and name not in watch.records:
+            watch.records[name] = entry
+    for name, entry in held.done.items():
+        if hub_prs.same_pr(entry["url"]) not in known and name not in watch.done:
+            watch.done[name] = entry
+
+
+def _followed_only(watch: hub_prs.Watch, store: Any) -> None:
+    """Only the PRs of the repositories followed for their PRs (followed_repos)."""
+    for kept in (watch.records, watch.done):
+        for name in [n for n, e in kept.items() if not store.allows(e["url"], "prs")]:
+            del kept[name]
+
+
+FOLLOWED_LISTS = {"reviews": "prs", "builds": "ci", "issues": "issues", "recent": "prs"}
+
+
+def _followed_rows(status: dict[str, Any], store: Any) -> None:
+    for name, kind in FOLLOWED_LISTS.items():
+        status[name] = [row for row in status[name] if store.allows(row["url"], kind, row)]
+
+
 async def dev_view(request: Request, ctx: Context | None = None) -> DevView:
     snapshot: PrSnapshot | None = getattr(request.app.state, "hub_pr_snapshot", None)
     if snapshot is not None:
@@ -565,12 +613,24 @@ def dev_view_now(request: Request, ctx: Context | None = None) -> DevView:
     sections = dict(snapshot.sections) if snapshot is not None else {}
     if (own := server_section(request)) is not None:
         # GitHub as the server pulled it, not as a computer shared it; Azure DevOps stays
-        # the computers'.
+        # the computers' unless an account reads it here (dev_provider_sync).
         sections["github"] = own
+    held = held_records(request)
+    if held is not None:
+        sections.update(held.sections)
     watch = watch_of(cache, sections)
-    watch.owned = frozenset({"github"}) if own is not None else frozenset()
+    owned = {"github"} if own is not None else set()
+    if held is not None:
+        owned |= set(held.sections)
+        _with_held(watch, held)
+    watch.owned = frozenset(owned)
     watch.me = github_login(request)
+    store = followed_store(request)
+    if store is not None:
+        _followed_only(watch, store)
     status = hub_prs.status(watch, ctx.now, ctx.today)
+    if store is not None:
+        _followed_rows(status, store)
     states = status["states"]
     asked = asked_prs(status)
     return DevView(
@@ -666,8 +726,15 @@ def _json_change(
 
 
 async def _edit_record(
-    cache: HubCache, pr_id: str, edit: Callable[[dict[str, Any]], None], why: str
+    cache: HubCache,
+    pr_id: str,
+    edit: Callable[[dict[str, Any]], None],
+    why: str,
+    held: Any = None,
 ) -> None:
+    if held is not None and held.edit(pr_id, edit):
+        # A PR the server reads itself (GitLab, Azure DevOps): its record is the server's.
+        return
     path = f"{FOLDER}/{pr_id}.json"
 
     def change(text: str | None) -> str:
@@ -912,14 +979,16 @@ async def read_pr(pr_id: str, request: Request, me: AppDevice) -> Response:
     if pr_id in view.watch.done and pr_id not in view.watch.records:
         # Read and ended already (a retry after a lost answer).
         return respond(request, {"pr": view.pr(pr_id, ctx)})
-    await _read_record(cache_of(request), view.state(pr_id), ctx)
+    await _read_record(cache_of(request), view.state(pr_id), ctx, held_records(request))
     return await _answer_pr(request, pr_id, ctx)
 
 
-async def _read_record(cache: HubCache, state: hub_prs.PrState, ctx: Context) -> None:
+async def _read_record(
+    cache: HubCache, state: hub_prs.PrState, ctx: Context, held: Any = None
+) -> None:
     """A PR read: its unread lines cleared, or its record ended once its status is final."""
     if state.seen["status"] in hub_prs.FINAL:
-        await _end_record(cache, state, ctx)
+        await _end_record(cache, state, ctx, held)
     elif state.news or state.entry.get("unread"):
 
         def edit(entry: dict[str, Any]) -> None:
@@ -930,14 +999,20 @@ async def _read_record(cache: HubCache, state: hub_prs.PrState, ctx: Context) ->
                 # When a computer read it on the host, not now: the server asked no host.
                 entry["checked"] = state.row["checked"]
 
-        await _edit_record(cache, state.id, edit, "read")
+        await _edit_record(cache, state.id, edit, "read", held)
 
 
-async def _end_record(cache: HubCache, state: hub_prs.PrState, ctx: Context) -> None:
+async def _end_record(
+    cache: HubCache, state: hub_prs.PrState, ctx: Context, held: Any = None
+) -> None:
     """A PR merged or closed once read: its record moves to ``done/`` with what was seen
     last and when it ended, as a computer's ``check`` moves it. ``done/`` is written first,
     so a retry after a failed delete finds the record and finishes."""
     stamp = hub_prs.minute_stamp(ctx.now)
+    if held is not None and held.holds(state.id):
+        held.edit(state.id, lambda entry: entry.update(seen=state.seen, unread=[]))
+        held.end(state.id, stamp)
+        return
     ended = {**state.entry, "checked": stamp, "ended": stamp, "seen": state.seen, "unread": []}
     await rewrite(cache, f"{FOLDER}/done/{state.id}.json", lambda _: _dump(ended), "end")
     try:
@@ -996,7 +1071,7 @@ async def park_pr(pr_id: str, request: Request, me: AppDevice) -> Response:
     def edit(entry: dict[str, Any]) -> None:
         entry.update(parked=hub_prs.minute_stamp(ctx.now), parkedWhy=why, unread=[])
 
-    await _edit_record(cache_of(request), pr_id, edit, "park")
+    await _edit_record(cache_of(request), pr_id, edit, "park", held_records(request))
     return await _answer_pr(request, pr_id, ctx)
 
 
@@ -1009,7 +1084,7 @@ async def unpark_pr(pr_id: str, request: Request, me: AppDevice) -> Response:
         entry.pop("parked", None)
         entry.pop("parkedWhy", None)
 
-    await _edit_record(cache_of(request), pr_id, edit, "unpark")
+    await _edit_record(cache_of(request), pr_id, edit, "unpark", held_records(request))
     return await _answer_pr(request, pr_id, ctx)
 
 
@@ -1029,6 +1104,10 @@ async def stop_watching_pr(pr_id: str, request: Request, me: AppDevice) -> Respo
     """The PR is never tracked again on its own (``dismissed.txt``), then its record goes:
     in that order, a retry after a failed delete finds the record and finishes."""
     state = (await dev_view(request)).state(pr_id)
+    held = held_records(request)
+    if held is not None and held.holds(pr_id):
+        held.end(pr_id, hub_prs.minute_stamp(utcnow()), by_user=True)
+        return no_content()
     cache = cache_of(request)
     path = f"{FOLDER}/dismissed.txt"
     await rewrite(cache, path, _dismissed_change({state.entry["url"]}), "dismiss a PR in")
@@ -1170,7 +1249,7 @@ async def read_news(request: Request, me: AppDevice) -> Response:
     cache = cache_of(request)
     prs = [pr_id for pr_id in wanted["prs"] if pr_id in view.status["states"]]
     for pr_id in prs:
-        await _read_record(cache, view.state(pr_id), ctx)
+        await _read_record(cache, view.state(pr_id), ctx, held_records(request))
     issues = {i["id"] for i in view.issues if i["id"] in wanted["issues"]}
     await _read_issues(cache, view, issues)
     builds = [

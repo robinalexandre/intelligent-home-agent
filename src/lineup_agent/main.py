@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
-from lineup_agent import __version__, curation, kb_store
+from lineup_agent import __version__, curation, hub_features, hub_repos, kb_store
 from lineup_agent.accounts import (
     GOOGLE_CALLBACK_PATH,
     WEB_RETURN_PATH,
@@ -74,6 +74,7 @@ from lineup_agent.deliver import Delivery, NtfyReports, Outbox, ReportChannel
 from lineup_agent.departure import CAR_NOTE, Departure, Report
 from lineup_agent.departure import NOTE as DEPARTURE_NOTE
 from lineup_agent.departure import record as record_departure
+from lineup_agent.dev_provider_sync import open_provider_sync
 from lineup_agent.dreams import Complete, DreamBook, Dreamer
 from lineup_agent.drive_content import (
     build_drive_content_tools,
@@ -129,6 +130,8 @@ from lineup_agent.hub_portrait import router as hub_portrait_router
 from lineup_agent.hub_push import PushCenter
 from lineup_agent.hub_push import router as hub_push_router
 from lineup_agent.hub_relay import build_relay
+from lineup_agent.hub_repos import open_followed
+from lineup_agent.hub_repos import router as hub_repos_router
 from lineup_agent.hub_sentinel import router as hub_sentinel_router
 from lineup_agent.hub_sessions import open_sessions
 from lineup_agent.hub_sessions import router as hub_sessions_router
@@ -831,6 +834,7 @@ def build_registry(
     if settings.github_token:
         token = settings.github_token.get_secret_value()
         github = GitHub(http, token)
+        registry.github = github
         # One count of the token's rate limits for the tools and the hub's GitHub sync.
         registry.github_limits = github.limits
         registry.extend(build_github_tools(github))
@@ -3011,7 +3015,59 @@ def start_dev(
         limits=getattr(registry, "github_limits", None),
         resync=settings.hub_github_resync_seconds,
     )
-    return [asyncio.create_task(sync.run_forever())] if sync is not None else []
+    tasks = [asyncio.create_task(sync.run_forever())] if sync is not None else []
+    return tasks + follow_repos(app, settings, http, registry, github, sync, token)
+
+
+def follow_repos(
+    app: FastAPI,
+    settings: Settings,
+    http: httpx.AsyncClient,
+    registry: object,
+    github: Any,
+    sync: Any,
+    token: str | None,
+) -> list[asyncio.Task]:
+    """The followed repositories (docs/dev-activity.md): what the dev activity, its pushes,
+    the pull requests tool, the security watch and the coding jobs read, and the server's
+    own reads of GitLab and Azure DevOps."""
+    store = open_followed(app, settings, settings.hub_path)
+    if store is None:
+        return []
+    dev = next(f for f in hub_features.FEATURES if f.name == "dev")
+
+    def dev_off() -> bool:
+        return hub_features.is_off(app, dev)
+
+    def apply() -> None:
+        account = store.account_for("github")
+        if github is None:
+            return
+        github.actions = bool(account["write"]) if account else settings.hub_github_actions
+        signed_in = account is not None and account["auth"] in ("device", "token")
+        own = store.token(account["id"]) if signed_in and account else ""
+        github.host.use_token(own or token or "")
+
+    store.on_change.append(apply)
+    apply()
+    if sync is not None:
+        sync.followed = store
+        sync.is_off = dev_off
+    if (push := getattr(app.state, "hub_push", None)) is not None:
+        push.followed = store
+    for name in ("github", "vulnerabilities", "job_runner"):
+        if (user := getattr(registry, name, None)) is not None:
+            user.followed = store
+    provider_sync = open_provider_sync(
+        app,
+        store,
+        http,
+        settings.hub_path,
+        settings.dev_provider_poll_seconds,
+        client_ids=lambda: hub_repos.oauth_clients(settings),
+        is_off=dev_off,
+    )
+    return [asyncio.create_task(provider_sync.run_forever())] if provider_sync else []
 
 
 async def stop_hub(app: FastAPI, tasks: list[asyncio.Task]) -> None:
@@ -3904,6 +3960,7 @@ app.include_router(hub_passkeys_router)
 app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_dev_router)
+app.include_router(hub_repos_router)
 app.include_router(hub_webhook_router)
 app.include_router(hub_overview_router)
 

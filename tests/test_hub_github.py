@@ -352,7 +352,7 @@ def test_ids_of_reviews_runs_and_steps():
         (URL, "github"),
         (ADO_URL, "ado"),
         ("https://contoso.visualstudio.com/proj/_git/app/pullrequest/7", "ado"),
-        ("https://gitlab.com/a/b/-/merge_requests/1", None),
+        ("https://gitlab.com/a/b/-/merge_requests/1", "gitlab"),
         ("nonsense", None),
     ],
 )

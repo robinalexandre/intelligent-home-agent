@@ -90,6 +90,8 @@ async def routes(tmp_path):
     app.include_router(hub_dev.router)
     app.state.hub_space = SpaceSettings(tmp_path / "hub" / "settings.json", "Europe/Paris")
     app.state.settings = SimpleNamespace(timezone="Europe/Paris", hub_github_actions=False)
+    # The hub's GitHub says whether actions are allowed, as the server sets it from the setting.
+    wired.github.actions = False
     yield SimpleNamespace(app=app, token=token, uploader=uploader, w=wired)
     await wired.http.aclose()
 

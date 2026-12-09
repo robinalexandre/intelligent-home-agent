@@ -534,6 +534,20 @@ def read_world(
     return world
 
 
+def followed_only(world: World, allows: Callable[[str, str, dict[str, Any] | None], bool]) -> World:
+    """Only what the followed repositories (followed_repos) are followed for: a repository
+    not followed, or paused, pushes nothing."""
+    world.prs = {k: v for k, v in world.prs.items() if allows(v.url, "prs", None)}
+    world.done = {k: v for k, v in world.done.items() if allows(v.url, "prs", None)}
+    if world.reviews is not None:
+        world.reviews = {k: v for k, v in world.reviews.items() if allows(k, "prs", v)}
+    if world.runs is not None:
+        world.runs = {k: v for k, v in world.runs.items() if allows(v.url, "ci", {"repo": v.repo})}
+    if world.issues is not None:
+        world.issues = {k: v for k, v in world.issues.items() if allows(v.url, "issues", None)}
+    return world
+
+
 # --- Events ------------------------------------------------------------------------------
 
 
@@ -1162,6 +1176,8 @@ class PushCenter:
         self._reminders_checked = clock()
         # The food journal, once serve_meals hands it over (watch_meals).
         self.meals: MealStore | None = None
+        # The followed repositories (followed_repos), once the dev activity hands them over.
+        self.followed: Any = None
         if self.enabled and cache is not None:
             cache.subscribe(self.on_changes)
 
@@ -1180,7 +1196,10 @@ class PushCenter:
     def _read(self, files: Mapping[str, CachedFile], at: datetime) -> World:
         if self.cache is None:
             return World()
-        return read_world(files, at, self.space, self.cache.reminders, self.cache.handoffs)
+        world = read_world(files, at, self.space, self.cache.reminders, self.cache.handoffs)
+        if self.followed is not None:
+            return followed_only(world, self.followed.allows)
+        return world
 
     def world(self, files: Mapping[str, CachedFile] | None = None) -> World:
         return self._read(self._files() if files is None else files, self._now_local())

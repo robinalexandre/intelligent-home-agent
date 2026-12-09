@@ -873,6 +873,16 @@ class Settings(BaseSettings):
     # GitHub's webhook signature secret (POST /hub/v1/github/webhook); empty: the route
     # answers 404.
     hub_webhook_secret: SecretStr | None = None
+    # The followed repositories' sign-in from the app (OAuth's device flow): the client id
+    # of a GitHub App or OAuth app with device flow on (github.com), of a GitLab application
+    # (gitlab.com), and "host=client_id" pairs, comma-separated, for GitHub Enterprise and
+    # self-managed GitLab. A client id is not a secret. Empty: the app asks for a token.
+    github_oauth_client_id: str | None = None
+    gitlab_oauth_client_id: str | None = None
+    dev_oauth_clients: str | None = None
+    # How often the server reads GitLab and Azure DevOps (with a token) for the followed
+    # repositories; 0 turns it off.
+    dev_provider_poll_seconds: int = 300
 
     # --- Guides: workouts, recipes, step-by-step guides (docs/guides.md) ---------------
     # Written by the assistant, followed in the Lineup app (HUB_ENABLED) with timers, and

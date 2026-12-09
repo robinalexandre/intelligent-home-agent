@@ -1,0 +1,147 @@
+{
+  "_about": "GitLab REST v4 and OAuth answers as GitLab documents them, trimmed to the fields read; names fictional.",
+  "user": {"id": 42, "username": "sam", "name": "Sam"},
+  "projects": [
+    {
+      "id": 11,
+      "path_with_namespace": "acme/platform/widgets",
+      "web_url": "https://gitlab.com/acme/platform/widgets",
+      "visibility": "private",
+      "description": "The widgets",
+      "archived": false,
+      "last_activity_at": "2026-12-08T17:02:11.000Z"
+    },
+    {
+      "id": 12,
+      "path_with_namespace": "acme/gears",
+      "web_url": "https://gitlab.com/acme/gears",
+      "visibility": "public",
+      "description": null,
+      "archived": false,
+      "last_activity_at": "2026-11-20T08:00:00.000Z"
+    }
+  ],
+  "device_code": {
+    "device_code": "example-device-code-0002",
+    "user_code": "0A44L90H",
+    "verification_uri": "https://gitlab.com/oauth/device",
+    "verification_uri_complete": "https://gitlab.com/oauth/device?user_code=0A44L90H",
+    "expires_in": 300,
+    "interval": 5
+  },
+  "token_granted": {
+    "access_token": "glat-example-access-0001",
+    "token_type": "Bearer",
+    "expires_in": 7200,
+    "refresh_token": "glrt-example-refresh-0001",
+    "scope": "read_api read_user",
+    "created_at": 1765270800
+  },
+  "token_refreshed": {
+    "access_token": "glat-example-access-0002",
+    "token_type": "Bearer",
+    "expires_in": 7200,
+    "refresh_token": "glrt-example-refresh-0002",
+    "scope": "read_api read_user",
+    "created_at": 1765278000
+  },
+  "my_merge_requests": [
+    {
+      "id": 501,
+      "iid": 7,
+      "title": "Add the gear ratio",
+      "description": "Adds it.",
+      "state": "opened",
+      "draft": false,
+      "target_branch": "main",
+      "source_branch": "feat/ratio",
+      "updated_at": "2026-12-09T08:30:00.000Z",
+      "has_conflicts": false,
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/merge_requests/7",
+      "author": {"username": "sam"}
+    },
+    {
+      "id": 502,
+      "iid": 3,
+      "title": "Not followed",
+      "state": "opened",
+      "draft": false,
+      "target_branch": "main",
+      "source_branch": "x",
+      "updated_at": "2026-12-09T08:30:00.000Z",
+      "web_url": "https://gitlab.com/acme/elsewhere/-/merge_requests/3",
+      "author": {"username": "sam"}
+    }
+  ],
+  "review_requests": [
+    {
+      "id": 601,
+      "iid": 9,
+      "title": "Faster widgets",
+      "state": "opened",
+      "draft": false,
+      "updated_at": "2026-12-09T07:00:00.000Z",
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/merge_requests/9",
+      "author": {"username": "jo"}
+    },
+    {
+      "id": 602,
+      "iid": 10,
+      "title": "A draft",
+      "state": "opened",
+      "draft": true,
+      "updated_at": "2026-12-09T07:00:00.000Z",
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/merge_requests/10",
+      "author": {"username": "jo"}
+    }
+  ],
+  "issues": [
+    {
+      "id": 701,
+      "iid": 4,
+      "title": "Widgets squeak",
+      "state": "opened",
+      "labels": ["bug"],
+      "user_notes_count": 2,
+      "updated_at": "2026-12-08T12:00:00.000Z",
+      "closed_at": null,
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/issues/4",
+      "author": {"username": "jo"}
+    }
+  ],
+  "pipelines": [
+    {
+      "id": 9001,
+      "status": "failed",
+      "source": "push",
+      "ref": "main",
+      "created_at": "2026-12-09T06:00:00.000Z",
+      "updated_at": "2026-12-09T06:10:00.000Z",
+      "started_at": "2026-12-09T06:01:00.000Z",
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/pipelines/9001",
+      "user": {"username": "sam"}
+    },
+    {
+      "id": 9002,
+      "status": "running",
+      "source": "web",
+      "ref": "feat/ratio",
+      "created_at": "2026-12-09T08:00:00.000Z",
+      "updated_at": "2026-12-09T08:05:00.000Z",
+      "started_at": "2026-12-09T08:01:00.000Z",
+      "web_url": "https://gitlab.com/acme/platform/widgets/-/pipelines/9002",
+      "user": {"username": "sam"}
+    }
+  ],
+  "merged_mr": {
+    "id": 501,
+    "iid": 7,
+    "title": "Add the gear ratio",
+    "state": "merged",
+    "target_branch": "main",
+    "source_branch": "feat/ratio",
+    "updated_at": "2026-12-09T10:00:00.000Z",
+    "web_url": "https://gitlab.com/acme/platform/widgets/-/merge_requests/7",
+    "head_pipeline": {"status": "success", "web_url": "https://gitlab.com/acme/platform/widgets/-/pipelines/9003"}
+  }
+}

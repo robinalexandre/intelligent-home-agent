@@ -1025,6 +1025,9 @@ def ask_dev(p: Prompter, env: dict[str, str]) -> None:
     with_hub(p, env)
     p.say("  Dev activity: your pull requests, review requests, runs and issues in the app,")
     p.say("  from the pr-watch skill's files in the notes repository (docs/dev-activity.md).")
+    p.say("  Which repositories, and where (GitHub, GitLab, Azure DevOps), you choose in the")
+    p.say("  Lineup app once it is paired: its first run asks 'Do you code?', and Settings >")
+    p.say("  Followed repositories adds, pauses or removes them later.")
     turn_on(env, "dev")
     if "NOTES_REPO" not in env or "GITHUB_TOKEN" not in env:
         p.say("  It reads GitHub and the notes repository: add them with 'github'.")

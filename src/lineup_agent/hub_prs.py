@@ -27,7 +27,7 @@ FINAL = frozenset({"merged", "completed", "abandoned", "closed"})
 MAIN_BRANCHES = frozenset({"main", "master", "develop", "development", "trunk"})
 FAILED = frozenset({"failed", "broken", "expired"})
 BUILD_RUNNING = frozenset({"queued", "running"})
-HOSTS = ("github", "ado")
+HOSTS = ("github", "ado", "gitlab")
 # The files of pr-watch/ that are not PR records.
 LISTS = frozenset({"config.json", "reviews.json", "builds.json", "acks.json", "issues.json"})
 KEEP_DAYS = 7
@@ -53,6 +53,15 @@ ADO_URL = re.compile(
 GITHUB_URL = re.compile(r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/pull/(?P<id>\d+)")
 GITHUB_ISSUE_URL = re.compile(
     r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/issues/(?P<id>\d+)"
+)
+# A merge request, a pipeline or an issue on gitlab.com or a self-managed GitLab: the path
+# before "/-/" is the project's, its last part the "repo".
+GITLAB_URL = re.compile(
+    r"https://[^/]+/(?P<owner>[^?#]+)/(?P<repo>[^/?#]+)/-/merge_requests/(?P<id>\d+)"
+)
+GITLAB_PLACE = re.compile(r"https://[^/]+/[^?#]+/-/(?:merge_requests|pipelines|issues|jobs)/")
+GITLAB_ISSUE_URL = re.compile(
+    r"https://[^/]+/(?P<owner>[^?#]+)/(?P<repo>[^/?#]+)/-/issues/(?P<id>\d+)"
 )
 ACTIONS_JOB = re.compile(r"/actions/runs/(?P<run>\d+)/job/(?P<job>\d+)")
 _NAME = re.compile(r"[^A-Za-z0-9_.-]")
@@ -91,15 +100,18 @@ def link_host(url: str) -> str | None:
 
 
 def host_of(url: str) -> str:
-    """``github``, ``ado`` (Azure DevOps) or ``""``, as pr-watch splits its sections."""
+    """``github``, ``ado`` (Azure DevOps) or ``""``, as pr-watch splits its sections, and
+    ``gitlab``, which only the server reads (``dev_provider_sync``)."""
     host = link_host(url) or ""
     if host == "github.com":
         return "github"
-    return "ado" if host == "dev.azure.com" or host.endswith(".visualstudio.com") else ""
+    if host == "dev.azure.com" or host.endswith(".visualstudio.com"):
+        return "ado"
+    return "gitlab" if host and GITLAB_PLACE.match(url) else ""
 
 
 def pr_match(url: str) -> re.Match[str] | None:
-    return ADO_URL.match(url) or GITHUB_URL.match(url)
+    return ADO_URL.match(url) or GITHUB_URL.match(url) or GITLAB_URL.match(url)
 
 
 def record_name(url: str) -> str:
@@ -128,6 +140,9 @@ def place_id(url: str) -> str:
         parts = [match["project"], match["repo"], match["id"]]
     elif match := GITHUB_URL.match(url) or GITHUB_ISSUE_URL.match(url):
         parts = [match["owner"], match["repo"], match["id"]]
+    elif match := GITLAB_URL.match(url) or GITLAB_ISSUE_URL.match(url):
+        kind = "mr" if "/-/merge_requests/" in url else "issue"
+        parts = [match["owner"].replace("/", "-"), match["repo"], kind, match["id"]]
     else:
         return "x-" + hashlib.sha1(url.encode(), usedforsecurity=False).hexdigest()[:12]
     return "-".join(_NAME.sub("-", urllib.parse.unquote(part)) for part in parts)
