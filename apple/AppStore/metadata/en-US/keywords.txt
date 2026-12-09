@@ -1,1 +1,1 @@
-ai,private,self-hosted,chatbot,smart home,home automation,email,calendar,reminders,meals,workout
+ai,private,self-hosted,chatbot,smart home,email,calendar,reminders,meals,workout,price tracker

@@ -1,1 +1,6 @@
-Lineup est là : ton assistant à toi, sur ton serveur. Pas encore de serveur ? Touche « Essayer la démo » sur le premier écran.
+• Comptes : tes mails, agendas et contacts iCloud, Google ou Microsoft, réunis dans un seul écran.
+• Fonctionnalités : cherche, active et règle chaque fonction depuis l’app, connecte tes services et ajoute ce qui manque à ton serveur, sans terminal.
+• Mails : l’assistant prépare tes réponses, elles ne partent que quand tu touches Envoyer.
+• Veilles : suis un prix ou une recherche sur les sites de ton choix, et sois prévenu seulement quand ça change.
+• Mots de passe : remplis une connexion dans le navigateur de l’assistant avec les mots de passe de ton iPhone.
+• Et aussi : séances de sport planifiées, dépôts de code suivis, départ de chez toi mieux détecté, et un assistant qui parle espagnol et chinois.

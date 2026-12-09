@@ -87,6 +87,9 @@ running() {
   xcrun simctl spawn "$1" launchctl list 2>/dev/null | awk -v app="$bundle" 'index($3, app) {print $1; exit}'
 }
 
+# Réglages › Fonctionnalités opens with the groups that show switches and Configure unfolded.
+features_open="talk,home_car"
+
 if wants iphone || wants duo; then
   xcodebuild -project Lineup.xcodeproj -scheme Lineup-iOS -destination 'generic/platform=iOS Simulator' \
     -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO build -quiet
@@ -110,10 +113,15 @@ if wants iphone; then
   shoot 01-today -HubTab today
   shoot 02-pull-request -HubRoute hub://pr/widgets-433-f14854f9
   shoot 03-pro -HubTab pro
-  shoot 04-perso -HubTab perso
-  shoot 05-meals -HubFeature meals
-  shoot 06-knowledge -HubFeature knowledge
-  shoot 07-places -HubTab places
+  shoot 04-features -HubSheet settings -SettingsOpen features -settings.features.open "$features_open" \
+    -SettingsScrollTo push
+  shoot 05-connector -HubSheet settings -SettingsOpen features -settings.features.open money \
+    -SettingsConfigure connectors
+  shoot 06-accounts -HubSheet settings -SettingsOpen accounts
+  shoot 07-password-fill -HubSheet settings -SettingsOpen features -SettingsFill 1
+  shoot 08-meals -HubFeature meals
+  shoot 09-knowledge -HubFeature knowledge
+  shoot 10-places -HubTab places
   cleanup
   sims=""
 fi
@@ -157,10 +165,16 @@ if wants duo; then
   shoot_duo 01-today -HubTab today -HubRoute hub://handoff/2026-11-25-ops-notes
   shoot_duo 02-pull-request -HubRoute hub://pr/widgets-433-f14854f9
   shoot_duo 03-assistant -HubTab assistant -HubRoute hub://portrait
-  shoot_duo 04-meals -HubFeature meals
-  shoot_duo 05-knowledge -HubFeature knowledge
-  shoot_duo 06-sport -HubRoute hub://guide/programme-haut-du-corps
-  shoot_duo 07-recipe -HubRoute hub://guide/poulet-riz-brocoli
+  shoot_duo 04-features -HubSheet settings -SettingsOpen features -settings.features.open "$features_open" \
+    -SettingsScrollTo push
+  shoot_duo 05-connector -HubSheet settings -SettingsOpen features -settings.features.open money \
+    -SettingsConfigure connectors
+  shoot_duo 06-accounts -HubSheet settings -SettingsOpen accounts
+  # No fill sheet here: in landscape its keyboard covers it.
+  shoot_duo 07-meals -HubFeature meals
+  shoot_duo 08-knowledge -HubFeature knowledge
+  shoot_duo 09-sport -HubRoute hub://guide/programme-haut-du-corps
+  shoot_duo 10-recipe -HubRoute hub://guide/poulet-riz-brocoli
   rm -f "$raw"
 fi
 

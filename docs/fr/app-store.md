@@ -1,6 +1,6 @@
 ---
 source: docs/app-store.md
-source-sha256: 9cae80c3649b1624a85c2c8a78300953a551b539e9bfe65783a9f67c1d2455f2
+source-sha256: 4131cc4e2d897a76db33e2af6c8c50c815203dbb29c3a3234f4aeb11b34a568c
 ---
 
 # Publier Lineup sur l'App Store
@@ -152,16 +152,17 @@ Private AI on a server you run
 
 <!-- metadata: fr-FR/promotional_text.txt -->
 ```text
-Ton propre assistant IA, sur ton serveur : il lit tes mails, pilote ta maison, suit tes repas et ton sport, et agit sur ton accord. Tes données restent à toi.
+Nouveau : tous tes comptes mail et agenda réunis, chaque fonction réglée depuis l’app, des veilles de prix. Ton assistant IA, sur ton serveur, agit sur ton accord.
 ```
 
 <!-- metadata: fr-FR/description.txt -->
 ```text
-Ton propre assistant personnel, sur ton propre serveur. Il lit tes mails, tient ta journée, veille sur ta maison, suit tes repas et ton sport, et agit pour toi dès que tu dis oui. Tes données restent à toi : pas de compte chez nous, pas de pub, aucun pistage.
+Ton propre assistant personnel, sur ton propre serveur. Il lit tes mails, tient ta journée, veille sur ta maison, suit tes repas et ton sport, et agit pour toi dès que tu dis oui. Tes données restent à toi.
 
 UN ASSISTANT QUI AGIT POUR TOI
 • Demande en mots simples, à l’écrit ou à la voix : il cherche sur le web, lit tes mails, tes fichiers et tes notes, et te répond.
-• Il prépare et range tes mails, note tes rendez-vous, crée tes rappels, écrit des PDF et remplit des formulaires.
+• Il prépare tes mails et ne les envoie que sur ton geste, note tes rendez-vous, crée tes rappels, écrit des PDF et remplit des formulaires.
+• Il surveille un prix ou une recherche sur les sites de ton choix, et ne te prévient que quand ça change.
 • Avant tout, tu vois exactement ce qu’il va faire, et tu valides d’un geste.
 
 DANS LES DISCUSSIONS QUE TU UTILISES DÉJÀ
@@ -171,37 +172,37 @@ DANS LES DISCUSSIONS QUE TU UTILISES DÉJÀ
 TA JOURNÉE SUR UN ÉCRAN
 • Aujourd’hui : tout ce qui t’attend, résumé en une phrase.
 • Un briefing le matin : ton premier rendez-vous et l’heure de partir, les mails qui attendent une réponse, tes rappels, la météo, les colis en route.
-• Un mail important t’arrive en moins d’une minute. Rien de neuf ? Il se tait.
+
+TOUT SE RÈGLE DEPUIS L’APP
+• Tes mails, agendas et contacts iCloud, Google ou Microsoft, réunis dans un écran Comptes.
+• Chaque fonction se cherche, s’active et se configure depuis l’app, sans terminal.
+• Une connexion à remplir ? Les mots de passe de ton iPhone s’en chargent, derrière Face ID.
 
 TA MAISON, BIEN EN MAIN
 • Lumières, enceintes, télé, serrure connectée, caméras, distributeur pour animaux : en direct, ou par Home Assistant.
 • « Qu’est-ce qui se passe dans le jardin ? » : une photo fraîche et une phrase qui la décrit.
-• En partant, il te dit ce qui reste ouvert ou allumé, et le règle sur ton accord. Une sentinelle te prévient d’un mouvement en ton absence.
+• En partant, il te dit ce qui reste ouvert ou allumé, et le règle sur ton accord.
 
 OÙ TU ES, OÙ TU ÉTAIS
 • Tes lieux, et des tâches qui se lancent quand tu arrives ou repars.
 • Les jours que tu choisis gardés en historique, derrière Face ID : « où j’étais hier vers 15 h ? »
-• Téléphone perdu ? Demande où il est et fais-le sonner.
 
 REPAS, SPORT ET SANTÉ
 • Un journal des repas en photo : calories et protéines estimées, ta journée face à tes objectifs, et un conseil sur ce qu’il manque.
-• Des programmes d’entraînement écrits pour toi, une séance guidée avec annonces vocales et activité en direct, tes progrès semaine après semaine.
-• Des recettes pas à pas, des minuteurs qui sonnent même en silencieux, et ton poids, ton sommeil et ton cœur depuis ta balance et ta montre connectées.
+• Des programmes d’entraînement écrits pour toi, planifiés à tes jours et heures, une séance guidée avec annonces vocales, tes progrès semaine après semaine.
+• Des recettes pas à pas, des minuteurs qui sonnent même en silencieux, ton poids, ton sommeil et ton cœur.
 
 POUR CEUX QUI CODENT
-• Pull requests, revues, CI et issues qui t’attendent, avec fusion et relance depuis l’app.
+• Pull requests, revues, CI et issues des dépôts que tu suis, sur GitHub, GitLab ou Azure DevOps, avec fusion et relance depuis l’app.
 • Des tâches de code qui finissent en pull request, suivies et pilotées depuis ton téléphone.
-• Les sessions de tes agents de code, sur tous tes ordinateurs, lues et cherchées.
 
 IL SE SOUVIENT, ET IL APPREND À TE CONNAÎTRE
 • Il retient ce que tu lui dis et fouille tes notes avant de dire qu’il ne sait pas.
-• Tout ce qu’il sait, dessiné en carte à explorer.
 • Chaque nuit, il repense à ta journée et te laisse une idée pour le matin ; chaque semaine, un portrait de toi que tu adoptes ou pas.
 • Les petites tâches que tu valides toujours, il propose de les faire seul, et tu reprends la main quand tu veux.
 
 FAITE POUR L’IPHONE ET LE MAC
-• Widgets, commandes du centre de contrôle, activités en direct, Raccourcis et Spotlight.
-• Sur le Mac : une vraie app, la barre des menus, des raccourcis clavier et une palette de commandes.
+• Widgets, centre de contrôle, activités en direct, Raccourcis, et sur le Mac la barre des menus et une palette de commandes.
 • Marche hors ligne, Face ID verrouille ton espace Pro, en français, anglais, espagnol et chinois.
 
 PRIVÉE PAR CONCEPTION
@@ -210,8 +211,7 @@ PRIVÉE PAR CONCEPTION
 • Ses règles de sécurité sont dans son code : ce qu’il lit dans un mail ou une page web ne peut jamais le faire agir seul.
 
 COMMENT ÇA MARCHE
-• Installe le serveur, gratuit et open source, en quelques étapes sur toute machine, ou en un clic chez Hostinger.
-• Appaire l’app avec un code, un QR code ou un lien.
+• Installe le serveur, gratuit et open source, sur toute machine ou en un clic chez Hostinger, puis appaire l’app avec un code ou un QR code.
 • Envie de voir d’abord ? Touche « Essayer la démo » et parcours chaque écran sur des données d’exemple, sans serveur.
 
 Ton assistant, ton serveur, tes règles. Bienvenue dans Lineup.
@@ -219,12 +219,17 @@ Ton assistant, ton serveur, tes règles. Bienvenue dans Lineup.
 
 <!-- metadata: fr-FR/keywords.txt -->
 ```text
-ia,privé,auto-hébergé,chatbot,domotique,maison connectée,mail,agenda,rappels,repas,sport,agent
+ia,privé,auto-hébergé,chatbot,domotique,maison connectée,mail,agenda,rappels,repas,sport,prix
 ```
 
 <!-- metadata: fr-FR/release_notes.txt -->
 ```text
-Lineup est là : ton assistant à toi, sur ton serveur. Pas encore de serveur ? Touche « Essayer la démo » sur le premier écran.
+• Comptes : tes mails, agendas et contacts iCloud, Google ou Microsoft, réunis dans un seul écran.
+• Fonctionnalités : cherche, active et règle chaque fonction depuis l’app, connecte tes services et ajoute ce qui manque à ton serveur, sans terminal.
+• Mails : l’assistant prépare tes réponses, elles ne partent que quand tu touches Envoyer.
+• Veilles : suis un prix ou une recherche sur les sites de ton choix, et sois prévenu seulement quand ça change.
+• Mots de passe : remplis une connexion dans le navigateur de l’assistant avec les mots de passe de ton iPhone.
+• Et aussi : séances de sport planifiées, dépôts de code suivis, départ de chez toi mieux détecté, et un assistant qui parle espagnol et chinois.
 ```
 
 URL d'assistance `https://lineup-agent.tech/fr/docs/support/`, URL de la politique de
@@ -234,16 +239,17 @@ confidentialité `https://lineup-agent.tech/fr/docs/privacy/`.
 
 <!-- metadata: en-US/promotional_text.txt -->
 ```text
-Your own AI assistant, on your own server: it reads your mail, runs your home, follows your meals and workouts, and acts on your yes. Your data never leaves you.
+New: all your mail and calendar accounts in one place, every feature set up from the app, and price watches. Your own AI assistant, on your server, acting on your yes.
 ```
 
 <!-- metadata: en-US/description.txt -->
 ```text
-Your own personal assistant, running on your own server. It reads your mail, keeps your day, watches your home, follows your meals and workouts, and acts for you the moment you say yes. Your data stays yours: no account with us, no ads, no tracking.
+Your own personal assistant, running on your own server. It reads your mail, keeps your day, watches your home, follows your meals and workouts, and acts for you the moment you say yes. Your data stays yours.
 
 AN ASSISTANT THAT ACTS FOR YOU
 • Ask in plain words, typed or spoken: it searches the web, reads your mail, your files and your notes, and answers.
-• It drafts and files your emails, adds events to your calendar, sets reminders, writes PDFs and fills in forms.
+• It drafts your emails and sends them only on your tap, adds events to your calendar, sets reminders, writes PDFs and fills in forms.
+• It watches a price or a search across the sites you pick, and tells you only when it changes.
 • Before anything happens, you see exactly what it will do, and approve it with one tap.
 
 IN THE CHATS YOU ALREADY USE
@@ -253,12 +259,16 @@ IN THE CHATS YOU ALREADY USE
 YOUR DAY ON ONE SCREEN
 • Today: everything that needs you, summed up in one sentence.
 • A morning briefing: your first appointment and when to leave, emails waiting for an answer, reminders, birthdays, the weather, parcels on the way.
-• An important email reaches you within a minute. Nothing new? It stays quiet.
+
+EVERYTHING SET UP FROM THE APP
+• Your iCloud, Google or Microsoft mail, calendars and contacts, together on one Accounts screen.
+• Find, turn on and configure every feature from the app, no terminal needed.
+• A login to fill in? Your iPhone's passwords take care of it, behind Face ID.
 
 YOUR HOME, UNDER CONTROL
 • Lights, speakers, TV, smart lock, cameras, pet feeder: driven directly, or through Home Assistant.
 • "What's happening in the garden?" gets a fresh picture and a line describing it.
-• When you leave, it tells you what is still unlocked or on, and fixes it on your yes. A sentinel warns you of motion while you are away.
+• When you leave, it tells you what is still unlocked or on, and fixes it on your yes.
 
 WHERE YOU ARE, WHERE YOU WERE
 • Your places, and tasks that run when you arrive or leave.
@@ -267,13 +277,12 @@ WHERE YOU ARE, WHERE YOU WERE
 
 FOOD, SPORT AND HEALTH
 • A food journal from a photo: calories and protein estimated, your day against your targets, and advice on what to add.
-• Workout programmes written for you, a guided runner with voice cues and a Live Activity, your progress week after week.
+• Workout programmes written for you and planned on your days and times, a guided runner with voice cues and a Live Activity, your progress week after week.
 • Recipes step by step, timers that ring even in silent mode, and your weight, sleep and heart rate from your connected scale and watch.
 
 FOR PEOPLE WHO CODE
-• Pull requests, reviews, CI runs and issues that need you, with merge and re-run from the app.
+• Pull requests, reviews, CI runs and issues from the repositories you follow on GitHub, GitLab or Azure DevOps, with merge and re-run from the app.
 • Coding jobs that end in a pull request, followed and answered from your phone.
-• Your coding agents' sessions from every computer, listed, read and searched.
 
 IT REMEMBERS, AND IT LEARNS YOU
 • It remembers what you tell it, and searches your notes and past conversations before saying it doesn't know.
@@ -292,8 +301,7 @@ PRIVATE BY DESIGN
 • Its safety rules live in its code: what it reads in an email or a web page can never make it act on its own.
 
 HOW IT WORKS
-• Install the free, open-source server in a few steps on any computer or server, or in one click at Hostinger.
-• Pair the app with a code, a QR code or a link.
+• Install the free, open-source server on any computer or server, or in one click at Hostinger, then pair the app with a code or a QR code.
 • Want to look first? Tap "Try the demo" and explore every screen on sample data, no server needed.
 
 Your assistant, your server, your rules. Welcome to Lineup.
@@ -301,12 +309,17 @@ Your assistant, your server, your rules. Welcome to Lineup.
 
 <!-- metadata: en-US/keywords.txt -->
 ```text
-ai,private,self-hosted,chatbot,smart home,home automation,email,calendar,reminders,meals,workout
+ai,private,self-hosted,chatbot,smart home,email,calendar,reminders,meals,workout,price tracker
 ```
 
 <!-- metadata: en-US/release_notes.txt -->
 ```text
-Lineup is here: your own assistant, on your own server. No server yet? Tap "Try the demo" on the first screen.
+• Accounts: your iCloud, Google or Microsoft mail, calendars and contacts, together on one screen.
+• Features: search, turn on and set up every feature from the app, sign in to your services and add what your server is missing, no terminal needed.
+• Mail: the assistant drafts your replies; they go out only when you tap Send.
+• Watches: follow a price or a search across the sites you pick, and hear about it only when it changes.
+• Passwords: fill a login in the assistant's browser with your iPhone's passwords.
+• Also: planned workouts, followed code repositories, better detection when you leave home, and an assistant that speaks Spanish and Chinese.
 ```
 
 URL d'assistance `https://lineup-agent.tech/docs/support/`, URL de la politique de
@@ -437,15 +450,19 @@ batterie pleine), et gardées sur la branche
 
 | Plateforme | Taille | Demandé | Fichiers |
 |---|---|---|---|
-| iPhone 6,9" | 1320 × 2868 portrait | Oui, de 1 à 10 ; les iPhone plus petits les reprennent | `iphone-6.9/<langue>/01-today.png` … `07-places.png` (7) |
-| iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `07-recipe.png` (7) |
+| iPhone 6,9" | 1320 × 2868 portrait | Oui, de 1 à 10 ; les iPhone plus petits les reprennent | `iphone-6.9/<langue>/01-today.png` … `10-places.png` (10) |
+| iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `10-recipe.png` (10) |
 | iPad | | Non : l'app est pour iPhone seulement | |
 | Mac | 2560 × 1600 | Oui, pour la plateforme Mac | `mac/<langue>/01-today.png` … `05-knowledge.png` (5) |
 
-L'ordre sur la fiche : Aujourd'hui, une pull request, Pro, Perso, les repas, le savoir, les
-lieux ; sur l'iPhone Duo : Aujourd'hui à côté d'un handoff, une pull request à côté de sa
-liste, l'assistant à côté de son portrait, les repas, le savoir, un programme d'entraînement,
-une recette ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
+L'ordre sur la fiche : Aujourd'hui, une pull request, Pro, l'écran Fonctionnalités et ses
+interrupteurs, un connecteur connecté, Comptes, la feuille de remplissage des mots de passe,
+les repas, le savoir, les lieux ; sur l'iPhone Duo : Aujourd'hui à côté d'un handoff, une
+pull request à côté de sa liste, l'assistant à côté de son portrait, Fonctionnalités, le
+connecteur et Comptes (pas la feuille de remplissage : en paysage, son clavier la cache), les
+repas, le savoir, un programme d'entraînement, une recette. Les écrans des Réglages
+s'ouvrent par des arguments de lancement de la démo (`-SettingsOpen`, `-SettingsConfigure`,
+`-SettingsFill`, `-SettingsScrollTo`) ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
 Chaque série existe en français, en anglais, en espagnol et en chinois, données d'exemple
 comprises (`LINEUP_SHOT_LANGUAGE=en`, `es`, `zh-Hans` ; `LINEUP_SHOT_SETS=iphone`, `duo` ou
 `mac` ne prend qu'une série).

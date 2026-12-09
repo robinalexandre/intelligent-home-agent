@@ -30,12 +30,20 @@ struct FeaturesSettings: View {
     /// "Add to the server" (§2.9): the row being confirmed, then the one whose job is followed.
     @State private var addAsked: FeatureState?
     @State private var serverJob = ServerJobProgress()
+    /// The fill sheet opened at launch in the demo (`-SettingsFill 1`), for the screenshots.
+    @State private var demoFill: FillRequestItem?
 
     var body: some View {
         ScrollViewReader { proxy in
             form.onChange(of: serverJob.following) { _, name in
                 guard let name else { return }
                 withAnimation { proxy.scrollTo(ServerJobRow.id(name), anchor: .center) }
+            }
+            .task(id: features == nil) {
+                guard features != nil, let name = SettingsDemo.scrollOnLaunch(model: model) else { return }
+                // After the sheet's presentation: a scroll during it is dropped.
+                try? await Task.sleep(for: .milliseconds(1500))
+                proxy.scrollTo(ServerJobRow.id(name), anchor: .top)
             }
         }
         .onChange(of: query) { foldedInSearch = [] }
@@ -55,6 +63,7 @@ struct FeaturesSettings: View {
         }
         .task(id: serverJob.following) { await followServerJob() }
         .sheet(isPresented: $askingComputers) { HandoffTrustSheet() }
+        .sheet(item: $demoFill) { item in PasswordFillSheet(field: item.field) { _ in } }
         .sheet(item: $configuring) { item in
             FeatureConfigureSheet(
                 feature: item.feature, turnOnAfterSave: item.turnOn,
@@ -220,6 +229,12 @@ struct FeaturesSettings: View {
         }
         // A hub that predates GET /to-connect answers 404: nothing to show.
         toConnect = (try? await client.send(Routes.Features.toConnect()))?.items ?? []
+        if let name = SettingsDemo.configureOnLaunch(model: model), let feature = features?.first(where: { $0.name == name }) {
+            configuring = Configuring(feature: feature, turnOn: false)
+        }
+        if SettingsDemo.fillOnLaunch(model: model), case .sheet(let field) = await PasswordFillStart.check(model) {
+            demoFill = FillRequestItem(field: field)
+        }
     }
 
     private func turn(_ feature: FeatureState, on: Bool) async {

@@ -14,6 +14,9 @@ import UserNotifications
 /// - `refused`: the notice after a refused authentication;
 /// - `expired`: the pairing code already expired;
 /// - `denied`, `not-asked`, `unregistered`: the three notices of Notifications.
+/// `-SettingsConfigure <feature>` and `-SettingsFill 1` open Fonctionnalités with a feature's
+/// Configure sheet or the remote browser's fill sheet presented; `-SettingsScrollTo <feature>`
+/// scrolls it to that feature's row.
 @MainActor
 enum SettingsDemo {
     enum Flag: String, CaseIterable {
@@ -48,6 +51,32 @@ enum SettingsDemo {
         case "dreams": return .dreams
         default: return SettingsRoute.Section(rawValue: raw).map { .section($0) }
         }
+    }
+
+    private static var configureShown = false
+    private static var fillShown = false
+
+    /// `-SettingsConfigure <feature>`: Fonctionnalités opens that feature's Configure sheet, once.
+    static func configureOnLaunch(model: AppModel, arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
+        guard model.mode.isMock, !configureShown, let name = value("SettingsConfigure", in: arguments) else { return nil }
+        configureShown = true
+        return name
+    }
+
+    private static var scrolled = false
+
+    /// `-SettingsScrollTo <feature>`: Fonctionnalités scrolls that feature's row to the top, once.
+    static func scrollOnLaunch(model: AppModel, arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
+        guard model.mode.isMock, !scrolled, let name = value("SettingsScrollTo", in: arguments) else { return nil }
+        scrolled = true
+        return name
+    }
+
+    /// `-SettingsFill 1`: Fonctionnalités opens the remote browser's fill sheet, once.
+    static func fillOnLaunch(model: AppModel, arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        guard model.mode.isMock, !fillShown, value("SettingsFill", in: arguments) == "1" else { return false }
+        fillShown = true
+        return true
     }
 
     /// `-SettingsOpen lock`: the root shows a locked Pro screen's cover instead.

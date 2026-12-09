@@ -1,11 +1,9 @@
-Nouveautés
+Lineup 1.0.2
 
-• Aujourd’hui › Nouveautés : « Marquer comme lu » sur chaque PR (fusionnée ou fermée aussi), issue et pipeline réussi (balayage vers la droite, E ou menu contextuel sur Mac), et « Tout marquer lu » dans l’en-tête de la section, avec « Annuler » pendant 5 s.
-• Onglet Autre (Assistant, Lieux) : un seul bouton Retour par écran, au lieu de deux.
-• Siri : « Dis Siri, demande à Lineup » (ou « Dis à Lineup », « Message pour Lineup ») : Siri demande ton message, l’envoie dans la discussion et lit la réponse. Les actions à valider ne s’acceptent jamais à la voix : Siri propose d’ouvrir la discussion. Pour le nom de ton assistant : menu de la discussion › « Parler à … avec Siri ». Nouveau contrôle « Parler à … » (Centre de contrôle, bouton Action) : la discussion s’ouvre micro ouvert.
-• Discussion : écris à l’assistant dans l’app (onglet Assistant sur iPhone, « Discussion » sur Mac). Photos et fichiers, messages vocaux (maintiens le micro, glisse vers le haut pour verrouiller, vers la gauche pour annuler) avec leur transcription, réponses vocales à écouter. Les actions à valider arrivent en sondage : coche, puis « Accepter la sélection », « Tout accepter » ou « Refuser ». Réponse possible depuis la notification. Un lien qui pourrait être du hameçonnage demande d’abord, en affichant le vrai site (en démo : « ton espace client »). En démo, une conversation d’exemple.
-• Assistant › Portrait et Rêves : ce qu’il sait de toi (portrait à adopter ligne par ligne, mémoire, habitudes devinées) et ce qu’il a pensé la nuit ; rien ne change sans ton geste.
-• Actions rapides de l’écran d’accueil : elles suivent l’identité de la build, donc une installation par-dessus une ancienne version garde les siennes.
-• Sessions : celles du coder (tâches de code de l’assistant) montrent leur état (en cours, attend ta réponse, silencieuse, coupée).
-• Premier écran : « Essayer la démo » ouvre l’app sur des données d’exemple, avec un bandeau Démo ; Réglages › Quitter la démo revient à l’appairage.
-• Première version de Lineup : l’adresse de ton hub, l’appairage par code, puis tes listes.
+• Réglages › Comptes : ajoute un compte iCloud, Google ou Microsoft (mails, agendas, contacts) et un envoi par SMTP avec connexion OAuth.
+• Réglages › Fonctionnalités : la recherche, les groupes repliés, les interrupteurs et « Configurer » ; un connecteur affiche « Connecté en tant que… » ; « Ajouter au serveur » sur une ligne qui le propose.
+• Mails : un brouillon ne part qu’après ton geste sur ce mail précis.
+• Veilles : suis une recherche ou un prix sur plusieurs sites.
+• Navigateur distant : « Remplir depuis mes mots de passe » ouvre la feuille de remplissage (Face ID).
+• Sport : planifie tes séances par jour et heure ; Aujourd’hui ne propose la séance qu’autour.
+• Dépôts suivis (GitHub, GitLab, Azure DevOps), position demandée à l’app avant un départ Wi-Fi.

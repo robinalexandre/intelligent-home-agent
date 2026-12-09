@@ -1,8 +1,9 @@
-Tu propio asistente personal, en tu propio servidor. Lee tu correo, organiza tu día, vigila tu casa, sigue tus comidas y tu deporte, y actúa por ti en cuanto dices que sí. Tus datos son tuyos: sin cuenta con nosotros, sin anuncios, sin rastreo.
+Tu propio asistente personal, en tu propio servidor. Lee tu correo, organiza tu día, vigila tu casa, sigue tus comidas y tu deporte, y actúa por ti en cuanto dices que sí. Tus datos son tuyos.
 
 UN ASISTENTE QUE ACTÚA POR TI
 • Pídeselo con palabras sencillas, por escrito o de viva voz: busca en la web, lee tu correo, tus archivos y tus notas, y te responde.
-• Prepara y archiva tus correos, añade citas a tu calendario, crea recordatorios, escribe PDF y rellena formularios.
+• Prepara tus correos y solo los envía cuando tú lo tocas, añade citas a tu calendario, crea recordatorios, escribe PDF y rellena formularios.
+• Sigue un precio o una búsqueda en los sitios que elijas, y solo te avisa cuando cambia.
 • Antes de nada, ves exactamente lo que va a hacer, y lo apruebas con un toque.
 
 EN LOS CHATS QUE YA USAS
@@ -12,27 +13,29 @@ EN LOS CHATS QUE YA USAS
 TU DÍA EN UNA PANTALLA
 • Hoy: todo lo que te espera, resumido en una frase.
 • Un resumen por la mañana: tu primera cita y cuándo salir, los correos que esperan respuesta, tus recordatorios, los cumpleaños, el tiempo, los paquetes en camino.
-• Un correo importante te llega en menos de un minuto. ¿Nada nuevo? Se calla.
+
+DESDE LA APP, SIN TERMINAL
+• Tu correo, calendarios y contactos de iCloud, Google o Microsoft, juntos en una pantalla Cuentas.
+• Busca, activa y configura cada función desde la app.
+• ¿Un inicio de sesión que rellenar? Las contraseñas de tu iPhone se encargan, tras Face ID.
 
 TU CASA, BAJO CONTROL
 • Luces, altavoces, tele, cerradura inteligente, cámaras, comedero para mascotas: directamente, o a través de Home Assistant.
 • «¿Qué pasa en el jardín?»: una foto recién hecha y una frase que la describe.
-• Cuando sales, te dice qué sigue abierto o encendido, y lo arregla si le dices que sí. Un centinela te avisa de un movimiento en tu ausencia.
+• Cuando sales, te dice qué sigue abierto o encendido, y lo arregla si le dices que sí.
 
 DÓNDE ESTÁS, DÓNDE ESTUVISTE
 • Tus lugares, y tareas que se lanzan cuando llegas o te vas.
 • Los días que eliges guardados como historial, tras Face ID: «¿dónde estaba ayer a las 15 h?»
-• ¿Perdiste el teléfono? Pregunta dónde está y hazlo sonar.
 
 COMIDA, DEPORTE Y SALUD
 • Un diario de comidas con una foto: calorías y proteínas estimadas, tu día frente a tus objetivos, y un consejo sobre lo que falta.
-• Programas de entrenamiento escritos para ti, una sesión guiada con avisos de voz y actividad en directo, tu progreso semana a semana.
-• Recetas paso a paso, temporizadores que suenan incluso en silencio, y tu peso, tu sueño y tu pulso desde tu báscula y tu reloj conectados.
+• Programas de entrenamiento escritos para ti y planificados en tus días y horas, una sesión guiada con avisos de voz, tu progreso semana a semana.
+• Recetas paso a paso, temporizadores que suenan incluso en silencio, y tu peso, tu sueño y tu pulso.
 
 PARA QUIENES PROGRAMAN
-• Pull requests, revisiones, CI e issues que te esperan, con fusión y relanzamiento desde la app.
+• Pull requests, revisiones, CI e issues de los repositorios que sigues en GitHub, GitLab o Azure DevOps, con fusión y relanzamiento desde la app.
 • Tareas de código que terminan en una pull request, seguidas y dirigidas desde tu teléfono.
-• Las sesiones de tus agentes de código, en todos tus ordenadores, leídas y buscadas.
 
 RECUERDA, Y APRENDE A CONOCERTE
 • Recuerda lo que le dices y busca en tus notas antes de decir que no lo sabe.
@@ -51,8 +54,7 @@ PRIVADA POR DISEÑO
 • Sus reglas de seguridad están en su código: lo que lee en un correo o una página web nunca puede hacerle actuar solo.
 
 CÓMO FUNCIONA
-• Instala el servidor, gratuito y de código abierto, en unos pocos pasos en cualquier máquina, o con un clic en Hostinger.
-• Empareja la app con un código, un código QR o un enlace.
+• Instala el servidor, gratuito y de código abierto, en cualquier máquina o con un clic en Hostinger, y empareja la app con un código o un código QR.
 • ¿Quieres verlo antes? Toca «Probar la demo» y recorre cada pantalla con datos de ejemplo, sin servidor.
 
 Tu asistente, tu servidor, tus reglas. Bienvenido a Lineup.

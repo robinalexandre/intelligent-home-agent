@@ -1,1 +1,6 @@
-Lineup is here: your own assistant, on your own server. No server yet? Tap "Try the demo" on the first screen.
+• Accounts: your iCloud, Google or Microsoft mail, calendars and contacts, together on one screen.
+• Features: search, turn on and set up every feature from the app, sign in to your services and add what your server is missing, no terminal needed.
+• Mail: the assistant drafts your replies; they go out only when you tap Send.
+• Watches: follow a price or a search across the sites you pick, and hear about it only when it changes.
+• Passwords: fill a login in the assistant's browser with your iPhone's passwords.
+• Also: planned workouts, followed code repositories, better detection when you leave home, and an assistant that speaks Spanish and Chinese.

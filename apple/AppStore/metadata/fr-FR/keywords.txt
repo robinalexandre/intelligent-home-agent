@@ -1,1 +1,1 @@
-ia,privé,auto-hébergé,chatbot,domotique,maison connectée,mail,agenda,rappels,repas,sport,agent
+ia,privé,auto-hébergé,chatbot,domotique,maison connectée,mail,agenda,rappels,repas,sport,prix

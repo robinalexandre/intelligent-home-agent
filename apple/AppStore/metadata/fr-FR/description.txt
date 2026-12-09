@@ -1,8 +1,9 @@
-Ton propre assistant personnel, sur ton propre serveur. Il lit tes mails, tient ta journée, veille sur ta maison, suit tes repas et ton sport, et agit pour toi dès que tu dis oui. Tes données restent à toi : pas de compte chez nous, pas de pub, aucun pistage.
+Ton propre assistant personnel, sur ton propre serveur. Il lit tes mails, tient ta journée, veille sur ta maison, suit tes repas et ton sport, et agit pour toi dès que tu dis oui. Tes données restent à toi.
 
 UN ASSISTANT QUI AGIT POUR TOI
 • Demande en mots simples, à l’écrit ou à la voix : il cherche sur le web, lit tes mails, tes fichiers et tes notes, et te répond.
-• Il prépare et range tes mails, note tes rendez-vous, crée tes rappels, écrit des PDF et remplit des formulaires.
+• Il prépare tes mails et ne les envoie que sur ton geste, note tes rendez-vous, crée tes rappels, écrit des PDF et remplit des formulaires.
+• Il surveille un prix ou une recherche sur les sites de ton choix, et ne te prévient que quand ça change.
 • Avant tout, tu vois exactement ce qu’il va faire, et tu valides d’un geste.
 
 DANS LES DISCUSSIONS QUE TU UTILISES DÉJÀ
@@ -12,37 +13,37 @@ DANS LES DISCUSSIONS QUE TU UTILISES DÉJÀ
 TA JOURNÉE SUR UN ÉCRAN
 • Aujourd’hui : tout ce qui t’attend, résumé en une phrase.
 • Un briefing le matin : ton premier rendez-vous et l’heure de partir, les mails qui attendent une réponse, tes rappels, la météo, les colis en route.
-• Un mail important t’arrive en moins d’une minute. Rien de neuf ? Il se tait.
+
+TOUT SE RÈGLE DEPUIS L’APP
+• Tes mails, agendas et contacts iCloud, Google ou Microsoft, réunis dans un écran Comptes.
+• Chaque fonction se cherche, s’active et se configure depuis l’app, sans terminal.
+• Une connexion à remplir ? Les mots de passe de ton iPhone s’en chargent, derrière Face ID.
 
 TA MAISON, BIEN EN MAIN
 • Lumières, enceintes, télé, serrure connectée, caméras, distributeur pour animaux : en direct, ou par Home Assistant.
 • « Qu’est-ce qui se passe dans le jardin ? » : une photo fraîche et une phrase qui la décrit.
-• En partant, il te dit ce qui reste ouvert ou allumé, et le règle sur ton accord. Une sentinelle te prévient d’un mouvement en ton absence.
+• En partant, il te dit ce qui reste ouvert ou allumé, et le règle sur ton accord.
 
 OÙ TU ES, OÙ TU ÉTAIS
 • Tes lieux, et des tâches qui se lancent quand tu arrives ou repars.
 • Les jours que tu choisis gardés en historique, derrière Face ID : « où j’étais hier vers 15 h ? »
-• Téléphone perdu ? Demande où il est et fais-le sonner.
 
 REPAS, SPORT ET SANTÉ
 • Un journal des repas en photo : calories et protéines estimées, ta journée face à tes objectifs, et un conseil sur ce qu’il manque.
-• Des programmes d’entraînement écrits pour toi, une séance guidée avec annonces vocales et activité en direct, tes progrès semaine après semaine.
-• Des recettes pas à pas, des minuteurs qui sonnent même en silencieux, et ton poids, ton sommeil et ton cœur depuis ta balance et ta montre connectées.
+• Des programmes d’entraînement écrits pour toi, planifiés à tes jours et heures, une séance guidée avec annonces vocales, tes progrès semaine après semaine.
+• Des recettes pas à pas, des minuteurs qui sonnent même en silencieux, ton poids, ton sommeil et ton cœur.
 
 POUR CEUX QUI CODENT
-• Pull requests, revues, CI et issues qui t’attendent, avec fusion et relance depuis l’app.
+• Pull requests, revues, CI et issues des dépôts que tu suis, sur GitHub, GitLab ou Azure DevOps, avec fusion et relance depuis l’app.
 • Des tâches de code qui finissent en pull request, suivies et pilotées depuis ton téléphone.
-• Les sessions de tes agents de code, sur tous tes ordinateurs, lues et cherchées.
 
 IL SE SOUVIENT, ET IL APPREND À TE CONNAÎTRE
 • Il retient ce que tu lui dis et fouille tes notes avant de dire qu’il ne sait pas.
-• Tout ce qu’il sait, dessiné en carte à explorer.
 • Chaque nuit, il repense à ta journée et te laisse une idée pour le matin ; chaque semaine, un portrait de toi que tu adoptes ou pas.
 • Les petites tâches que tu valides toujours, il propose de les faire seul, et tu reprends la main quand tu veux.
 
 FAITE POUR L’IPHONE ET LE MAC
-• Widgets, commandes du centre de contrôle, activités en direct, Raccourcis et Spotlight.
-• Sur le Mac : une vraie app, la barre des menus, des raccourcis clavier et une palette de commandes.
+• Widgets, centre de contrôle, activités en direct, Raccourcis, et sur le Mac la barre des menus et une palette de commandes.
 • Marche hors ligne, Face ID verrouille ton espace Pro, en français, anglais, espagnol et chinois.
 
 PRIVÉE PAR CONCEPTION
@@ -51,8 +52,7 @@ PRIVÉE PAR CONCEPTION
 • Ses règles de sécurité sont dans son code : ce qu’il lit dans un mail ou une page web ne peut jamais le faire agir seul.
 
 COMMENT ÇA MARCHE
-• Installe le serveur, gratuit et open source, en quelques étapes sur toute machine, ou en un clic chez Hostinger.
-• Appaire l’app avec un code, un QR code ou un lien.
+• Installe le serveur, gratuit et open source, sur toute machine ou en un clic chez Hostinger, puis appaire l’app avec un code ou un QR code.
 • Envie de voir d’abord ? Touche « Essayer la démo » et parcours chaque écran sur des données d’exemple, sans serveur.
 
 Ton assistant, ton serveur, tes règles. Bienvenue dans Lineup.
