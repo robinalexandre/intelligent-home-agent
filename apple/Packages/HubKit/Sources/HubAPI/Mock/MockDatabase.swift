@@ -149,7 +149,7 @@ struct MockDatabase: Sendable {
         dev = load("dev", as: DevActivity.self) ?? DevActivity()
         facets = load("sessions-facets", as: SessionFacets.self) ?? SessionFacets()
         settings = load("settings", as: HubSettings.self) ?? HubSettings(proGroups: ["work"], timezone: "Europe/Paris")
-        devices = load("devices", as: DevicesResponse.self)?.devices ?? []
+        devices = (load("devices", as: DevicesResponse.self)?.devices ?? []).map(Self.named)
         locationZones = load("location-zones", as: LocationZonesResponse.self)?.zones ?? []
         locationTasks = load("location-tasks", as: ZoneTasksResponse.self)?.tasks ?? []
         locationStays = load("location-history", as: LocationHistoryPage.self)?.stays ?? []
@@ -541,5 +541,15 @@ extension MockDatabase {
 
     private static func grams(_ value: Double) -> String {
         "\(Int(value.rounded())) g"
+    }
+
+    /// The fixtures' own device is an "iPhone Duo"; the demo on an iPad simulator calls it "iPad".
+    private static func named(_ device: Device) -> Device {
+        guard device.isMe, device.name == "iPhone Duo",
+            ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"]?.hasPrefix("iPad") == true
+        else { return device }
+        var renamed = device
+        renamed.name = "iPad"
+        return renamed
     }
 }
