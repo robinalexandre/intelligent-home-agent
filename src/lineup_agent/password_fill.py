@@ -27,7 +27,10 @@ Either way the filler, at fill time and not when the sheet opened:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
+import secrets
+import weakref
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
@@ -102,14 +105,68 @@ _TARGET_JS = (
 }"""
 )
 
-# Kept in the scripts' own world, out of the page's reach: the snapshot (tools/browser.py)
-# never shows the value of a field filled here.
-# The document's count tells the browser tools a login sits there: no capture of the page,
-# and only its submit button can be clicked, until a new document loads (tools/browser.py).
-_MARK_FILLED_JS = (
-    "el => { (window.__lineupFilled = window.__lineupFilled || new WeakSet()).add(el);"
-    " window.__lineupFilledCount = (window.__lineupFilledCount || 0) + 1; }"
-)
+# Kept in the scripts' own world, out of the page's reach, until a new document loads: the
+# filled fields, every field that was a password then, and a salted fingerprint of each value.
+# The browser tools (tools/browser.py, holds_login) hide all of them from snapshots and mask
+# them in captures, whatever a "show password" toggle did to them since.
+_MARK_FILLED_JS = """(el, print) => {
+  const filled = (window.__lineupFilled = window.__lineupFilled || new WeakSet());
+  const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
+  filled.add(el);
+  secret.add(el);
+  for (const input of document.querySelectorAll('input[type=password]')) secret.add(input);
+  (window.__lineupPrints = window.__lineupPrints || []).push(print);
+  window.__lineupFilledCount = (window.__lineupFilledCount || 0) + 1;
+}"""
+
+
+# --- Which tabs hold a filled login ------------------------------------------------------
+#
+# Kept here, keyed by the page object, never read from the page: set before the filler
+# types, and let go only once the tab's main frame navigated AND the scripts' own world of
+# the document it shows no longer carries the fill's count (a new document; a same-document
+# navigation keeps it). The page's own scripts can't reach that world. A check that can't
+# be made holds on.
+
+FILLED_JS = "() => window.__lineupFilledCount > 0"
+_HELD: weakref.WeakKeyDictionary[Any, dict[str, bool]] = weakref.WeakKeyDictionary()
+
+
+def hold_login(page: Any) -> None:
+    if page in _HELD:
+        return
+    state = {"moved": False}
+    _HELD[page] = state
+
+    def navigated(frame: Any) -> None:
+        if frame == getattr(page, "main_frame", None):
+            state["moved"] = True
+
+    def closed(*_: Any) -> None:
+        _HELD.pop(page, None)
+
+    on = getattr(page, "on", None)
+    if on is not None:
+        on("framenavigated", navigated)
+        on("close", closed)
+
+
+async def login_held(page: Any) -> bool:
+    """Whether the tab shows a document where the filler typed a login."""
+    state = _HELD.get(page)
+    if state is None:
+        return False
+    if not state["moved"]:
+        return True
+    try:
+        same = await page.evaluate(FILLED_JS)
+    except Exception:  # noqa: BLE001 - unsure which document it is: still held
+        return True
+    if same is True:
+        state["moved"] = False
+        return True
+    _HELD.pop(page, None)
+    return False
 
 
 class Secret:
@@ -127,6 +184,14 @@ class Secret:
 
     def __bool__(self) -> bool:
         return bool(self._data)
+
+    def fingerprint(self) -> dict[str, str]:
+        """A salted SHA-256 of the value, so the page's scripts' own world can recognise a
+        field holding it after a "show password" swapped the field, without the value."""
+        salt = secrets.token_hex(16)
+        digest = hashlib.sha256(salt.encode())
+        digest.update(self._data)
+        return {"salt": salt, "hash": digest.hexdigest()}
 
     def wipe(self) -> None:
         for i in range(len(self._data)):
@@ -342,9 +407,10 @@ class Filler:
             if element is None:
                 await handle.dispose()
                 continue
+            hold_login(page)
             try:
                 await element.fill(value.reveal(), timeout=5_000)
-                await element.evaluate(_MARK_FILLED_JS)
+                await element.evaluate(_MARK_FILLED_JS, value.fingerprint())
             except Exception as exc:  # noqa: BLE001 - its message may quote what was typed
                 log.warning(
                     "Password fill: the %s field refused the value (%s)", want, type(exc).__name__

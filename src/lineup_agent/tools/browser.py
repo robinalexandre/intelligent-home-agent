@@ -75,6 +75,7 @@ from urllib.parse import urlsplit
 
 from lineup_agent.conversations import Attachment
 from lineup_agent.office import EXCEL, POWERPOINT, WORD
+from lineup_agent.password_fill import login_held
 from lineup_agent.tools.base import (
     ParkInstead,
     Tool,
@@ -230,9 +231,10 @@ _PAGE_HELPERS_JS = """
       (id) => (document.getElementById(id) || {}).innerText || '').join(' '));
     const inner = el.querySelector(
       '[aria-label], [title], img[alt], svg title');
-    // Never a password's value, nor one the user's passwords filled (password_fill.py).
-    const filled = window.__lineupFilled && window.__lineupFilled.has(el);
-    const value = /^(checkbox|radio|password)$/.test(el.type) || filled ? '' : el.value;
+    // Never a password's value, nor one of a field the user's passwords filled or that holds
+    // such a login now (password_fill.py, _SWEEP_JS).
+    const secret = window.__lineupSecret && window.__lineupSecret.has(el);
+    const value = /^(checkbox|radio|password)$/.test(el.type) || secret ? '' : el.value;
     return clean(el.innerText) || clean(value) || clean(el.getAttribute('aria-label')) ||
       named || clean(el.title) || clean(el.placeholder) ||
       clean(el.getAttribute('alt')) ||
@@ -366,24 +368,53 @@ _PIN_JS = (
   return el && el.isConnected && carrying.length === 1 && carrying[0] === el ? el : null;
 }"""
 )
-# Whether the page's current document holds a login the user's passwords filled
-# (password_fill.py marks it in the scripts' own world; a new document starts clean).
-_FILLED_JS = "() => !!window.__lineupFilledCount"
-# While it does, what a click may reach (judged on the page's elements alone): the form's
-# own submit button, or anything outside a login form that doesn't show a password.
+# While a tab holds a login the user's passwords filled (password_fill.login_held), before
+# any snapshot or capture: every field that is a password now, or whose value is one of
+# the filled logins (by its salted fingerprint, password_fill.py), joins the fields kept
+# secret. A "show password" toggle that turns the field into text, or
+# swaps in a new text field holding the value, changes nothing: the field stays secret.
+_SWEEP_JS = """async () => {
+  const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
+  const prints = window.__lineupPrints || [];
+  const digest = async (text) => {
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+  };
+  for (const field of document.querySelectorAll('input, textarea')) {
+    if (field.type === 'password') secret.add(field);
+    if (secret.has(field) || !field.value) continue;
+    for (const print of prints) {
+      if ((await digest(print.salt + field.value)) === print.hash) secret.add(field);
+    }
+  }
+}"""
+# Tags the secret fields with a one-off attribute so a capture can mask them, or (with
+# null) takes it off again; returns how many it tagged.
+_TAG_MASKED_JS = """(name) => {
+  const secret = window.__lineupSecret || new WeakSet();
+  let count = 0;
+  for (const field of document.querySelectorAll('input, textarea')) {
+    if (name && secret.has(field)) { field.setAttribute(name, ''); count += 1; }
+  }
+  if (!name) {
+    for (const field of document.querySelectorAll('[data-lineup-mask]')) {
+      field.removeAttribute('data-lineup-mask');
+    }
+  }
+  return count;
+}"""
+# Defence in depth only (what hides a login is the sweep and the mask): while a login is
+# held, a click is refused on what looks like a "show password" control.
 _CLICK_GUARD_JS = """el => {
   const target = el.closest('button, input, a, label, [role=button], [role=switch]') || el;
-  const form = target.form || target.closest('form');
-  const submit = target.matches('button[type=submit], input[type=submit], input[type=image]')
-    || (target.tagName === 'BUTTON' && !target.getAttribute('type') && !!target.form);
+  const secret = window.__lineupSecret || new WeakSet();
   const controls = (target.getAttribute('aria-controls') || '') + ' ' +
     (target.getAttribute('for') || '') + ' ' + (target.htmlFor || '');
   const aimed = controls.split(/\\s+/).filter(Boolean).some((id) => {
     const found = document.getElementById(id);
-    return found && found.tagName === 'INPUT';
+    return !!found && (found.type === 'password' || secret.has(found));
   });
   if (aimed) return 'toggle';
-  if (form && form.querySelector('input')) return submit ? 'ok' : 'form';
   const words = [target.getAttribute('aria-label'), target.getAttribute('title'),
     target.innerText, String(target.className || '')].join(' ');
   if (/show|hide|reveal|eye|afficher|masquer|voir|mostrar|ocultar|显示|隐藏/i.test(words)) {
@@ -392,17 +423,40 @@ _CLICK_GUARD_JS = """el => {
   return 'ok';
 }"""
 HOLDS_LOGIN = (
-    "This page holds a login filled from the user's passwords: until it is submitted or the "
-    "page changes, only the form's submit button can be clicked, and no capture is taken."
+    "This page holds a login filled from the user's passwords: a control that shows a "
+    "password is never clicked, and the login's fields stay hidden in snapshots and captures."
 )
+MASK = "data-lineup-mask"
 
 
 async def holds_login(page: Any) -> bool:
-    """The tab's document holds a filled login: no capture of it, and clicks are guarded."""
-    try:
-        return (await page.evaluate(_FILLED_JS)) is True
-    except Exception:  # noqa: BLE001 - a page loading or gone holds nothing filled
+    """The tab holds a filled login (password_fill.login_held); when it does, its secret
+    fields are swept first (_SWEEP_JS), so a snapshot taken next hides them. A sweep that
+    can't run refuses the read."""
+    if not await login_held(page):
         return False
+    try:
+        await page.evaluate(_SWEEP_JS)
+    except Exception as exc:
+        raise ToolError(f"Couldn't read this page now. {HOLDS_LOGIN}") from exc
+    return True
+
+
+async def capture(page: Any, **kwargs: Any) -> bytes:
+    """A screenshot of the page; while it holds a filled login, with the login's fields
+    masked, re-found at this moment. If they can't be found, no capture."""
+    if not await holds_login(page):
+        return await page.screenshot(**kwargs)
+    try:
+        await page.evaluate(_TAG_MASKED_JS, MASK)
+        return await page.screenshot(mask=[page.locator(f"[{MASK}]")], **kwargs)
+    except Exception as exc:
+        raise ToolError(f"No capture of this page: {HOLDS_LOGIN}") from exc
+    finally:
+        try:
+            await page.evaluate(_TAG_MASKED_JS, None)
+        except Exception:  # noqa: BLE001, S110 - the page went away; the tag went with it
+            pass
 
 
 CHANGED = (
@@ -1022,6 +1076,7 @@ class RemoteBrowser:
             raise
 
     async def snapshot(self, page: Page) -> dict[str, Any]:
+        await holds_login(page)
         data = await page.evaluate(_SNAPSHOT_JS, {"max": MAX_ELEMENTS, "mark": self.mark})
         # The elements come before the text: a long page is read in parts, and the numbers
         # to click are wanted first.
@@ -1577,11 +1632,8 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
         """The page after an action, with a capture of the screen: a booking site may
         show in its picture what its text doesn't say, an error, a date not taken. Without
         the capture, the text alone."""
-        if await holds_login(page):
-            snap["no_capture"] = HOLDS_LOGIN
-            return snap
         try:
-            image = await page.screenshot(type="jpeg", quality=60, timeout=10_000)
+            image = await capture(page, type="jpeg", quality=60, timeout=10_000)
         except Exception as exc:
             log.info("No capture after the action: %s", exc)
             return snap
@@ -1653,7 +1705,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                     verdict = await locator.evaluate(_CLICK_GUARD_JS)
                 except Exception as exc:
                     raise ToolError(f"Couldn't check {what}: {exc}") from exc
-                if verdict != "ok" or args.get("right") or args.get("double"):
+                if verdict != "ok":
                     raise ToolError(f"{what} can't be clicked now. {HOLDS_LOGIN}")
             try:
                 if args.get("double"):
@@ -1723,12 +1775,12 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 raise ToolError("Open the page with browser_open first, in this request.")
             browser.bind(ctx)
             await browser.check_landing(page)
-            if await holds_login(page):
-                raise ToolError(HOLDS_LOGIN)
             try:
-                data = await page.screenshot(
-                    type="png", full_page=bool(args.get("full_page")), timeout=15_000
+                data = await capture(
+                    page, type="png", full_page=bool(args.get("full_page")), timeout=15_000
                 )
+            except ToolError:
+                raise
             except Exception as exc:
                 raise ToolError(f"Couldn't capture the page: {exc}") from exc
             if len(data) > MAX_FILE_BYTES:

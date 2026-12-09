@@ -314,6 +314,24 @@ LOGIN_PAGE = """<html><body>
 <iframe src="https://frame.example.org/form"></iframe>
 </body></html>"""
 FRAME = '<html><body><input id="fu" name="login"><input type="password"></body></html>'
+# No form, and an eye of the page's own making that swaps the password field for a new
+# text field holding the value: no word, no aria-controls for the click guard to see.
+FORMLESS_PAGE = """<html><body>
+<div><input id="u" name="email"><span id="box"><input id="p" type="password"></span>
+<div class="x1" id="peek">◉</div><div class="x2" id="go">→</div></div>
+<script>
+document.getElementById('peek').onclick = () => {
+  const old = document.querySelector('#box input');
+  const shown = document.createElement('input');
+  shown.id = 'shown';
+  shown.type = 'text';
+  shown.value = old.value;
+  old.replaceWith(shown);
+  for (const name of Object.keys(window)) if (name.startsWith('__lineup')) delete window[name];
+  document.querySelectorAll('[data-lineup-mask]').forEach((e) => e.remove());
+};
+</script>
+</body></html>"""
 
 
 @pytest.fixture
@@ -328,7 +346,13 @@ async def real():
 
         async def serve(route):
             url = route.request.url
-            body = FRAME if "frame.example.org" in url else LOGIN_PAGE
+            body = (
+                FRAME
+                if "frame.example.org" in url
+                else FORMLESS_PAGE
+                if url.endswith("/formless")
+                else LOGIN_PAGE
+            )
             await route.fulfill(status=200, content_type="text/html", body=body)
 
         await page.route("**/*", serve)
@@ -365,7 +389,7 @@ async def test_real_page_focus_in_a_frame_is_refused(real):
     assert await frame.input_value("#fu") == "" and await real.input_value("#u") == ""
 
 
-async def test_real_page_holding_a_login_only_lets_its_submit_be_clicked_until_it_moves(real):
+async def test_real_page_holding_a_login_refuses_what_looks_like_a_show_password(real):
     from lineup_agent.tools.browser import _CLICK_GUARD_JS, holds_login
 
     assert await holds_login(real) is False
@@ -379,14 +403,47 @@ async def test_real_page_holding_a_login_only_lets_its_submit_be_clicked_until_i
     }
     assert verdicts == {
         "go": "ok",
-        "show-in": "form",
-        "p": "form",
+        "show-in": "toggle",
+        "p": "ok",
         "show-out": "toggle",
         "eye": "toggle",
         "help": "ok",
     }
     await real.goto(f"{SHOP}/account")
     assert await holds_login(real) is False
+
+
+async def test_real_formless_login_shown_by_the_pages_own_eye_never_reaches_the_model(real):
+    """The click guard can't tell this eye from any other div: what keeps the value from the
+    model is the sweep (snapshots) and the mask (captures), found again after the swap."""
+    from lineup_agent.tools.browser import _CLICK_GUARD_JS, _TAG_MASKED_JS, MASK, capture
+
+    await real.goto(f"{SHOP}/formless")
+    await real.focus("#u")
+    assert await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD)) == [
+        "username",
+        "password",
+    ]
+    assert await real.locator("#peek").evaluate(_CLICK_GUARD_JS) == "ok"
+    await real.click("#peek")
+    assert await real.input_value("#shown") == PASSWORD  # the page shows it now
+
+    image = await capture(real, type="png")
+    snap = json.dumps(await _snapshot(real))
+
+    assert PASSWORD not in snap and USER not in snap
+    assert image.startswith(b"\x89PNG")
+    assert await real.locator(f"[{MASK}]").count() == 0  # tags taken off after the capture
+    assert await real.evaluate(_TAG_MASKED_JS, MASK) == 2  # the login field and the swap
+    assert await real.locator(f"#shown[{MASK}]").count() == 1
+    assert await real.locator(f"#u[{MASK}]").count() == 1
+
+
+async def _snapshot(page):
+    from lineup_agent.tools.browser import holds_login
+
+    await holds_login(page)
+    return await page.evaluate(_SNAPSHOT_JS, {"max": 50, "mark": "data-agent-x"})
 
 
 async def test_real_page_that_moved_on_gets_nothing(real):
