@@ -531,7 +531,17 @@ Sheet = {
   addresses (RFC 1918, unique local) are fine too, typed addresses included. Loopback,
   link-local (the cloud's metadata address), multicast and reserved addresses are never
   called, and a test connects to the addresses it checked, so a name cannot be rebound in
-  between. A login in the address (`https://user:pw@…`) is refused.
+  between. A login in the address (`https://user:pw@…`) is refused. The check holds at
+  runtime too: Home Assistant, ntfy, the connectors and the home devices whose address was
+  set from the app are called through the same guarded client, which resolves and checks
+  each address at every connection, so a name rebound after it was saved reaches nothing.
+- **A secret stays with its address**: a key kept on the server is bound to where it was
+  given for (`HA_TOKEN` to `HA_URL`, `NTFY_TOKEN` to `NTFY_URL`, `ROUTER_PASSWORD` to
+  `ROUTER_URL`, `HUE_APP_KEY` to `HUE_BRIDGE_URL`, `HOSTING_API_TOKEN` to
+  `HOSTING_PROVIDER`, a connector's `token` to its `url`). A change of that address without
+  the secret again in the same request answers `422 invalid` on the secret's field ("The
+  address changed: enter the key again for the new one"), on `PUT` and on the test alike:
+  nothing is sent.
 - **Applying**: `applies: "live"` (the pictures, your servers; and the switches of the web
   pages and the investigations) applies at once, for the next request. Anything else waits
   for the next start: `restart_needed` on the feature, `restart.needed` in `GET

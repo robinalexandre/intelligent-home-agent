@@ -27,6 +27,7 @@ import httpx
 from lineup_agent.config import Settings
 from lineup_agent.engine import NoApi
 from lineup_agent.engines import subscription_engine
+from lineup_agent.feature_settings import guarded_transport, set_in_app
 from lineup_agent.llm import LLMClient
 from lineup_agent.tools.base import Tool
 from lineup_agent.tools.car import CarAccount, build_car, build_car_tools
@@ -50,9 +51,13 @@ def has_home_devices(settings: Settings) -> bool:
 
 
 def home_network_client(settings: Settings) -> httpx.AsyncClient:
+    proxy = settings.home_proxy_url or settings.ha_proxy_url
+    transport = None
+    if not proxy and set_in_app(settings, "HUE_BRIDGE_URL", "DEVIALET_URL", "ROUTER_URL"):
+        # An address set from the app: every connection checked, on the home network only.
+        transport = guarded_transport(lan=True)
     return httpx.AsyncClient(
-        proxy=settings.home_proxy_url or settings.ha_proxy_url,
-        timeout=settings.home_timeout_seconds,
+        proxy=proxy, transport=transport, timeout=settings.home_timeout_seconds
     )
 
 

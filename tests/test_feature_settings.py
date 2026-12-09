@@ -137,7 +137,8 @@ def test_a_secret_left_out_stays_and_remove_blanks_it(app, monkeypatch):
     app.app.state.hub_switches.env = app.app.state.hub_switches.base = get_settings()
     ha = fields(sheet(app, "home_assistant"))
     assert ha["HA_TOKEN"]["set"] is True and ha["HA_TOKEN"]["from"] == "server"
-    answer = put(app, "home_assistant", {"HA_URL": "http://ha.home:8123"})
+    # The same address, written again: the token kept stays.
+    answer = put(app, "home_assistant", {"HA_URL": "http://homeassistant.local:8123/"})
     assert answer.status_code == 200, answer.text
     assert fields(answer.json()["settings"])["HA_TOKEN"]["set"] is True
     answer = put(app, "home_assistant", remove=["HA_TOKEN"])
@@ -145,6 +146,70 @@ def test_a_secret_left_out_stays_and_remove_blanks_it(app, monkeypatch):
     # Removed with the whole feature switched off, .env's token is blanked at startup.
     assert switch(app, "home_assistant", False)["on"] is False
     assert with_choices(with_app_settings(get_settings())).ha_token is None
+
+
+def test_a_kept_secret_never_leaves_for_a_new_address(app):
+    """A token kept on the server is bound to the address it was given for: a new address
+    without the token again is refused, saved or tested, and nothing is sent anywhere."""
+    network = FakeNetwork(lambda r: httpx.Response(200))
+    app.app.state.settings_network = network
+    saved = put(app, "home_assistant", {"HA_URL": "http://ha.home:8123", "HA_TOKEN": HA_TOKEN})
+    assert saved.status_code == 200, saved.text
+    moved = {"HA_URL": "http://192.168.1.99:8123"}
+    for answer in (
+        put(app, "home_assistant", moved),
+        app.post(f"{BASE}/features/home_assistant/test", json={"values": moved}),
+    ):
+        assert answer.status_code == 422, answer.text
+        assert answer.json()["field"] == "HA_TOKEN"
+        assert answer.json()["detail"].startswith("The address changed")
+    assert network.seen == []
+    french = put(app, "home_assistant", moved, **{"Accept-Language": "fr"})
+    assert french.json()["detail"].startswith("L'adresse a changé")
+    # The same address, tested with the token kept: it goes there.
+    same = app.post(
+        f"{BASE}/features/home_assistant/test", json={"values": {"HA_URL": "http://ha.home:8123"}}
+    )
+    assert same.json()["ok"] is True
+    assert [str(r.url) for r in network.seen] == ["http://ha.home:8123/api/"]
+    assert network.seen[0].headers["Authorization"] == f"Bearer {HA_TOKEN}"
+    # A new address with the token again is fine.
+    again = put(app, "home_assistant", {**moved, "HA_TOKEN": "eyJ-new-token-0001"})
+    assert again.status_code == 200, again.text
+    # Another hosting provider is another destination too.
+    put(app, "hosting", {"HOSTING_PROVIDER": "hetzner", "HOSTING_API_TOKEN": "hz-secret-token"})
+    answer = put(app, "hosting", {"HOSTING_PROVIDER": "hostinger"})
+    assert answer.status_code == 422 and answer.json()["field"] == "HOSTING_API_TOKEN"
+
+
+def test_a_connectors_token_stays_with_its_address(app):
+    network = FakeNetwork(lambda r: httpx.Response(200))
+    app.app.state.settings_network = network
+    first = [{"name": "bank", "url": "https://mcp.example.com/mcp", "token": "tok-123456"}]
+    assert put(app, "connectors", {"MCP_SERVERS": first}).status_code == 200
+    moved = [{"name": "bank", "url": "https://ntfy.example.com/mcp"}]
+    for answer in (
+        put(app, "connectors", {"MCP_SERVERS": moved}),
+        app.post(f"{BASE}/features/connectors/test", json={"values": {"MCP_SERVERS": moved}}),
+    ):
+        assert answer.status_code == 422 and answer.json()["field"] == "MCP_SERVERS"
+        assert "enter the key again" in answer.json()["detail"]
+    assert network.seen == []
+
+
+def test_an_address_set_in_the_app_is_guarded_at_runtime_too(app, env):
+    """Not only checked when saved: what the server calls for it resolves and checks each
+    address at every connection (a name rebound later reaches nothing it refuses)."""
+    from lineup_agent.home_devices import home_network_client
+
+    put(app, "home_devices", {"DEVIALET_URL": "http://192.168.1.40"})
+    settings = with_app_settings(get_settings())
+    assert feature_settings.set_in_app(settings, "DEVIALET_URL")
+    client = home_network_client(settings)
+    pool = client._transport._pool
+    assert isinstance(pool._network_backend, feature_settings._GuardedBackend)
+    assert pool._network_backend.lan is True
+    assert not feature_settings.set_in_app(settings, "HA_URL")
 
 
 def test_an_optional_secret_is_removed(app, env):

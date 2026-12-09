@@ -110,6 +110,8 @@ class Field:
     fields: tuple[Field, ...] = ()
     key_field: str = "name"
     target: str | None = None
+    # A secret: the fields that say where it is sent (_BOUND).
+    bound: tuple[str, ...] = ()
 
     @property
     def attr(self) -> str:
@@ -260,6 +262,30 @@ class _GuardedTransport(httpx.AsyncHTTPTransport):
         )
 
 
+def guarded_transport(lan: bool) -> httpx.AsyncHTTPTransport:
+    """A transport that resolves, checks and connects to the checked address at every
+    connection: what the server uses for an address set from the app, at runtime too, so a
+    name rebound after it was saved still reaches nothing it refuses."""
+    return _GuardedTransport(lan)
+
+
+_RUNTIME: dict[bool, httpx.AsyncClient] = {}
+
+
+def guarded_client(lan: bool = False) -> httpx.AsyncClient:
+    """The shared client of the integrations whose address was set from the app."""
+    if lan not in _RUNTIME:
+        _RUNTIME[lan] = httpx.AsyncClient(transport=_GuardedTransport(lan), trust_env=False)
+    return _RUNTIME[lan]
+
+
+def set_in_app(settings: Settings, *keys: str) -> bool:
+    """Whether one of these settings (``HA_URL``) was set from the app's Configure sheets."""
+    if not settings.hub_enabled:
+        return False
+    return bool(AppSettings(settings.hub_path).keys() & set(keys))
+
+
 # --- Errors -----------------------------------------------------------------------------------
 
 _ERRORS: dict[str, dict[str, str]] = {
@@ -346,6 +372,12 @@ _ERRORS: dict[str, dict[str, str]] = {
         "Rellena al menos uno de ellos.",
         "请至少填写其中一项。",
     ),
+    "rebind": _l(
+        "The address changed: enter the key again for the new one.",
+        "L'adresse a changé : saisis à nouveau la clé pour la nouvelle.",
+        "La dirección ha cambiado: vuelve a introducir la clave para la nueva.",
+        "地址已更改：请为新地址重新输入密钥。",
+    ),
     "invalid": _l(
         "The server cannot use this value.",
         "Le serveur ne peut pas utiliser cette valeur.",
@@ -379,8 +411,29 @@ _TOKEN_HELP = _l(
 )
 
 
+# A secret bound to where it is sent: the settings (or, in an ``objects`` item, the sub-field)
+# that say where. Change one of them and the secret must come again in the same request, so
+# a key kept on the server never leaves for an address it was not given for.
+_BOUND: dict[str, tuple[str, ...]] = {
+    "HA_TOKEN": ("HA_URL",),
+    "NTFY_TOKEN": ("NTFY_URL",),
+    "ROUTER_PASSWORD": ("ROUTER_URL",),
+    "HUE_APP_KEY": ("HUE_BRIDGE_URL",),
+    "HOSTING_API_TOKEN": ("HOSTING_PROVIDER",),
+    "token": ("url",),
+}
+
+
 def _secret(key: str, label: dict[str, str], *, required: bool = False, **kw: Any) -> Field:
-    return Field(key, "secret", label, kw.pop("help", _TOKEN_HELP), required=required, **kw)
+    return Field(
+        key,
+        "secret",
+        label,
+        kw.pop("help", _TOKEN_HELP),
+        required=required,
+        bound=_BOUND.get(key, ()),
+        **kw,
+    )
 
 
 _GITHUB = Config(
@@ -1666,6 +1719,11 @@ async def _list(f: Field, value: Any, key: str) -> list[Any]:
     return out
 
 
+def _place(value: Any) -> str:
+    """Where a destination setting points, compared without a trailing slash or case."""
+    return _plain(value).strip().rstrip("/").lower()
+
+
 async def _objects(f: Field, value: Any, key: str, before: list[Any]) -> list[dict[str, Any]]:
     """A list of small forms. A secret left out of an item keeps the one its namesake had."""
     if not isinstance(value, list):
@@ -1681,21 +1739,26 @@ async def _objects(f: Field, value: Any, key: str, before: list[Any]) -> list[di
         if not isinstance(entry, dict):
             raise SettingError(key, "list")
         item: dict[str, Any] = {}
+        left_out: list[Field] = []
         for sub in f.fields:
             raw = entry.get(sub.key)
             if raw is None or (sub.secret and raw == ""):
-                if sub.secret and isinstance(old := kept.get(entry.get(f.key_field)), dict):
-                    if is_set(old.get(sub.key)):
-                        item[sub.key] = _plain(old.get(sub.key))
-                        continue
-                if sub.required:
-                    raise SettingError(key, "required")
+                left_out.append(sub)
                 continue
             checked = await _one(sub, raw, key)
             if checked is None and sub.required:
                 raise SettingError(key, "required")
             if checked is not None:
                 item[sub.key] = checked
+        old = kept.get(item.get(f.key_field))
+        for sub in left_out:
+            # A secret left out keeps its namesake's, only while it goes to the same place.
+            if sub.secret and isinstance(old, dict) and is_set(old.get(sub.key)):
+                if any(_place(item.get(b)) != _place(old.get(b)) for b in sub.bound):
+                    raise SettingError(key, "rebind")
+                item[sub.key] = _plain(old.get(sub.key))
+            elif sub.required:
+                raise SettingError(key, "required")
         out.append(item)
     names = [item.get(f.key_field) for item in out]
     if len(set(names)) != len(names):
@@ -1732,6 +1795,13 @@ async def check(
     for f in known.values():
         if f.required and f.attr in changes and not is_set(after[f.attr]):
             raise SettingError(f.key, "required")
+        # A secret kept on the server stays bound to where it was given for: send it again
+        # with a new address, or it never leaves for that address (a save or a test).
+        if f.secret and f.bound and f.attr not in changes and is_set(getattr(settings, f.attr)):
+            for bound in f.bound:
+                place = known[bound].attr
+                if place in changes and _place(changes[place]) != _place(getattr(settings, place)):
+                    raise SettingError(f.key, "rebind")
     if config.one_of and any(k.lower() in changes for k in config.one_of):
         if not any(is_set(after[k.lower()]) for k in config.one_of):
             raise SettingError(config.one_of[0], "one_of")
