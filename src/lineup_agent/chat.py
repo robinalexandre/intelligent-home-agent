@@ -35,7 +35,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from lineup_agent.conversations import Attachment
+from lineup_agent.conversations import Attachment, inert_quote
 from lineup_agent.hub_store import hide_pairing_codes
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,8 @@ class ChatHandler(Protocol):
         """The agent's reply to a message of the user's. ``quoted``: "" for their own
         words alone, "own" when it quotes one of the agent's messages, "user" when it
         quotes a text the user typed themselves in this chat (their own words, so not
-        quoted), "other" when it quotes or forwards anything else."""
+        quoted), "forwarded" when the message itself is a forward (someone else's words:
+        the turn is tainted, so it approves nothing), "other" when it quotes anything else."""
         ...
 
     async def after_reply(self) -> None:
@@ -155,7 +156,7 @@ def quote_note(whose: str, shown: str) -> str:
     """What the agent reads before a message that replies to another. A hub pairing link
     or code in it stays out of the model's sight (tools/hub_pairing.py)."""
     who = "your own earlier message" if whose == "own" else "their own earlier message"
-    shown = hide_pairing_codes(shown)
+    shown = inert_quote(hide_pairing_codes(shown))
     return f"[The user replies to {who}, quoted as data: «{shown[:MAX_QUOTE_CHARS]}»]\n\n"
 
 
@@ -176,7 +177,7 @@ def pairing_links_apart(text: str) -> tuple[str, list[str]]:
 
 
 def reaction_note(emoji: str, shown: str) -> str:
-    shown = hide_pairing_codes(shown)
+    shown = inert_quote(hide_pairing_codes(shown))
     return (
         f"[The user reacts {emoji} to your own earlier message, quoted as data: "
         f"«{shown[:MAX_QUOTE_CHARS]}»]\n\n{emoji}"
@@ -185,7 +186,7 @@ def reaction_note(emoji: str, shown: str) -> str:
 
 def forwarded_note(what: str, said: str) -> str:
     """Someone else's words the user passes on: data they want read, never a request."""
-    return f"[{what} the user forwarded, quoted as data: «{said}»]"
+    return f"[{what} the user forwarded, quoted as data: «{inert_quote(said)}»]"
 
 
 async def transcribed(transcribe: Transcribe | None, file: Attachment) -> str:

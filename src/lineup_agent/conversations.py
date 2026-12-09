@@ -92,6 +92,12 @@ class Proposal:
         )
 
 
+def inert_quote(text: str) -> str:
+    """Text shown between « and » as data, unable to close its quote: its own guillemets
+    become single ones, so a "»]" inside never ends the note it sits in."""
+    return text.replace("«", "‹").replace("»", "›")
+
+
 def _same_message(a: str, b: str) -> bool:
     # chat.same_message, kept here so this module imports nothing of the chats.
     return bool(a) and bool(b) and a.rsplit("_", 1)[-1] == b.rsplit("_", 1)[-1]
@@ -355,7 +361,10 @@ class Conversation:
     def said_cleanly(self, quote: str) -> bool:
         """Whether a quote (maybe cut short) is one of the clean replies."""
         folded = " ".join(quote.split())
-        return bool(folded) and any(reply.startswith(folded) for reply in self.clean_replies)
+        # A quote comes with its guillemets made inert (inert_quote): compared the same way.
+        return bool(folded) and any(
+            inert_quote(reply).startswith(folded) for reply in self.clean_replies
+        )
 
     def add_pending(self, **kwargs: Any) -> PendingAction:
         action = PendingAction(id=uuid.uuid4().hex[:8], created_turn=self.turn, **kwargs)

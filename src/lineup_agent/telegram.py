@@ -461,8 +461,8 @@ class TelegramChannel:
         quoted, whose = self._quoted(message)
         forwarded = "forward_origin" in message or "forward_date" in message
         if forwarded:
-            # Someone else's words, whatever it quotes: data, never a request.
-            whose = "other"
+            # Someone else's words, whatever it quotes: data, never a request nor a go.
+            whose = "forwarded"
         if forwarded and text:
             text = forwarded_note("A message", text)
         files = None

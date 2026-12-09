@@ -738,8 +738,8 @@ class WhatsAppChannel:
         quoted, whose = await self._quoted(message)
         forwarded = _forwarded(message)
         if forwarded:
-            # Someone else's words, whatever it quotes: data, never a request.
-            whose = "other"
+            # Someone else's words, whatever it quotes: data, never a request nor a go.
+            whose = "forwarded"
             if text and not message.get("hasMedia"):
                 text = forwarded_note("A message", text)
         files = None
