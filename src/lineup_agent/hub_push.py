@@ -108,6 +108,17 @@ LEVELS = {
     "chat.reply": "active",
     "chat.proposal": "time-sensitive",
 }
+# The kind of item (hub_space.KINDS) each family of events is about.
+EVENT_KINDS = {
+    "pr": "pr",
+    "review": "review",
+    "run": "build",
+    "issue": "issue",
+    "handoff": "handoff",
+    "reminder": "reminder",
+    "meal": "meal",
+    "chat": "chat",
+}
 BADGES = ("pro", "all", "none")
 ENVIRONMENTS = ("sandbox", "production")
 MODES = ("off", "direct", "relay")
@@ -1379,11 +1390,31 @@ class PushCenter:
 
     # --- Fan-out -----------------------------------------------------------------------
 
+    def checked(self, event: Event) -> Event:
+        """The event Pro when its own words (title, subtitle, body, link) name confidential
+        work, whatever the item it came from was judged: a branch, a pipeline or a comment
+        line may name what the item's address did not."""
+        if event.space == "pro":
+            return event
+        kind = EVENT_KINDS.get(event.family)
+        if kind is None:
+            return event
+        words = {
+            "title": event.title,
+            "subtitle": event.subtitle,
+            "body": event.body,
+            "url": event.url or "",
+        }
+        if self.space(kind, words) == "pro":
+            return replace(event, space="pro")
+        return event
+
     def notify(self, event: Event, world: World | None = None) -> str | None:
         """Queues the event for every device that wants it; answers the notification id,
         None when no device does or it was sent already."""
         if not self.enabled:
             return None
+        event = self.checked(event)
         if event.occurrence is not None and self.store.notified(
             event.kind, event.item_id, event.occurrence
         ):

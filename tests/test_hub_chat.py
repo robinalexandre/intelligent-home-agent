@@ -753,6 +753,9 @@ async def test_a_reply_naming_a_confidential_host_is_pro(rig):
     script(rig.llm, text_response("Sunny all day."))
     await rig.say("Weather?")
     assert rig.center.events[-1].space == "perso"
+    script(rig.llm, text_response("Done.\ngit.example.com/team/app is merged."))
+    await rig.say("And now?")
+    assert rig.center.events[-1].space == "pro"
 
 
 class StubWhatsApp:

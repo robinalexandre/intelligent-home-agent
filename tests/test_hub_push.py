@@ -5,6 +5,7 @@ reminders, and the push routes."""
 import asyncio
 import json
 from datetime import UTC, date, datetime, timedelta
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -226,6 +227,19 @@ def test_a_reminder_linking_a_confidential_host_is_pro_and_its_text_stays_home()
     payload = alert_payload(event, "n_1", Prefs.of({}), None, EN)
     assert "Review the release" not in json.dumps(payload)
     assert payload["aps"]["alert"]["title"] == EN.hub_push_hidden_title
+
+
+def test_an_event_whose_own_words_name_confidential_work_is_pro():
+    def rule(kind, item):
+        return space_of(kind, item, pro_hosts=["git.example.com"], pro_repos=["corp/billing"])
+
+    center = SimpleNamespace(space=rule)
+    run = Event("run.failed", "r1", "perso", "A run failed", "app · ci.git.example.com · main")
+    assert PushCenter.checked(center, run).space == "pro"
+    comment = Event("pr.comment", "p1", "perso", "app #4", "See corp/billing#12")
+    assert PushCenter.checked(center, comment).space == "pro"
+    plain = Event("run.failed", "r2", "perso", "A run failed", "app · deploy · main")
+    assert PushCenter.checked(center, plain).space == "perso"
 
 
 # --- Payloads -----------------------------------------------------------------------------

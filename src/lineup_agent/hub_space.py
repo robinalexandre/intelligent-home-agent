@@ -23,6 +23,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import unquote, urlsplit
 
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
 
@@ -175,16 +176,67 @@ def host_key(host: str) -> str:
     return text.strip(".").removeprefix("www.")
 
 
+def _path_key(host: str, path: str) -> str:
+    """``owner/name`` (``project/name`` on Azure DevOps) of a repository's address."""
+    clone = path.rstrip("/").endswith(".git")
+    parts = [p.removesuffix(".git") for p in path.split("/") if p]
+    if "_git" in parts:
+        # Azure DevOps: …/<project>/_git/<name>/…
+        at = parts.index("_git")
+        return f"{parts[at - 1]}/{parts[at + 1]}" if 0 < at < len(parts) - 1 else ""
+    if host.endswith("dev.azure.com") and parts[:1] == ["v3"]:
+        # Its SSH remote: v3/<organization>/<project>/<name>.
+        return "/".join(parts[2:4]) if len(parts) >= 4 else ""
+    if "-" in parts:
+        # GitLab: the project's path ends where "/-/" starts.
+        parts = parts[: parts.index("-")]
+        clone = True
+    if len(parts) < 2:
+        return ""
+    # A clone address or a GitLab page is the project's whole path (subgroups first); any
+    # other page starts with the owner and the name (GitHub, Gitea, Bitbucket).
+    return "/".join(parts[-2:] if clone else parts[:2])
+
+
+# A repository's address in a text: a link, or an SSH remote (git@host:owner/name.git).
+_ADDRESS = re.compile(
+    r"(?:https?|ssh|git)://[^\s<>\"'()\[\]{}]+|[\w.-]+@[\w.-]+:[^\s<>\"'()\[\]{}]+"
+)
+
+
+def _address_key(address: str) -> str:
+    if "://" in address:
+        parts = urlsplit(address)
+        return _path_key((parts.hostname or "").lower(), unquote(parts.path))
+    user_host, _, path = address.partition(":")
+    return _path_key(user_host.rpartition("@")[2].lower(), path)
+
+
 def repo_key(repo: str) -> str:
-    """How confidential repositories compare: ``owner/name`` in lower case, without a
-    host, a ``.git`` end or slashes around it."""
-    text = folded(repo).lower().strip().strip("/").removesuffix(".git")
-    parts = [p for p in text.split("/") if p]
-    return "/".join(parts[-2:]) if len(parts) >= 2 else text
+    """How confidential repositories compare: ``owner/name`` in lower case
+    (``project/name`` on Azure DevOps), read from a repository's address the way the forge
+    lays it out, or from a name typed as ``owner/name`` (``group/subgroup/name`` and
+    ``organization/project/name`` keep their last two parts)."""
+    text = folded(repo).lower().strip()
+    if _ADDRESS.fullmatch(text):
+        return _address_key(text)
+    plain = text.strip("/").removesuffix(".git")
+    return _path_key("", f"{plain}.git") if "/" in plain else plain
+
+
+def text_leaves(value: Any) -> list[str]:
+    """Every string inside ``value`` (a mapping, a list, nested), in order."""
+    if isinstance(value, str):
+        return [value] if value else []
+    if isinstance(value, Mapping):
+        return [leaf for item in value.values() for leaf in text_leaves(item)]
+    if isinstance(value, list | tuple):
+        return [leaf for item in value for leaf in text_leaves(item)]
+    return []
 
 
 def _strings(item: Mapping[str, Any]) -> list[str]:
-    return [value for value in item.values() if isinstance(value, str) and value]
+    return text_leaves(item)
 
 
 def _names_host(text: str, hosts: set[str]) -> bool:
@@ -198,7 +250,11 @@ def _names_host(text: str, hosts: set[str]) -> bool:
 
 
 def _names_repo(text: str, repos: set[str]) -> bool:
-    lowered = text.lower()
+    """A repository of ``repos`` in the text: an address of it, parsed as its forge lays it
+    out, or its ``owner/name`` written as a whole name."""
+    lowered = folded(text).lower()
+    if any(_address_key(address) in repos for address in _ADDRESS.findall(lowered)):
+        return True
     for repo in repos:
         start = lowered.find(repo)
         while start >= 0:

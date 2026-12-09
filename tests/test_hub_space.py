@@ -155,6 +155,51 @@ def test_the_confidential_names_are_compared_in_one_form(tmp_path):
     assert rules.space("pr", {"url": "https://git.example.com/a/b/pull/1"}) == "pro"
 
 
+@pytest.mark.parametrize(
+    ("typed", "named"),
+    [
+        (
+            "https://dev.azure.com/example-org/billing/_git/app",
+            "https://example-org.visualstudio.com/billing/_git/app/pullrequest/12",
+        ),
+        ("billing/_git/app", "git@ssh.dev.azure.com:v3/example-org/billing/app"),
+        ("example-org/billing/app", "https://dev.azure.com/example-org/billing/_git/app"),
+        (
+            "https://gitlab.example.com/group/sub/app.git",
+            "https://gitlab.example.com/group/sub/app/-/merge_requests/3",
+        ),
+        (
+            "https://github.com/Example-Corp/Billing",
+            "https://github.com/example-corp/billing/pull/4",
+        ),
+        ("example-corp/billing.git", "git@github.com:example-corp/billing.git"),
+    ],
+)
+def test_a_repository_is_read_from_its_address_as_its_forge_lays_it_out(typed, named):
+    assert space_of("pr", {"url": named}, pro_repos=[typed]) == "pro"
+
+
+@pytest.mark.parametrize(
+    "named",
+    [
+        "https://dev.azure.com/example-org/billing/_git/app-docs/pullrequest/1",
+        "https://github.com/example-corp/app/pull/4",
+        "https://github.com/someone/billing/pull/4",
+    ],
+)
+def test_another_repository_of_the_same_forge_stays_perso(named):
+    typed = "https://dev.azure.com/example-org/billing/_git/app"
+    assert space_of("pr", {"url": named}, pro_repos=[typed]) == "perso"
+
+
+def test_every_text_inside_the_item_is_read():
+    item = {
+        "url": "https://github.com/a/b/pull/1",
+        "seen": {"checks": [{"link": "https://ci.git.example.com/9"}]},
+    }
+    assert space_of("pr", item, pro_hosts=["git.example.com"]) == "pro"
+
+
 def test_the_rule_refuses_what_it_cannot_judge():
     with pytest.raises(ValueError):
         space_of("pizza", {})

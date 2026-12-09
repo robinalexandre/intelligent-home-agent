@@ -756,7 +756,11 @@ says otherwise**. First match wins:
    run's address, a note's front matter and body, a chat message's words), a repository
    of `pro_repos` (`owner/name`, as a whole name), or a computer of `pro_machines` (a
    note's `from`, `for`, `run_by` or `machine`): `pro`. Its text then never travels in a
-   push (§11.2).
+   push (§11.2). A repository is read from its address the way its forge lays it out
+   (`owner/name` on GitHub, the project's path before `/-/` on GitLab, `project/name`
+   around `_git` on Azure DevOps and in its SSH remote), on both the list's side and the
+   item's. A push whose own words (title, subtitle, body, link) name confidential work is
+   Pro too, whatever its item was judged.
 5. Anything else: `perso`.
 
 A note of the knowledge base (`note`) follows its own `space:` (passed in its node's
