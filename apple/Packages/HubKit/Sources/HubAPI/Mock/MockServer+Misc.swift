@@ -209,7 +209,7 @@ extension MockServer {
     /// The sheets the demo has (Fixtures "feature-settings-*"); the other features show none.
     static let demoSheets: [String: FeatureSheet] = {
         var sheets: [String: FeatureSheet] = [:]
-        for name in ["telegram", "home_assistant", "connectors"] {
+        for name in ["telegram", "home_assistant", "connectors", "vault_bitwarden", "vault_onepassword"] {
             let fixture = "feature-settings-" + name.replacingOccurrences(of: "_", with: "-")
             if let sheet = try? Fixtures.decode(FeatureSheetAnswer.self, from: fixture).settings { sheets[name] = sheet }
         }
@@ -337,6 +337,13 @@ extension MockServer {
             if copy.name == "handoff_signing" {
                 copy.on = true
                 copy.served = true
+            }
+            // The remote browser runs in the demo, so its page and the fill sheet can be shown.
+            if feature.name == "browser" {
+                copy.on = true
+                copy.served = true
+                copy.missing = nil
+                copy.notInApp = nil
             }
             guard feature.feature != nil else { return copy }
             copy.on = true

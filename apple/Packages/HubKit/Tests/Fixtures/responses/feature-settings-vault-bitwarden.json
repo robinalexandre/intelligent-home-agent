@@ -1,0 +1,72 @@
+{
+  "settings": {
+    "name": "vault_bitwarden",
+    "what": "Un compte Bitwarden ou Vaultwarden dédié, sa clé d'API et son mot de passe.",
+    "fields": [
+      {
+        "key": "BITWARDEN_URL",
+        "kind": "url",
+        "label": "Serveur",
+        "help": "https://vault.bitwarden.com, https://vault.bitwarden.eu ou l'adresse de ton Vaultwarden.",
+        "required": true,
+        "from": null,
+        "value": null,
+        "placeholder": "https://vault.bitwarden.com",
+        "lan": true
+      },
+      {
+        "key": "BITWARDEN_EMAIL",
+        "kind": "text",
+        "label": "E-mail du compte",
+        "help": "Un compte dédié qui ne contient que les connexions que l'assistant peut utiliser.",
+        "required": true,
+        "from": null,
+        "value": null,
+        "placeholder": "lineup@example.com"
+      },
+      {
+        "key": "BITWARDEN_CLIENT_ID",
+        "kind": "text",
+        "label": "Clé d'API : client_id",
+        "help": "Paramètres du compte > Sécurité > Clés > Voir la clé d'API.",
+        "required": true,
+        "from": null,
+        "value": null,
+        "placeholder": "user.00000000-0000-0000-0000-000000000000"
+      },
+      {
+        "key": "BITWARDEN_CLIENT_SECRET",
+        "kind": "secret",
+        "label": "Clé d'API : client_secret",
+        "help": "Gardé sur ton serveur uniquement ; jamais réaffiché.",
+        "required": true,
+        "from": null,
+        "set": false
+      },
+      {
+        "key": "BITWARDEN_PASSWORD",
+        "kind": "secret",
+        "label": "Mot de passe principal du compte",
+        "help": "Déchiffre le coffre sur ton serveur, seulement quand une connexion est remplie ; jamais réaffiché.",
+        "required": true,
+        "from": null,
+        "set": false
+      },
+      {
+        "key": "BITWARDEN_COLLECTION",
+        "kind": "text",
+        "label": "ID de la collection (facultatif)",
+        "help": "Seulement les connexions de cette collection.",
+        "required": false,
+        "from": null,
+        "value": null,
+        "placeholder": ""
+      }
+    ],
+    "one_of": [],
+    "configured": false,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

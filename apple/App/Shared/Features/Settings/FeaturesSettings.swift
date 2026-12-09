@@ -297,6 +297,7 @@ struct FeaturesList: View {
         let groups = FeatureSearch.filter(all, query)
         let waiting = FeatureSearch.filter(toConnect, query)
         let searching = !FeatureSearch.words(query).isEmpty
+        let fills = features.contains { $0.name == PasswordVault.fillFeature && $0.on && $0.served }
         Section {
             Text(SettingsCopy.string("settings.features.intro"))
                 .font(.hub.footnote)
@@ -340,7 +341,8 @@ struct FeaturesList: View {
                             configure: feature.hasConfigure ? { configure(feature) } : nil,
                             addToServer: feature.canAddToServer ? { addToServer(feature) } : nil,
                             serverJob: serverJob.shown(for: feature.name),
-                            computers: feature.asksComputers ? computers.map { open in { open(feature) } } : nil)
+                            computers: feature.asksComputers ? computers.map { open in { open(feature) } } : nil,
+                            fills: fills)
                         .id(ServerJobRow.id(feature.name))
                     }
                 }
@@ -551,6 +553,13 @@ struct FeatureRow: View {
     var serverJob: ServerJobProgress?
     /// Ordinateurs, on the signing feature: ask a computer, never approve.
     var computers: (() -> Void)?
+    /// The hub serves the fill sheet: the remote browser's row offers it.
+    var fills = false
+
+    /// The remote browser running: its row opens its page and the fill sheet.
+    private var browserRunning: Bool {
+        feature.name == "browser" && feature.on && feature.served
+    }
 
     var body: some View {
         if feature.kind == .onEachDevice {
@@ -595,6 +604,9 @@ struct FeatureRow: View {
                     .font(.hub.footnote.weight(.semibold))
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("computers.\(feature.name)")
+            }
+            if browserRunning {
+                BrowserRowActions(fills: fills)
             }
         }
     }

@@ -53,11 +53,13 @@ public actor MockServer: HubTransport {
     public func send(_ urlRequest: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let request = MockRequest(urlRequest)
         let size = request.body?.count ?? 0
+        // A login typed from the phone's passwords is never kept, not even by the demo.
+        let keepsBody = size <= Self.recordedBodyLimit && request.path != "/browser/fill"
         recorded.append(
             RecordedRequest(
                 method: request.method, path: request.path, query: request.query.mapValues { $0.last ?? "" },
                 headers: urlRequest.allHTTPHeaderFields ?? [:],
-                body: size <= Self.recordedBodyLimit ? request.body : nil, bodySize: size))
+                body: keepsBody ? request.body : nil, bodySize: size))
         if recorded.count > Self.recordedLimit { recorded.removeFirst(recorded.count - Self.recordedLimit) }
         if options.latency > .zero { try await Task.sleep(for: options.latency) }
         if offline { throw URLError(.notConnectedToInternet) }
@@ -132,6 +134,7 @@ public actor MockServer: HubTransport {
             return try connectorSignInRoute(request, parts: parts)
         case "features": return try featuresRoute(request, parts: parts)
         case "handoff-trust": return try handoffTrustRoute(request, parts: parts)
+        case "browser": return try browserRoute(request, parts: parts)
         case "to-connect": return try toConnectRoute(request, parts: parts)
         case "restart":
             guard request.method == "POST", parts.count == 1 else { throw .notFound }

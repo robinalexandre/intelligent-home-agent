@@ -80,6 +80,8 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "feature-settings-home-assistant": FeatureSheetAnswer.self,
     "feature-settings-connectors": FeatureSheetAnswer.self,
     "handoff-trust": HandoffTrust.self,
+    "feature-settings-vault-bitwarden": FeatureSheetAnswer.self,
+    "feature-settings-vault-onepassword": FeatureSheetAnswer.self,
     // A hub that serves its features without letting the app switch them, and predates the groups.
     "features-compat": FeatureList.self,
     "to-connect": ToConnectList.self,

@@ -152,6 +152,31 @@ public enum Routes {
         }
     }
 
+    /// The remote browser: its page opened once from a link, and a login filled from the
+    /// phone's passwords or from a vault on the server (hub-api.md §2.5, "Fill a login").
+    public enum Browser {
+        /// A link that opens the browser's page once (`404` where the page has a login of its own).
+        public static func door() -> Endpoint<BrowserDoorLink> {
+            .send(.post, "/browser/door", body: [String: String](), query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// The login field focused in the page now, its origin and the vaults on.
+        public static func loginField() -> Endpoint<LoginField> {
+            .get("/browser/login-field", query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(10))
+        }
+
+        /// Types the values into the page, only while it is still on `fill.origin`. Sent once,
+        /// never retried by an outbox: a value is never kept to be sent again.
+        public static func fill(_ fill: PasswordFill) -> Endpoint<FillAnswer> {
+            .send(.post, "/browser/fill", body: fill, query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// The server's vault looks the login up for the page's site and types it.
+        public static func vaultFill(origin: String) -> Endpoint<FillAnswer> {
+            .send(.post, "/browser/vault-fill", body: VaultFill(origin: origin), query: [QueryItem("lang", HubLanguage.code)])
+        }
+    }
+
     /// Where the assistant writes by itself and asks its questions (hub-api.md, main channels).
     public enum MainChannels {
         /// Every chat the hub knows, and which are main; what they need in French.
