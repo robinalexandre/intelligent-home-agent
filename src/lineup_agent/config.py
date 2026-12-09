@@ -582,9 +582,10 @@ class Settings(BaseSettings):
     router_presence_devices: CsvList = []
     # The home sentinel (sentinel.py, docs/home-devices.md#the-sentinel): rules in code
     # that alert the user, never act. Motion on the Netatmo cameras while the user is away
-    # needs SENTINEL_PRESENCE_ENTITY, the Home Assistant entity that says whether they are
-    # home (a person.*, a device_tracker.*); batteries and devices offline need a Nuki lock
-    # or Netatmo. SENTINEL_DESCRIBE_MODEL describes an event's picture (empty: as
+    # reads Lineup's location, the Wi-Fi departure watch and, when set,
+    # SENTINEL_PRESENCE_ENTITY, a Home Assistant entity that says whether they are home (a
+    # person.*, a device_tracker.*); batteries and devices offline need a Nuki lock or
+    # Netatmo. SENTINEL_DESCRIBE_MODEL describes an event's picture (empty: as
     # DRIVE_OCR_MODEL); its picture goes to that model's provider.
     sentinel: bool = False
     sentinel_presence_entity: str | None = None

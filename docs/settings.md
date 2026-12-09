@@ -175,7 +175,7 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 | `ROUTER_URL`, `ROUTER_USERNAME` | the provider's | Where the router answers and its admin user (Livebox: `http://192.168.1.1`, `admin`). |
 | `ROUTER_PRESENCE_DEVICES` | unset | Your phones as the router names them, comma-separated: what `who_is_home` looks for by default. |
 | `SENTINEL` | `false` | The home sentinel: alerts for motion while you are away, batteries and devices offline; it never acts ([the sentinel](home-devices.md#the-sentinel)). |
-| `SENTINEL_PRESENCE_ENTITY` | unset | The Home Assistant entity that says whether you are home (`person.sam`, `device_tracker.phone`): needed for motion while away. |
+| `SENTINEL_PRESENCE_ENTITY` | unset | A Home Assistant entity that says whether you are home (`person.sam`, `device_tracker.phone`): read for motion while away, beside Lineup's location and the Wi-Fi departure watch, which need no Home Assistant. |
 | `SENTINEL_DESCRIBE_MODEL` | `DRIVE_OCR_MODEL`'s | The model that describes an event's picture in one line; the picture goes to its provider. |
 | `WITHINGS_CLIENT_ID`, `WITHINGS_CLIENT_SECRET`, `WITHINGS_REFRESH_TOKEN` | unset | Weigh-ins, activity, sleep and the week's sport sessions from Withings, read-only (`scripts/withings_login.py`). |
 | `WITHINGS_LOGIN_LINK` | `false` | `withings_login`: a link to connect Withings again from the phone. Needs `PUBLIC_URL` and `<PUBLIC_URL>/v1/withings/callback` registered in the Withings app ([health.md](health.md#reconnect-from-the-phone)). |

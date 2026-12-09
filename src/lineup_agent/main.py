@@ -203,7 +203,11 @@ from lineup_agent.review import NightlyReview, lessons, review_note, reviewed_da
 from lineup_agent.self_update import SelfUpdate, open_self_update
 from lineup_agent.self_update import router as self_update_router
 from lineup_agent.sentinel import (
+    AnyPresence,
+    DeparturePresence,
     HomeAssistantPresence,
+    LineupPresence,
+    Presence,
     Sentinel,
     build_sentinel_tools,
     picture_describer,
@@ -649,7 +653,7 @@ def build_registry(
     # The clients others share (the pet supplies watch) and those to close at the end.
     registry.devices = {}
     registry.extend(build_home_device_tools(settings, home_network, http, registry.devices, llm))
-    registry.sentinel = build_sentinel(settings, ha, llm, registry.devices)
+    registry.sentinel = build_sentinel(settings, ha, llm, registry.devices, location)
     registry.extend(build_sentinel_tools(registry.sentinel, settings.language))
     # The sport sessions' sources, merged by get_workouts in this order.
     workout_sources: list[WorkoutSource] = []
@@ -1462,20 +1466,37 @@ def prompt_config(settings: Settings) -> PromptConfig:
     )
 
 
+def sentinel_presence(
+    settings: Settings, ha: HomeAssistantClient | None, location: HubLocation | None
+) -> Presence | None:
+    """Where the sentinel learns the user is away, before the departure watcher starts (its
+    Wi-Fi look joins in then, lifespan): Lineup's word, and Home Assistant's entity."""
+    sources: list[Presence] = []
+    if location is not None:
+        sources.append(LineupPresence(Whereabouts(location)))
+    if ha is not None and settings.sentinel_presence_entity:
+        sources.append(HomeAssistantPresence(ha, settings.sentinel_presence_entity))
+    if len(sources) > 1:
+        return AnyPresence(*sources)
+    return sources[0] if sources else None
+
+
 def build_sentinel(
-    settings: Settings, ha: HomeAssistantClient | None, llm: LLMClient, devices: dict
+    settings: Settings,
+    ha: HomeAssistantClient | None,
+    llm: LLMClient,
+    devices: dict,
+    location: HubLocation | None = None,
 ) -> Sentinel | None:
     """The home sentinel (sentinel.py), when it is on, has a way to reach the user and
     something to watch: the router, the Netatmo cameras and the Nuki lock the home devices
-    built, and the user's presence from Home Assistant."""
+    built, and where the user is from Lineup or Home Assistant."""
     if not settings.sentinel:
         return None
     if not alerts_reach(settings):
         log_error_once("sentinel: off, nothing reaches the user for its alerts (a chat, NTFY_URL)")
         return None
-    presence = None
-    if ha is not None and settings.sentinel_presence_entity:
-        presence = HomeAssistantPresence(ha, settings.sentinel_presence_entity)
+    presence = sentinel_presence(settings, ha, location)
     model = settings.sentinel_describe_model
     sentinel = Sentinel(
         Path(settings.data_dir) / "sentinel.json",
@@ -1489,9 +1510,11 @@ def build_sentinel(
         ),
         language=settings.language,
     )
+    sentinel.location = location
     if not sentinel.watches_something():
         log_error_once(
-            "sentinel: off, nothing to watch (a router, Netatmo with a presence, or Nuki)"
+            "sentinel: off, nothing to watch (a router, Netatmo with Lineup's location or "
+            "a presence entity, or Nuki)"
         )
         return None
     return sentinel
@@ -4055,8 +4078,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     devices = getattr(registry, "devices", {})
     app.state.departure = None
     app.state.hub_locator = None
+    locator = phone_locator(app, location)
     if settings.departure_check and isinstance(registry, ToolRegistry):
-        locator = phone_locator(app, location)
         check = Departure(
             registry,
             language=settings.language,
@@ -4076,6 +4099,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.hub_locator = locator
         if app.state.departure is not None:
             jobs += watch_departures(app, check, location, settings.departure_wifi_poll_seconds)
+    if isinstance(sentinel, Sentinel):
+        join_sentinel_presence(app, sentinel, locator, location)
     if (alerts := getattr(registry, "activity_alerts", None)) is not None:
         alert_title = strings(settings.language).activity_alert_title
 
@@ -4681,6 +4706,24 @@ def phone_locator(app: FastAPI, location: HubLocation | None) -> PhoneLocator | 
     if location is None or push is None or not push.enabled or seconds <= 0:
         return None
     return PhoneLocator(location, push, timeout=seconds)
+
+
+def join_sentinel_presence(
+    app: FastAPI,
+    sentinel: Sentinel,
+    locator: PhoneLocator | None,
+    location: HubLocation | None,
+) -> None:
+    """The sentinel's motion rule reads the departure watcher's Wi-Fi look too, and asks
+    the phone where it is before alerting, as the departure watcher does."""
+    departure = app.state.departure
+    if isinstance(departure, Departure) and departure.watches_wifi:
+        wifi = DeparturePresence(departure, Whereabouts(location) if location else None)
+        others = sentinel.presence
+        sentinel.presence = AnyPresence(wifi, others) if others is not None else wifi
+    if locator is not None and sentinel.location is not None:
+        sentinel.locate = locator.ask
+        app.state.hub_locator = locator
 
 
 def departure_wifi_device(settings: Settings) -> str:

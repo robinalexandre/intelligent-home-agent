@@ -7,11 +7,17 @@ Three rules, each with its own switch (set_sentinel_rule):
   "Unknown". The first look records every device the router knows, silently. Phones use a
   private address per network: each address is alerted once, never again. Without a router
   the rule stays unavailable.
-- ``motion_away``: every 2 minutes while the user is away (``Presence``: a Home Assistant
-  entity that says whether they are home), the Netatmo cameras' new human or movement
-  events, or an unknown face (animals left out), come with their picture and a one-line
-  description. One alert per camera per 10 minutes at most: the later events are counted
-  in the next one.
+- ``motion_away``: every 2 minutes while the user is away, the Netatmo cameras' new human
+  or movement events, or an unknown face (animals left out), come with their picture and a
+  one-line description. One alert per camera per 10 minutes at most: the later events are
+  counted in the next one. Away comes from what the departure watcher reads (departure.py):
+  the phone off the home Wi-Fi, Lineup's last position and home zone crossings
+  (hub_location.py), and, when set, a Home Assistant entity; any of them saying away is
+  enough. Each event then gets Lineup's word: an entry into the home zone in the minutes
+  before it, or a fresh position inside it (sent before the event or since), is the user
+  coming home, not an intruder. With no fresh position at all, the phone is asked for one
+  first (hub_locate.py), at most once per 10 minutes; no answer, or away, and it is said.
+  With none of those sources, the rule stays off.
 - ``batteries``: every 15 minutes, a Nuki lock's critical batteries, a Netatmo camera or
   module offline for over an hour, a module's low battery. One alert per issue, again only
   once it cleared.
@@ -36,20 +42,25 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 from zoneinfo import ZoneInfo
 
 from PIL import Image, UnidentifiedImageError
 
 from lineup_agent.chat import same_message
 from lineup_agent.conversations import Attachment
+from lineup_agent.departure import HOME, Departure, Whereabouts
 from lineup_agent.engine import ClaudeCodeEngine, subscription_first
 from lineup_agent.i18n import strings
 from lineup_agent.llm import LLMClient
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
+from lineup_agent.tools.find_my import distance_m
 from lineup_agent.tools.netatmo import CAMERA_TYPES, Netatmo, _text, has_picture
 from lineup_agent.tools.nuki import Nuki, _shown_lock
 from lineup_agent.tools.router import NetworkDevice, Router
+
+if TYPE_CHECKING:
+    from lineup_agent.hub_location import HubLocation
 
 __all__ = ["NetworkDevice", "Outbox", "Presence", "Router", "Sentinel"]
 
@@ -70,6 +81,10 @@ MAX_LISTED = 10
 MAX_DEVICES = 1000
 MAX_ALERTS = 20
 MOTION_WINDOW = timedelta(minutes=10)
+# Lineup saw the phone enter the home zone this long before a motion: the user coming home.
+ARRIVAL_WINDOW = timedelta(minutes=15)
+# A Lineup position inside the home zone this old still has the user home.
+FRESH_POSITION = timedelta(minutes=30)
 OFFLINE_AFTER = timedelta(hours=1)
 LOW_BATTERY = {"low", "very_low"}
 DESCRIBE_SECONDS = 20.0
@@ -116,6 +131,60 @@ class HomeAssistantPresence:
         if str(state.get("state") or "") in ("home", "unknown", "unavailable", ""):
             return None
         return _parse(state.get("last_changed")) or datetime.now(UTC)
+
+
+class LineupPresence:
+    """Away while Lineup's latest word (a position, a home zone crossing) is away."""
+
+    def __init__(self, whereabouts: Whereabouts) -> None:
+        self._where = whereabouts
+
+    async def away_since(self) -> datetime | None:
+        return self._where.away_since()
+
+
+class DeparturePresence:
+    """Away as the departure watcher has it (departure.py: the phone off the home Wi-Fi,
+    unless Lineup placed it at home), until Lineup's latest word since says home."""
+
+    def __init__(self, departure: Departure, whereabouts: Whereabouts | None = None) -> None:
+        self._departure = departure
+        self._where = whereabouts
+
+    async def away_since(self) -> datetime | None:
+        departure = self._departure
+        left = _parse(departure.state.get("away_since"))
+        if not departure.enabled or left is None:
+            return None
+        latest = self._where.latest() if self._where is not None else None
+        if latest is not None and latest[1] == HOME and latest[0] >= left:
+            return None
+        return left
+
+
+class AnyPresence:
+    """Away when any source says so, since the earliest. A source that can't be read is
+    left out, unless none can."""
+
+    def __init__(self, *sources: Presence) -> None:
+        self.sources = sources
+
+    async def away_since(self) -> datetime | None:
+        found: list[datetime] = []
+        failed: ToolError | None = None
+        read = 0
+        for source in self.sources:
+            try:
+                at = await source.away_since()
+            except ToolError as exc:
+                failed = exc
+                continue
+            read += 1
+            if at is not None:
+                found.append(at)
+        if failed is not None and not read:
+            raise failed
+        return min(found, default=None)
 
 
 def _iso(at: datetime) -> str:
@@ -190,6 +259,11 @@ class Sentinel:
         self._netatmo = netatmo
         self._nuki = nuki
         self.presence = presence
+        # Lineup's positions and home zone crossings, when the app shares them (main.py).
+        self.location: HubLocation | None = None
+        # Asks the phone for a fresh position (hub_locate.py), when the hub can (main.py).
+        self.locate: Callable[[], Awaitable[bool]] | None = None
+        self._asked_at: datetime | None = None
         self._describe = describe
         self._s = strings(language)
         self._describe_seconds = describe_seconds
@@ -470,9 +544,82 @@ class Sentinel:
         if self.presence is None:
             return None
         try:
-            return await self.presence.away_since() is not None
+            left = await self.presence.away_since()
         except ToolError:
             return None
+        return left is not None and not self.home_by_lineup(self._now())
+
+    def home_by_lineup(self, at: datetime) -> bool:
+        """Lineup says the user is home at ``at``: its latest word up to then is an entry into
+        the home zone at most ARRIVAL_WINDOW before, or a position inside it (no vaguer than
+        the zone) at most FRESH_POSITION before. A newer exit or position outside wins; a
+        position too vague to place says nothing. False when Lineup says nothing as fresh."""
+        if self.location is None:
+            return False
+        home = next((z for z in self.location.zones() if z.get("home")), None)
+        if home is None:
+            return False
+        kept = self.location.store.read()
+        # (when, home or not, how long it holds), each word up to ``at``.
+        words: list[tuple[datetime, bool, timedelta]] = []
+        for move in kept.transitions or []:
+            moved = _parse(move.get("at"))
+            if move.get("zone") == home["id"] and moved is not None and moved <= at:
+                if move.get("kind") in ("enter", "exit"):
+                    words.append((moved, move["kind"] == "enter", ARRIVAL_WINDOW))
+        fix = kept.last or {}
+        recorded = _parse(fix.get("recorded_at"))
+        try:
+            here = (float(fix["latitude"]), float(fix["longitude"]))
+            accuracy = float(fix.get("accuracy_m") or 0)
+        except (KeyError, TypeError, ValueError):
+            recorded = None
+        if recorded is not None and recorded <= at:
+            radius = float(home["radius_m"])
+            away = distance_m(here, (float(home["latitude"]), float(home["longitude"])))
+            if away > radius:
+                words.append((recorded, False, FRESH_POSITION))
+            elif accuracy <= radius:
+                words.append((recorded, True, FRESH_POSITION))
+        if not words:
+            return False
+        # The latest word; at the same instant, home wins.
+        said_at, inside, holds = max(words, key=lambda word: (word[0], word[1]))
+        return inside and at - said_at <= holds
+
+    def _lineup_is_fresh(self, at: datetime) -> bool:
+        """Lineup sent a position at most FRESH_POSITION before ``at``, wherever it was."""
+        if self.location is None:
+            return False
+        recorded = _parse((self.location.store.read().last or {}).get("recorded_at"))
+        return recorded is not None and timedelta(0) <= at - recorded <= FRESH_POSITION
+
+    async def _home_now(self, event_at: datetime, now: datetime) -> bool:
+        """Lineup has the user home at the motion or since. With no fresh position at all,
+        the phone is asked for one first, at most once per MOTION_WINDOW; no answer, and
+        the motion is said."""
+        if self.home_by_lineup(event_at) or self.home_by_lineup(now):
+            return True
+        if (
+            self.locate is None
+            or self.location is None
+            or self._lineup_is_fresh(now)
+            or (self._asked_at is not None and now - self._asked_at < MOTION_WINDOW)
+        ):
+            return False
+        self._asked_at = now
+        try:
+            answered = await self.locate()
+        except Exception:
+            log.warning("Motion: asking the phone where it is failed", exc_info=True)
+            answered = False
+        home = self.home_by_lineup(self._now())
+        log.info(
+            "Motion: the phone was asked where it is: %s, Lineup has the user %s",
+            "answered" if answered else "no answer",
+            "home" if home else "not home",
+        )
+        return home
 
     def how_to_block(self, device: dict[str, Any]) -> str:
         url = getattr(self._router, "admin_url", "") or ""
@@ -524,6 +671,12 @@ class Sentinel:
                     event.get("camera_id") or event.get("device_id") or event.get("module_id")
                 )
                 if camera in cameras and _motion(event, named):
+                    at = datetime.fromtimestamp(_stamp(event.get("time")) or since, UTC)
+                    # The cursor moved on above: an event Lineup has the user home for is
+                    # never said later.
+                    if await self._home_now(at, now):
+                        log.info("Motion at %s while Lineup has the user home", _iso(at))
+                        continue
                     said += await self._seen(out, camera, cameras[camera], event, now)
         return said
 
@@ -731,11 +884,8 @@ class Sentinel:
             "devices": {"known": counts[KNOWN], "new": counts[NEW], "flagged": counts[FLAGGED]},
             "latest_alerts": alerts,
         }
-        if self.presence is not None:
-            try:
-                result["user_away"] = await self.presence.away_since() is not None
-            except ToolError:
-                pass
+        if (away := await self.away()) is not None:
+            result["user_away"] = away
         return result
 
 

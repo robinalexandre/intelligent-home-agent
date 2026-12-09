@@ -3,12 +3,16 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
+from types import SimpleNamespace
 
 import pytest
 from conftest import FakeLLM, text_response
 from PIL import Image
 
+from lineup_agent.departure import Whereabouts
+from lineup_agent.hub_location import HubLocation, LocationStore
 from lineup_agent.i18n import strings
+from lineup_agent.main import sentinel_presence
 from lineup_agent.sentinel import (
     BATTERIES,
     FLAGGED,
@@ -16,7 +20,10 @@ from lineup_agent.sentinel import (
     MOTION_AWAY,
     NEW,
     NEW_DEVICE,
+    AnyPresence,
+    DeparturePresence,
     HomeAssistantPresence,
+    LineupPresence,
     NetworkDevice,
     Outbox,
     Sentinel,
@@ -407,6 +414,231 @@ async def test_home_assistant_says_whether_the_user_is_away():
         assert await home.away_since() is None
     with pytest.raises(ToolError, match="person.sam unreadable"):
         await HomeAssistantPresence(FakeHomeAssistant(None), "person.sam").away_since()
+
+
+# --- Away, from Lineup and the Wi-Fi ------------------------------------------------------
+
+HOME = (45.0, 5.0)
+TOWN = (45.012, 5.0)  # 1.3 km north
+
+
+def lineup(tmp_path):
+    zones = [
+        {"id": "home", "name": "Home", "latitude": HOME[0], "longitude": HOME[1],
+         "radius_m": 120, "home": True},
+        {"id": "spot", "name": "Spot", "latitude": TOWN[0], "longitude": TOWN[1],
+         "radius_m": 500, "home": False},
+    ]  # fmt: skip
+    return HubLocation(LocationStore(tmp_path / "location.json"), lambda: zones)
+
+
+def at(minutes):
+    return (NOON + timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+
+
+def fix(where, minutes, accuracy=17):
+    return {
+        "latitude": where[0],
+        "longitude": where[1],
+        "accuracy_m": accuracy,
+        "recorded_at": at(minutes),
+    }
+
+
+def crossed(zone, kind, minutes):
+    return {"zone": zone, "name": zone, "home": zone == "home", "kind": kind, "at": at(minutes)}
+
+
+async def lineup_motion(world, tmp_path):
+    """Away by the Wi-Fi since 11:00; at 12:06, the cameras saw someone at 12:04."""
+    netatmo = FakeNetatmo()
+    watch = await motion_ready(world, tmp_path, netatmo)
+    watch.location = lineup(tmp_path)
+    world.now = NOON + timedelta(minutes=6)
+    netatmo.events_list = [event(4 * 60, "human")]
+    return watch
+
+
+async def test_motion_just_after_lineup_saw_the_user_come_home_is_not_alerted(tmp_path):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    watch.location.store.transition(crossed("home", "exit", -120))
+    watch.location.store.transition(crossed("home", "enter", 0))
+    # A crossing whose time can't be read says nothing.
+    watch.location.store.transition({**crossed("home", "exit", 0), "at": "soon"})
+    assert await watch.check(MOTION_AWAY, world.out) == []
+    assert world.pictures == [] and watch.state["alerts"] == []
+    # The cursor moved on: the event is never said later.
+    watch.location = None
+    assert await watch.check(MOTION_AWAY, world.out) == []
+
+
+async def test_a_fresh_position_at_home_keeps_the_alert_back(tmp_path):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    watch.location.store.record(fix(HOME, 2))
+    assert await watch.check(MOTION_AWAY, world.out) == []
+    assert await watch.away() is False
+
+
+@pytest.mark.parametrize(
+    ("where", "transitions"),
+    [
+        # Nothing from Lineup: the Wi-Fi decides alone.
+        (None, []),
+        # An entry too long before the motion, and no fresh position.
+        (fix(HOME, -120), [crossed("home", "enter", -30)]),
+        # Entered, then left again before the motion.
+        (None, [crossed("home", "enter", -5), crossed("home", "exit", 3)]),
+        # A position at home, but an exit since.
+        (fix(HOME, 1), [crossed("home", "exit", 2)]),
+        # A stale position at home.
+        (fix(HOME, -40), []),
+        # Entered, then a newer position away before the motion.
+        (fix(TOWN, 2), [crossed("home", "enter", 0)]),
+        # A fresh position in town, or one too vague to place the user inside the zone.
+        (fix(TOWN, 2), [crossed("spot", "enter", 1)]),
+        (fix(HOME, 2, accuracy=500), []),
+    ],
+)
+async def test_motion_is_alerted_when_lineup_does_not_have_the_user_home(
+    tmp_path, where, transitions
+):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    if where is not None:
+        watch.location.store.record(where)
+    for transition in transitions:
+        watch.location.store.transition(transition)
+    [caption] = await watch.check(MOTION_AWAY, world.out)
+    assert caption.startswith("🚨 Someone at 12:04, camera “Entrance”")
+    assert await watch.away() is True
+
+
+async def test_a_position_at_home_sent_after_the_motion_keeps_the_alert_back(tmp_path):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    # The Wi-Fi has the user away; motion at 12:04, Lineup places them home at 12:05.
+    watch.location.store.record(fix(HOME, 5))
+    assert await watch.check(MOTION_AWAY, world.out) == []
+    assert world.pictures == []
+
+
+def asking(watch, answer=None):
+    asked = []
+
+    async def locate():
+        asked.append(True)
+        if answer is not None:
+            watch.location.store.record(answer)
+        return answer is not None
+
+    watch.locate = locate
+    return asked
+
+
+async def test_with_no_fresh_position_the_phone_is_asked_before_alerting(tmp_path):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    watch.location.store.record(fix(HOME, -40))
+    asked = asking(watch, fix(HOME, 6))
+    assert await watch.check(MOTION_AWAY, world.out) == []
+    assert asked == [True] and world.pictures == []
+
+
+@pytest.mark.parametrize("answer", [None, fix(TOWN, 6)])
+async def test_motion_is_alerted_when_the_asked_phone_is_not_home(tmp_path, answer):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    asked = asking(watch, answer)
+    [caption] = await watch.check(MOTION_AWAY, world.out)
+    assert caption.startswith("🚨 Someone at 12:04")
+    assert asked == [True]
+    # Asked at most once per window, however much the cameras see.
+    world.now = NOON + timedelta(minutes=8)
+    watch._netatmo.events_list.append(event(7 * 60, "human"))
+    await watch.check(MOTION_AWAY, world.out)
+    assert asked == [True]
+    world.now = NOON + timedelta(minutes=17)
+    watch._netatmo.events_list.append(event(16 * 60, "human"))
+    await watch.check(MOTION_AWAY, world.out)
+    # Past the window: asked again, unless the answer is still fresh.
+    assert len(asked) == (2 if answer is None else 1)
+
+
+async def test_a_fresh_position_away_is_not_asked_again(tmp_path):
+    world = World()
+    watch = await lineup_motion(world, tmp_path)
+    watch.location.store.record(fix(TOWN, 2))
+    asked = asking(watch, fix(HOME, 6))
+    [caption] = await watch.check(MOTION_AWAY, world.out)
+    assert caption.startswith("🚨 Someone at 12:04")
+    assert asked == []
+
+
+async def test_without_home_assistant_lineup_alone_says_when_the_user_is_away(tmp_path):
+    world, netatmo = World(), FakeNetatmo()
+    location = lineup(tmp_path)
+    watch = sentinel(world, tmp_path, netatmo=netatmo, describe=describe_ok)
+    assert watch.missing(MOTION_AWAY) == "presence"
+    watch.presence = LineupPresence(Whereabouts(location, clock=lambda: world.now))
+    watch.location = location
+    assert watch.available(MOTION_AWAY)
+    # Lineup has the user home: nothing is read.
+    location.store.record(fix(HOME, -90))
+    await watch.check(MOTION_AWAY, world.out)
+    assert netatmo.reads == 0 and await watch.away() is False
+    # They left at 11:45: the first look sets the cursor, then the motion at 12:04 is said.
+    location.store.transition(crossed("home", "exit", -15))
+    await watch.check(MOTION_AWAY, world.out)
+    world.now = NOON + timedelta(minutes=6)
+    netatmo.events_list = [event(4 * 60, "human")]
+    [caption] = await watch.check(MOTION_AWAY, world.out)
+    assert caption.startswith("🚨 Someone at 12:04")
+    # Back home at 12:10: nothing more is said.
+    location.store.transition(crossed("home", "enter", 10))
+    world.now = NOON + timedelta(minutes=40)
+    netatmo.events_list.append(event(30 * 60, "human"))
+    assert await watch.check(MOTION_AWAY, world.out) == []
+    assert await watch.away() is False
+
+
+async def test_the_wifi_says_away_until_lineup_has_the_user_home_since():
+    departure = SimpleNamespace(state={"away_since": at(-30)}, enabled=True)
+    where = SimpleNamespace(latest=lambda: None)
+    wifi = DeparturePresence(departure, where)
+    assert await wifi.away_since() == NOON - timedelta(minutes=30)
+    where.latest = lambda: (NOON - timedelta(minutes=40), "home")
+    assert await wifi.away_since() == NOON - timedelta(minutes=30)
+    where.latest = lambda: (NOON - timedelta(minutes=5), "home")
+    assert await wifi.away_since() is None
+    where.latest = lambda: (NOON - timedelta(minutes=5), "away")
+    assert await wifi.away_since() == NOON - timedelta(minutes=30)
+    departure.enabled = False
+    assert await wifi.away_since() is None
+    departure.enabled, departure.state["away_since"] = True, ""
+    assert await DeparturePresence(departure).away_since() is None
+
+
+async def test_any_source_saying_away_is_enough_and_one_unreadable_is_left_out():
+    down = HomeAssistantPresence(FakeHomeAssistant(None), "person.sam")
+    assert await AnyPresence(Away(NOON), down, Away(NOON - timedelta(hours=2))).away_since() == (
+        NOON - timedelta(hours=2)
+    )
+    assert await AnyPresence(down, Away(None)).away_since() is None
+    with pytest.raises(ToolError):
+        await AnyPresence(down, down).away_since()
+
+
+def test_the_sentinel_reads_lineup_without_home_assistant(tmp_path):
+    settings = SimpleNamespace(sentinel_presence_entity="person.sam")
+    assert sentinel_presence(settings, None, None) is None
+    assert isinstance(sentinel_presence(settings, None, lineup(tmp_path)), LineupPresence)
+    both = sentinel_presence(settings, FakeHomeAssistant("home"), lineup(tmp_path))
+    assert isinstance(both, AnyPresence) and len(both.sources) == 2
+    assert isinstance(
+        sentinel_presence(settings, FakeHomeAssistant("home"), None), (HomeAssistantPresence)
+    )
 
 
 async def test_turning_motion_back_on_skips_what_was_seen_meanwhile(tmp_path):

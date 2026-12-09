@@ -2609,7 +2609,7 @@ sentinel is off (`SENTINEL`, or nothing that reaches the user for its alerts).
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /sentinel` | | `{"rules": [Rule], "away": bool \| null, "alerts": [Alert]}`: the three rules in a fixed order, whether the user is away (`null` without `SENTINEL_PRESENCE_ENTITY`, or when it can't be read), the latest 20 alerts, newest first |
+| `GET /sentinel` | | `{"rules": [Rule], "away": bool \| null, "alerts": [Alert]}`: the three rules in a fixed order, whether the user is away (`null` with no way to know: no Lineup location, Wi-Fi departure watch nor `SENTINEL_PRESENCE_ENTITY`, or when it can't be read), the latest 20 alerts, newest first |
 | `PATCH /sentinel/rules/{rule}` | `{"enabled": bool}` | `{"rule": Rule}`. A rule whose device is missing can still be switched: it runs once the device is there. `404` for an unknown rule |
 | `GET /sentinel/devices` | | `{"devices": [NetworkDevice]}`: `new` first, then `flagged`, then `known`, each last seen first. Empty without a router |
 | `PATCH /sentinel/devices/{mac}` | `{"status"?: "known" \| "flagged", "label"?: string \| null}` (at least one; `label` 1-60 characters, `null` or `""` clears it) | `{"device": NetworkDevice}`. The MAC in any case, with `:` or `-`. `404` for a device the sentinel doesn't know |

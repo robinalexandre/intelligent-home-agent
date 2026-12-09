@@ -158,7 +158,25 @@ class Whereabouts:
         if not fresh:
             return UNKNOWN
         # The latest word; at the same instant, home before away.
-        return max(fresh, key=lambda word: (word[0], word[1] == HOME))[1]
+        return max(fresh, key=_latest)[1]
+
+    def latest(self) -> tuple[datetime, str] | None:
+        """Lineup's latest word, however old: when, and HOME or AWAY."""
+        zone = self._zone()
+        words = self._lineup(zone) if zone is not None else []
+        return max(words, key=_latest) if words else None
+
+    def away_since(self) -> datetime | None:
+        """Since when Lineup has had the phone away: its first word away after the last one
+        at home. None while its latest word is home, or it says nothing."""
+        zone = self._zone()
+        since: datetime | None = None
+        for at, said in sorted(self._lineup(zone) if zone is not None else [], key=_latest):
+            if said == HOME:
+                since = None
+            elif since is None:
+                since = at
+        return since
 
     def _lineup(self, zone: tuple[float, float, float]) -> list[tuple[datetime, str]]:
         if self._location is None:
@@ -177,6 +195,11 @@ class Whereabouts:
             if move.get("home") is True and at is not None and move.get("kind") in KINDS:
                 words.append((at, AWAY if move["kind"] == "exit" else HOME))
         return words
+
+
+def _latest(word: tuple[datetime, str]) -> tuple[datetime, bool]:
+    """Orders Lineup's words in time; at the same instant, home after away."""
+    return word[0], word[1] == HOME
 
 
 class Departure:

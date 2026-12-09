@@ -1,6 +1,6 @@
 ---
 source: docs/home-devices.md
-source-sha256: 976349adeeecc6af67a3106d1fd4b1a639eadda22f35c47dbff598d4fed6faed
+source-sha256: c4413411a1e90947118d7b7e2a6fe4889b76a97fa1fadb655a3387fd210e4fad
 ---
 
 # La maison : vos appareils en direct, ou par Home Assistant
@@ -58,9 +58,9 @@ serrure, le compte PetKit, les caméras, la box) et nomme le script à lancer po
 de la maison (`who_is_home`, `ROUTER_PRESENCE_DEVICES`), et un téléphone qui le quitte peut
 lancer la [vérification au départ](#en-partant-de-la-maison) (`DEPARTURE_WIFI_MINUTES`) ; Lineup sur
 votre téléphone peut faire de même à partir de la zone de la maison
-([location.md](location.md)). Seule exception : la règle de la sentinelle sur le mouvement
-pendant votre absence lit la présence uniquement dans une entité Home Assistant ; sans
-Home Assistant, elle reste éteinte ([la sentinelle](#la-sentinelle)).
+([location.md](location.md)). La règle de la sentinelle sur le mouvement pendant votre
+absence lit la même chose : le Wi-Fi, Lineup, et une entité Home Assistant si vous en avez
+une ([la sentinelle](#la-sentinelle)).
 
 ### Bibliothèques en option
 
@@ -127,8 +127,9 @@ joindre depuis un serveur ailleurs : [setup.md, étape 3](setup.md#3-la-maison).
   `HA_ENTITY_DENYLIST`.
 - Les actions sur `HA_SENSITIVE_DOMAINS` (serrures, alarmes, volets) demandent votre oui
   dans un message suivant.
-- Qui est à la maison vient d'une entité `person` ou `device_tracker`, que lit la règle de
-  mouvement de la sentinelle (`SENTINEL_PRESENCE_ENTITY`).
+- Qui est à la maison vient d'une entité `person` ou `device_tracker`, que la règle de
+  mouvement de la sentinelle peut lire en plus du Wi-Fi et de Lineup
+  (`SENTINEL_PRESENCE_ENTITY`).
 
 ## 3. Les deux ensemble
 
@@ -146,7 +147,7 @@ piloté par une seule des deux voies, pour que « éteins le salon » ne parte p
   d'abord, et Home Assistant seulement pour les types qu'aucun appareil en direct ne couvre
   ([en partant de la maison](#en-partant-de-la-maison)).
 - **La présence** : la box et Lineup marchent sans Home Assistant ; la règle de mouvement de
-  la sentinelle a besoin de l'entité de Home Assistant.
+  la sentinelle les lit, et l'entité de Home Assistant aussi quand elle est réglée.
 
 Les parties qui suivent présentent les appareils en direct, un par un, puis ce qui marche
 par-dessus l'une ou l'autre voie : le départ de la maison, le départ de la voiture, la
@@ -736,15 +737,33 @@ attend votre accord après une lecture) ou « que surveille la sentinelle ? »
 
 | Règle | Il faut | Ce que vous recevez |
 |---|---|---|
-| Mouvement pendant votre absence | des caméras Netatmo, `SENTINEL_PRESENCE_ENTITY` | Toutes les 2 minutes pendant votre absence : une personne, un mouvement ou un visage que personne n'a nommé sur les caméras (animaux, véhicules et visages connus exclus), avec la photo de l'événement et une ligne qui la décrit. Une alerte par caméra toutes les 10 minutes ; les événements entre-temps sont comptés dans la suivante. |
+| Mouvement pendant votre absence | des caméras Netatmo, et une façon de savoir que vous êtes absent : [Lineup qui partage sa position](location.md) avec une zone de la maison, la [surveillance du Wi-Fi au départ](#en-partant-de-la-maison) ou `SENTINEL_PRESENCE_ENTITY` | Toutes les 2 minutes pendant votre absence : une personne, un mouvement ou un visage que personne n'a nommé sur les caméras (animaux, véhicules et visages connus exclus), avec la photo de l'événement et une ligne qui la décrit. Une alerte par caméra toutes les 10 minutes ; les événements entre-temps sont comptés dans la suivante. |
 | Piles et appareils hors ligne | une serrure Nuki ou Netatmo | Tous les quarts d'heure : la pile critique d'une serrure, d'un clavier ou d'un capteur de porte ; une caméra ou un module Netatmo hors ligne depuis plus d'une heure ; la pile faible d'un module. Une fois par problème, puis de nouveau seulement après qu'il a disparu. |
 | Nouvel appareil sur le réseau | une [box](#box) | Toutes les 5 minutes : la liste des appareils connectés de la box. Le premier passage note sans rien dire chaque appareil qu'elle connaît ; ensuite, un choix sous chaque nouvelle adresse MAC, « Je le connais » ou « Inconnu ». Les téléphones utilisent une adresse privée par réseau : chaque adresse est signalée une fois. « Inconnu » explique comment le bloquer depuis l'interface de la box elle-même (`ROUTER_URL`), et la sentinelle ne bloque rien. |
 
-Votre absence vient de Home Assistant : `SENTINEL_PRESENCE_ENTITY` nomme une entité qui vaut
-`home` quand vous êtes là (un `person.*` ou un `device_tracker.*`) ; toute autre valeur
-compte comme absent, à partir du moment où elle a changé. Un état `unknown` ou `unavailable`
-compte comme présent, pour qu'un redémarrage de Home Assistant n'envoie pas d'alerte. Sans
-elle, la règle de mouvement reste éteinte.
+Votre absence vient des mêmes sources que [le départ de la maison](#en-partant-de-la-maison),
+et il suffit que l'une d'elles dise absent :
+
+- **Lineup** : son dernier mot, une position ou un passage de la zone de la maison, place
+  votre téléphone dehors (il faut la position partagée et une zone de la maison,
+  [location.md](location.md)).
+- **Le Wi-Fi** : la surveillance du départ a vu votre téléphone quitter le Wi-Fi de la maison
+  (`DEPARTURE_WIFI_MINUTES`), jusqu'à ce qu'il le retrouve, ou que Lineup vous place à la
+  maison depuis.
+- **Home Assistant**, si vous l'avez : `SENTINEL_PRESENCE_ENTITY` nomme une entité qui vaut
+  `home` quand vous êtes là (un `person.*` ou un `device_tracker.*`) ; toute autre valeur
+  compte comme absent, à partir du moment où elle a changé. Un état `unknown` ou
+  `unavailable` compte comme présent, pour qu'un redémarrage de Home Assistant n'envoie pas
+  d'alerte.
+
+Le téléphone retrouve souvent le Wi-Fi en retard, alors chaque mouvement passe d'abord par
+Lineup : une entrée dans la zone de la maison dans les 15 minutes d'avant, ou une position
+dans la zone des 30 minutes d'avant ou envoyée depuis, c'est vous qui rentrez, et rien
+n'est dit (ni plus tard). Sans aucune position récente, Lineup sur le téléphone est
+interrogé par un push silencieux, comme le fait la surveillance du départ (il faut les
+[push](hub.md) activés, `DEPARTURE_LOCATE_SECONDS`), au plus une fois toutes les
+10 minutes ; à la maison, rien n'est dit ; dehors ou sans réponse, l'alerte part. Sans
+aucune des trois, la règle de mouvement reste éteinte et dit qu'il lui manque une présence.
 
 La ligne qui décrit la photo vient de `SENTINEL_DESCRIBE_MODEL` (vide : celui de
 `DRIVE_OCR_MODEL`) : la photo va donc au fournisseur de ce modèle, ou à Claude Code avec un

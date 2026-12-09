@@ -51,8 +51,8 @@ cameras, the router) and names the script to run for the others.
 (`who_is_home`, `ROUTER_PRESENCE_DEVICES`), and a phone leaving it can start the
 [departure check](#leaving-home) (`DEPARTURE_WIFI_MINUTES`); Lineup on your phone can do the
 same from the home zone ([location.md](location.md)). The sentinel's motion-while-away rule
-is the exception: it reads presence from a Home Assistant entity only, so without Home
-Assistant it stays off ([the sentinel](#the-sentinel)).
+reads the same: the Wi-Fi, Lineup, and a Home Assistant entity when you have one
+([the sentinel](#the-sentinel)).
 
 ### Optional libraries
 
@@ -117,7 +117,7 @@ agent doesn't know, the agent reads and acts through it: `list_entities`,
 - Actions on `HA_SENSITIVE_DOMAINS` (locks, alarms, covers) need your yes in a later
   message.
 - Who is home comes from a `person` or `device_tracker` entity, which the sentinel's
-  motion rule reads (`SENTINEL_PRESENCE_ENTITY`).
+  motion rule can read beside the Wi-Fi and Lineup (`SENTINEL_PRESENCE_ENTITY`).
 
 ## 3. Both together
 
@@ -133,7 +133,7 @@ them only, so that "turn off the living room" can't go twice, or half one way:
 - **Leaving home** already splits them: the direct devices are checked first, and Home
   Assistant only for the kinds no direct device covers ([leaving home](#leaving-home)).
 - **Presence**: the router and Lineup work without Home Assistant; the sentinel's motion
-  rule needs Home Assistant's entity.
+  rule reads them, and Home Assistant's entity too when set.
 
 The sections below are the direct devices, one by one, then what works on top of either
 way: leaving home, leaving the car, the sentinel.
@@ -664,14 +664,29 @@ sentinel watch?" (`get_sentinel_status`).
 
 | Rule | Needs | What you get |
 |---|---|---|
-| Motion while you are away | Netatmo cameras, `SENTINEL_PRESENCE_ENTITY` | Every 2 minutes while you are away: a human, a movement or a face nobody named on the cameras (animals, vehicles and known faces left out), with the event's picture and one line describing it. One alert per camera per 10 minutes; the events in between are counted in the next one. |
+| Motion while you are away | Netatmo cameras, and one way to know you are away: [Lineup sharing its position](location.md) with a home zone, the [Wi-Fi departure watch](#leaving-home) or `SENTINEL_PRESENCE_ENTITY` | Every 2 minutes while you are away: a human, a movement or a face nobody named on the cameras (animals, vehicles and known faces left out), with the event's picture and one line describing it. One alert per camera per 10 minutes; the events in between are counted in the next one. |
 | Batteries and devices offline | a Nuki lock or Netatmo | Every 15 minutes: a lock's, keypad's or door sensor's critical battery; a Netatmo camera or module offline for over an hour; a module's low battery. Once per issue, again only after it cleared. |
 | New device on the network | a [router](#router) | Every 5 minutes: the router's list of connected devices. The first look records every device it knows, silently; then a choice under each new MAC address, "I know it" or "Unknown". Phones use a private address per network: each address is alerted once. "Unknown" says how to block it from the router's own interface (`ROUTER_URL`), and the sentinel blocks nothing. |
 
-Whether you are away comes from Home Assistant: `SENTINEL_PRESENCE_ENTITY` names an entity
-that is `home` while you are in (a `person.*` or a `device_tracker.*`); anything else is
-away, from the time it changed. An `unknown` or `unavailable` state counts as home, so a
-Home Assistant restart sends no alert. Without it, the motion rule stays off.
+Whether you are away comes from the same places as [leaving home](#leaving-home), and any
+of them saying away is enough:
+
+- **Lineup**: its latest word, a position or a home-zone crossing, places your phone away
+  (it needs the location shared and a home zone, [location.md](location.md)).
+- **The Wi-Fi**: the departure watch saw your phone leave the home Wi-Fi
+  (`DEPARTURE_WIFI_MINUTES`), until it is back on it, or Lineup has you home since.
+- **Home Assistant**, when you have it: `SENTINEL_PRESENCE_ENTITY` names an entity that is
+  `home` while you are in (a `person.*` or a `device_tracker.*`); anything else is away,
+  from the time it changed. An `unknown` or `unavailable` state counts as home, so a Home
+  Assistant restart sends no alert.
+
+The phone often rejoins the Wi-Fi late, so each motion gets Lineup's word first: an entry
+into the home zone in the 15 minutes before it, or a position inside the zone from the 30
+minutes before it or sent since, is you coming home, and nothing is said (nor later). With
+no fresh position at all, Lineup on the phone is asked for one with a silent push, as the
+departure watch does (it needs [pushes](hub.md) on, `DEPARTURE_LOCATE_SECONDS`), at most
+once per 10 minutes; at home, nothing is said; away or no answer, the alert goes. With none
+of the three, the motion rule stays off and says it lacks a presence.
 
 The picture's line comes from `SENTINEL_DESCRIBE_MODEL` (empty: `DRIVE_OCR_MODEL`'s), so
 the picture goes to that model's provider, or to Claude Code with a subscription. It must
