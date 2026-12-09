@@ -129,6 +129,8 @@ COMPOSE_ORDER = [
     "ollama",
     "searxng",
     "kb",
+    # After kb, whose service it points at the notes folder.
+    "syncthing",
     "drive",
     "waha",
     "coder",

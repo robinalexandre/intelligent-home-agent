@@ -1,6 +1,6 @@
 ---
 source: docs/tasks.md
-source-sha256: 5d264538991bb587fe5a6a005929f3cfd325bb2ad93a08fa90610c1958442a32
+source-sha256: d7285fbb9b054971185b35cf1b854996084aaed17572f0bf53de50fbfbd9ea67
 ---
 
 # Les tâches programmées et le dépôt de notes
@@ -265,7 +265,8 @@ avec l'identifiant de dossier `claude-sync`. La base de connaissances indexe ses
 - Les fichiers sont en clair sur le serveur, comme sur vos ordinateurs. Les notes de la
   mémoire ne vont que dans un dossier qui reste privé : un dossier que le `.gitattributes`
   du dossier chiffre pour sa copie git, ou n'importe lequel avec `NOTES_DIR_PRIVATE=true`
-  quand il ne va jamais chez un hébergeur git.
+  quand il ne va jamais chez un hébergeur git (jamais avec le pont ci-dessous, qui y pousse
+  le dossier).
 - `NOTES_REPO` et `GITHUB_TOKEN`, s'ils sont aussi réglés, servent encore ce qui ne vit que
   sur GitHub : l'instantané partagé de pr-watch, sur sa propre branche.
 - Un ordinateur qui ne peut pas faire tourner Syncthing (un poste de travail dont la DSI
