@@ -8,6 +8,7 @@ import { Link, Navigate, useLocation, type RouteObject } from 'react-router';
 import type { Feature } from '../api/about';
 import { useSession } from '../auth/session';
 import { Offered } from '../features/settings/FeatureGate';
+import { activityRoutes } from '../features/activity/routes';
 import { chatRoutes } from '../features/chat/routes';
 import { devRoutes } from '../features/dev/routes';
 import { handoffsRoutes } from '../features/handoffs/routes';
@@ -69,6 +70,7 @@ export const shellRoutes: RouteObject[] = [
   ...gated('sessions', sessionsRoutes),
   ...gated('guides', sportRoutes),
   ...gated('meals', mealsRoutes),
+  ...gated('goals', activityRoutes),
   ...gated('guides', recipesRoutes),
   ...gated('tasks', tasksRoutes),
   ...gated('mail_automations', mailRoutes),

@@ -62,6 +62,7 @@ const API = {
   'GET /hub/v1/guides': () => fixture('guides'),
   'GET /hub/v1/kb/graph': () => fixture('kb-graph'),
   'GET /hub/v1/meals': () => fixture('meals'),
+  'GET /hub/v1/activity': () => fixture('activity'),
   'GET /hub/v1/kb/notes/acme-deploy-window': () => fixture('kb-note'),
   // Réglages › Discussion principale, then Réglages › <assistant>
   'GET /hub/v1/main-channels': () => fixture('main-channels'),

@@ -68,6 +68,8 @@ export const PAGES = {
   sessions: 'session',
   sport: 'sport',
   recipes: 'recipes',
+  /** Goals and this week's activity (docs/hub-api.md §30). */
+  activity: 'activity',
   guides: 'guides',
   tasks: 'tasks',
   knowledge: 'note',
@@ -139,6 +141,7 @@ export const paths = {
   sessions: () => '/session',
   sport: (day?: string | null) => withQuery('/sport', { day }),
   recipes: () => '/recipes',
+  activity: () => '/activity',
   guides: () => '/guides',
   tasks: () => '/tasks',
   mails: () => '/mails',

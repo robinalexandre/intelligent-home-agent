@@ -1,0 +1,104 @@
+{
+  "week": {
+    "first": "2026-11-23",
+    "last": "2026-11-29",
+    "today": "2026-11-26",
+    "sessions": 2,
+    "days": [
+      { "date": "2026-11-23", "future": false, "sessions": 1, "minutes": 45, "steps": 9400, "active_minutes": 52 },
+      { "date": "2026-11-24", "future": false, "sessions": 0, "minutes": 0, "steps": 6100, "active_minutes": 18 },
+      { "date": "2026-11-25", "future": false, "sessions": 1, "minutes": 60, "steps": 11800, "active_minutes": 71 },
+      { "date": "2026-11-26", "future": false, "sessions": null, "minutes": null, "steps": null, "active_minutes": null },
+      { "date": "2026-11-27", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null },
+      { "date": "2026-11-28", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null },
+      { "date": "2026-11-29", "future": true, "sessions": null, "minutes": null, "steps": null, "active_minutes": null }
+    ]
+  },
+  "goals": [
+    {
+      "id": "g0000000000a1",
+      "metric": "sessions",
+      "period": "week",
+      "target": 3,
+      "label": "Sport",
+      "start": null,
+      "created_at": "2026-11-02T08:00:00Z",
+      "progress": {
+        "value": 2,
+        "target": 3,
+        "unit": "sessions",
+        "fraction": 0.667,
+        "status": "on_track",
+        "period": { "first": "2026-11-23", "last": "2026-11-29" },
+        "elapsed": 0.43,
+        "mention": false
+      }
+    },
+    {
+      "id": "g0000000000a2",
+      "metric": "steps",
+      "period": "week",
+      "target": 10000,
+      "label": null,
+      "start": null,
+      "created_at": "2026-11-02T08:00:00Z",
+      "progress": {
+        "value": 9100,
+        "target": 10000,
+        "unit": "steps a day",
+        "fraction": 0.91,
+        "status": "behind",
+        "period": { "first": "2026-11-23", "last": "2026-11-29" },
+        "elapsed": 0.43,
+        "mention": true
+      }
+    },
+    {
+      "id": "g0000000000a3",
+      "metric": "meal_days",
+      "period": "week",
+      "target": 3,
+      "label": null,
+      "start": null,
+      "created_at": "2026-11-09T08:00:00Z",
+      "progress": {
+        "value": 3,
+        "target": 3,
+        "unit": "days",
+        "fraction": 1,
+        "status": "done",
+        "period": { "first": "2026-11-23", "last": "2026-11-29" },
+        "elapsed": 0.43,
+        "mention": true
+      }
+    },
+    {
+      "id": "g0000000000a4",
+      "metric": "weight_kg",
+      "period": null,
+      "target": 72,
+      "label": null,
+      "start": 78.5,
+      "created_at": "2026-11-09T08:00:00Z",
+      "progress": {
+        "value": null,
+        "target": 72,
+        "unit": "kg",
+        "fraction": null,
+        "status": "unknown",
+        "period": null,
+        "elapsed": null,
+        "mention": false
+      }
+    }
+  ],
+  "metrics": {
+    "sessions": { "unit": "sessions", "body": false, "available": true },
+    "steps": { "unit": "steps a day", "body": false, "available": true },
+    "active_minutes": { "unit": "minutes", "body": false, "available": true },
+    "meal_days": { "unit": "days", "body": false, "available": true },
+    "weight_kg": { "unit": "kg", "body": true, "available": true },
+    "fat_percent": { "unit": "%", "body": true, "available": false }
+  },
+  "periods": ["week", "month", "year"]
+}

@@ -39,6 +39,8 @@ export const FEATURES = [
   'accounts',
   // A login filled into the remote browser's page from the user's passwords: absent before.
   'password_fill',
+  // Long-term goals and the Activity view (docs/hub-api.md §30): absent from a hub that predates it.
+  'goals',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];
