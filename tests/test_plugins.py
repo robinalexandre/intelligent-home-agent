@@ -142,13 +142,32 @@ def test_a_wrong_secret_setting_never_reaches_the_log(tmp_path, monkeypatch, cap
         "from pydantic import BaseModel\n"
         "class Conf(BaseModel):\n"
         "    port: int\n"
+        "    keys: dict[str, int] = {}\n"
         "def setup(ctx):\n"
-        "    Conf(port=os.environ['SECRETIVE_PORT'])\n",
+        "    secret = os.environ['SECRETIVE_PORT']\n"
+        "    Conf(port=1, keys={secret: 1, 'k': secret})\n",
+    )
+    write(
+        tmp_path,
+        "c_validator.py",
+        "from pydantic import field_validator\n"
+        "from pydantic_settings import BaseSettings, SettingsConfigDict\n"
+        "class Conf(BaseSettings):\n"
+        "    model_config = SettingsConfigDict(env_prefix='SECRETIVE_', extra='ignore')\n"
+        "    token: str\n"
+        "    @field_validator('token')\n"
+        "    @classmethod\n"
+        "    def _check(cls, v):\n"
+        "        assert v.startswith('ok'), f'bad token {v}'\n"
+        "        raise ValueError(f'bad token {v}')\n"
+        "def setup(ctx):\n"
+        "    ctx.config(Conf)\n",
     )
     assert load(plugins_dir=str(tmp_path)).names == []
     logged = caplog.text + "".join(str(r.exc_info) for r in caplog.records if r.exc_info)
-    assert "Plugin a_config left out" in logged and "PORT" in logged
-    assert "Plugin b_own_model left out" in logged
+    assert "Plugin a_config left out" in logged and "PORT: int_parsing" in logged
+    assert "Plugin b_own_model left out" in logged and "KEYS: int_parsing" in logged
+    assert "Plugin c_validator left out" in logged and "TOKEN: assertion_error" in logged
     assert secret not in logged
 
 

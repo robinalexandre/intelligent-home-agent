@@ -231,11 +231,12 @@ class Plugins:
 
 
 def _without_values(exc: ValidationError) -> str:
-    """pydantic's message quotes the values it was given: only where and what is wrong."""
+    """Only the declared field and the kind of mistake (``int_parsing``): pydantic's
+    message, a validator's own words and the rest of the location (a dict's keys) may all
+    quote the values it was given."""
     errors = exc.errors(include_input=False, include_context=False, include_url=False)
     return "settings that can't be used: " + "; ".join(
-        f"{'.'.join(str(part) for part in error['loc']).upper() or 'settings'}: "
-        f"{error['msg'].removeprefix('Value error, ')}"
+        f"{str(error['loc'][0]).upper() if error['loc'] else 'settings'}: {error['type']}"
         for error in errors
     )
 
