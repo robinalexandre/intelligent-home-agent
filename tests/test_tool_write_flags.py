@@ -37,6 +37,7 @@ READ_ONLY = {
     "get_car_state",
     "get_car_location",
     "list_deliveries",
+    "read_startup_review",
     "get_speaker_state",
     "get_speaker_track",
     "list_saved_files",

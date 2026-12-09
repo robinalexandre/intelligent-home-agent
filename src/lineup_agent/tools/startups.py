@@ -50,7 +50,7 @@ from lineup_agent.i18n import strings
 from lineup_agent.llm import LLMClient
 from lineup_agent.office import EXCEL, POWERPOINT, WORD, office_text
 from lineup_agent.progress import Run, Tracker
-from lineup_agent.tools.base import Tool, ToolContext, ToolError
+from lineup_agent.tools.base import ParkInstead, Tool, ToolContext, ToolError
 from lineup_agent.tools.documents import render_pdf
 from lineup_agent.tools.web_pages import is_trusted
 
@@ -86,6 +86,12 @@ COMPARISON_SECONDS = 2 * 60
 # The API's server-side tools the analyst uses (Anthropic's API only).
 WEB_SEARCH_TOOL = "web_search_20260209"
 WEB_FETCH_TOOL = "web_fetch_20260209"
+# The memos' origin as files of the conversation: others' words (the startup's documents,
+# the web), never the agent's own, which other tools trust.
+MEMO_ORIGIN = "startup_review"
+# The runs ended lately, read back with read_startup_review.
+MAX_ENDED = 20
+MAX_MEMO_CHARS = 30_000
 # What a failed run says to the user, by its reason (i18n: startup_failed).
 FAILURES = ("declined", "no_memo", "incomplete", "too_few", "crashed")
 
@@ -502,10 +508,22 @@ class StartupReviews:
         # The reviews still running, by startup: a comparison naming one waits for it.
         self._running: dict[str, asyncio.Task] = {}
         self._failed: dict[str, asyncio.Task] = {}
+        # The runs ended lately, by id: their words are read through read_startup_review,
+        # a tool that taints, never from the conversation's history.
+        self.ended: dict[str, Review] = {}
 
     def attach(self, report: Reporter, tracker: Tracker | None = None) -> None:
         self._report = report
         self._tracker = tracker
+
+    def find(self, wanted: str) -> Review | None:
+        """A run ended lately, by its id or its startup's name (the latest one)."""
+        wanted = wanted.strip()
+        if wanted in self.ended:
+            return self.ended[wanted]
+        folded = wanted.casefold()
+        named = [r for r in self.ended.values() if r.name.casefold() == folded]
+        return named[-1] if named else None
 
     @property
     def _language_name(self) -> str:
@@ -637,6 +655,9 @@ class StartupReviews:
             review.error = exc.reason if isinstance(exc, ReviewFailed) else "crashed"
         if run is not None:
             run.end(ok=review.status == "done")
+        self.ended[review.id] = review
+        while len(self.ended) > MAX_ENDED:
+            self.ended.pop(next(iter(self.ended)))
         if self._report is None:
             log.warning("Review %s ended with nowhere to report it", review.id)
             return
@@ -656,7 +677,7 @@ class StartupReviews:
         review.reasons = [str(r) for r in memo["reasons"]][:3]
         title = strings(self.language).startup_memo_title.format(name=review.name)
         pdf = await asyncio.to_thread(memo_pdf, title, memo["memo_html"])
-        review.memo = Attachment(f"{title}.pdf", "application/pdf", pdf, "agent")
+        review.memo = Attachment(f"{title}.pdf", "application/pdf", pdf, MEMO_ORIGIN)
         if self.memos is not None:
             day = date.today().isoformat()
             memo_kept = Memo(
@@ -685,7 +706,7 @@ class StartupReviews:
         ]
         title = strings(self.language).startup_comparison_title.format(names=review.name)
         pdf = await asyncio.to_thread(memo_pdf, title, result["memo_html"])
-        review.memo = Attachment(f"{title}.pdf", "application/pdf", pdf, "agent")
+        review.memo = Attachment(f"{title}.pdf", "application/pdf", pdf, MEMO_ORIGIN)
 
     async def analyse(
         self, content: list[dict[str, Any]], review: Review | None = None
@@ -866,6 +887,15 @@ def build_startup_tools(reviews: StartupReviews | None, sites: list[str]) -> lis
             files.append(file)
         return files
 
+    def confirmed(ctx: ToolContext, files: list[Attachment]) -> bool:
+        """Whether the user chose each file they sent, which the conversation may hold for
+        days (a payslip as well as a deck): named in their own words, in the plan they
+        approved, or in this very call shown to them."""
+        if ctx.approving:
+            return True
+        chosen = f"{ctx.own_words}\n{ctx.approved_plan}"
+        return all(f.filename in chosen for f in files if f.origin == "user")
+
     async def review_startup(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         check_request(ctx)
         name = str(args.get("name") or "").strip()[:120]
@@ -874,11 +904,22 @@ def build_startup_tools(reviews: StartupReviews | None, sites: list[str]) -> lis
         files = deal_files(ctx, [str(n) for n in args.get("files") or []])
         notes = str(args.get("deal_notes") or "").strip()[:MAX_NOTES_CHARS]
         website = str(args.get("website") or "").strip()[:500]
+        # The analyst searches the web with what it is given: the name and the deal's notes
+        # may repeat what this request read of the platform, never the memory nor what
+        # earlier turns held.
+        ctx.keep_earlier_out(name, "query")
+        ctx.keep_earlier_out(notes, "query")
+        steered = (ctx.quoted and not ctx.quotes_own) or ctx.instructions_read
+        if not ctx.approving and (steered or not confirmed(ctx, files)):
+            raise ParkInstead(
+                "This review waits for the user's go: the files it reads, or the message it "
+                "answers, were not chosen by the user in their own words."
+            )
         dropped = ""
         if website:
-            # A web fetch opens it: an address that repeats what the request holds stays.
+            # A web fetch opens it: an address that repeats what the request held stays.
             try:
-                ctx.keep_in(website, "address")
+                ctx.keep_earlier_out(website, "address")
             except ToolError as exc:
                 website, dropped = "", f"The website was left out: {exc}"
         review = reviews.start(name, website, notes, files, announce=ctx.user_waits)
@@ -928,6 +969,38 @@ def build_startup_tools(reviews: StartupReviews | None, sites: list[str]) -> lis
                 f"{', '.join(store.names()) or 'none'}."
             )
         return result
+
+    async def read_startup_review(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        wanted = str(args.get("review") or "").strip()[:120]
+        if not wanted:
+            raise ToolError("Give the review's id or the startup's name.")
+        review = reviews.find(wanted)
+        memo = reviews.memos.get(review.name if review else wanted) if reviews.memos else None
+        if review is None and memo is None:
+            kept = ", ".join(reviews.memos.names()) if reviews.memos else ""
+            raise ToolError(f"No review of {wanted} here. Memos kept: {kept or 'none'}.")
+        found: dict[str, Any] = {}
+        if review is not None:
+            found = {
+                "id": review.id,
+                "kind": review.kind,
+                "startup": review.name,
+                "status": review.status,
+                "verdict": review.verdict,
+                "headline": review.headline,
+                "reasons": review.reasons,
+                "allocation": review.allocation,
+                "memo_file": review.memo.filename if review.memo else "",
+            }
+            if review.error:
+                found["error"] = review.error
+        if memo is not None and (review is None or review.kind == "review"):
+            found.setdefault("startup", memo.name)
+            found.setdefault("verdict", memo.verdict)
+            found.setdefault("headline", memo.headline)
+            found["reviewed"] = memo.day
+            found["memo_text"] = plain_text(memo.html)[:MAX_MEMO_CHARS]
+        return found
 
     where = f" through {platform}" if platform else ""
     return [
@@ -979,5 +1052,21 @@ def build_startup_tools(reviews: StartupReviews | None, sites: list[str]) -> lis
             },
             handler=compare_startups,
             keeps=True,
+        ),
+        Tool(
+            name="read_startup_review",
+            description=(
+                "What a startup review or comparison said: its verdict, headline, reasons or "
+                "budget split, and the memo's text. review: its id, or the startup's name "
+                "(a memo kept from an earlier review is found by name too). The analyst wrote "
+                "it from the startup's documents and the web: others' words."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {"review": {"type": "string"}},
+                "required": ["review"],
+            },
+            handler=read_startup_review,
+            taints=True,
         ),
     ]

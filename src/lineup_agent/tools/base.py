@@ -191,6 +191,12 @@ class ToolContext:
         # What the request holds (memory, earlier replies, what its tools read): text the
         # model writes to the outside is checked against it (keep_in).
         self.leaks = Leaks()
+        # What the request held before its tools ran (the memory, earlier turns), set by
+        # the agent: text a tool hands on may repeat what this request's own reads said
+        # (a deal's page) but none of that (keep_earlier_out).
+        self.held_before: Leaks | None = None
+        # The words the user wrote themselves in this request (agent.own_words).
+        self.own_words = ""
         # A task the user left earlier, started by a timer: nobody wrote this request just
         # now.
         self.scheduled = scheduled
@@ -246,6 +252,19 @@ class ToolContext:
             raise ToolError(
                 f"This {kind} repeats {what} from what this request holds (memory, earlier "
                 f"replies, what was read): it can't go out. {instead}"
+            )
+
+    def keep_earlier_out(self, text: str, kind: str) -> None:
+        """Like keep_in, against what the request held before its tools ran: the text may
+        repeat what this request read, never the memory nor what earlier turns held."""
+        held = self.held_before or self.leaks
+        if kind == "address" and self.offered(text):
+            return
+        found = held.found_in_address if kind == "address" else held.found
+        if what := found(text):
+            raise ToolError(
+                f"This {kind} repeats {what} from what the request held before (memory, "
+                "earlier replies and reads): it can't go out. Leave it out."
             )
 
     def free_site(self, host: str) -> bool:

@@ -198,6 +198,7 @@ _PRIVATE_SOURCES = {
     "list_home_network_devices": "the home network's device names",
     "list_deliveries": "the parcels noted from emails",
     "get_trade_republic_transactions": "Trade Republic transactions",
+    "read_startup_review": "startup reviews' memos",
     "list_jobs": "the coding jobs' reports",
     "list_coder_sessions": "the coder's sessions",
     "read_drive_file": "files of a drive",
@@ -1176,7 +1177,9 @@ def _notes_and_tasks(t: set[str] | frozenset[str]) -> list[str]:
             "come in the chat by themselves a few minutes later. To choose between deals or "
             "split a budget, call compare_startups once with the startups (reviewed or about "
             "to be: it waits for their reviews), the budget and what the user said about it. "
-            "Never schedule a comparison. This is an analysis for the user, who decides."
+            "Never schedule a comparison. When the user asks about a review that came, "
+            "read it with read_startup_review. This is an analysis for the user, who "
+            "decides."
         )
     if "check_dependencies" in t:
         search = (

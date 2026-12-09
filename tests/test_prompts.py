@@ -167,6 +167,7 @@ ALL_TOOLS = {
     "get_trade_republic_transactions",
     "review_startup",
     "compare_startups",
+    "read_startup_review",
 }
 SECTIONS = ["calendar", "travel", "mail", "pull_requests", "reminders", "weather", "activities"]
 
@@ -501,7 +502,9 @@ def test_investments_are_read_only_and_their_transactions_are_others_words():
 
 
 def test_startup_reviews_are_explained_only_when_they_are_there():
-    assert "review_startup" not in prompt(tools=ALL_TOOLS - {"review_startup", "compare_startups"})
+    assert "review_startup" not in prompt(
+        tools=ALL_TOOLS - {"review_startup", "compare_startups", "read_startup_review"}
+    )
     text = prompt()
     assert "Startup reviews: when the user asks whether to invest" in text
     assert "keep_only" in text

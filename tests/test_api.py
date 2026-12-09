@@ -357,6 +357,7 @@ def test_registry_only_has_configured_tools(monkeypatch, tmp_path):
         "get_trade_republic_transactions",
         "review_startup",
         "compare_startups",
+        "read_startup_review",
         "schedule_task",
         "list_scheduled_tasks",
         "allow_task_jobs",

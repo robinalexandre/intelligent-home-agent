@@ -60,11 +60,19 @@ minutes for them.
 - **Only the deal's files.** A review takes the files you sent and those downloaded from
   the platform's sites in the same request, nothing else the conversation holds (a file
   from a drive or an email). With no `STARTUP_REVIEW_SITES`, only the files you sent, and
-  any logged-in site read in the request refuses the review.
-- **The website you name** is left out when it would repeat something the request holds.
+  any logged-in site read in the request refuses the review. A file you sent goes in only
+  once you chose it: named in your message, in the plan you approved, or in the review
+  shown to you for your go; otherwise the review waits for that go, listing its files.
+- **Nothing held earlier leaves.** The startup's name and the deal's notes may repeat what
+  the request read of the deal's page, never your memory nor what earlier turns held; the
+  website you name is left out when it would repeat it.
+- **Steered requests wait.** A review asked in a reply quoting someone else's message, or
+  after a result spoke to an assistant, waits for your go.
 - **Others' words.** The verdict and the memo rest on the startup's documents and the web:
   they reach the chat marked as such, so a write asked right after them still waits for
-  your go.
+  your go. The conversation's history keeps only what the code wrote (the verdict, the
+  memo's file name); the analyst's words are read back with `read_startup_review`, which
+  counts as reading others' content, and the memo is kept as their file, not the agent's.
 - **An analysis, never advice that acts.** Nothing is invested, signed or paid. Most early
   stage startups fail, and the analyst is told that a pass is a fine answer.
 

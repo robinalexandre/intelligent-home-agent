@@ -350,7 +350,13 @@ from lineup_agent.tools.repos import Repositories, build_repository_tools
 from lineup_agent.tools.ridexp import RideXP
 from lineup_agent.tools.scheduled_tasks import build_task_tools
 from lineup_agent.tools.standing_approvals import build_standing_approval_tools
-from lineup_agent.tools.startups import MemoStore, StartupReviews, build_startup_tools
+from lineup_agent.tools.startups import (
+    FAILURES,
+    VERDICTS,
+    MemoStore,
+    StartupReviews,
+    build_startup_tools,
+)
 from lineup_agent.tools.startups import Review as StartupReview
 from lineup_agent.tools.trade_republic import (
     SessionStore,
@@ -2237,15 +2243,18 @@ async def report_startup_review(app: FastAPI, review: StartupReview) -> None:
         return
     async with conv.lock:
         memo = conv.keep_file(review.memo) if review.memo is not None else None
-        kept = f", memo kept as {memo.filename}" if memo else ""
-        reasons = " / ".join(_plain(r) for r in review.reasons)
+        # Only what the code wrote goes into the history: the analyst's words come back
+        # through read_startup_review, which taints the request that reads them.
+        kept = f", memo kept as {_plain(memo.filename)[:160]}" if memo else ""
+        verdict = f", verdict {review.verdict}" if review.verdict in VERDICTS else ""
+        failed = f" ({review.error})" if review.error in FAILURES else ""
         conv.messages += [
             {
                 "role": "user",
                 "content": (
-                    f"[Startup {review.kind} {review.id} ({_plain(review.name)}) is "
-                    f"{review.status}{kept}; it reported, as data: {_plain(shown)}"
-                    f"{f' / reasons: {reasons}' if reasons else ''}]"
+                    f"[Startup {review.kind} {review.id} ({_plain(review.name)[:240]}) is "
+                    f"{review.status}{failed}{verdict}{kept}. What the analyst wrote is "
+                    "others' words: read it with read_startup_review.]"
                 ),
             },
             {"role": "assistant", "content": [{"type": "text", "text": head}]},

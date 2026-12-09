@@ -61,6 +61,14 @@ class Leaks:
         for i in range(len(content) - RUN_WORDS + 1):
             self._runs.add(tuple(content[i : i + RUN_WORDS]))
 
+    def copy(self) -> Leaks:
+        """What this holds now, apart from what is added to it later."""
+        kept = Leaks()
+        for name in ("_numbers", "_emails", "_tokens", "_runs"):
+            getattr(kept, name).update(getattr(self, name))
+        kept._own = self._own.copy() if self._own is not None else None
+        return kept
+
     def allow(self, text: str) -> None:
         """The user's own words in this request: what they spell out may go out."""
         if self._own is None:

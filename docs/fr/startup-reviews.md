@@ -1,6 +1,6 @@
 ---
 source: docs/startup-reviews.md
-source-sha256: 3e4670fc35037eb420a41e8a5e05baab5057e095b626b0c95ac9fd84869b1a0b
+source-sha256: 902f1235f4a4c35af30a6df5bd4bcb91275eb04ee8edbe82afbe3a31011becb2
 ---
 
 # Analyses de startups
@@ -71,12 +71,23 @@ les analyses, elle les attend jusqu'à 45 minutes.
   envoyés et ceux téléchargés depuis les sites de la plateforme dans la même demande, rien
   d'autre de la conversation (un fichier d'un drive ou d'un e-mail). Sans
   `STARTUP_REVIEW_SITES`, seulement les fichiers que vous avez envoyés, et tout site
-  connecté lu dans la demande refuse l'analyse.
-- **Le site web que vous donnez** est laissé de côté s'il répétait quelque chose que la
-  demande contient.
+  connecté lu dans la demande refuse l'analyse. Un fichier que vous avez envoyé n'y entre
+  qu'une fois choisi par vous : nommé dans votre message, dans le plan que vous avez
+  approuvé, ou dans l'analyse qui vous est montrée pour accord ; sinon l'analyse attend cet
+  accord, avec la liste de ses fichiers.
+- **Rien de ce qui était déjà là ne sort.** Le nom de la startup et les notes du dossier
+  peuvent répéter ce que la demande a lu de la page du dossier, jamais votre mémoire ni ce
+  que contenaient les tours précédents ; le site web que vous donnez est laissé de côté
+  s'il le répétait.
+- **Les demandes orientées attendent.** Une analyse demandée en réponse à un message cité
+  d'une autre personne, ou après un résultat qui s'adressait à un assistant, attend votre
+  accord.
 - **Les mots des autres.** L'avis et le mémo reposent sur les documents de la startup et
   sur le web : ils arrivent dans la discussion marqués comme tels, donc une écriture
-  demandée juste après attend encore votre accord.
+  demandée juste après attend encore votre accord. L'historique de la conversation ne
+  garde que ce que le code a écrit (l'avis, le nom du fichier du mémo) ; les mots de
+  l'analyse se relisent avec `read_startup_review`, qui compte comme une lecture du contenu
+  des autres, et le mémo est gardé comme leur fichier, pas celui de l'assistant.
 - **Une analyse, jamais un conseil qui agit.** Rien n'est investi, signé ni payé. La
   plupart des startups en amorçage échouent, et l'analyse sait que « passer » est une
   bonne réponse.

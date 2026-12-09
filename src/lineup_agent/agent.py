@@ -249,6 +249,7 @@ class Agent:
         ctx.tells_positions = tells_positions
         request_context.set(ctx)
         ctx.name_hosts(own)
+        ctx.own_words = own
         # The agent's earlier words and results must not leave in what it writes now; what
         # the user's own words spell out may.
         ctx.leaks.add_messages(conv.messages[:start])
@@ -303,6 +304,7 @@ class Agent:
     ) -> str | None:
         memory = await self._memory() if self._memory else ""
         ctx.leaks.add(memory)
+        ctx.held_before = ctx.leaks.copy()
         # The accounts' tools change when the user changes their accounts (accounts.py).
         self._prompt.tools = self._tools.names()
         # The app's thread (taps_only) approves with a card's buttons, never in words.
