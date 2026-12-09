@@ -355,7 +355,7 @@ def test_the_password_check_logs_in_over_verified_tls_only(monkeypatch):
             return None
 
     monkeypatch.setattr("lineup_agent.tools.mail.imaplib.IMAP4_SSL", Imap)
-    accounts_module._check_imap({"host": "imap.example.com", "port": 993}, "jo", "pw")
+    accounts_module._check_imap({"host": "imap.example.com", "port": 993}, "jo", "pw", False)
     (context,) = opened
     assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname is True
 

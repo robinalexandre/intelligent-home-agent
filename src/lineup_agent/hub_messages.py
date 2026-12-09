@@ -517,6 +517,21 @@ MESSAGES: dict[str, tuple[str, str, str]] = {
     ),
     "a reserved address": ("une adresse réservée", "una dirección reservada", "保留地址"),
     "a private address": ("une adresse privée", "una dirección privada", "私有地址"),
+    "Port {} of {} is not one the server calls.": (
+        "Le port {} de {} n'est pas un de ceux que le serveur appelle.",
+        "El puerto {} de {} no es uno de los que llama el servidor.",
+        "端口 {}（{}）不是服务器会调用的端口。",
+    ),
+    "The address is not one the server calls: https only.": (
+        "Le serveur n'appelle pas cette adresse : https seulement.",
+        "El servidor no llama a esta dirección: solo https.",
+        "服务器不会调用此地址：仅限 https。",
+    ),
+    "The address is not one the server calls.": (
+        "Le serveur n'appelle pas cette adresse.",
+        "El servidor no llama a esta dirección.",
+        "服务器不会调用此地址。",
+    ),
     "The port is one of {}.": (
         "Le port est l'un de ceux-ci : {}.",
         "El puerto es uno de estos: {}.",

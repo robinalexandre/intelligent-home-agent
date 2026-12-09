@@ -52,6 +52,7 @@ from lineup_agent.tools.base import (
     ToolError,
 )
 from lineup_agent.tools.likeness import subject_key
+from lineup_agent.typed_hosts import GuardedIMAP4_SSL
 
 if TYPE_CHECKING:
     from lineup_agent.mail_watch import MailTold
@@ -582,7 +583,10 @@ def verified_tls() -> ssl.SSLContext:
     return context
 
 
-def open_imap(host: str, port: int, timeout: float) -> imaplib.IMAP4_SSL:
+def open_imap(host: str, port: int, timeout: float, guarded: bool = False) -> imaplib.IMAP4_SSL:
+    """``guarded``: a server typed in the app, checked again at this connection."""
+    if guarded:
+        return GuardedIMAP4_SSL(host, port, timeout=timeout, ssl_context=verified_tls())
     return imaplib.IMAP4_SSL(host, port, timeout=timeout, ssl_context=verified_tls())
 
 
@@ -616,7 +620,7 @@ class ImapMailbox:
             )
         with slots:
             for attempt in range(BUSY_RETRIES + 1):
-                imap = open_imap(acc.host, acc.port, timeout)
+                imap = open_imap(acc.host, acc.port, timeout, acc.guarded)
                 try:
                     login_imap(imap, acc)
                 except imaplib.IMAP4.error as exc:

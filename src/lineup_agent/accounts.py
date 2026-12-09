@@ -68,13 +68,20 @@ from lineup_agent.tools.calendar_google import GoogleCalendar
 from lineup_agent.tools.calendar_microsoft import GraphCalendar
 from lineup_agent.tools.contacts import CardDavBirthdays
 from lineup_agent.tools.mail import ImapMailbox, open_imap
+from lineup_agent.typed_hosts import (
+    DAV_PORTS,
+    IMAP_PORTS,
+    SMTP_PORTS,
+    HostRefused,
+    dav_target,
+    guarded_http,
+    shared_guarded_http,
+)
 
 log = logging.getLogger(__name__)
 
 ACCOUNTS_FILE = "accounts.json"
 SERVICES = ("mail", "calendar", "contacts")
-# What MailAccount takes (config.py): 587 STARTTLS, 465 TLS.
-SMTP_PORTS = (465, 587, 25, 2525)
 GOOGLE_CALLBACK_PATH = "/v1/accounts/google/callback"
 WEB_RETURN_PATH = "/lineup/settings/accounts"
 FLOW_SECONDS = 600
@@ -203,9 +210,6 @@ class AccountError(Exception):
 
 # --- Hosts typed in the app -------------------------------------------------------------------
 
-IMAP_PORTS = (993, 143)
-DAV_PORTS = (443, 8443)
-
 
 async def check_host(host: str, port: int, ports: tuple[int, ...], field: str) -> None:
     """A host the user typed is called only on an allowed port and when every address it
@@ -240,6 +244,22 @@ async def check_typed_hosts(account: dict[str, Any], provider: Provider) -> None
         if url and url != getattr(provider, name):
             parsed = httpx.URL(url)
             await check_host(parsed.host, parsed.port or 443, DAV_PORTS, name)
+
+
+def typed(account: dict[str, Any], part: str) -> bool:
+    """Whether ``part`` (``imap``, ``smtp``, ``caldav_url``, ``carddav_url``) of an account
+    is a server the user typed in the app rather than the provider's preset: each
+    connection to it is then checked again (typed_hosts.py)."""
+    if account.get("source") != "app" or account.get("auth") != "password":
+        return False
+    given = account.get(part)
+    if not given:
+        return False
+    provider = PROVIDERS.get(str(account.get("provider") or ""))
+    preset = getattr(provider, part, None) if provider is not None else None
+    if part in ("imap", "smtp"):
+        return (given.get("host"), given.get("port")) != preset
+    return given != preset
 
 
 # --- The file ---------------------------------------------------------------------------------
@@ -797,6 +817,7 @@ class AccountsRuntime:
             "smtp_username": env.get("smtp_username"),
             "smtp_password": env.get("smtp_password"),
             "sent_copy": env.get("sent_copy"),
+            "guarded": typed(account, "imap") or typed(account, "smtp"),
         }
         if account.get("auth") == "oauth":
             manager = self._safe_tokens(account)
@@ -891,6 +912,7 @@ class AccountsRuntime:
                 account["caldav_url"],
                 account.get("username") or account["address"],
                 self._secret(account, "caldav"),
+                guarded=typed(account, "caldav_url"),
             )
         if backend is not None:
             self._backends[key] = backend
@@ -928,6 +950,7 @@ class AccountsRuntime:
                     self._secret(account, "caldav"),
                     list(calendar.get("names") or []),
                     calendar.get("default_name"),
+                    guarded=typed(account, "caldav_url"),
                 )
             found.append(self._legacy[key])
         return found
@@ -968,12 +991,14 @@ class AccountsRuntime:
             secret = self._secret(account, "carddav")
             key = f"{account['id']}:{_digest(secret, account['carddav_url'])}"
             if key not in self._birthdays:
+                guarded = typed(account, "carddav_url")
                 self._birthdays[key] = CardDavBirthdays(
-                    self.http,
+                    shared_guarded_http() if guarded else self.http,
                     account["carddav_url"],
                     account.get("username") or account["address"],
                     secret,
                     self.settings.timezone,
+                    guarded=guarded,
                 )
             found.append(self._birthdays[key])
         return found
@@ -1718,22 +1743,34 @@ async def check_login(account: dict[str, Any], password: str, services: set[str]
     """Logs in once for each service ticked, before the account is kept."""
     username = account.get("username") or account["address"]
     if "mail" in services and account.get("imap"):
-        await asyncio.to_thread(_check_imap, account["imap"], username, password)
+        guarded = typed(account, "imap")
+        await asyncio.to_thread(_check_imap, account["imap"], username, password, guarded)
     if "calendar" in services and account.get("caldav_url"):
+        calendar = CalDavAccount(
+            account["caldav_url"], username, password, guarded=typed(account, "caldav_url")
+        )
         try:
-            await CalDavAccount(account["caldav_url"], username, password).calendars()
+            await calendar.calendars()
         except ToolError as exc:
             raise AccountError(
                 422, "sign_in_failed", "The calendar server refused the login.", "password"
             ) from exc
     if "contacts" in services and account.get("carddav_url"):
-        async with httpx.AsyncClient(timeout=20) as http:
+        guarded = typed(account, "carddav_url")
+        if guarded:
+            try:
+                dav_target(account["carddav_url"])
+            except HostRefused as exc:
+                raise AccountError(422, "invalid", str(exc), "carddav_url") from exc
+        client = guarded_http() if guarded else httpx.AsyncClient(timeout=20)
+        async with client as http:
             try:
                 response = await http.request(
                     "PROPFIND",
                     account["carddav_url"],
                     headers={"Depth": "0"},
                     auth=httpx.BasicAuth(username, password),
+                    follow_redirects=False,
                 )
             except httpx.HTTPError as exc:
                 raise AccountError(502, "upstream", "The contacts server did not answer.") from exc
@@ -1743,11 +1780,13 @@ async def check_login(account: dict[str, Any], password: str, services: set[str]
             )
 
 
-def _check_imap(imap: dict[str, Any], username: str, password: str) -> None:
+def _check_imap(imap: dict[str, Any], username: str, password: str, guarded: bool) -> None:
     import imaplib
 
     try:
-        client = open_imap(imap["host"], int(imap.get("port") or 993), 15)
+        client = open_imap(imap["host"], int(imap.get("port") or 993), 15, guarded)
+    except HostRefused as exc:
+        raise AccountError(422, "invalid", str(exc), "imap") from exc
     except OSError as exc:
         raise AccountError(502, "upstream", "The mail server did not answer.") from exc
     try:

@@ -29,6 +29,7 @@ from lineup_agent.tools.base import (
     ToolError,
 )
 from lineup_agent.tools.likeness import alike, plain
+from lineup_agent.typed_hosts import guarded_dav_client
 from lineup_agent.when import say_span
 
 MAX_EVENTS = 50
@@ -120,6 +121,13 @@ def event_ical(
     return cal.to_ical()
 
 
+def dav_client(url: str, username: str, password: str, guarded: bool) -> Any:
+    """``guarded``: a server typed in the app, each request checked (typed_hosts.py)."""
+    if guarded:
+        return guarded_dav_client(url, username, password)
+    return caldav.DAVClient(url=url, username=username, password=password, timeout=15)
+
+
 class CalDavCalendar:
     """Blocking ``caldav`` calls, run in a worker thread."""
 
@@ -130,6 +138,7 @@ class CalDavCalendar:
         password: str,
         calendar_names: list[str],
         default_calendar: str | None = None,
+        guarded: bool = False,
     ) -> None:
         self._url = url
         self._username = username
@@ -137,11 +146,13 @@ class CalDavCalendar:
         self._names = {name.casefold() for name in calendar_names}
         self._default_name = (default_calendar or "").strip()
         self._calendars: list[tuple[Any, str]] | None = None
+        self._guarded = guarded
+
+    def _client(self) -> Any:
+        return dav_client(self._url, self._username, self._password, self._guarded)
 
     def _load_calendars(self) -> list[tuple[Any, str]]:
-        client = caldav.DAVClient(
-            url=self._url, username=self._username, password=self._password, timeout=15
-        )
+        client = self._client()
         calendars = [(c, c.get_display_name() or "") for c in client.principal().calendars()]
         if self._names:
             calendars = [(c, name) for c, name in calendars if name.casefold() in self._names]
@@ -169,9 +180,7 @@ class CalDavCalendar:
             raise ToolError(f"Calendar unavailable: {type(exc).__name__}") from exc
 
     def _fetch_everywhere(self, start: datetime, end: datetime) -> list[CalendarEvent]:
-        client = caldav.DAVClient(
-            url=self._url, username=self._username, password=self._password, timeout=15
-        )
+        client = self._client()
         calendars = [(c, c.get_display_name() or "") for c in client.principal().calendars()]
         return self._search(calendars, start, end)
 
@@ -184,9 +193,7 @@ class CalDavCalendar:
             raise ToolError(f"Calendar unavailable: {type(exc).__name__}") from exc
 
     def _default(self) -> tuple[Any, str]:
-        client = caldav.DAVClient(
-            url=self._url, username=self._username, password=self._password, timeout=15
-        )
+        client = self._client()
         principal = client.principal()
         calendars = principal.calendars()
         if self._default_name:
@@ -240,15 +247,14 @@ class CalDavAccount:
     """One CalDAV login's calendars by name, the way accounts.py reads every provider:
     ``calendars``, ``events`` of one calendar, ``add`` to one. Blocking calls in a thread."""
 
-    def __init__(self, url: str, username: str, password: str) -> None:
+    def __init__(self, url: str, username: str, password: str, guarded: bool = False) -> None:
         self._url = url
         self._username = username
         self._password = password
+        self._guarded = guarded
 
     def _all(self) -> list[tuple[Any, str]]:
-        client = caldav.DAVClient(
-            url=self._url, username=self._username, password=self._password, timeout=15
-        )
+        client = dav_client(self._url, self._username, self._password, self._guarded)
         return [(c, c.get_display_name() or "") for c in client.principal().calendars()]
 
     async def _run(self, call: Any, *args: Any) -> Any:

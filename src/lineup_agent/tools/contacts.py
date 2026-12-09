@@ -22,6 +22,7 @@ from lxml import etree
 
 from lineup_agent.tools.base import ToolError
 from lineup_agent.tools.calendar import CalendarEvent, CalendarSource
+from lineup_agent.typed_hosts import HostRefused, dav_target
 
 log = logging.getLogger(__name__)
 
@@ -123,9 +124,19 @@ class CardDavBirthdays:
     server's CardDAV address: the address books are found from it (RFC 6352)."""
 
     def __init__(
-        self, http: httpx.AsyncClient, url: str, username: str, password: str, timezone: str
+        self,
+        http: httpx.AsyncClient,
+        url: str,
+        username: str,
+        password: str,
+        timezone: str,
+        guarded: bool = False,
     ) -> None:
+        # A server typed in the app: ``http`` checks each connection's addresses
+        # (feature_settings.guarded_transport) and every address asked, the server's own
+        # hrefs too, must be https on a DAV port (typed_hosts.dav_target).
         self._http = http
+        self._guarded = guarded
         self._url = url.rstrip("/") + "/"
         self._auth = httpx.BasicAuth(username, password)
         self._tz = ZoneInfo(timezone)
@@ -134,6 +145,11 @@ class CardDavBirthdays:
         self._lock = asyncio.Lock()
 
     async def _request(self, method: str, url: str, body: str, depth: str) -> etree._Element:
+        if self._guarded:
+            try:
+                dav_target(url)
+            except HostRefused as exc:
+                raise ToolError(f"Contacts unavailable: {exc}") from exc
         response = await self._http.request(
             method,
             url,
@@ -141,6 +157,7 @@ class CardDavBirthdays:
             headers={"Depth": depth, "Content-Type": "application/xml; charset=utf-8"},
             auth=self._auth,
             timeout=20,
+            follow_redirects=False,
         )
         if response.status_code != 207:
             raise ToolError(f"Contacts unavailable: HTTP {response.status_code}")

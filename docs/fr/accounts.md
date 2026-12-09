@@ -1,6 +1,6 @@
 ---
 source: docs/accounts.md
-source-sha256: 1bb661452c6cb950f2741dc80f0fe19b8ec158f3c4e4d93e57d434e2c93ab90e
+source-sha256: ff2553fccf83ce1f5f8ce08cebd7f51bcabbd66ff593983b74cc061958369720
 ---
 
 # Comptes : vos boîtes mail, agendas et contacts dans une seule liste
@@ -48,7 +48,13 @@ ou 143 ; SMTP 465, 587, 25 ou 2525 ; CalDAV et CardDAV 443 ou 8443) et seulement
 toutes les adresses de son nom sont publiques : un nom qui mène au réseau de votre propre
 serveur (bouclage, adresse privée ou lien-local, adresse de métadonnées du cloud) est
 refusé à l'ajout du compte, donc un serveur de mail sur votre réseau domestique ne peut pas
-être ajouté ainsi. Les adresses des fournisseurs eux-mêmes ne sont pas vérifiées.
+être ajouté ainsi. La même vérification se refait à chaque connexion (lire le mail, la
+surveillance du mail, l'envoi, les agendas, les carnets d'adresses) : le serveur se
+connecte à une adresse qu'il vient de vérifier tandis que TLS vérifie toujours le nom
+saisi, ne suit aucune redirection, et refuse une adresse renvoyée par le serveur CalDAV ou
+CardDAV qui n'est pas en `https` sur 443 ou 8443. Les adresses des fournisseurs eux-mêmes ne
+sont pas vérifiées, ni les serveurs du `.env`, où un serveur sur votre réseau domestique est
+le choix du propriétaire du serveur.
 
 Un compte Google utilisé pour les deux fait deux cartes : son agenda connecté avec Google,
 son Gmail avec un mot de passe d'application. Gmail par la connexion Google demande le

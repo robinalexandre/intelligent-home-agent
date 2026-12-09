@@ -40,8 +40,12 @@ A server you type yourself is called only on its usual ports (IMAP 993 or 143; S
 587, 25 or 2525; CalDAV and CardDAV 443 or 8443) and only when every address its name
 resolves to is public: a name that leads to your server's own network (loopback, a private
 or link-local address, the cloud's metadata address) is refused when the account is added,
-so a mail server on your home network cannot be added this way. The providers' own
-addresses are not checked.
+so a mail server on your home network cannot be added this way. The same check runs again
+at every connection (reading mail, the mail watch, sending, the calendars, the address
+books): the server connects to an address it just checked while TLS still checks the name
+you typed, follows no redirect, and refuses an address the CalDAV or CardDAV server answers
+with that is not `https` on 443 or 8443. The providers' own addresses are not checked, nor
+the servers of `.env`, where a server on your home network is the server owner's choice.
 
 A Google account you use for both is two cards: its calendar signed in with Google, its
 Gmail with an app password. Gmail over Google's sign-in needs Google's restricted mail

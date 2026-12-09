@@ -44,6 +44,7 @@ from lineup_agent.i18n import Strings, strings
 from lineup_agent.oauth import SignInError, Unreachable
 from lineup_agent.tools.base import ToolError
 from lineup_agent.tools.mail import ImapMailbox, _html_to_text, verified_tls
+from lineup_agent.typed_hosts import GuardedSMTP, GuardedSMTP_SSL
 
 log = logging.getLogger(__name__)
 
@@ -279,13 +280,15 @@ def smtp_send(
         secret = account.smtp_password or account.password
         password = secret.get_secret_value() if secret is not None else ""
     context = verified_tls()
+    # A server typed in the app: checked again at this connection (typed_hosts.py).
+    plain, wrapped = (
+        (GuardedSMTP, GuardedSMTP_SSL) if account.guarded else (smtplib.SMTP, smtplib.SMTP_SSL)
+    )
     try:
         if port == 465:
-            client: smtplib.SMTP = smtplib.SMTP_SSL(
-                host, port, timeout=SMTP_TIMEOUT, context=context
-            )
+            client: smtplib.SMTP = wrapped(host, port, timeout=SMTP_TIMEOUT, context=context)
         else:
-            client = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT)
+            client = plain(host, port, timeout=SMTP_TIMEOUT)
         with client:
             if port != 465:
                 client.ehlo()

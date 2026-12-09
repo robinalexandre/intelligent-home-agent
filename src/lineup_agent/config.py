@@ -212,6 +212,10 @@ class MailAccount(BaseModel):
     # Save a copy of what was sent in the Sent folder. Empty: yes, except on Gmail, which
     # saves it by itself; false for another provider that does too.
     sent_copy: bool | None = None
+    # Servers typed in the app (accounts.py): each IMAP and SMTP connection checks again
+    # that the name resolves to public addresses only, and goes to one of them
+    # (typed_hosts.py). Never needed in .env.
+    guarded: bool = False
 
     @model_validator(mode="after")
     def _send_needs_write(self) -> "MailAccount":

@@ -87,6 +87,8 @@ src/lineup_agent/
                     told by the morning briefing (docs/dreams.md); foresight.py what the
                     night learns after it: guesses checked, ideas, a portrait the user
                     adopts (tools/foresight.py, docs/foresight.md)
+  typed_hosts.py    a mail, CalDAV or CardDAV server typed in the app (accounts.py), checked
+                    again at every connection and connected to at the address checked
   leaks.py          keeps what a request holds out of text the model writes for the outside
   leave_out.py      the topics never raised unasked (DREAMS_LEAVE_OUT): the sentence the
                     system prompt and the meals' model calls carry

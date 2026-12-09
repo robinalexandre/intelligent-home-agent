@@ -36,6 +36,7 @@ from zoneinfo import ZoneInfo
 from lineup_agent.config import MailAccount
 from lineup_agent.tasks import SILENT_REPLY
 from lineup_agent.tools.mail import email_id, encode_folder
+from lineup_agent.typed_hosts import open_tls_stream
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +81,13 @@ async def open_tls(host: str, port: int) -> tuple[asyncio.StreamReader, asyncio.
     return await asyncio.open_connection(
         host, port, ssl=ssl.create_default_context(), limit=MAX_LINE
     )
+
+
+async def open_guarded_tls(
+    host: str, port: int
+) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
+    """A server typed in the app: its addresses checked again, one of them connected to."""
+    return await open_tls_stream(host, port, ssl.create_default_context(), MAX_LINE)
 
 
 def _quoted(value: str) -> str:
@@ -396,6 +404,8 @@ class MailWatch:
         self._tz = ZoneInfo(timezone)
         self._hours = hours
         self._opener = opener
+        # A typed server's connection is checked again; a test's own opener stands for both.
+        self._guarded_opener: Opener = open_guarded_tls if opener is open_tls else opener
         self._idle_seconds = idle_seconds
         self._gather_seconds = gather_seconds
         self._now = now or (lambda: datetime.now(UTC))
@@ -479,9 +489,8 @@ class MailWatch:
                 await self._sleep(wait * random.uniform(0.8, 1.2))  # noqa: S311
 
     async def _session(self, account: MailAccount) -> None:
-        reader, writer = await asyncio.wait_for(
-            self._opener(account.host, account.port), CONNECT_SECONDS
-        )
+        opener = self._guarded_opener if account.guarded else self._opener
+        reader, writer = await asyncio.wait_for(opener(account.host, account.port), CONNECT_SECONDS)
         client = IdleClient(reader, writer)
         try:
             await client.greeting()
