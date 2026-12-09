@@ -617,6 +617,19 @@ GROUPS: tuple[Group, ...] = (
                 wizard="investments",
                 doc="investments.md",
             ),
+            Item(
+                "startup_reviews",
+                _l(
+                    "Startup reviews",
+                    "Analyses de startups",
+                    "Análisis de startups",
+                    "初创公司分析",
+                ),
+                hub=("startup_reviews",),
+                on={"STARTUP_REVIEWS_ENABLED": "true"},
+                wizard="startups",
+                doc="startup-reviews.md",
+            ),
             # A bank, an accounting or a rental tool, through the service's own MCP server.
             Item(
                 "connectors",

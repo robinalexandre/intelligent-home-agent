@@ -107,6 +107,7 @@ FORMS: dict[str, re.Pattern[str] | set[str]] = {
     "HUB_SIGNING": {"true"},
     "WEB_PAGES_ENABLED": {"false"},
     "INVESTIGATIONS_ENABLED": {"true"},
+    "STARTUP_REVIEWS_ENABLED": {"true"},
     # What the user chose that still needs a connection (lineup_agent.feature_groups); on
     # the Compose-only path the warden also turns on the services they need (OPTIONAL).
     "WANTED_FEATURES": re.compile(r"[a-z_]{1,30}(,[a-z_]{1,30}){0,59}"),

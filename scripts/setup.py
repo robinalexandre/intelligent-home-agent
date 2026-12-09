@@ -1278,6 +1278,19 @@ def ask_investments(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Once the agent runs, ask it to connect Trade Republic and confirm in the app.")
 
 
+def ask_startups(p: Prompter, env: dict[str, str]) -> None:
+    p.say("\n# Startup reviews: a deal's documents checked on the web (docs/startup-reviews.md)")
+    p.say("  An analyst run reads the deck and the data room, checks them on the web and")
+    p.say("  sends a verdict with a PDF memo. It needs the Claude subscription or Anthropic's API.")
+    env["STARTUP_REVIEWS_ENABLED"] = "true"
+    platform = p.ask("  The club or platform you invest through, if any (empty to skip)")
+    if not platform:
+        return
+    env["STARTUP_REVIEW_PLATFORM"] = platform
+    if sites := p.ask("  Its sites, comma-separated (e.g. club.example.com; empty for none)"):
+        env["STARTUP_REVIEW_SITES"] = sites
+
+
 MEMORY = {
     "local": "files on this machine (the agent's data folder); nothing to set up",
     "github": "files in a GitHub repository of yours, readable and editable from anywhere",
@@ -1743,6 +1756,10 @@ GROUPS = [
         ["TRADE_REPUBLIC_PHONE", "TRADE_REPUBLIC_PIN", "TRADE_REPUBLIC_SESSION_KEY"],
     ),
     (
+        "Startup reviews (docs/startup-reviews.md)",
+        ["STARTUP_REVIEWS_ENABLED", "STARTUP_REVIEW_PLATFORM", "STARTUP_REVIEW_SITES"],
+    ),
+    (
         "Apple Reminders, Notes and Find My (docs/apple.md)",
         ["ICLOUD_APPLE_ID", "ICLOUD_NOTES", "ICLOUD_FIND_MY"],
     ),
@@ -1893,6 +1910,7 @@ FEATURES = {
     "jobs": "coding jobs on your GitHub repositories, and the nightly review",
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
     "investments": "your investments at Trade Republic, read-only (an unofficial API)",
+    "startups": "startup reviews: a deal's documents checked on the web, a verdict and a memo",
     "web": "web search engine, web pages, investigations (search and pages are on anyway)",
     "watches": "watches: a search or a price followed across sites, told when it changes",
     "browser": "a remote browser, for sites behind your login",
@@ -1908,7 +1926,7 @@ MENU = [
     ("health_outdoors", ["guides", "meals", "health", "outdoor"]),
     ("places", ["location"]),
     ("work_code", ["github", "dev", "sessions", "signing", "jobs", "hosting"]),
-    ("money", ["investments"]),
+    ("money", ["investments", "startups"]),
     ("web_browser", ["web", "watches", "browser"]),
     ("server", ["access"]),
 ]
@@ -1947,6 +1965,7 @@ ASK_ORDER = [
     "signing",
     "hosting",
     "investments",
+    "startups",
     "apple",
     "browser",
     "jobs",
@@ -2120,6 +2139,7 @@ def ask_features(
         "jobs": lambda: ask_jobs(p, env),
         "hosting": lambda: ask_hosting(p, env),
         "investments": lambda: ask_investments(p, env),
+        "startups": lambda: ask_startups(p, env),
         "web": lambda: ask_web(p, env, docker=docker),
         "browser": browser,
     }

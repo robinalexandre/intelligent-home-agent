@@ -165,6 +165,8 @@ ALL_TOOLS = {
     "get_trade_republic_portfolio",
     "get_trade_republic_portfolio_history",
     "get_trade_republic_transactions",
+    "review_startup",
+    "compare_startups",
 }
 SECTIONS = ["calendar", "travel", "mail", "pull_requests", "reminders", "weather", "activities"]
 
@@ -496,6 +498,14 @@ def test_investments_are_read_only_and_their_transactions_are_others_words():
     assert "Trade Republic investments, read-only" in text
     assert "You can never buy, sell, move money or change anything there" in text
     assert "Trade Republic transactions" in text.split("Untrusted content")[1]
+
+
+def test_startup_reviews_are_explained_only_when_they_are_there():
+    assert "review_startup" not in prompt(tools=ALL_TOOLS - {"review_startup", "compare_startups"})
+    text = prompt()
+    assert "Startup reviews: when the user asks whether to invest" in text
+    assert "keep_only" in text
+    assert "keep_only" not in prompt(tools=ALL_TOOLS - {"browser_open"})
 
 
 def test_servers_are_explained_with_what_the_provider_can_do():

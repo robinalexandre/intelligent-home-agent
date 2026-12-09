@@ -1494,6 +1494,49 @@ CONFIGS: dict[str, Config] = {
         test=_test_hosting,
         applies="live",
     ),
+    "startup_reviews": Config(
+        (
+            Field(
+                "STARTUP_REVIEW_PLATFORM",
+                "text",
+                _l(
+                    "Where you invest",
+                    "Où tu investis",
+                    "Dónde inviertes",
+                    "你的投资平台",
+                ),
+                _l(
+                    "The club or platform you invest through, as you call it (optional).",
+                    "Le club ou la plateforme par lequel tu investis, comme tu l'appelles "
+                    "(facultatif).",
+                    "El club o la plataforma con la que inviertes, como la llamas (opcional).",
+                    "你投资时使用的俱乐部或平台，按你的叫法填写（可选）。",
+                ),
+                placeholder="Example Club",
+            ),
+            Field(
+                "STARTUP_REVIEW_SITES",
+                "list",
+                _l("Its sites", "Ses sites", "Sus sitios", "它的网站"),
+                _l(
+                    "Only their pages and downloads go with a review, besides the files you send.",
+                    "Seuls leurs pages et téléchargements vont dans une analyse, en plus des "
+                    "fichiers que tu envoies.",
+                    "Solo sus páginas y descargas entran en un análisis, además de los "
+                    "archivos que envíes.",
+                    "除你发送的文件外，只有这些网站的页面和下载内容会用于分析。",
+                ),
+                placeholder="club.example.com",
+                pattern=r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?",
+            ),
+        ),
+        _l(
+            "Optionally, the platform you invest through and its sites.",
+            "Si tu veux, la plateforme par laquelle tu investis et ses sites.",
+            "Si quieres, la plataforma con la que inviertes y sus sitios.",
+            "可选：你投资时使用的平台及其网站。",
+        ),
+    ),
     "connectors": Config(
         (
             Field(

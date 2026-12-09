@@ -490,6 +490,7 @@ wasn't verified against the real service.
 | Plugins | Python code of your own: tools, loops, routes, words for its instructions, and a persona file, without a fork. For people who code | a module with a `setup(ctx)`, `PLUGINS` or `PLUGINS_DIR` | [plugins.md](plugins.md) |
 | Your servers | state, metrics, backups, Docker projects; a restart or a snapshot on your yes | an API token at Hostinger or Hetzner Cloud (others: a connector) | [hosting.md](hosting.md) |
 | Investments | your portfolio, gains, the value's history and transactions, read-only; Trade Republic first | a Trade Republic account, the `investments` extra (an unofficial API) | [investments.md](investments.md) |
+| Startup reviews | a deal's documents checked on the web, a verdict and a PDF memo; deals compared and a budget split | `STARTUP_REVIEWS_ENABLED`, the Claude subscription or Anthropic's API | [startup-reviews.md](startup-reviews.md) |
 
 ### Apple apps
 

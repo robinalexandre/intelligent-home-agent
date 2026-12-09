@@ -1091,6 +1091,20 @@ class Settings(BaseSettings):
     # awswaf: solve Trade Republic's firewall challenge before the login, if it blocks it.
     trade_republic_waf: Literal["off", "awswaf"] = "off"
 
+    # --- Startup reviews: an analyst run over a deal's documents (docs/startup-reviews.md)
+    # review_startup and compare_startups: a verdict and a PDF memo in the chat. Needs the
+    # documents extra (PDFs), and the Claude subscription or Anthropic's API (web search).
+    startup_reviews_enabled: bool = False
+    # Empty: SUBSCRIPTION_MODEL on the subscription, else LLM_MODEL.
+    startup_review_model: str = ""
+    # The platform the user invests through (a club, a crowdfunding site), as they call
+    # it, and its sites: only pages of those among the sites the user is logged into, and
+    # their downloads, go with a review (besides the files the user sent).
+    startup_review_platform: str = ""
+    startup_review_sites: CsvList = []
+    startup_review_max_searches: int = Field(25, ge=1, le=100)
+    startup_review_max_fetches: int = Field(20, ge=0, le=100)
+
     # --- Documents, PDFs and pictures (docs/documents.md) ------------------------------
     # The files of the conversation listed and opened, PDFs written, forms filled, pages
     # copied, drawings rendered. Nothing leaves the machine. What needs the "documents"
@@ -1430,6 +1444,7 @@ class Settings(BaseSettings):
         "meals_kcal_target",
         "router_presence_devices",
         "dreams_leave_out",
+        "startup_review_sites",
         "browser_vpn_sites",
         "browser_home_sites",
         "plugins",

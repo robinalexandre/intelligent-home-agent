@@ -82,7 +82,7 @@ from lineup_agent.drive_content import (
     build_drive_contents,
     model_ocr,
 )
-from lineup_agent.engine import NoApi, SubscriptionFirst
+from lineup_agent.engine import ClaudeCodeEngine, NoApi, SubscriptionFirst
 from lineup_agent.engines import check_subscription, engine_program, subscription_engine
 from lineup_agent.feature_settings import (
     client_for,
@@ -304,7 +304,12 @@ from lineup_agent.tools.data_gouv import (
     is_france,
 )
 from lineup_agent.tools.deliveries import Deliveries, build_delivery_tools
-from lineup_agent.tools.documents import FONT_DIR, build_document_tools, paper_for
+from lineup_agent.tools.documents import (
+    FONT_DIR,
+    build_document_tools,
+    can_write_pdfs,
+    paper_for,
+)
 from lineup_agent.tools.foresight import build_foresight_tools
 from lineup_agent.tools.generation import (
     OPENAI_URL,
@@ -345,6 +350,8 @@ from lineup_agent.tools.repos import Repositories, build_repository_tools
 from lineup_agent.tools.ridexp import RideXP
 from lineup_agent.tools.scheduled_tasks import build_task_tools
 from lineup_agent.tools.standing_approvals import build_standing_approval_tools
+from lineup_agent.tools.startups import MemoStore, StartupReviews, build_startup_tools
+from lineup_agent.tools.startups import Review as StartupReview
 from lineup_agent.tools.trade_republic import (
     SessionStore,
     TradeRepublic,
@@ -989,6 +996,9 @@ def build_registry(
     registry.extend(
         build_security_bump_tools(registry.vulnerabilities, registry.job_runner, settings.language)
     )
+    # Startup reviews (docs/startup-reviews.md): lifespan gives them where they report.
+    registry.startup_reviews = build_startup_reviews(settings, llm)
+    registry.extend(build_startup_tools(registry.startup_reviews, startup_sites(settings)))
     # Every Claude Code session of the coder container, the ones the user opened too
     # (coder_sessions.py): with the jobs, and only where the coder runs them.
     registry.coder_sessions = None
@@ -2141,6 +2151,142 @@ async def report_coder_session(app: FastAPI, head: str, text: str, data: str) ->
         save_conversation(app.state.store, settings, conv)
 
 
+def startup_sites(settings: Settings) -> list[str]:
+    """STARTUP_REVIEW_SITES as host names: no scheme, path or trailing dot."""
+    hosts = []
+    for site in settings.startup_review_sites:
+        host = site.strip().lower().partition("://")[2] or site.strip().lower()
+        host = host.split("/", 1)[0].strip(".")
+        if host:
+            hosts.append(host)
+    return hosts
+
+
+def build_startup_reviews(settings: Settings, llm: LLMClient) -> StartupReviews | None:
+    """The startup reviews' analyst runs (docs/startup-reviews.md): on the Claude
+    subscription first, else Anthropic's API, the only ones with the web search and fetch
+    they need; and the documents extra, which writes their memos as PDFs."""
+    if not settings.startup_reviews_enabled:
+        return None
+    if not can_write_pdfs():
+        log.warning('startup reviews: off, they need the documents extra (".[documents]")')
+        return None
+    model = settings.startup_review_model or settings.subscription_model or settings.llm_model
+    engine = subscription_engine(settings, model)
+    if not isinstance(engine, ClaudeCodeEngine):
+        engine = None
+    if engine is None and settings.llm_provider not in WEB_SEARCH_PROVIDERS:
+        log.warning("startup reviews: off, they need the Claude subscription or Anthropic's API")
+        return None
+    return StartupReviews(
+        llm,
+        model=settings.startup_review_model or settings.llm_model,
+        platform=settings.startup_review_platform.strip(),
+        language=settings.language,
+        max_searches=settings.startup_review_max_searches,
+        max_fetches=settings.startup_review_max_fetches,
+        memos=MemoStore(Path(settings.data_dir) / "startup-memos.json"),
+        engine=engine,
+    )
+
+
+def startup_review_lines(review: StartupReview, s: Strings) -> tuple[str, str]:
+    """The line the code writes above a review's report, and the whole message."""
+    if review.status != "done":
+        head = s.startup_comparison_failed if review.kind == "comparison" else s.startup_failed
+        head = head.format(name=review.name)
+        reason = s.startup_failure_reasons.get(review.error, s.startup_failure_reasons["crashed"])
+        return head, f"{head}: {reason}"
+    if review.kind == "comparison":
+        head = s.startup_comparison_head.format(names=review.name)
+        lines = "\n".join(f"{n}. {_plain(a)}" for n, a in enumerate(review.allocation, 1))
+        return head, f"{head}\n{_plain(review.headline)}\n{lines}".rstrip()
+    verdict = s.startup_verdicts.get(review.verdict, review.verdict)
+    head = s.startup_review_head.format(name=review.name, verdict=verdict)
+    return head, f"{head}\n{_plain(review.headline)}".rstrip()
+
+
+async def report_startup_review(app: FastAPI, review: StartupReview) -> None:
+    """A startup review or comparison ended: its verdict and PDF memo go to the main chats
+    under a line the code writes (else the line alone as a push), and into the conversation
+    the user answers in, as data, so they can ask about it. What the analyst wrote rests on
+    the startup's documents and the web: it is sent as others' words, so a write asked right
+    after it still waits for the user's go."""
+    settings: Settings = app.state.settings
+    s = strings(settings.language)
+    head, shown = startup_review_lines(review, s)
+    told = ToolContext(Conversation(id="startup-reviews"))
+    told.web_read = True
+    told.read_floor = "others"
+    token = request_context.set(told)
+    try:
+        main = main_chats(app)
+        sent = False
+        if review.memo is not None and main.first is not None:
+            try:
+                await main.send_file(review.memo, shown)
+                sent = True
+            except Exception as exc:
+                log.warning("Could not send the memo of review %s: %s", review.id, exc)
+        if not sent and not await main.send(shown) and app.state.ntfy is not None:
+            await app.state.ntfy.send(s.startup_review_title, shown)
+    finally:
+        request_context.reset(token)
+    conv = _answered_in(app)
+    if conv is None:
+        return
+    async with conv.lock:
+        memo = conv.keep_file(review.memo) if review.memo is not None else None
+        kept = f", memo kept as {memo.filename}" if memo else ""
+        reasons = " / ".join(_plain(r) for r in review.reasons)
+        conv.messages += [
+            {
+                "role": "user",
+                "content": (
+                    f"[Startup {review.kind} {review.id} ({_plain(review.name)}) is "
+                    f"{review.status}{kept}; it reported, as data: {_plain(shown)}"
+                    f"{f' / reasons: {reasons}' if reasons else ''}]"
+                ),
+            },
+            {"role": "assistant", "content": [{"type": "text", "text": head}]},
+        ]
+        save_conversation(app.state.store, settings, conv)
+
+
+def progress_tracker(app: FastAPI, background: list) -> Tracker:
+    """The one tracker of what runs in the background for the user's own requests (coding
+    jobs, startup reviews): its news in the main chats, else as a report goes."""
+    tracker: Tracker | None = getattr(app.state, "progress_tracker", None)
+    if tracker is not None:
+        return tracker
+    settings: Settings = app.state.settings
+    s = strings(settings.language)
+    main = main_chats(app)
+
+    async def news(text: str) -> None:
+        # The main chats, where the user talks; else as a report would go.
+        if not await main.send(text):
+            await app.state.delivery.deliver(s.job_news_title, text)
+
+    tracker = Tracker(news, Path(settings.data_dir) / "progress-durations.json", settings.language)
+    background.append(tracker.run)
+    app.state.progress_tracker = tracker
+    return tracker
+
+
+def start_startup_reviews(app: FastAPI, background: list) -> StartupReviews | None:
+    """Give the startup reviews where they report and their news (docs/startup-reviews.md)."""
+    registry = getattr(app.state.agent, "tools", None)
+    reviews: StartupReviews | None = getattr(registry, "startup_reviews", None)
+    if reviews is None:
+        return None
+    reviews.attach(
+        lambda review: report_startup_review(app, review), progress_tracker(app, background)
+    )
+    log.info("startup reviews: on")
+    return reviews
+
+
 REPORT_TOKENS = 2000
 
 
@@ -2370,15 +2516,7 @@ def start_jobs(app: FastAPI, http: httpx.AsyncClient, background: list) -> JobRu
         return None
     s = strings(settings.language)
     delivery: Delivery = app.state.delivery
-    main = main_chats(app)
-
-    async def news(text: str) -> None:
-        # The main chats, where the user talks; else as a report would go.
-        if not await main.send(text):
-            await delivery.deliver(s.job_news_title, text)
-
-    tracker = Tracker(news, Path(settings.data_dir) / "progress-durations.json", settings.language)
-    background.append(tracker.run)
+    tracker = progress_tracker(app, background)
     runner.attach(
         report=lambda job, text: report_job(app, job, text),
         tracker=tracker,
@@ -4069,7 +4207,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         background.append(lost_phone.run)
     # Coding jobs, the coder's permission prompts and the nightly review (docs/jobs.md).
     app.state.coder_approvals = None
+    app.state.progress_tracker = None
     job_runner = start_jobs(app, http, background)
+    # Startup reviews: their verdicts and memos in the chat (docs/startup-reviews.md).
+    startup_reviews = start_startup_reviews(app, background)
     # The night's dream, told by the morning briefing (docs/dreams.md).
     app.state.dreamer = start_dreams(app, http, background)
     # The server's updates, on the user's say-so (docs/updates.md).
@@ -4163,6 +4304,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "tasks the agent runs by itself": runner is not None,
             "new mail as it arrives (IMAP IDLE)": app.state.mail_watch is not None,
             "coding jobs": job_runner is not None,
+            "startup reviews": startup_reviews is not None,
             "chat (" + ", ".join(app.state.chats) + ")" if app.state.chats else "chat": bool(
                 app.state.chats
             ),
@@ -4205,6 +4347,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             location.history.close()
         if job_runner is not None:
             await job_runner.aclose()
+        if startup_reviews is not None:
+            await startup_reviews.aclose()
         if "petkit" in devices:
             await devices["petkit"].aclose()
         if ha is not None:

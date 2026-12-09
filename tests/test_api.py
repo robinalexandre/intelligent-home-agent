@@ -355,6 +355,8 @@ def test_registry_only_has_configured_tools(monkeypatch, tmp_path):
         "get_trade_republic_portfolio",
         "get_trade_republic_portfolio_history",
         "get_trade_republic_transactions",
+        "review_startup",
+        "compare_startups",
         "schedule_task",
         "list_scheduled_tasks",
         "allow_task_jobs",

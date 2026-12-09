@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: b133fcd7e87070266f08fdb7e32e8c02f98e6469dda2121e60db7aa6bbbf4286
+source-sha256: c91c0e4be7f8950aebf842327ca5310152aeccb7fe719197f279d5930f54af3d
 ---
 
 # L'installation, pas à pas
@@ -520,6 +520,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 | Plugins | du code Python à vous : des outils, des boucles, des routes, des mots pour ses instructions, et un fichier de persona, sans fork. Pour les personnes qui codent | un module avec un `setup(ctx)`, `PLUGINS` ou `PLUGINS_DIR` | [plugins.md](../plugins.md) |
 | Vos serveurs | état, mesures, sauvegardes, projets Docker ; un redémarrage ou un instantané sur votre oui | un jeton d'API chez Hostinger ou Hetzner Cloud (les autres : un connecteur) | [hosting.md](../hosting.md) |
 | Placements | votre portefeuille, les plus-values, l'historique de sa valeur et les transactions, en lecture seule ; Trade Republic d'abord | un compte Trade Republic, l'extra `investments` (une API non officielle) | [investments.md](investments.md) |
+| Analyses de startups | les documents d'un dossier vérifiés sur le web, un avis et un mémo PDF ; des dossiers comparés et un budget réparti | `STARTUP_REVIEWS_ENABLED`, l'abonnement Claude ou l'API d'Anthropic | [startup-reviews.md](startup-reviews.md) |
 
 ### Apps d'Apple
 

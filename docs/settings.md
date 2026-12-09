@@ -319,7 +319,8 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `self-update.json` | The updates' choice made in the app, the last release found, the ones proposed or turned down, and the last result told ([updates.md](updates.md)). |
 | `turned-down-alerts.json`, `activity-alerts.json`, `pet-alerts.json` | Alerts you turned down or asked for. |
 | `departure.json` | The departure under way and Lineup's switch of the departure check. |
-| `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review. |
+| `jobs.json`, `progress-durations.json`, `review-done.json`, `coder-sessions.json` | Coding jobs, the coder's sessions and the nightly review; `progress-durations.json` also times the startup reviews. |
+| `startup-memos.json` | With `STARTUP_REVIEWS_ENABLED`: the latest memo of each startup reviewed (fifty at most), for `compare_startups`. |
 | `car.json` | The car's renewed login. |
 | `trade-republic.session` | With `TRADE_REPUBLIC_SESSION_KEY`: the Trade Republic session, encrypted with that key. |
 | `withings.json` | Withings' current refresh token (it rotates on each use), and the `.env` one it descends from. |
@@ -450,7 +451,8 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 
 ### Connectors and hosting
 
-[connectors.md](connectors.md), [plugins.md](plugins.md), [hosting.md](hosting.md), [investments.md](investments.md).
+[connectors.md](connectors.md), [plugins.md](plugins.md), [hosting.md](hosting.md), [investments.md](investments.md),
+[startup-reviews.md](startup-reviews.md).
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -461,6 +463,10 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `TRADE_REPUBLIC_PHONE`, `TRADE_REPUBLIC_PIN` | unset | Your investments at Trade Republic, read-only (`investments` extra): the login's phone number (international) and PIN. |
 | `TRADE_REPUBLIC_SESSION_KEY` | unset | A Fernet key that keeps the session, encrypted, across restarts; unset, each restart needs a new login. |
 | `TRADE_REPUBLIC_WAF` | `off` | `awswaf` when Trade Republic's firewall blocks the login (HTTP 405). |
+| `STARTUP_REVIEWS_ENABLED` | `false` | Startup reviews ([startup-reviews.md](startup-reviews.md)): a deal's documents checked on the web, a verdict and a PDF memo; needs the `documents` extra and the Claude subscription or Anthropic's API. |
+| `STARTUP_REVIEW_MODEL` | `SUBSCRIPTION_MODEL`, else `LLM_MODEL` | The analyst's model. |
+| `STARTUP_REVIEW_PLATFORM`, `STARTUP_REVIEW_SITES` | unset | The club or platform you invest through, and its sites: only their pages, among the sites you are logged into, and their downloads go with a review, besides the files you send. |
+| `STARTUP_REVIEW_MAX_SEARCHES`, `STARTUP_REVIEW_MAX_FETCHES` | `25`, `20` | The analyst's web searches and pages opened, per review. |
 
 ### Apple apps
 

@@ -531,6 +531,27 @@ def test_investments_at_trade_republic():
     assert env == {}
 
 
+def test_startup_reviews_with_and_without_a_platform():
+    printed = []
+    read, queue = scripted(["Example Club", "club.example.com, app.club.example.com"])
+    env = {}
+    setup.ask_startups(setup.Prompter(read, lambda _: "", printed.append), env)
+    assert queue == []
+    assert env == {
+        "STARTUP_REVIEWS_ENABLED": "true",
+        "STARTUP_REVIEW_PLATFORM": "Example Club",
+        "STARTUP_REVIEW_SITES": "club.example.com, app.club.example.com",
+    }
+    assert "docs/startup-reviews.md" in "\n".join(printed)
+    assert set(env) <= {k for _, keys in setup.GROUPS for k in keys}
+
+    # No platform: the files the user sends only.
+    read, _ = scripted([""])
+    env = {}
+    setup.ask_startups(setup.Prompter(read, lambda _: "", printed.append), env)
+    assert env == {"STARTUP_REVIEWS_ENABLED": "true"}
+
+
 def test_the_remote_browser_gets_a_login_page_on_a_domain_and_the_tailnet_alone_otherwise():
     printed = []
 
@@ -635,7 +656,8 @@ def test_the_menu_offers_what_can_be_set_up_here_and_says_why_not_the_rest():
              "night": "dreams", "autonomy": "standing-approvals",
              "memory-notes": "memory-notes", "whatsapp": "chat", "telegram": "chat",
              "push": "integrations", "voice": "chat", "sentinel": "home-devices",
-             "dev": "dev-activity", "signing": "hub", "access": "deployment"}  # fmt: skip
+             "dev": "dev-activity", "signing": "hub", "access": "deployment",
+             "startups": "startup-reviews"}  # fmt: skip
     for feature in setup.FEATURES:
         assert f"({pages.get(feature, feature)}.md" in guide, feature
 

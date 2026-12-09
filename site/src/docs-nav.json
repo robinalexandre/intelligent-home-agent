@@ -84,7 +84,8 @@
         ["connectors", "Connectors", "Connecteurs"],
         ["plugins", "Plugins", "Plugins"],
         ["hosting", "Your servers", "Vos serveurs"],
-        ["investments", "Investments", "Placements"]
+        ["investments", "Investments", "Placements"],
+        ["startup-reviews", "Startup reviews", "Analyses de startups"]
       ]
     },
     {

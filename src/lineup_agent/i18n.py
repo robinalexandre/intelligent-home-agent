@@ -646,6 +646,17 @@ class Strings:
     update_broken: str  # {version} {link}
     update_reason_unknown: str
     update_gone: str  # {version}
+    # Startup reviews (tools/startups.py, main.report_startup_review).
+    startup_review_title: str
+    startup_review_head: str  # {name} {verdict}
+    startup_verdicts: dict[str, str]  # invest, dig_deeper, pass
+    startup_comparison_head: str  # {names}
+    startup_failed: str  # {name}
+    startup_comparison_failed: str  # {name}
+    startup_failure_reasons: dict[str, str]  # tools.startups.FAILURES
+    startup_memo_title: str  # {name}
+    startup_comparison_title: str  # {names}
+    startup_deals: str  # {count}
 
 
 LANGUAGES: dict[str, Strings] = {
@@ -1314,6 +1325,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Investments (Trade Republic)",
                 "portfolio, positions, history, transactions; read-only",
             ),
+            "startups": (
+                "Startup reviews",
+                "a deal's documents checked on the web, a verdict and a PDF memo; deals compared",
+            ),
             "memory": (
                 "Memory",
                 "facts kept, procedures, past conversations, knowledge base, alerts turned "
@@ -1621,6 +1636,22 @@ LANGUAGES: dict[str, Strings] = {
         "before failed too: the server needs a look ({link}).",
         update_reason_unknown="an unexpected error",
         update_gone="Version {version} is no longer the one to install: nothing was done.",
+        startup_review_title="Startup review",
+        startup_review_head="📈 {name}: {verdict}",
+        startup_verdicts={"invest": "invest", "dig_deeper": "dig deeper", "pass": "pass"},
+        startup_comparison_head="⚖️ Comparison: {names}",
+        startup_failed="❌ The review of {name} failed",
+        startup_comparison_failed="❌ The comparison of {name} failed",
+        startup_failure_reasons={
+            "declined": "the model declined to review this startup",
+            "no_memo": "the analysis ended without a memo",
+            "incomplete": "the memo came back incomplete",
+            "too_few": "fewer than two of these startups have a memo",
+            "crashed": "the analysis stopped on an error",
+        },
+        startup_memo_title="Review {name}",
+        startup_comparison_title="Comparison {names}",
+        startup_deals="⚖️ {count} deals",
     ),
     "fr": Strings(
         name="French",
@@ -2344,6 +2375,11 @@ LANGUAGES: dict[str, Strings] = {
                 "Placements (Trade Republic)",
                 "portefeuille, positions, historique, transactions ; en lecture seule",
             ),
+            "startups": (
+                "Analyses de startups",
+                "les documents d'un dossier vérifiés sur le web, un avis et un mémo PDF ; "
+                "dossiers comparés",
+            ),
             "memory": (
                 "Mémoire",
                 "faits retenus, procédures, conversations passées, base de connaissances, "
@@ -2648,6 +2684,22 @@ LANGUAGES: dict[str, Strings] = {
         "version d'avant a échoué aussi : le serveur a besoin d'un coup d'œil ({link}).",
         update_reason_unknown="une erreur inattendue",
         update_gone="La {version} n'est plus celle à installer : rien n'a été fait.",
+        startup_review_title="Analyse de startup",
+        startup_review_head="📈 {name} : {verdict}",
+        startup_verdicts={"invest": "investir", "dig_deeper": "à creuser", "pass": "passer"},
+        startup_comparison_head="⚖️ Comparaison : {names}",
+        startup_failed="❌ L'analyse de {name} a échoué",
+        startup_comparison_failed="❌ La comparaison de {name} a échoué",
+        startup_failure_reasons={
+            "declined": "le modèle a refusé d'analyser cette startup",
+            "no_memo": "l'analyse s'est terminée sans mémo",
+            "incomplete": "le mémo est revenu incomplet",
+            "too_few": "moins de deux de ces startups ont un mémo",
+            "crashed": "l'analyse s'est arrêtée sur une erreur",
+        },
+        startup_memo_title="Analyse {name}",
+        startup_comparison_title="Comparaison {names}",
+        startup_deals="⚖️ {count} dossiers",
     ),
     "es": Strings(
         name="Spanish",
@@ -3356,6 +3408,11 @@ LANGUAGES: dict[str, Strings] = {
                 "Inversiones (Trade Republic)",
                 "cartera, posiciones, historial, transacciones; solo lectura",
             ),
+            "startups": (
+                "Análisis de startups",
+                "los documentos de una operación verificados en la web, un veredicto y un "
+                "memorando PDF; operaciones comparadas",
+            ),
             "memory": (
                 "Memoria",
                 "datos guardados, procedimientos, conversaciones pasadas, base de conocimiento, "
@@ -3668,6 +3725,22 @@ LANGUAGES: dict[str, Strings] = {
         "({link}).",
         update_reason_unknown="un error inesperado",
         update_gone="La {version} ya no es la que hay que instalar: no se ha hecho nada.",
+        startup_review_title="Análisis de startup",
+        startup_review_head="📈 {name}: {verdict}",
+        startup_verdicts={"invest": "invertir", "dig_deeper": "a profundizar", "pass": "pasar"},
+        startup_comparison_head="⚖️ Comparación: {names}",
+        startup_failed="❌ El análisis de {name} ha fallado",
+        startup_comparison_failed="❌ La comparación de {name} ha fallado",
+        startup_failure_reasons={
+            "declined": "el modelo se negó a analizar esta startup",
+            "no_memo": "el análisis terminó sin memorando",
+            "incomplete": "el memorando llegó incompleto",
+            "too_few": "menos de dos de estas startups tienen un memorando",
+            "crashed": "el análisis se detuvo por un error",
+        },
+        startup_memo_title="Análisis {name}",
+        startup_comparison_title="Comparación {names}",
+        startup_deals="⚖️ {count} operaciones",
     ),
     "zh": Strings(
         name="Simplified Chinese",
@@ -4295,6 +4368,10 @@ LANGUAGES: dict[str, Strings] = {
                 "投资（Trade Republic）",
                 "投资组合、持仓、历史、交易；只读",
             ),
+            "startups": (
+                "初创公司分析",
+                "在网上核实项目文件，给出结论和 PDF 备忘录；比较多个项目",
+            ),
             "memory": (
                 "记忆",
                 "记住的事实、流程、过去的对话、知识库、被拒绝的提醒、你的画像和对你日常的预测",
@@ -4599,6 +4676,22 @@ LANGUAGES: dict[str, Strings] = {
         ),
         update_reason_unknown="意外错误",
         update_gone="{version} 已不再是要安装的版本：什么都没做。",
+        startup_review_title="初创公司分析",
+        startup_review_head="📈 {name}：{verdict}",
+        startup_verdicts={"invest": "投资", "dig_deeper": "需深入了解", "pass": "放弃"},
+        startup_comparison_head="⚖️ 比较：{names}",
+        startup_failed="❌ {name} 的分析失败了",
+        startup_comparison_failed="❌ {name} 的比较失败了",
+        startup_failure_reasons={
+            "declined": "模型拒绝分析这家初创公司",
+            "no_memo": "分析结束时没有备忘录",
+            "incomplete": "备忘录内容不完整",
+            "too_few": "这些初创公司中有备忘录的不到两家",
+            "crashed": "分析因错误而中止",
+        },
+        startup_memo_title="分析 {name}",
+        startup_comparison_title="比较 {names}",
+        startup_deals="⚖️ {count} 个项目",
     ),
 }
 

@@ -45,6 +45,7 @@ from lineup_agent.tools.pdf_pages import build_pdf_page_tools
 from lineup_agent.tools.procedures import build_procedure_tools
 from lineup_agent.tools.proposals import build_proposal_tools
 from lineup_agent.tools.reminders import ICloudReminders, build_reminder_tools
+from lineup_agent.tools.startups import MemoStore, StartupReviews, build_startup_tools
 from lineup_agent.tools.surf import build_surf_tools
 from lineup_agent.tools.trade_republic import TradeRepublic, build_trade_republic_tools
 from lineup_agent.tools.travel import Router, build_travel_tools
@@ -120,8 +121,10 @@ __all__ = [
     "OpenMeteo",
     "RcloneDrive",
     "ReminderRepo",
+    "MemoStore",
     "RemoteBrowser",
     "Router",
+    "StartupReviews",
     "Tool",
     "ToolContext",
     "ToolError",
@@ -165,6 +168,7 @@ __all__ = [
     "build_proposal_tools",
     "build_reminder_tools",
     "build_search_engine",
+    "build_startup_tools",
     "build_surf_tools",
     "build_trade_republic_tools",
     "build_travel_tools",

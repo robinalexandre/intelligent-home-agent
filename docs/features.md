@@ -311,6 +311,7 @@ Your investments, read-only, Qonto, and any bank or accounting tool that has an 
 
 - **Investments**: positions, gains, cash, the value's history and transactions; never an order or a transfer. _Optional: a Trade Republic account (an unofficial API)._ [More](investments.md) <!-- tools: trade_republic; hub: investments -->
 - **Connected from the chat**: "connect Trade Republic", confirmed in its app or with a code; the session kept encrypted. _Optional: a Trade Republic account._ [More](investments.md#connecting) <!-- tools: trade_republic -->
+- **Startup reviews**: a deal's deck and data room checked on the web by a separate analyst run, then a verdict and a PDF memo in the chat; deals compared and a budget split. _Optional: turned on in the settings._ [More](startup-reviews.md) <!-- tools: startups; hub: startup_reviews -->
 - **A bank or an accounting tool**: any service that offers a connector for AI assistants, read freely and changed only on your yes. _Optional: the service's connector (an MCP server)._ [More](connectors.md) <!-- tools: connectors; hub: connectors -->
 - **Your Qonto account**: a Qonto business account's organization, clients and invoices, read through Qonto's own connector with read-only scopes. _Optional: a Qonto account and its connector logged in once._ [More](connectors.md#logging-in) <!-- tools: connectors; hub: connectors; connectors: qonto -->
 

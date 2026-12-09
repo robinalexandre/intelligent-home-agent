@@ -428,6 +428,7 @@ Everything kept is under `Path(settings.data_dir)`: `journal/`, `conversations/`
 they took, the last night reviewed), `dreams.json` (the night dreams), `foresight.json`
 and `profile.json` (the guesses, ideas and the portrait).
 `coder-sessions.json` (what was already told of the coder's sessions).
+`startup-memos.json` (the latest memo of each startup reviewed, for compare_startups).
 `HUB_DIR/features.json` (the features switched in the Lineup app, read before the tools
 are built: `hub_features.with_choices`).
 `HUB_DIR/main-channels.json` (the main chats chosen in the app, over `MAIN_CHANNELS`) and

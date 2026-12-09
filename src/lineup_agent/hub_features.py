@@ -876,6 +876,29 @@ FEATURES: tuple[Feature, ...] = (
         off={"trade_republic_phone": None},
     ),
     Feature(
+        "startup_reviews",
+        "STARTUP_REVIEWS_ENABLED",
+        {
+            "en": "Startup reviews",
+            "fr": "Analyses de startups",
+            "es": "Análisis de startups",
+            "zh": "初创公司分析",
+        },
+        _wizard(
+            "Needs STARTUP_REVIEWS_ENABLED and the documents extra",
+            "Il faut STARTUP_REVIEWS_ENABLED et l'extra documents",
+            "Necesita STARTUP_REVIEWS_ENABLED y el extra documents",
+            "需要 STARTUP_REVIEWS_ENABLED 和 documents 扩展",
+        ),
+        _about(
+            "A deal's documents checked on the web: a verdict and a PDF memo.",
+            "Les documents d'un dossier vérifiés sur le web : un avis et un mémo PDF.",
+            "Los documentos de una operación verificados en la web: veredicto y memorando PDF.",
+            "在网上核实项目文件：给出结论和 PDF 备忘录。",
+        ),
+        runs=lambda s: s.startup_reviews_enabled,
+    ),
+    Feature(
         "car",
         "CAR_PROVIDER",
         {"en": "Car", "fr": "Voiture", "es": "Coche", "zh": "汽车"},

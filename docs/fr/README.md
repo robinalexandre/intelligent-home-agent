@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 885b3c268e19fd7699a944c379a652b07258b6d17f11314e9e8f80435181f888
+source-sha256: ea40369af16f9399eef4022c3d4d808b1d85a92c6d8a108b2f7dfd110ed60466
 ---
 
 # Lineup
@@ -125,7 +125,7 @@ Tout est éteint tant que vous ne l'avez pas configuré, et l'assistant ne conna
 qui est allumé.
 
 <!-- features:start -->
-237 fonctions en 18 catégories, chacune en une ligne ici :
+238 fonctions en 18 catégories, chacune en une ligne ici :
 
 - **Il apprend à vous connaître** (12) : Avec le temps, il apprend comment vous vivez et travaillez, en fait plus avant que vous demandiez et vous demande moins : une pensée chaque matin, des habitudes qu'il vérifie face à ce que vous avez vraiment fait, des idées, de petites tâches qu'il propose de faire seul quand vous dites toujours oui, un portrait de vous que vous lisez puis adoptez ou écartez. Tout reste sur votre ordinateur.<br><img src="../images/features/learns.webp" width="420" alt="Il apprend à vous connaître">
 - **Il se souvient, et vous voyez tout** (14) : Il retient ce que vous lui dites, garde la trace de vos conversations passées et cherche dans vos propres notes avant de dire qu'il ne sait pas. Tout ce qu'il sait tient dans des fichiers que vous pouvez lire et ranger, et dans l'app sous forme de carte.<br><img src="../images/features/memory.webp" width="420" alt="Il se souvient, et vous voyez tout">
@@ -141,12 +141,12 @@ qui est allumé.
 - **Rappels et tâches** (7) : Des tâches programmées qui se taisent quand il n'y a rien de neuf, des rappels sur votre téléphone, dans un dépôt ou dans Rappels d'Apple.<br><img src="../images/features/tasks.webp" width="420" alt="Rappels et tâches">
 - **Web et navigateur** (18) : La recherche avec n'importe quel modèle, des pages lues de site en site, les pages hostiles repérées, des enquêtes, et un vrai Chrome pour les sites derrière votre connexion.<br><img src="../images/features/web.webp" width="420" alt="Web et navigateur">
 - **Travail et code** (18) : Pour qui code : pull requests et dépôts, des tâches de code qui finissent en pull request, une veille de sécurité, vos sessions Claude Code, des passations qui se lancent seules, vos serveurs.<br><img src="../images/features/code.webp" width="420" alt="Travail et code">
-- **Argent** (4) : Vos placements, en lecture seule, Qonto, et toute banque ou outil de comptabilité doté d'un serveur MCP.
+- **Argent** (5) : Vos placements, en lecture seule, Qonto, et toute banque ou outil de comptabilité doté d'un serveur MCP.
 - **Apps et services** (3) : Notes d'Apple et la connexion iCloud, tout service doté d'un serveur MCP.
 - **Sécurité** (11) : Tenu par le code, quoi qu'on dise au modèle : ce qu'il lit ne peut pas le faire agir, chaque écriture est montrée d'abord, mot pour mot, et serrures, suppressions et monde extérieur attendent votre oui.<br><img src="../images/features/security.webp" width="420" alt="Sécurité">
 - **Auto-hébergement** (20) : Un assistant d'installation, n'importe quel modèle ou votre abonnement Claude, Docker partout, Tailscale ou votre propre domaine, les secrets dans Doppler, mises à jour et sauvegardes en une commande.
 
-**[Les 237 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
+**[Les 238 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
 <!-- features:end -->
 
 L'app native sur l'iPhone et le Mac : [construisez-la vous-même](#lapp-native-lineup)
@@ -247,6 +247,7 @@ Chaque fonction ajoute ses propres règles par-dessus, décrites sur sa page :
 | [Ajouter une partie au serveur](install.md#ajouter-une-partie-depuis-lapp) | Un conteneur ou une partie de l'image ne s'ajoute que sur le geste d'une app appairée, confirmé après qu'elle a dit ce qu'il faut télécharger. Le superviseur de root, une unité de l'hôte (aucun conteneur n'a le socket Docker), le prend sur un socket que seul le conteneur de l'agent atteint, signé avec une clé créée à l'installation, dans une liste fermée de six parties ; six par jour, jamais pendant une mise à jour, annulé si l'agent ne répond plus ensuite. Aucun outil du modèle ne peut en demander une. |
 | [Hébergement](../hosting.md#what-the-agent-may-and-may-not-do) | Une liste fixe de chemins d'API. Un redémarrage demande une demande claire de votre part ; un déploiement attend toujours, montré en entier. Aucune suppression. |
 | [Placements](investments.md#ce-que-lagent-peut-faire-et-ne-peut-pas-faire) | En lecture seule dans le code : seuls les abonnements de lecture et les GET passent ; les ordres, les retraits et les plans d'épargne sont refusés avant de partir. Le numéro de téléphone et le code PIN ne sont jamais ni journalisés ni écrits ; la session n'est gardée que chiffrée. Après une lecture, aucun nouveau site ne s'ouvre et une recherche attend ; lire les transactions rend la demande non sûre. |
+| [Analyses de startups](startup-reviews.md#ce-que-lassistant-peut-faire-et-ne-pas-faire) | Les documents du dossier vont à une analyse à part qui ne contient rien de vous et n'a aucun outil qui écrit ; sa lecture web n'ouvre que des adresses déjà présentes. Refusée après un contenu privé ou des pages d'un autre site connecté ; seuls les fichiers que vous avez envoyés et les téléchargements de la plateforme dans la même demande y entrent. L'avis arrive dans la discussion comme les mots des autres. |
 | [Apps d'Apple](apple.md) | L'agent garde une session, jamais le mot de passe ; une connexion refaite depuis la discussion prend le mot de passe sur une page à usage unique de l'agent lui-même, jamais dans la discussion, et jamais depuis une tâche programmée. Après une lecture de Localiser, aucun nouveau site ne s'ouvre et une recherche attend, pour qu'une position ne puisse pas sortir. |
 | [Navigateur à distance](../browser.md#guards) | Vous tapez vos mots de passe vous-même, dans une page que vous seul atteignez. Les clics ne s'exécutent que dans une demande qui n'a rien lu d'autre que ce même site. Chrome ne peut pas joindre les adresses privées. |
 | [Connexions remplies depuis vos mots de passe](../browser.md#what-each-way-protects-against) | Le remplissage automatique de votre téléphone ne remplit une connexion que sur l'origine https exacte qui vous a été montrée, vérifiée au moment de la taper, jamais dans un cadre ; les valeurs ne sont jamais gardées, journalisées ni montrées au modèle. Un coffre côté serveur est désactivé par défaut, lu par le seul remplisseur, sur l'hôte exact de l'élément sauf si sa propre règle dit autre chose, et par l'assistant seulement dans un plan que vous avez approuvé qui nomme cet hôte ; prenez un coffre dédié. |
@@ -398,6 +399,9 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
 
 - **Telegram** : écrit d'après la documentation de la Bot API, testé seulement face à une
   imitation.
+- **Analyses de startups** : reprises d'un déploiement privé ; depuis ce dépôt, seulement
+  face à un modèle scripté et à une exécution d'abonnement scriptée
+  ([startup-reviews.md](startup-reviews.md)).
 - **Veilles** : les pages, les flux, les recherches web, l'API Browse d'eBay et le pont
   privé ont seulement été simulés ; les adresses de recherche du catalogue n'ont jamais été
   ouvertes depuis ce dépôt ([watches.md](watches.md)).
