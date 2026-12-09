@@ -5,6 +5,7 @@ import asyncio
 import email
 import json
 import smtplib
+import ssl
 from email.message import EmailMessage
 from email.policy import default as default_policy
 from pathlib import Path
@@ -646,11 +647,14 @@ class FakeSmtpClient:
     """smtplib.SMTP as a provider answers: what it offers, and how it fails."""
 
     plan: dict = {}
+    contexts: list = []
 
     def __init__(self, host, port, timeout=None, context=None):
         if self.plan.get("connect"):
             raise self.plan["connect"]
         self.host = host
+        if context is not None:
+            self.contexts.append(context)
 
     def __enter__(self):
         return self
@@ -665,6 +669,7 @@ class FakeSmtpClient:
         return self.plan.get("starttls", True)
 
     def starttls(self, context=None):
+        self.contexts.append(context)
         return 220, b"go"
 
     def login(self, user, password):
@@ -710,6 +715,21 @@ def test_recipients_one_server_refused_while_taking_the_others_are_kept(monkeypa
         name="Home", host="imap.test", username="u", password="p", write=True, smtp_port=465
     )
     assert smtp_send(account, "s@example.com", ["jo@example.com"], b"x", S) == ["jo@example.com"]
+
+
+@pytest.mark.parametrize("port, client", [(465, "SMTP_SSL"), (587, "SMTP")])
+def test_the_smtp_server_certificate_is_always_verified(monkeypatch, port, client):
+    monkeypatch.setattr(FakeSmtpClient, "plan", {})
+    monkeypatch.setattr(FakeSmtpClient, "contexts", [])
+    monkeypatch.setattr(smtplib, client, FakeSmtpClient)
+    account = MailAccount(
+        name="Home", host="imap.test", username="u", password="p", write=True, smtp_port=port
+    )
+
+    smtp_send(account, "s@example.com", ["max@example.com"], b"x", S)
+
+    (context,) = FakeSmtpClient.contexts  # TLS from the start, or after STARTTLS
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
 
 
 # --- In the app's chat: the card, its countdown and how it ended -------------------------------
