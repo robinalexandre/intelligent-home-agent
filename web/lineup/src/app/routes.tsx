@@ -19,6 +19,7 @@ import { pairingRoutes } from '../features/pairing/routes';
 import { placesRoutes } from '../features/places/routes';
 import { recipesRoutes } from '../features/recipes/routes';
 import { remindersRoutes } from '../features/reminders/routes';
+import { reposRoutes } from '../features/repos/routes';
 import { searchRoutes } from '../features/search/routes';
 import { sessionsRoutes } from '../features/sessions/routes';
 import { accountsRoutes } from '../features/accounts/routes';
@@ -80,6 +81,7 @@ export const shellRoutes: RouteObject[] = [
   ...searchRoutes,
   ...gated('accounts', accountsRoutes),
   ...settingsRoutes,
+  ...reposRoutes,
 ];
 
 export const appRoutes: RouteObject[] = [

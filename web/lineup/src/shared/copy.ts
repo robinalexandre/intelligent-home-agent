@@ -65,6 +65,7 @@ const fr = {
   source: {
     github: 'GitHub',
     ado: 'Azure DevOps',
+    gitlab: 'GitLab',
     notes: 'Rappels et handoffs',
     kb: 'Savoir',
     sessions: 'Sessions',
@@ -190,6 +191,7 @@ const en: typeof fr = {
   source: {
     github: 'GitHub',
     ado: 'Azure DevOps',
+    gitlab: 'GitLab',
     notes: 'Reminders and handoffs',
     kb: 'Knowledge',
     sessions: 'Sessions',
@@ -315,6 +317,7 @@ const es: typeof fr = {
   source: {
     github: 'GitHub',
     ado: 'Azure DevOps',
+    gitlab: 'GitLab',
     notes: 'Recordatorios y handoffs',
     kb: 'Conocimiento',
     sessions: 'Sesiones',
@@ -440,6 +443,7 @@ const zh: typeof fr = {
   source: {
     github: 'GitHub',
     ado: 'Azure DevOps',
+    gitlab: 'GitLab',
     notes: '提醒和交接',
     kb: '知识库',
     sessions: '会话',

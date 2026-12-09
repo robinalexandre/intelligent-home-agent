@@ -17,6 +17,7 @@ import { SkeletonRow, StatusGlyph, statusTone, type ItemStatus } from '../../des
 import { commonCopy } from '../../shared/copy';
 import { devCopy } from './copy';
 import { DevIcon, type DevIconName } from './DevIcon';
+import { hostLabel } from '../../shared/hosts';
 import type { ChangeLine } from './model';
 
 // --- Detail layout --------------------------------------------------------------------------
@@ -73,7 +74,7 @@ export function Chip({
 }
 
 export function HostChip({ host }: { host: Host }) {
-  return <Chip icon={host === 'ado' ? 'building' : 'code'}>{host === 'ado' ? commonCopy.source.ado : commonCopy.source.github}</Chip>;
+  return <Chip icon={host === 'ado' ? 'building' : 'code'}>{hostLabel(host)}</Chip>;
 }
 
 /** The largest text of a detail: the state sentence with its glyph, then the lines that apply. */

@@ -14,6 +14,11 @@
   min-height: var(--touch-target);
   padding: 0 var(--space-s) var(--space-xs);
 }
+.dev-list__tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
 .dev-list__banners {
   display: grid;
   gap: var(--space-xs);

@@ -110,6 +110,10 @@ import features from './responses/features.json';
 import toConnect from './responses/to-connect.json';
 import type { FeatureState, ToConnect } from '../api/features';
 import type { NetworkDevice, SentinelOverview } from '../api/sentinel';
+import devAccounts from './responses/dev-accounts.json';
+import devRepos from './responses/dev-repos.json';
+import devProviderRepos from './responses/dev-provider-repos.json';
+import type { Account, AccountsAnswer, ProviderRepo, Repo } from '../api/repos';
 
 export const fixtures = {
   overview: overview as unknown as Overview,
@@ -210,6 +214,10 @@ export const fixtures = {
   // Réglages › Fonctionnalités: a hub with notes, push and a few features off
   features: features as unknown as { features: FeatureState[] },
   toConnect: toConnect as unknown as { count: number; items: ToConnect[] },
+  // Followed repositories (API level 4): fictional accounts on GitHub, a GitLab server and Azure DevOps
+  devAccounts: devAccounts as unknown as AccountsAnswer,
+  devRepos: devRepos as unknown as { repos: Repo[]; accounts: Account[] },
+  devProviderRepos: devProviderRepos as unknown as { repos: ProviderRepo[]; account: Account },
 };
 
 /** A copy, so a test can change it freely. */

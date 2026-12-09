@@ -12,6 +12,7 @@ import { offers } from '../../shared/assistant';
 import { LANGUAGES, LANGUAGE_NAMES, browserLanguage, hubLanguage, languageChoice, supported, useLanguage } from '../../shared/i18n';
 import { accountsCopy } from '../accounts/copy';
 import { PasskeysSection } from '../passkeys/PasskeysSection';
+import { FollowedReposSettingsLink } from '../repos/entry';
 import { settingsCopy as copy } from './copy';
 import { MainChannelsSection } from './MainChannelsSection';
 import { UpdatesSection } from './UpdatesSection';
@@ -76,6 +77,7 @@ export function SettingsScreen() {
             <span className="t-subheadline t-secondary">{copy.features.linkFooter}</span>
             <Icon name="chevronRight" size={14} />
           </Link>
+          <FollowedReposSettingsLink />
         </nav>
       </div>
       <MainChannelsSection />

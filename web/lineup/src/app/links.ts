@@ -48,6 +48,11 @@ export const DEEP_LINKS = {
   /** Veilles: searches and prices followed across sites (§26), and one watch. */
   watches: 'watches',
   watch: 'watch/:id',
+  /**
+   * Followed repositories (§27): `repos`, `repos/add?provider=&sign_in=1` (the add sheet), or
+   * `repos/<account>?q=` (an account's repositories, searched). Opens Réglages › the screen.
+   */
+  repos: 'repos/:id?',
 } as const;
 
 export type DeepLinkKind = keyof typeof DEEP_LINKS;
@@ -78,6 +83,8 @@ export const PAGES = {
   mailSend: 'settings/mail-send',
   accounts: 'settings/accounts',
   features: 'settings/features',
+  /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §26). */
+  followedRepos: 'settings/repos',
   /** Portrait's long lists in full: what is remembered, the guesses checked. */
   portraitFacts: 'portrait/facts',
   portraitGuesses: 'portrait/guesses',
@@ -119,6 +126,7 @@ export const paths = {
   portrait: () => '/portrait',
   dreams: () => '/dreams',
   places: () => '/places',
+  repos: (account?: string | null, q?: string | null) => withQuery(account ? `/repos/${enc(account)}` : '/repos', { q }),
 
   pullRequests: () => '/pr',
   reviews: () => '/review',
@@ -145,6 +153,7 @@ export const paths = {
   mailSend: () => '/settings/mail-send',
   accounts: () => '/settings/accounts',
   features: () => '/settings/features',
+  followedRepos: () => '/settings/repos',
   portraitFacts: () => '/portrait/facts',
   portraitGuesses: () => '/portrait/guesses',
 } as const;
