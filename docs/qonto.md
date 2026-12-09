@@ -55,18 +55,23 @@ runs it.
 
 - **A receipt attached to a payment** (`<name>_attach_file`): a PDF, JPEG or PNG of up to
   15 MB that you sent or the agent kept (an email's attachment). Shown as "attach
-  `F1.pdf` to the payment Example Hosting −12.99 EUR on Tuesday 20 Oct 2026". A PDF the
-  agent wrote itself (`create_pdf`) is refused before you are asked: a receipt is only
-  what the vendor issued.
+  `F1.pdf` to the payment Example Hosting −12.99 EUR on Tuesday 20 Oct 2026". A file the
+  agent made itself (a PDF from `create_pdf`, a drawing, pages copied, a script's output)
+  is refused before you are asked: a receipt is only what the vendor issued.
 - **A client invoice drafted or changed** (`<name>_create_invoice_draft`,
-  `<name>_update_invoice_draft`): every field and line is shown; the account's IBAN is
-  added by itself. A 0 % line sent again without its VAT exemption code keeps the one it
-  had.
+  `<name>_update_invoice_draft`): every field and line is shown, and a change names the
+  draft by its number, client and total; the account's IBAN is added by itself. A 0 % line
+  sent again without its VAT exemption code keeps the one it had, and the summary shows it.
 - **An invoice finalized** (`<name>_finalize_invoice`): numbered, and it can't change
   after, so only on a request of yours: a scheduled task never finalizes one, even with an
   earlier yes. Qonto doesn't send it to the client; the agent shares its PDF with you once
   Qonto has rendered it (a few seconds).
 - **An invoice marked paid** (`<name>_mark_invoice_paid`), on the day it was paid.
+
+Finalizing and marking paid can't be undone, so the summary shows the whole invoice
+(number, client, status, dates, lines, total) and its digest is pinned in what you
+approve: if the invoice changed in Qonto between the summary and your yes, nothing is done
+and the agent shows it to you again.
 
 What it can't do: pay, transfer, approve a request, create or change a card, write a note
 or a label on a transaction (Qonto's server has no tool for those; the agent gives you the

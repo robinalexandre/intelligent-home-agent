@@ -320,6 +320,7 @@ of the tools used stay in memory.
 | `clean_runs_in_tasks` | In a repeating task's run, refused with a note that later runs start clean. |
 | `starts_job` | Starts a coding job on `args["repo"]`: a scheduled task whose `jobs:` line covers that repository (`JobGrant`, `ctx.job_grant`) runs it without the user's go, while its run read nothing, a few per run, never in an approved plan or a quoting reply; the code lists each job started under the task's report. |
 | `writes_from_data` | With `starts_job`: the model gives only the target and the code writes the job's request from data it reads itself (`start_security_bump`), so a task's grant still covers it after the run read others' content. |
+| `pin` | `async (args) -> str`: the digest of the item an irreversible write acts on (an invoice to finalize), read by the code when the call is parked and pinned in its arguments (`PINNED_DIGEST`), as `card` does for an email; the handler reads the item again and refuses when it changed. |
 | `pattern` | `async (args) -> dict[str, str]`: what a standing approval fixes (the folder, the list), read by the code. Only on the writes `autonomy.ELIGIBLE` names; a test freezes them. It may add the optional keys the code reads from the item (`move_email`: the sender), which only a narrower grant fixes. |
 | `about` | `async (args) -> dict[str, str]`: what the user is shown of the item (an email's subject and sender), read before a write runs under a standing approval and kept in its activity. |
 

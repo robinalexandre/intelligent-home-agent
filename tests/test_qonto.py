@@ -12,6 +12,7 @@ from lineup_agent import main
 from lineup_agent.conversations import Attachment, Conversation
 from lineup_agent.prompts import PromptConfig, build_system_prompt
 from lineup_agent.tools import ToolContext, ToolError, ToolRegistry
+from lineup_agent.tools.base import PINNED_DIGEST
 from lineup_agent.tools.connectors import Connector, service_of
 from lineup_agent.tools.mcp_client import MCPClient, StaticToken
 from lineup_agent.tools.proposals import build_proposal_tools
@@ -57,8 +58,29 @@ INVOICE = {
         "client": {"name": "Sam Studio"},
         "total_amount": {"value": "6600.00", "currency": "EUR"},
         "attachment_id": "a1",
+        "currency": "EUR",
+        "issue_date": "2026-10-31",
+        "due_date": "2026-11-30",
+        "items": [
+            {
+                "title": "Dev",
+                "quantity": "10",
+                "unit": "day",
+                "unit_price": {"value": "550.00", "currency": "EUR"},
+                "vat_rate": "0.2",
+            }
+        ],
     }
 }
+INVOICE_SHOWN = (
+    "invoice F-2026-10-001, Sam Studio, 6600.00 EUR (unpaid, issued Saturday 31 Oct 2026, "
+    "due Monday 30 Nov 2026: Dev: 10 day × 550.00 EUR excl. VAT, VAT 0.2)"
+)
+
+
+async def pinned(tools: ToolRegistry, name: str, args: dict[str, Any]) -> dict[str, Any]:
+    """The arguments as parked: the invoice's digest pinned in them."""
+    return args | {PINNED_DIGEST: await tools.get(name).pin(args)}
 
 
 class FakeQonto:
@@ -237,17 +259,21 @@ async def test_a_receipt_waits_for_the_users_go_then_goes_to_the_payment_shown(c
 
 
 @respx.mock
-async def test_a_pdf_the_agent_wrote_is_never_attached_and_odd_files_are_refused(ctx):
+async def test_a_file_the_agent_made_is_never_attached_and_odd_files_are_refused(ctx):
     FakeQonto()
     async with httpx.AsyncClient() as http:
         tools = registry(http)
         files = ctx.conversation.files
         files["Receipt.pdf"] = Attachment("Receipt.pdf", "application/pdf", agent_pdf(), "agent")
+        # A drawing or a page copied carries no PDF mark: refused for being the agent's own.
+        files["Receipt.png"] = Attachment("Receipt.png", "image/png", b"\x89PNG", "agent")
+        files["Pages.pdf"] = Attachment("Pages.pdf", "application/pdf", b"%PDF", "agent")
         files["a.docx"] = Attachment("a.docx", "application/msword", b"x", "mail")
-        with pytest.raises(ToolError, match="written by create_pdf: it is not a receipt"):
-            await tools.run(
-                "bank_attach_file", {"transaction_id": "t1", "file_name": "Receipt.pdf"}, ctx
-            )
+        for name in ("Receipt.pdf", "Receipt.png", "Pages.pdf"):
+            with pytest.raises(ToolError, match="made here .* it is not a receipt"):
+                await tools.run(
+                    "bank_attach_file", {"transaction_id": "t1", "file_name": name}, ctx
+                )
         with pytest.raises(ToolError, match="PDF, JPEG or PNG"):
             await tools.run(
                 "bank_attach_file", {"transaction_id": "t1", "file_name": "a.docx"}, ctx
@@ -363,6 +389,33 @@ async def test_a_draft_update_keeps_the_exemption_code_of_its_zero_rate_lines(ct
 
 
 @respx.mock
+async def test_a_draft_change_names_the_invoice_and_shows_the_codes_it_keeps(ctx):
+    draft = {
+        "client_invoice": {
+            "id": "d1",
+            "status": "draft",
+            "client": {"name": "Sam Studio"},
+            "total_amount": {"value": "100.00", "currency": "EUR"},
+            "items": [{"title": "Dev", "vat_rate": "0", "vat_exemption_reason": "S259"}],
+        }
+    }
+    FakeQonto(get_client_invoice=draft)
+    items = [{"title": "Dev", "quantity": "2", "unit_price": "50", "vat_rate": "0"}]
+    async with httpx.AsyncClient() as http:
+        tools = registry(http)
+        await tools.run("bank_update_invoice_draft", {"invoice_id": "d1", "items": items}, ctx)
+
+    summary = ctx.actions[0]["summary"]
+    assert summary.startswith(
+        "Sam's company: change the draft invoice (draft), Sam Studio, 100.00 EUR for Sam Studio"
+    )
+    assert "d1" not in summary
+    # The code the line keeps is shown, as update_draft will send it.
+    assert "Dev: 2 × 50 EUR excl. VAT, VAT 0 (VAT exemption S259)" in summary
+    assert "vat_exemption_reason" not in items[0]  # the model's arguments are left alone
+
+
+@respx.mock
 async def test_finalizing_always_waits_then_shares_the_pdf():
     server = FakeQonto()
     respx.get(DOWNLOAD).respond(200, content=b"%PDF-invoice")
@@ -379,14 +432,37 @@ async def test_finalizing_always_waits_then_shares_the_pdf():
         go = ToolContext(conversation=conv)
         result = await tools.run("run_proposals", {}, go)
 
-    assert summary == (
-        "Sam's company: finalize the invoice F-2026-10-001, Sam Studio, 6600.00 EUR "
-        "(it can't be changed after)"
-    )
+    assert summary == (f"Sam's company: finalize the {INVOICE_SHOWN} (it can't be changed after)")
     assert result["done"][0]["result"]["pdf"] == "F-2026-10-001.pdf"
     assert server.called("change_client_invoice_status") == [{"id": "i1", "finalize": True}]
     assert conv.files["F-2026-10-001.pdf"].data == b"%PDF-invoice"
     assert {"type": "share_file", "name": "F-2026-10-001.pdf"} in go.actions
+
+
+@respx.mock
+@pytest.mark.parametrize("tool", ["bank_finalize_invoice", "bank_mark_invoice_paid"])
+async def test_an_invoice_changed_after_the_user_saw_it_is_left_alone(tool):
+    server = FakeQonto()
+    async with httpx.AsyncClient() as http:
+        tools = registry(http)
+        ctx = ToolContext(conversation=Conversation(id="c", turn=1))
+        await tools.run(tool, {"invoice_id": "i1"}, ctx)
+        (proposal,) = ctx.conversation.proposals
+        assert proposal.args[PINNED_DIGEST]
+        # A line added in Qonto between the summary and the go.
+        changed = json.loads(json.dumps(INVOICE))
+        changed["client_invoice"]["items"].append({"title": "Extra", "vat_rate": "0.2"})
+        server.answers["get_client_invoice"] = changed
+        main.with_waiting("", ctx.actions, ctx.conversation)
+        ctx.conversation.turn += 1
+        result = await tools.run("run_proposals", {}, ToolContext(conversation=ctx.conversation))
+        # Never without the digest the summary pinned, whatever the arguments say.
+        with pytest.raises(ToolError, match="only as the user approved it"):
+            await tools.run(tool, {"invoice_id": "i1"}, ctx, approved=True)
+
+    assert result["done"] == [] and "changed since the user saw it" in str(result["failed"])
+    assert server.called("change_client_invoice_status") == []
+    assert server.called("mark_client_invoice_as_paid") == []
 
 
 @respx.mock
@@ -418,11 +494,13 @@ async def test_finalizing_waits_for_the_pdf_qonto_renders_a_few_seconds_later(ct
     monkeypatch.setattr("lineup_agent.tools.qonto.asyncio.sleep", no_sleep)
     async with httpx.AsyncClient() as http:
         tools = registry(http)
-        done = await tools.run("bank_finalize_invoice", {"invoice_id": "i1"}, ctx, approved=True)
+        args = await pinned(tools, "bank_finalize_invoice", {"invoice_id": "i1"})
+        done = await tools.run("bank_finalize_invoice", args, ctx, approved=True)
         assert done["pdf"] == "F-2026-10-001.pdf" and len(waits) == 2
 
         server.answers["get_client_invoice"] = rendering
-        later = await tools.run("bank_finalize_invoice", {"invoice_id": "i1"}, ctx, approved=True)
+        args = await pinned(tools, "bank_finalize_invoice", {"invoice_id": "i1"})
+        later = await tools.run("bank_finalize_invoice", args, ctx, approved=True)
     assert later["finalized"] is True and later["pdf"] is None
     assert "bank_invoice_pdf" in later["note"]
 
@@ -437,11 +515,15 @@ async def test_marking_paid_says_the_day_and_a_missing_scope_says_to_sign_in_aga
         args = {"invoice_id": "i1", "paid_at": "2026-11-02"}
         await tools.run("bank_mark_invoice_paid", args, ctx)
         with pytest.raises(ToolError, match="sign in again with the write scopes"):
-            await tools.run("bank_mark_invoice_paid", args, ctx, approved=True)
+            await tools.run(
+                "bank_mark_invoice_paid",
+                await pinned(tools, "bank_mark_invoice_paid", args),
+                ctx,
+                approved=True,
+            )
 
     assert ctx.actions[0]["summary"] == (
-        "Sam's company: mark the invoice F-2026-10-001, Sam Studio, 6600.00 EUR paid on "
-        "Monday 2 Nov 2026"
+        f"Sam's company: mark the {INVOICE_SHOWN} paid on Monday 2 Nov 2026"
     )
     assert server.called("mark_client_invoice_as_paid") == [{"id": "i1", "paid_at": "2026-11-02"}]
 

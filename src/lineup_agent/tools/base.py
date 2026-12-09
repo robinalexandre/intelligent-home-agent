@@ -371,7 +371,8 @@ EVEN_IF_DONE_SCHEMA = {
     "type": "boolean",
     "description": "Only when the user, told what is already there, still wants it.",
 }
-# The argument a parked write with a ``card`` carries: the digest of the item as shown.
+# The argument a parked write with a ``card`` or a ``pin`` carries: the digest of the item
+# as shown.
 PINNED_DIGEST = "approved_digest"
 MAX_SHOWN_ARG_CHARS = 1500
 # A text the tool writes on several lines (a handoff's next steps) may run longer.
@@ -506,6 +507,10 @@ class Tool:
     # files), read by the code when the call is parked. Its "digest" is pinned into the
     # parked arguments (PINNED_DIGEST): the handler refuses to run when the item changed.
     card: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None
+    # The digest of the item the write acts on (an invoice), read by the code when the call
+    # is parked and pinned into its arguments (PINNED_DIGEST) like a card's, for an item the
+    # apps have no card for: the handler refuses to run when the item changed.
+    pin: Callable[[dict[str, Any]], Awaitable[str]] | None = None
 
     @property
     def writes(self) -> bool:
@@ -1026,6 +1031,11 @@ async def park(tool: Tool, args: dict[str, Any], ctx: ToolContext) -> dict[str, 
         args = {
             **{k: v for k, v in args.items() if k != PINNED_DIGEST},
             PINNED_DIGEST: card["digest"],
+        }
+    elif tool.pin is not None:
+        args = {
+            **{k: v for k, v in args.items() if k != PINNED_DIGEST},
+            PINNED_DIGEST: await tool.pin(args),
         }
     summary = await tool.summary(args)
     proposal, new = ctx.conversation.propose(tool.name, args, summary, await pattern_of(tool, args))

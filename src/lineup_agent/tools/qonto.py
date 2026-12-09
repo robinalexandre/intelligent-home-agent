@@ -22,6 +22,7 @@ is bounded by the scopes granted at sign-in.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 from datetime import date
 from typing import Any
@@ -29,7 +30,7 @@ from urllib.parse import urlsplit
 
 from lineup_agent.conversations import Attachment
 from lineup_agent.i18n import Strings, strings
-from lineup_agent.tools.base import Tool, ToolContext, ToolError
+from lineup_agent.tools.base import PINNED_DIGEST, Tool, ToolContext, ToolError
 from lineup_agent.tools.connectors import Connector
 from lineup_agent.tools.documents import written_here
 
@@ -358,13 +359,69 @@ class Qonto:
             date=_day(moment, self._s),
         )
 
-    async def invoice_line(self, invoice_id: str) -> str:
-        data = await self.call_json("get_client_invoice", {"id": invoice_id})
+    def invoice_line(self, data: Any) -> str:
         return self._s.qonto_invoice.format(
             number=_find(data, "number") or self._s.qonto_unnumbered,
             client=_find(_find(data, "client") or {}, "name") or "?",
             total=_amount(_find(data, "total_amount")),
         )
+
+    def item_line(self, item: dict[str, Any], currency: str) -> str:
+        s = self._s
+        price = item.get("unit_price")
+        price = _amount(price) if isinstance(price, dict) else f"{price} {currency}"
+        line = s.qonto_item.format(
+            title=item.get("title"),
+            description=f" ({item['description']})" if item.get("description") else "",
+            quantity=item.get("quantity"),
+            unit=item.get("unit") or "",
+            price=price,
+            rate=item.get("vat_rate"),
+        ).replace("  ", " ")
+        if item.get("vat_exemption_reason"):
+            line += s.qonto_exemption.format(code=item["vat_exemption_reason"])
+        return line
+
+    async def invoice(self, invoice_id: str) -> dict[str, Any]:
+        """What a finalized or paid invoice is approved as: its digest pins it."""
+        data = await self.call_json("get_client_invoice", {"id": invoice_id})
+        items = [i for i in _find(data, "items") or [] if isinstance(i, dict)]
+        view = {
+            "line": self.invoice_line(data),
+            "status": str(_find(data, "status") or "?"),
+            "issued": _day(_find(data, "issue_date") or "?", self._s),
+            "due": _day(_find(data, "due_date") or "?", self._s),
+            "items": [self.item_line(i, str(_find(data, "currency") or "")) for i in items],
+        }
+        shown = json.dumps(view, ensure_ascii=False, sort_keys=True)
+        return view | {"digest": hashlib.sha256(shown.encode()).hexdigest()[:32]}
+
+    def invoice_text(self, view: dict[str, Any]) -> str:
+        return view["line"] + self._s.qonto_invoice_detail.format(
+            status=view["status"],
+            issued=view["issued"],
+            due=view["due"],
+            items="; ".join(view["items"]),
+        )
+
+    async def pin(self, args: dict[str, Any]) -> str:
+        return (await self.invoice(_id(args, "invoice_id")))["digest"]
+
+    async def as_approved(self, args: dict[str, Any]) -> dict[str, Any]:
+        """The invoice as it is now, refused when it is no longer the one the user saw."""
+        view = await self.invoice(_id(args, "invoice_id"))
+        pinned = args.get(PINNED_DIGEST)
+        if pinned is not None and view["digest"] != pinned:
+            raise ToolError(
+                "The invoice changed since the user saw it: nothing was done. Show it to them "
+                "again and ask."
+            )
+        return view
+
+    async def check_pinned(self, args: dict[str, Any]) -> None:
+        if not args.get(PINNED_DIGEST):
+            raise ToolError("This runs only as the user approved it, from the list of waits.")
+        await self.as_approved(args)
 
     async def describe_attach(self, args: dict[str, Any]) -> str:
         return self._s.qonto_attach_summary.format(
@@ -380,44 +437,37 @@ class Qonto:
         if args.get("client_id"):
             client = _find(await self.call_json("get_client", {"id": args["client_id"]}), "name")
         currency = str(args.get("currency") or "EUR").upper()
-        items = "; ".join(
-            s.qonto_item.format(
-                title=item.get("title"),
-                description=f" ({item['description']})" if item.get("description") else "",
-                quantity=item.get("quantity"),
-                unit=item.get("unit") or "",
-                price=f"{item.get('unit_price')} {currency}",
-                rate=item.get("vat_rate"),
-            ).replace("  ", " ")
-            + (
-                s.qonto_exemption.format(code=item["vat_exemption_reason"])
-                if item.get("vat_exemption_reason")
-                else ""
-            )
-            for item in args.get("items") or []
-            if isinstance(item, dict)
-        )
+        items = [dict(i) for i in args.get("items") or [] if isinstance(i, dict)]
+        draft: dict[str, Any] = {}
+        if args.get("invoice_id"):
+            # The draft as Qonto has it: its number, client and total, and the exemption
+            # codes its lines keep (update_draft sends them), shown as they will be.
+            draft = await self.call_json("get_client_invoice", {"id": _id(args, "invoice_id")})
+            keep_exemptions(items, _find(draft, "items") or [])
+            if not args.get("client_id"):
+                client = _find(_find(draft, "client") or {}, "name") or "?"
+        lines = "; ".join(self.item_line(item, currency) for item in items)
         fields = ", ".join(
             f"{key}={value}"
             for key, value in args.items()
-            if key not in {"items", "client_id", "invoice_id"}
+            if key not in {"items", "client_id", "invoice_id", PINNED_DIGEST}
         )
-        if args.get("invoice_id"):
+        if draft:
             return s.qonto_draft_change.format(
                 label=self.label,
-                invoice=args["invoice_id"],
+                invoice=self.invoice_line(draft),
                 client=client,
                 fields=fields,
-                items=items,
+                items=lines,
             )
-        return s.qonto_draft_new.format(label=self.label, client=client, fields=fields, items=items)
+        return s.qonto_draft_new.format(label=self.label, client=client, fields=fields, items=lines)
 
     async def describe_finalize(self, args: dict[str, Any]) -> str:
-        line = await self.invoice_line(_id(args, "invoice_id"))
+        line = self.invoice_text(await self.as_approved(args))
         return self._s.qonto_finalize_summary.format(label=self.label, invoice=line)
 
     async def describe_paid(self, args: dict[str, Any]) -> str:
-        line = await self.invoice_line(_id(args, "invoice_id"))
+        line = self.invoice_text(await self.as_approved(args))
         text = self._s.qonto_paid_summary.format(label=self.label, invoice=line)
         if args.get("paid_at"):
             text += self._s.qonto_paid_on.format(date=_day(args["paid_at"], self._s))
@@ -431,11 +481,13 @@ class Qonto:
             raise ToolError("No kept file with this name: see list_saved_files.")
         if file.mimetype not in RECEIPT_TYPES or len(file.data) > MAX_RECEIPT_BYTES:
             raise ToolError("Qonto takes PDF, JPEG or PNG files up to 15 MB.")
-        if written_here(file):
+        # Anything the agent made (a PDF, a drawing, a page copied, a script's output) is no
+        # receipt; the PDF's own mark is checked too, should it come back under another origin.
+        if file.origin == "agent" or written_here(file):
             raise ToolError(
-                f"{file.filename} was written by create_pdf: it is not a receipt, only the "
-                "vendor's own invoice is. Attach the file their email or site gave, or tell "
-                "the user the payment has none yet and where to get it."
+                f"{file.filename} was made here (create_pdf or another tool): it is not a "
+                "receipt, only the vendor's own invoice is. Attach the file their email or "
+                "site gave, or tell the user the payment has none yet and where to get it."
             )
         return file
 
@@ -522,6 +574,7 @@ class Qonto:
 
     async def finalize(self, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         invoice_id = _id(args, "invoice_id")
+        await self.check_pinned(args)
         await self.call_json("change_client_invoice_status", {"id": invoice_id, "finalize": True})
         pdf = await self.finalized_pdf(invoice_id)
         if pdf is None:
@@ -543,6 +596,7 @@ class Qonto:
 
     async def mark_paid(self, args: dict[str, Any], _: ToolContext) -> dict[str, Any]:
         params = {"id": _id(args, "invoice_id")}
+        await self.check_pinned(args)
         if args.get("paid_at"):
             params["paid_at"] = str(args["paid_at"])
         data = await self.call_json("mark_client_invoice_as_paid", params)
@@ -697,6 +751,7 @@ def _organisation_tools(q: Qonto, writes: bool) -> list[Tool]:
             needs_user_request=True,
             describe=q.describe_finalize,
             vet=_vet_invoice,
+            pin=q.pin,
             needs_clean_turn=True,
             proposable=True,
             always_propose=True,
@@ -713,6 +768,7 @@ def _organisation_tools(q: Qonto, writes: bool) -> list[Tool]:
             handler=q.mark_paid,
             describe=q.describe_paid,
             vet=_vet_invoice,
+            pin=q.pin,
             needs_clean_turn=True,
             proposable=True,
             always_propose=True,
