@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 from test_hub_autonomy import _pair, assert_error
 
-from lineup_agent import hub_dev, hub_repos
+from lineup_agent import dev_providers, hub_dev, hub_repos
 from lineup_agent.dev_provider_sync import ProviderSync
 from lineup_agent.followed_repos import FollowedRepos
 from lineup_agent.hub import install
@@ -53,6 +53,19 @@ class Client:
         answer = await self.http.request(method, f"{BASE}{path}", json=body, headers=sent)
         self.bodies.append(answer.text)
         return answer
+
+
+ADDRESSES = {"git.example.com": "192.168.1.60", "metadata.example.com": "169.254.169.254"}
+
+
+@pytest.fixture(autouse=True)
+def names(monkeypatch):
+    """No real name is resolved: a public address, unless the table says otherwise."""
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return [ADDRESSES.get(host, "93.184.215.14")]
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
 
 
 @pytest.fixture
@@ -169,6 +182,52 @@ async def test_no_oauth_app_means_a_token_instead(hub):
     answer = await hub.call("POST", "/dev/accounts", {"provider": "gitlab"})
     assert_error(answer, 409, "no_oauth_app")
     assert hub.store.accounts == []
+
+
+async def test_a_host_on_a_refused_address_is_never_added(hub):
+    answer = await hub.call(
+        "POST",
+        "/dev/accounts",
+        {"provider": "gitlab", "host": "metadata.example.com", "auth": "token", "token": "t"},
+    )
+    assert_error(answer, 422, "host_not_allowed", "host")
+    private = {"provider": "gitlab", "host": "git.example.com", "auth": "token", "token": "t"}
+    assert_error(await hub.call("POST", "/dev/accounts", private), 422, "host_not_allowed", "host")
+    assert hub.store.accounts == []
+    for typed in ("192.168.1.60", "https://[::1]/"):
+        answer = await hub.call("POST", "/dev/accounts", {**private, "host": typed})
+        assert_error(answer, 422, "invalid", "host")
+
+
+@respx.mock
+async def test_a_local_server_only_when_the_user_says_so_and_on_its_port(hub):
+    me = respx.get("https://git.example.com:8443/api/v4/user").mock(
+        return_value=httpx.Response(200, json=GL["user"])
+    )
+    answer = await hub.call(
+        "POST",
+        "/dev/accounts",
+        {
+            "provider": "gitlab",
+            "host": "git.example.com",
+            "port": 8443,
+            "local_network": True,
+            "auth": "token",
+            "token": "glpat-typed-secret",
+        },
+    )
+    assert answer.status_code == 201, answer.text
+    account = answer.json()["account"]
+    assert account["local_network"] is True and account["port"] == 8443
+    assert me.called
+    off = await hub.call("PUT", f"/dev/accounts/{account['id']}", {"local_network": False})
+    assert off.json()["account"]["local_network"] is False
+    assert_error(
+        await hub.call("POST", "/dev/accounts", {"provider": "gitlab", "port": 0}),
+        422,
+        "invalid",
+        "port",
+    )
 
 
 async def test_what_each_auth_allows(hub):

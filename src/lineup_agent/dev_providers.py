@@ -18,13 +18,18 @@ text and cut (``hub_prs.plain``) before anything keeps them.
 
 from __future__ import annotations
 
+import asyncio
 import base64
+import ipaddress
 import re
+import socket
 import urllib.parse
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 
+import httpcore
 import httpx
 
 from lineup_agent import hub_prs
@@ -52,6 +57,10 @@ class ProviderRefused(Exception):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
+
+
+class ProviderBlocked(ProviderRefused):
+    """The server refused to call the host itself (``HostNotAllowed``)."""
 
 
 @dataclass(frozen=True)
@@ -130,14 +139,156 @@ def _dicts(value: Any) -> list[dict[str, Any]]:
 
 def clean_host(value: Any, default: str) -> str:
     """A host as the user typed it (``https://gitlab.example.com/``) or the provider's own;
-    lower case, without scheme or path. Raises ``ValueError`` for anything else."""
+    lower case, without scheme, path or port (``valid_port``). Raises ``ValueError`` for
+    anything else, an address written as numbers included."""
     text = value.strip().lower() if isinstance(value, str) else ""
     if not text:
         return default
-    text = text.removeprefix("https://").split("/")[0]
-    if text.startswith("http://") or not _HOST.fullmatch(text):
+    if text.startswith("http://"):
+        raise ValueError("host must be reached over https")
+    text = text.removeprefix("https://").split("/")[0].split(":")[0].rstrip(".")
+    if text.startswith("[") or _is_ip(text):
+        raise ValueError("host must be a domain name, not an address")
+    if not _HOST.fullmatch(text):
         raise ValueError("host must be a domain name, reached over https")
     return text
+
+
+def valid_port(value: Any) -> int:
+    if value is None:
+        return HTTPS_PORT
+    if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 65535:
+        raise ValueError("port must be a number from 1 to 65535")
+    return value
+
+
+# --- Where a provider may connect ---------------------------------------------------------
+#
+# A self-managed host is a name the user typed: the server must not become a way to reach
+# itself, its cloud's metadata service or the user's network. Every connection resolves the
+# name, checks every address it gets, and connects to the one checked, the TLS name (SNI)
+# and the Host header staying the host's: a DNS answer that changes in between is checked
+# again, so there is no window to rebind it.
+
+HTTPS_PORT = 443
+
+
+class HostNotAllowed(Exception):
+    """The host resolves to an address the server refuses to call."""
+
+
+def _is_ip(text: str) -> bool:
+    try:
+        ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return True
+
+
+def address_refused(address: str, local_network: bool) -> str | None:
+    """Why the server refuses to call this address, or None. Loopback, link-local (the cloud
+    metadata address 169.254.169.254 included), multicast, unspecified and reserved
+    addresses never; private ones (RFC 1918, unique local, shared) only for an account the
+    user said is on their local network."""
+    try:
+        ip = ipaddress.ip_address(address.split("%")[0])
+    except ValueError:
+        return "not an address"
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
+        return f"{ip} is a loopback, link-local, multicast or unspecified address"
+    if ip.is_reserved:
+        return f"{ip} is a reserved address"
+    if ip.is_global:
+        return None
+    if local_network:
+        return None
+    return f"{ip} is on a private network: tick 'on my local network' for this account"
+
+
+async def _getaddrinfo(host: str, port: int) -> list[str]:
+    loop = asyncio.get_running_loop()
+    found = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    return list(dict.fromkeys(str(info[4][0]) for info in found))
+
+
+# Swapped in tests: no test resolves a real name.
+resolve: Callable[[str, int], Awaitable[list[str]]] = _getaddrinfo
+
+
+async def checked_addresses(host: str, port: int, local_network: bool) -> list[str]:
+    """The host's addresses, every one allowed; raises ``HostNotAllowed`` otherwise."""
+    if _is_ip(host):
+        raise HostNotAllowed(f"{host} is an address, not a name")
+    try:
+        addresses = await resolve(host, port)
+    except OSError as exc:
+        raise HostNotAllowed(f"{host} could not be resolved") from exc
+    if not addresses:
+        raise HostNotAllowed(f"{host} could not be resolved")
+    for address in addresses:
+        if (why := address_refused(address, local_network)) is not None:
+            raise HostNotAllowed(f"{host}: {why}")
+    return addresses
+
+
+class GuardedBackend(httpcore.AsyncNetworkBackend):
+    """httpcore's network backend, checking the host's addresses at every connection and
+    connecting to a checked one; TLS then verifies the host's own name."""
+
+    def __init__(
+        self, local_network: bool, inner: httpcore.AsyncNetworkBackend | None = None
+    ) -> None:
+        self.local_network = local_network
+        self.inner = inner or httpcore.AnyIOBackend()
+
+    async def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,  # noqa: ASYNC109 - httpcore's own signature
+        local_address: str | None = None,
+        socket_options: Any = None,
+    ) -> httpcore.AsyncNetworkStream:
+        addresses = await checked_addresses(host, port, self.local_network)
+        failed: Exception | None = None
+        for address in addresses:
+            try:
+                return await self.inner.connect_tcp(
+                    address, port, timeout, local_address, socket_options
+                )
+            except httpcore.ConnectError as exc:
+                failed = exc
+        raise failed or httpcore.ConnectError(f"{host} could not be reached")
+
+    async def connect_unix_socket(self, *args: Any, **kwargs: Any) -> Any:
+        raise HostNotAllowed("no local socket")
+
+    async def sleep(self, seconds: float) -> None:
+        await self.inner.sleep(seconds)
+
+
+class GuardedTransport(httpx.AsyncHTTPTransport):
+    def __init__(self, local_network: bool) -> None:
+        # No proxy from the environment: a proxy would connect where nothing was checked.
+        super().__init__(trust_env=False)
+        ssl_context = self._pool._ssl_context  # type: ignore[union-attr]
+        self._pool = httpcore.AsyncConnectionPool(
+            ssl_context=ssl_context, network_backend=GuardedBackend(local_network)
+        )
+
+
+_GUARDED: dict[bool, httpx.AsyncClient] = {}
+
+
+def guarded_client(local_network: bool = False) -> httpx.AsyncClient:
+    """The client every call to a code host goes through (one per kind of account)."""
+    client = _GUARDED.get(local_network)
+    if client is None:
+        client = httpx.AsyncClient(transport=GuardedTransport(local_network), trust_env=False)
+        _GUARDED[local_network] = client
+    return client
 
 
 class Provider:
@@ -164,12 +315,24 @@ class Provider:
     pat_write: ClassVar[str] = ""
 
     def __init__(
-        self, http: httpx.AsyncClient, host: str = "", token: str = "", org: str = ""
+        self,
+        http: httpx.AsyncClient | None,
+        host: str = "",
+        token: str = "",
+        org: str = "",
+        port: int = HTTPS_PORT,
+        local_network: bool = False,
     ) -> None:
-        self.http = http
+        # None: the guarded client (only tests hand in their own).
+        self.http = http if http is not None else guarded_client(local_network)
         self.host = host or self.default_host
+        self.port = port
         self.token = token
         self.org = org
+
+    @property
+    def netloc(self) -> str:
+        return self.host if self.port == HTTPS_PORT else f"{self.host}:{self.port}"
 
     # --- What every provider says about itself ---------------------------------------------
 
@@ -213,6 +376,8 @@ class Provider:
             resp = await self.http.request(
                 method, url, data=data, headers=headers, timeout=TIMEOUT, follow_redirects=False
             )
+        except HostNotAllowed as exc:
+            raise ProviderBlocked(403, f"{self.label}: {exc}") from exc
         except httpx.HTTPError as exc:
             raise ProviderDown(f"{self.label} unavailable: {type(exc).__name__}") from exc
         if resp.status_code >= 500 or resp.status_code == 429:
@@ -351,12 +516,12 @@ class GitHub(Provider):
     def api(self) -> str:
         if self.host == "github.com":
             return "https://api.github.com"
-        return f"https://{self.host}/api/v3"
+        return f"https://{self.netloc}/api/v3"
 
     def device_urls(self) -> tuple[str, str]:
         return (
-            f"https://{self.host}/login/device/code",
-            f"https://{self.host}/login/oauth/access_token",
+            f"https://{self.netloc}/login/device/code",
+            f"https://{self.netloc}/login/oauth/access_token",
         )
 
     async def whoami(self) -> str:
@@ -417,15 +582,18 @@ class GitLab(Provider):
 
     @property
     def api(self) -> str:
-        return f"https://{self.host}/api/v4"
+        return f"https://{self.netloc}/api/v4"
 
     def device_urls(self) -> tuple[str, str]:
-        return (f"https://{self.host}/oauth/authorize_device", f"https://{self.host}/oauth/token")
+        return (
+            f"https://{self.netloc}/oauth/authorize_device",
+            f"https://{self.netloc}/oauth/token",
+        )
 
     async def refresh(self, client_id: str, refresh: str) -> Granted | None:
         found = await self.request(
             "POST",
-            f"https://{self.host}/oauth/token",
+            f"https://{self.netloc}/oauth/token",
             data={"client_id": client_id, "refresh_token": refresh, "grant_type": "refresh_token"},
             auth=False,
         )
@@ -865,13 +1033,34 @@ LATER = ("bitbucket", "gitea")
 
 
 def provider(
-    kind: str, http: httpx.AsyncClient, host: str = "", token: str = "", org: str = ""
+    kind: str,
+    http: httpx.AsyncClient | None,
+    host: str = "",
+    token: str = "",
+    org: str = "",
+    port: int = HTTPS_PORT,
+    local_network: bool = False,
 ) -> Provider:
     try:
         cls = PROVIDERS[kind]
     except KeyError:
         raise ValueError(f"unknown provider {kind!r}") from None
-    return cls(http, host, token, org)
+    return cls(http, host, token, org, port, local_network)
+
+
+def of_account(
+    account: dict[str, Any], token: str = "", http: httpx.AsyncClient | None = None
+) -> Provider:
+    """The provider of a followed-list account, with its port and network choice."""
+    return provider(
+        account["provider"],
+        http,
+        account["host"],
+        token,
+        account.get("org") or "",
+        int(account.get("port") or HTTPS_PORT),
+        bool(account.get("local_network")),
+    )
 
 
 def valid_org(value: Any) -> str:

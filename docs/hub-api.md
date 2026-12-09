@@ -3297,6 +3297,14 @@ Which repositories the dev activity (§7) follows, on which provider, for what
   (mode `600`), with the device flows waiting for the user. No answer holds a token, a
   refresh token or a device code: an account says only `has_token`. A token the host
   refuses is not kept (`422`, field `token`).
+- **Where the server connects.** A `host` is a domain name reached over https (an address
+  written as numbers is refused), on port 443 unless the account's `port` says otherwise.
+  At every connection the name is resolved and every address it gets is checked: loopback,
+  link-local (the cloud metadata address 169.254.169.254 included), multicast, unspecified
+  and reserved addresses are always refused; private ones (RFC 1918, unique local, shared)
+  only for an account with `local_network`, which only the user turns on. The connection
+  goes to the address checked, with the host's own name for TLS and `Host`, so an answer
+  that changes in between is checked again. No proxy from the environment is used.
 - **Read-only by default.** A sign-in asks the provider's read scopes (`read_scopes`); the
   write scopes are asked only when `write` is on, and the server acts on a host only with
   the account's `write` (for GitHub, it replaces `HUB_GITHUB_ACTIONS`). GitHub's classic
@@ -3312,8 +3320,8 @@ Which repositories the dev activity (§7) follows, on which provider, for what
 | Method + path | Request | Response |
 |---|---|---|
 | `GET /dev/accounts` | | `{"providers": [Provider], "later": ["bitbucket", "gitea"], "accounts": [Account]}` |
-| `POST /dev/accounts` | `{"provider", "host"?, "org"? (ado), "auth"?: "device" \| "token" \| "computers" \| "server", "token"? (auth token), "write"?: bool, "everything"?: bool}`; `Idempotency-Key` | `201 {"account": Account, "device"?: Device}`. `auth` defaults to `device` where the provider has it, else `token`. `device` starts the sign-in at once. `409 exists` for an account already there, `409 no_oauth_app` when the server has no OAuth application for that host (use a token), `422` for a token the host refused |
-| `PUT /dev/accounts/{id}` | `{"paused"?, "write"?, "everything"?: bool, "token"?: string}` | `{"account": Account}`. Paused, nothing of the account is asked or shown, its repositories kept. A new `token` is checked with the host first |
+| `POST /dev/accounts` | `{"provider", "host"?, "port"?: 443, "local_network"?: bool, "org"? (ado), "auth"?: "device" \| "token" \| "computers" \| "server", "token"? (auth token), "write"?: bool, "everything"?: bool}`; `Idempotency-Key` | `201 {"account": Account, "device"?: Device}`. `auth` defaults to `device` where the provider has it, else `token`. `device` starts the sign-in at once. `409 exists` for an account already there, `409 no_oauth_app` when the server has no OAuth application for that host (use a token), `422` for a token the host refused, `422 host_not_allowed` (field `host`) for a host that resolves to an address the server refuses |
+| `PUT /dev/accounts/{id}` | `{"paused"?, "write"?, "everything"?, "local_network"?: bool, "token"?: string}` | `{"account": Account}`. Paused, nothing of the account is asked or shown, its repositories kept. A new `token` is checked with the host first |
 | `DELETE /dev/accounts/{id}` | | `204`; its token and its followed repositories go with it |
 | `POST /dev/accounts/{id}/device` | `{"write"?: bool}` | `{"device": Device, "account": Account}`: a new sign-in (to allow actions, or after the token was refused). `409 no_device_flow`, `409 no_oauth_app` |
 | `POST /dev/accounts/{id}/device/poll` | | `{"state": "pending" \| "done" \| "expired" \| "denied" \| "none", "account": Account}`. The host is asked at most once per its `interval`; call it every `interval` seconds while `pending` |
@@ -3342,6 +3350,7 @@ Account = {
   "login": "sam" | null, "has_token": true, "signing_in": false,
   "write": false, "write_needs_sign_in": false,  // write on, but the sign-in lacks its scopes
   "paused": false, "everything": false, "scopes": ["read_api", "read_user"],
+  "port": 443, "local_network": false,  // a self-managed host on the user's own network
   "followed": 3, "error": null | "token_refused" | "signed_out", "added": "2026-12-09T10:00Z"
 }
 Device = {"user_code": "WDJB-MJHT", "verification_uri": "https://gitlab.com/oauth/device",

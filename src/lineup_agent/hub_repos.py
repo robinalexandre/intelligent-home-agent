@@ -13,11 +13,10 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-import httpx
 from fastapi import APIRouter, FastAPI, Request, Response
 
 from lineup_agent import dev_providers, hub_prs
-from lineup_agent.dev_providers import ProviderDown, ProviderRefused
+from lineup_agent.dev_providers import ProviderBlocked, ProviderDown, ProviderRefused
 from lineup_agent.followed_repos import (
     AUTH,
     FOLLOW,
@@ -54,10 +53,6 @@ def _store(request: Request) -> FollowedRepos:
     return store
 
 
-def _http(request: Request) -> httpx.AsyncClient:
-    return request.app.state.http
-
-
 def oauth_clients(settings: Any) -> dict[str, str]:
     """The OAuth applications the device flow uses, by host (docs/settings.md)."""
     found: dict[str, str] = {}
@@ -86,9 +81,15 @@ def _server_token(request: Request) -> str:
 
 def _provider(request: Request, store: FollowedRepos, account: dict[str, Any]):
     token = _server_token(request) if account["auth"] == "server" else store.token(account["id"])
-    return dev_providers.provider(
-        account["provider"], _http(request), account["host"], token, account.get("org") or ""
-    )
+    return dev_providers.of_account(account, token)
+
+
+async def _allowed_host(host: str, port: int, local_network: bool) -> None:
+    """The host resolves only to addresses the server may call (dev_providers)."""
+    try:
+        await dev_providers.checked_addresses(host, port, local_network)
+    except dev_providers.HostNotAllowed as exc:
+        raise HubError(422, "host_not_allowed", str(exc), field="host") from None
 
 
 def _account(store: FollowedRepos, ident: str) -> dict[str, Any]:
@@ -245,14 +246,25 @@ async def add_account(request: Request, _me: AppDevice) -> Response:
         raise invalid("auth", f"{cls.label} has no device sign-in: use a token.")
     write = bool(_bool(body, "write"))
     everything = bool(_bool(body, "everything"))
+    local_network = bool(_bool(body, "local_network"))
+    try:
+        port = dev_providers.valid_port(body.get("port"))
+    except ValueError as exc:
+        raise invalid("port", str(exc)) from None
     token = _token(body) if auth == "token" else ""
 
     async def create() -> tuple[int, Any]:
+        if auth != "computers":
+            await _allowed_host(host, port, local_network)
         login = ""
         if token:
-            provider = dev_providers.provider(kind, _http(request), host, token, org)
+            provider = dev_providers.provider(
+                kind, None, host, token, org, port=port, local_network=local_network
+            )
             try:
                 login = await provider.whoami()
+            except ProviderBlocked as exc:
+                raise HubError(422, "host_not_allowed", str(exc), field="host") from exc
             except ProviderRefused as exc:
                 raise invalid("token", f"{cls.label} did not accept this token.") from exc
             except ProviderDown as exc:
@@ -266,6 +278,8 @@ async def add_account(request: Request, _me: AppDevice) -> Response:
                 everything=everything,
                 write=write,
                 login=login,
+                port=port,
+                local_network=local_network,
             )
         except KeyError:
             raise HubError(409, "exists", "This account is already added.") from None
@@ -350,16 +364,19 @@ async def update_account(ident: str, request: Request, _me: AppDevice) -> Respon
     store = _store(request)
     account = _account(store, ident)
     body = await read_json(request)
-    changes = {key: _bool(body, key) for key in ("paused", "write", "everything")}
+    keys = ("paused", "write", "everything", "local_network")
+    changes = {key: _bool(body, key) for key in keys}
     if "token" in body:
         if account["auth"] not in ("token", "device"):
             raise invalid("token", "This account does not sign in with a token.")
         token = _token(body)
-        provider = dev_providers.provider(
-            account["provider"], _http(request), account["host"], token, account.get("org") or ""
-        )
+        local = changes["local_network"]
+        chosen = {**account, **({} if local is None else {"local_network": local})}
+        provider = dev_providers.of_account(chosen, token)
         try:
             changes["login"] = await provider.whoami()  # type: ignore[assignment]
+        except ProviderBlocked as exc:
+            raise HubError(422, "host_not_allowed", str(exc), field="host") from exc
         except ProviderRefused as exc:
             raise invalid("token", "The host did not accept this token.") from exc
         except ProviderDown as exc:

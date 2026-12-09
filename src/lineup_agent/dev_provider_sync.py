@@ -49,7 +49,7 @@ class ProviderSync:
     def __init__(
         self,
         store: FollowedRepos,
-        http: httpx.AsyncClient,
+        http: httpx.AsyncClient | None,
         file: Path,
         every: float = POLL_SECONDS,
         client_ids: Callable[[], dict[str, str]] = dict,
@@ -250,9 +250,7 @@ class ProviderSync:
     ) -> dev_providers.Provider | None:
         ident = account["id"]
         token = self.store.token(ident)
-        provider = dev_providers.provider(
-            account["provider"], self.http, account["host"], token, account.get("org") or ""
-        )
+        provider = dev_providers.of_account(account, token, self.http)
         refresh, expires = self.store.refresh_token(ident)
         expires_at = hub_prs.moment(expires)
         if refresh and expires_at is not None and self._clock() >= expires_at - REFRESH_BEFORE:
@@ -323,7 +321,7 @@ class ProviderSync:
 def open_provider_sync(
     app: Any,
     store: FollowedRepos | None,
-    http: httpx.AsyncClient,
+    http: httpx.AsyncClient | None,
     hub_dir: str,
     every: float,
     client_ids: Callable[[], dict[str, str]],

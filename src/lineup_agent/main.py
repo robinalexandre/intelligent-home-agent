@@ -3061,7 +3061,8 @@ def follow_repos(
     provider_sync = open_provider_sync(
         app,
         store,
-        http,
+        # None: the guarded client of dev_providers, which checks every host it connects to.
+        None,
         settings.hub_path,
         settings.dev_provider_poll_seconds,
         client_ids=lambda: hub_repos.oauth_clients(settings),

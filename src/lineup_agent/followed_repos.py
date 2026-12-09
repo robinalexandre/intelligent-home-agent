@@ -167,6 +167,8 @@ class FollowedRepos:
         everything: bool = False,
         write: bool = False,
         login: str = "",
+        port: int = dev_providers.HTTPS_PORT,
+        local_network: bool = False,
     ) -> dict[str, Any]:
         cls = dev_providers.PROVIDERS[kind]
         host = host or cls.default_host
@@ -191,6 +193,9 @@ class FollowedRepos:
                 "scopes": [],
                 "added": hub_prs.minute_stamp(self._clock()),
                 "error": "",
+                "port": port,
+                # Only the user turns it on: a private address is refused otherwise.
+                "local_network": local_network,
             }
             self.accounts.append(entry)
             self.save()
@@ -406,6 +411,8 @@ class FollowedRepos:
             "write": bool(entry.get("write")),
             "paused": bool(entry.get("paused")),
             "everything": bool(entry.get("everything")),
+            "port": int(entry.get("port") or dev_providers.HTTPS_PORT),
+            "local_network": bool(entry.get("local_network")),
             "scopes": list(entry.get("scopes") or []),
             "followed": sum(1 for r in repos if r["follow"] and not r["paused"]),
             "error": entry.get("error") or None,

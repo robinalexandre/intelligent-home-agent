@@ -30,6 +30,11 @@ and once on the app's first run: "Do you code? Follow your repositories", which 
   `HUB_DIR/dev-tokens.json` (readable by the agent only), checked with the host, and never
   sent back to any app. Azure DevOps may also stay "through your computers": the server
   then never calls it (below).
+- **Only where it should connect.** A self-managed host is a name reached over https, on
+  port 443 unless you set another. The server checks the addresses it resolves to at every
+  connection and never calls itself, the cloud's metadata address or anything link-local;
+  an address on a private network only when you tick "On my local network" for that
+  account.
 - **Read-only by default.** A sign-in asks for reading only. Approve, merge and re-run are
   a separate switch per account ("Allow actions"), off by default; with the device flow,
   turning it on asks you to sign in again with the write scopes.
