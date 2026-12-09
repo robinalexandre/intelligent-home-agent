@@ -23,6 +23,7 @@ GUIDES = {
     "features",
     "features.fr",
     "privacy",
+    "terms",
     "support",
     "app-store",
 }
