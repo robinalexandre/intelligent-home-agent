@@ -171,7 +171,24 @@ enum DevCopy {
     static var work: String { CommonCopy.string("source.work") }
     static var github: String { CommonCopy.string("source.github") }
 
+    static var gitlab: String { string("dev.host.gitlab") }
+
+    /// A host this build does not know is named neutrally, as "the host".
     static func host(_ host: DevHost) -> String {
-        host.isWork ? work : github
+        switch host {
+        case .github: github
+        case .ado: work
+        case .gitlab: gitlab
+        case .unknown: string("dev.host.unknown")
+        }
+    }
+
+    /// The capsule a row carries beside its title: GitHub is the default and carries none.
+    static func capsules(_ host: DevHost) -> [String] {
+        switch host {
+        case .github, .unknown: []
+        case .ado: [work]
+        case .gitlab: [gitlab]
+        }
     }
 }

@@ -1,0 +1,95 @@
+{
+  "repos": [
+    {
+      "path": "acme/widgets",
+      "name": "widgets",
+      "url": "https://github.com/acme/widgets",
+      "private": true,
+      "description": "The widgets service and its admin.",
+      "archived": false,
+      "pushed_at": "2026-11-26T13:05:00Z",
+      "followed": {
+        "id": "r_3f9a1c2b4d",
+        "account": "github-github.com",
+        "provider": "github",
+        "path": "acme/widgets",
+        "name": "widgets",
+        "url": "https://github.com/acme/widgets",
+        "follow": {"prs": true, "ci": true, "issues": true, "security": true, "jobs": true},
+        "paused": false,
+        "added": "2026-11-20T09:02:00Z"
+      }
+    },
+    {
+      "path": "acme/gears",
+      "name": "gears",
+      "url": "https://github.com/acme/gears",
+      "private": false,
+      "description": "Gears, the open source scheduler.",
+      "archived": false,
+      "pushed_at": "2026-11-25T18:40:00Z",
+      "followed": {
+        "id": "r_8b21d0e7aa",
+        "account": "github-github.com",
+        "provider": "github",
+        "path": "acme/gears",
+        "name": "gears",
+        "url": "https://github.com/acme/gears",
+        "follow": {"prs": true, "ci": true, "issues": false, "security": false, "jobs": false},
+        "paused": false,
+        "added": "2026-11-21T11:30:00Z"
+      }
+    },
+    {
+      "path": "acme/widgets-site",
+      "name": "widgets-site",
+      "url": "https://github.com/acme/widgets-site",
+      "private": false,
+      "description": "The widgets website.",
+      "archived": false,
+      "pushed_at": "2026-11-19T10:12:00Z",
+      "followed": null
+    },
+    {
+      "path": "acme/gears-cli",
+      "name": "gears-cli",
+      "url": "https://github.com/acme/gears-cli",
+      "private": true,
+      "description": null,
+      "archived": false,
+      "pushed_at": "2026-11-12T16:20:00Z",
+      "followed": null
+    },
+    {
+      "path": "sam/widgets-sandbox",
+      "name": "widgets-sandbox",
+      "url": "https://github.com/sam/widgets-sandbox",
+      "private": false,
+      "description": "Trying things out.",
+      "archived": true,
+      "pushed_at": null,
+      "followed": null
+    }
+  ],
+  "account": {
+    "id": "github-github.com",
+    "provider": "github",
+    "host": "github.com",
+    "org": null,
+    "label": "GitHub",
+    "auth": "device",
+    "login": "sam",
+    "has_token": true,
+    "local_network": false,
+    "port": 443,
+    "signing_in": false,
+    "write": false,
+    "paused": false,
+    "everything": false,
+    "scopes": ["repo", "read:org", "read:user"],
+    "followed": 2,
+    "error": null,
+    "added": "2026-11-20T09:00:00Z",
+    "write_needs_sign_in": false
+  }
+}

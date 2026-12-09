@@ -241,33 +241,75 @@ extension MockServer {
         guard chosen.count == selection.items.count, Set(selection.items.map(\.number)).count == chosen.count else {
             throw .server(status: 409, code: "proposal_changed", detail: "These actions changed: choose again.")
         }
+        // Each email is its own tap: a go naming two runs nothing.
+        if approve, chosen.filter(\.sendsEmail).count > 1 {
+            throw .invalid(field: "items", detail: "One email per tap: approve each email on its own.")
+        }
+        // An email goes only when the go names the digest of the card the app drew.
+        if approve {
+            for (item, proposal) in zip(selection.items, chosen) where proposal.sendsEmail {
+                guard let digest = proposal.email?.digest, item.email == digest else {
+                    throw .server(status: 409, code: "card_unseen", detail: "This email was not shown whole: nothing was sent.")
+                }
+            }
+        }
         db.chat.proposals.removeAll { proposal in chosen.contains { $0.id == proposal.id } }
 
         var outcome = ChatOutcome(thread: selection.thread)
+        var held: [Int: MockMailSend.Held] = [:]
         if approve {
-            outcome.done = chosen.map { ChatOutcome.Done(number: $0.number, summary: $0.summary) }
+            for proposal in chosen {
+                guard proposal.sendsEmail else {
+                    outcome.done.append(ChatOutcome.Done(number: proposal.number, summary: proposal.summary))
+                    continue
+                }
+                switch db.holdSend(proposal) {
+                case .success(let hold):
+                    held[proposal.number] = hold
+                    outcome.done.append(ChatOutcome.Done(number: proposal.number, summary: proposal.summary, note: db.heldNote))
+                case .failure(let refusal):
+                    outcome.failed.append(ChatOutcome.Failed(number: proposal.number, summary: proposal.summary, error: refusal.text))
+                }
+            }
         } else {
             outcome.declined = chosen.map(\.number)
         }
         guard selection.thread == ChatThread.lineup else { return .json(ChatOutcomeResponse(outcome: outcome)) }
 
         let numbers = Set(chosen.map(\.number))
+        let failed = Dictionary(outcome.failed.map { ($0.number, $0.error) }, uniquingKeysWith: { $1 })
         var cardID: String?
         for index in db.chat.messages.indices where db.chat.messages[index].kind == .proposals {
             var card = db.chat.messages[index]
             guard card.items.contains(where: { numbers.contains($0.number) && $0.status == .pending }) else { continue }
             for item in card.items.indices where numbers.contains(card.items[item].number) {
-                card.items[item].status = approve ? .done : .declined
+                let number = card.items[item].number
+                if let hold = held[number] {
+                    card.items[item].status = .running
+                    card.items[item].note = db.heldNote
+                    card.items[item].hold = hold.id
+                    card.items[item].undoUntil = hold.until
+                } else if let error = failed[number] {
+                    card.items[item].status = .failed
+                    card.items[item].note = error
+                } else {
+                    card.items[item].status = approve ? .done : .declined
+                }
             }
             if card.items.allSatisfy(\.status.isFinal) { card.mark = .done }
             db.chat.messages[index] = card
             cardID = card.id
         }
-        let text =
-            approve
-            ? (chosen.count == 1 ? db.words("Fait : %@.", chosen[0].summary) : db.words("Fait : %@ actions.", "\(chosen.count)"))
-            : (chosen.count == 1 ? db.words("Refusé : %@.", chosen[0].summary) : db.words("Refusé : %@ actions.", "\(chosen.count)"))
-        outcome.message = db.appendChat(role: .assistant, kind: .result, text: text, replyTo: cardID, mark: approve ? .done : nil)
+        let text: String
+        if approve, !held.isEmpty, chosen.count == 1 {
+            text = db.words("Envoi programmé : %@.", chosen[0].summary)
+        } else if approve {
+            text = chosen.count == 1 ? db.words("Fait : %@.", chosen[0].summary) : db.words("Fait : %@ actions.", "\(chosen.count)")
+        } else {
+            text = chosen.count == 1 ? db.words("Refusé : %@.", chosen[0].summary) : db.words("Refusé : %@ actions.", "\(chosen.count)")
+        }
+        let mark: ChatMark? = approve && held.isEmpty && failed.isEmpty ? .done : (failed.isEmpty ? nil : .failed)
+        outcome.message = db.appendChat(role: .assistant, kind: .result, text: text, replyTo: cardID, mark: mark)
         return .json(ChatOutcomeResponse(outcome: outcome))
     }
 

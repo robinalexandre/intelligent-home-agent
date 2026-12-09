@@ -1,0 +1,38 @@
+{
+  "repos": [
+    {
+      "id": "r_3f9a1c2b4d",
+      "account": "github-github.com",
+      "provider": "github",
+      "path": "acme/widgets",
+      "name": "widgets",
+      "url": "https://github.com/acme/widgets",
+      "follow": {"prs": true, "ci": true, "issues": true, "security": false, "jobs": false},
+      "paused": false,
+      "added": "2026-12-09T10:00Z"
+    },
+    {
+      "id": "r_7c21d0e9aa",
+      "account": "github-github.com",
+      "provider": "github",
+      "path": "acme/gadgets",
+      "name": "gadgets",
+      "url": "https://github.com/acme/gadgets",
+      "follow": {"prs": true, "ci": false, "issues": false, "security": true, "jobs": false},
+      "paused": true,
+      "added": "2026-12-09T10:02Z"
+    },
+    {
+      "id": "r_0b5e8f1c42",
+      "account": "ado-dev.azure.com-acme",
+      "provider": "ado",
+      "path": "acme/shop/shop-api",
+      "name": "shop-api",
+      "url": "https://dev.azure.com/acme/shop/_git/shop-api",
+      "follow": {"prs": true, "ci": true, "issues": false, "security": false, "jobs": false},
+      "paused": false,
+      "added": null
+    }
+  ],
+  "accounts": []
+}

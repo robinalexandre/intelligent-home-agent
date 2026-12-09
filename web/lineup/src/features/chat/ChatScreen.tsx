@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import type { Decision, Proposal, Thread } from '../../api/chat';
+import type { Chosen, Decision, Proposal, Thread } from '../../api/chat';
 import { Banner } from '../../design/components';
 import { Icon } from '../../design/Icon';
 import { useOnline } from '../../shared/hooks';
@@ -85,7 +85,7 @@ export function ChatScreen() {
     }
   };
 
-  const decide = (decision: Decision, items: { number: number; rev: string }[]) => chat.decide(decision, items);
+  const decide = (decision: Decision, items: Chosen[]) => chat.decide(decision, items);
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -245,7 +245,7 @@ function Elsewhere({
   onDecide,
 }: {
   thread: Thread;
-  onDecide: (decision: Decision, items: { number: number; rev: string }[], thread?: string) => Promise<unknown>;
+  onDecide: (decision: Decision, items: Chosen[], thread?: string) => Promise<unknown>;
 }) {
   const [open, setOpen] = useState(false);
   const [proposals, setProposals] = useState<Proposal[] | null>(null);
@@ -275,6 +275,9 @@ function Elsewhere({
             read: p.read,
             status: 'pending',
             note: null,
+            email: p.email,
+            hold: p.hold ?? null,
+            undo_until: p.undo_until ?? null,
           }))}
           onDecide={async (decision, items) => {
             try {

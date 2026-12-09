@@ -60,6 +60,7 @@ ALL_TOOLS = {
     "list_email_drafts",
     "update_email_draft",
     "delete_email_draft",
+    "send_email_draft",
     "get_travel_time",
     "get_github_pull_requests",
     "get_assistant_reminders",

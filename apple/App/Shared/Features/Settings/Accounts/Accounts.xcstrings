@@ -1,0 +1,451 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "accounts.access" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Access" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Acceso" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Accès" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "权限" } } } },
+    "accounts.access.read" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Read only" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo lectura" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lecture seule" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只读" } } } },
+    "accounts.active" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Account in use" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuenta en uso" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Compte utilisé" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用此账户" } } } },
+    "accounts.active.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused, the assistant reads nothing of this account and keeps what you chose." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "En pausa, el asistente no lee nada de esta cuenta y conserva lo que elegiste." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "En pause, l’assistant ne lit plus rien de ce compte et garde tes choix." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂停后，助手不再读取此账户的任何内容，并保留你的选择。" } } } },
+    "accounts.add" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Add an account" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir una cuenta" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter un compte" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加账户" } } } },
+    "accounts.added %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ added" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ añadida" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ ajouté" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已添加 %@" } } } },
+    "accounts.calendar.write" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Read and add events" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Leer y añadir eventos" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lire et ajouter des événements" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "读取并添加日程" } } } },
+    "accounts.calendars.default" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Default calendar" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Calendario predeterminado" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Agenda par défaut" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "默认日历" } } } },
+    "accounts.calendars.default.elsewhere" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "In another account" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "En otra cuenta" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dans un autre compte" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在其他账户中" } } } },
+    "accounts.calendars.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The calendars switched on are in the assistant’s agenda. Hidden ones are still checked before an event is added twice." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Los calendarios activados están en la agenda del asistente. Los ocultos se siguen mirando antes de añadir un evento dos veces." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les agendas activés sont dans l’agenda de l’assistant. Ceux qui sont masqués restent consultés pour ne jamais ajouter un événement deux fois." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启的日历会出现在助手的日程中。隐藏的日历仍会被查看，避免重复添加日程。" } } } },
+    "accounts.calendars.new_events" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "New events" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Eventos nuevos" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveaux événements" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新日程" } } } },
+    "accounts.calendars.new_events.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The assistant only adds an event where you allow it, and after reading an email it waits for your go. It never changes or deletes one." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El asistente solo añade un evento donde lo permites y, tras leer un correo, espera tu visto bueno. Nunca cambia ni borra uno." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "L’assistant n’ajoute un événement que là où tu le permets, et après avoir lu un mail il attend ton accord. Il n’en modifie ni n’en supprime jamais." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手只在你允许的日历中添加日程；读过邮件后会先等你同意。它从不修改或删除日程。" } } } },
+    "accounts.calendars.refresh" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Read the calendars again" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Volver a leer los calendarios" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Relire la liste des agendas" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新读取日历" } } } },
+    "accounts.code.again" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Start again" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Empezar de nuevo" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Recommencer" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新开始" } } } },
+    "accounts.code.copied" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Copied" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Copiado" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Copié" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已复制" } } } },
+    "accounts.code.copy" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Copiar" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Copier" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "复制" } } } },
+    "accounts.code.declined" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The sign-in was refused on Microsoft’s page." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El inicio de sesión se rechazó en la página de Microsoft." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "La connexion a été refusée sur la page de Microsoft." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录在 Microsoft 页面上被拒绝。" } } } },
+    "accounts.code.done" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Signed in" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Sesión iniciada" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connecté" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已登录" } } } },
+    "accounts.code.expired" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The code expired before it was typed." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El código caducó antes de introducirlo." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le code a expiré avant d’être saisi." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "代码在输入前已过期。" } } } },
+    "accounts.code.failed" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The sign-in did not go through." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El inicio de sesión no se completó." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "La connexion n’a pas abouti." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录未完成。" } } } },
+    "accounts.code.footer %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "On %@, from any device: sign in, type the code, and allow access. This screen follows by itself." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "En %@, desde cualquier dispositivo: inicia sesión, escribe el código y permite el acceso. Esta pantalla sigue sola." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur %@, depuis n’importe quel appareil : connecte-toi, saisis le code et autorise l’accès. Cet écran suit tout seul." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在任意设备上打开 %@：登录、输入代码并允许访问。此页面会自动更新。" } } } },
+    "accounts.code.instructions" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Type this code on Microsoft’s page" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Escribe este código en la página de Microsoft" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Saisis ce code sur la page de Microsoft" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 Microsoft 页面上输入此代码" } } } },
+    "accounts.code.label %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Code: %@" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Código: %@" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Code : %@" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "代码：%@" } } } },
+    "accounts.code.open" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Open the page" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Abrir la página" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvrir la page" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开页面" } } } },
+    "accounts.code.waiting" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the code…" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Esperando el código…" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "En attente du code…" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在等待代码…" } } } },
+    "accounts.code.waiting.until %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Waiting for the code, valid until %@…" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Esperando el código, válido hasta las %@…" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "En attente du code, valable jusqu’à %@…" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在等待代码，有效期至 %@…" } } } },
+    "accounts.contacts.birthdays" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Contacts’ birthdays" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Cumpleaños de los contactos" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Anniversaires des contacts" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "联系人生日" } } } },
+    "accounts.contacts.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Only names and birthdays are read, shown in the agenda. No contact is ever written." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo se leen nombres y cumpleaños, que aparecen en la agenda. Nunca se escribe ningún contacto." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Seuls les noms et les anniversaires sont lus, affichés dans l’agenda. Aucun contact n’est jamais modifié." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只读取姓名和生日，并显示在日程中。从不写入任何联系人。" } } } },
+    "accounts.empty" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "No account yet." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Todavía no hay ninguna cuenta." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun compte pour l’instant." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有账户。" } } } },
+    "accounts.error.exists" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "This account is already in the list." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta cuenta ya está en la lista." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce compte est déjà dans la liste." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此账户已在列表中。" } } } },
+    "accounts.error.invalid" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Check the address and the servers you typed." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Revisa la dirección y los servidores que escribiste." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Vérifie l’adresse et les serveurs saisis." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请检查你输入的地址和服务器。" } } } },
+    "accounts.error.not_available" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your server cannot do this yet: its owner sets it up there (docs/accounts.md)." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu servidor aún no puede hacerlo: quien lo administra lo configura allí (docs/accounts.md)." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton serveur ne sait pas encore le faire : cela se configure sur le serveur (docs/accounts.md)." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的服务器暂时无法做到：需要在服务器上配置（docs/accounts.md）。" } } } },
+    "accounts.error.off" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your server does not manage accounts from the app yet: update it, or set them in its settings." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu servidor aún no gestiona las cuentas desde la app: actualízalo o configúralas en sus ajustes." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton serveur ne gère pas encore les comptes depuis l’app : mets-le à jour, ou règle-les dans sa configuration." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的服务器还不能在 App 中管理账户：请更新服务器，或在其设置中配置。" } } } },
+    "accounts.error.reauthorize" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The sign-in did not allow this. Remove the account and add it again with this choice ticked." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El inicio de sesión no lo permitió. Quita la cuenta y vuelve a añadirla con esta opción marcada." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "La connexion ne l’a pas autorisé. Retire le compte puis ajoute-le de nouveau avec ce choix coché." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录时未授予此权限。请移除账户，勾选此项后重新添加。" } } } },
+    "accounts.error.sign_in_failed" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The provider refused the sign-in. Check the address and use an app password, not your usual one." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El proveedor rechazó el inicio de sesión. Revisa la dirección y usa una contraseña de aplicación, no la habitual." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le fournisseur a refusé la connexion. Vérifie l’adresse et utilise un mot de passe d’application, pas ton mot de passe habituel." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务商拒绝了登录。请检查地址，并使用应用专用密码，而不是平时的密码。" } } } },
+    "accounts.error.upstream" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The provider does not answer. Try again in a moment." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El proveedor no responde. Inténtalo de nuevo en un momento." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le fournisseur ne répond pas. Réessaie dans un moment." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务商没有响应。请稍后再试。" } } } },
+    "accounts.gone" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "This account is no longer in the list." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta cuenta ya no está en la lista." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce compte n’est plus dans la liste." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此账户已不在列表中。" } } } },
+    "accounts.host.caldav" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendar address (CalDAV)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Dirección del calendario (CalDAV)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adresse des agendas (CalDAV)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日历地址（CalDAV）" } } } },
+    "accounts.host.carddav" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Contacts address (CardDAV)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Dirección de los contactos (CardDAV)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adresse des contacts (CardDAV)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "联系人地址（CardDAV）" } } } },
+    "accounts.host.dav.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional: leave empty when the host has no calendars or contacts." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Opcional: déjalo vacío si el proveedor no tiene calendarios ni contactos." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Facultatif : laisse vide si l’hébergeur n’a ni agendas ni contacts." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可选：如果服务商没有日历或联系人，请留空。" } } } },
+    "accounts.host.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your host gives them in its mail settings. Ports: 993 for IMAP, 465 or 587 for SMTP when left empty." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu proveedor los indica en sus ajustes de correo. Puertos: 993 para IMAP, 465 o 587 para SMTP si los dejas vacíos." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton hébergeur les donne dans ses réglages de messagerie. Ports : 993 pour IMAP, 465 ou 587 pour SMTP s’ils restent vides." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务商会在邮件设置中提供这些信息。端口留空时：IMAP 为 993，SMTP 为 465 或 587。" } } } },
+    "accounts.host.imap" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Incoming server (IMAP)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Servidor entrante (IMAP)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Serveur de réception (IMAP)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "收件服务器（IMAP）" } } } },
+    "accounts.host.port" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Port" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Puerto" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Port" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "端口" } } } },
+    "accounts.host.smtp" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Outgoing server (SMTP)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Servidor saliente (SMTP)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Serveur d’envoi (SMTP)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "发件服务器（SMTP）" } } } },
+    "accounts.host.title" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Servers" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Servidores" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Serveurs" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器" } } } },
+    "accounts.intro" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The accounts the assistant reads: mail, calendars and birthdays. Passwords and sign-ins stay on your server; this app never sees them again." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Las cuentas que lee el asistente: correo, calendarios y cumpleaños. Las contraseñas y los accesos se quedan en tu servidor; esta app no los vuelve a ver." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les comptes que l’assistant lit : mails, agendas et anniversaires. Les mots de passe et connexions restent sur ton serveur ; cette app ne les revoit jamais." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手读取的账户：邮件、日历和生日。密码和登录信息保存在你的服务器上，此 App 不会再看到它们。" } } } },
+    "accounts.list" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Accounts" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuentas" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Comptes" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账户" } } } },
+    "accounts.list.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Every change applies at once on your server, with no restart." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Cada cambio se aplica al instante en tu servidor, sin reiniciarlo." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Chaque changement s’applique tout de suite sur ton serveur, sans redémarrage." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每项更改都会立即在服务器上生效，无需重启。" } } } },
+    "accounts.mail.read.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The assistant reads your mail and never marks it read." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El asistente lee tu correo y nunca lo marca como leído." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "L’assistant lit tes mails sans jamais les marquer comme lus." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手会读取你的邮件，但从不标记为已读。" } } } },
+    "accounts.mail.realtime" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "New mail as it arrives" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Correo nuevo al llegar" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveaux mails dès leur arrivée" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新邮件实时提醒" } } } },
+    "accounts.mail.send" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Send after your go" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Enviar tras tu visto bueno" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Envoyer après ton accord" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "经你同意后发送" } } } },
+    "accounts.mail.write" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Drafts, flags and filing" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Borradores, marcas y clasificación" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Brouillons, drapeaux et classement" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "草稿、旗标和归档" } } } },
+    "accounts.mail.write.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The assistant may also save drafts, flag and file emails in your own folders. It never deletes one." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El asistente también puede guardar borradores, marcar y clasificar correos en tus carpetas. Nunca borra ninguno." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "L’assistant peut aussi enregistrer des brouillons, signaler et ranger des mails dans tes dossiers. Il n’en supprime jamais." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手还可以保存草稿、为邮件加旗标并归档到你的文件夹。它从不删除邮件。" } } } },
+    "accounts.password.add" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Add the account" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir la cuenta" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter le compte" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加账户" } } } },
+    "accounts.password.address" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Email address" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Dirección de correo" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Adresse e-mail" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "邮箱地址" } } } },
+    "accounts.password.app_password" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "An app password is made for one program and can be revoked without changing yours." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Una contraseña de aplicación sirve para un solo programa y se puede revocar sin cambiar la tuya." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Un mot de passe d’application sert à un seul programme et se révoque sans changer le tien." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "应用专用密码只供一个程序使用，可随时撤销，无需更改你的密码。" } } } },
+    "accounts.password.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your server checks the sign-in first. The password is sent once and kept on your server only." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu servidor comprueba primero el acceso. La contraseña se envía una vez y solo se guarda en tu servidor." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton serveur vérifie d’abord la connexion. Le mot de passe est envoyé une fois et gardé sur ton serveur seulement." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器会先检查登录。密码只发送一次，仅保存在你的服务器上。" } } } },
+    "accounts.password.help %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Make an app password at %@" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Crear una contraseña de aplicación en %@" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Créer un mot de passe d’application chez %@" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在 %@ 创建应用专用密码" } } } },
+    "accounts.password.label" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Name for the assistant (Personal, Work…)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre para el asistente (Personal, Trabajo…)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nom pour l’assistant (Perso, Travail…)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手使用的名称（个人、工作…）" } } } },
+    "accounts.password.optional.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Optional. The user name only when your host signs in with something else than the address." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Opcional. El nombre de usuario solo si tu proveedor no inicia sesión con la dirección." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Facultatif. L’identifiant seulement quand ton hébergeur ne se connecte pas avec l’adresse." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可选。仅当服务商不使用邮箱地址登录时才填写用户名。" } } } },
+    "accounts.password.password" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "App password" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Contraseña de aplicación" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mot de passe d’application" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "应用专用密码" } } } },
+    "accounts.password.title" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign-in" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Acceso" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Connexion" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "登录" } } } },
+    "accounts.password.username" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "User name" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Nombre de usuario" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Identifiant" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "用户名" } } } },
+    "accounts.provider.other" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Another host (IMAP)" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Otro proveedor (IMAP)" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Autre hébergeur (IMAP)" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "其他服务商（IMAP）" } } } },
+    "accounts.providers.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Only the providers your server can sign in to are listed." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Solo aparecen los proveedores con los que tu servidor puede iniciar sesión." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Seuls les fournisseurs auxquels ton serveur sait se connecter sont listés." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "只列出你的服务器能够登录的服务商。" } } } },
+    "accounts.remove" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove the account" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Quitar la cuenta" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retirer le compte" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移除账户" } } } },
+    "accounts.remove.message %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The assistant stops reading %@ at once and your server forgets its sign-in. Your mail and calendars stay as they are." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El asistente deja de leer %@ al instante y tu servidor olvida su acceso. Tu correo y tus calendarios no cambian." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "L’assistant cesse aussitôt de lire %@ et ton serveur oublie sa connexion. Tes mails et tes agendas restent tels quels." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手会立即停止读取 %@，服务器也会忘记其登录信息。你的邮件和日历保持不变。" } } } },
+    "accounts.remove.message.server %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "The assistant stops reading %@ at once. It is set in your server’s settings: it stays out until its login changes there." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "El asistente deja de leer %@ al instante. Está configurada en los ajustes del servidor: no vuelve hasta que cambie su acceso allí." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "L’assistant cesse aussitôt de lire %@. Il est réglé dans la configuration du serveur : il ne revient que si sa connexion y change." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "助手会立即停止读取 %@。该账户在服务器设置中配置：除非那里的登录信息改变，否则不会恢复。" } } } },
+    "accounts.remove.title" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Remove this account?" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Quitar esta cuenta?" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Retirer ce compte ?" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "移除此账户？" } } } },
+    "accounts.removed %@" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "%@ removed" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "%@ quitada" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ retiré" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已移除 %@" } } } },
+    "accounts.row.hint" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Opens its services and calendars" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Abre sus servicios y calendarios" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ouvre ses services et ses agendas" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "打开其服务和日历" } } } },
+    "accounts.service.calendar" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Calendars" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Calendarios" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Agendas" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日历" } } } },
+    "accounts.service.contacts" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Contacts" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Contactos" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Contacts" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "联系人" } } } },
+    "accounts.service.mail" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Mail" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Correo" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mails" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "邮件" } } } },
+    "accounts.service.paused" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "En pausa" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "En pause" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已暂停" } } } },
+    "accounts.sign_in.google" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in with Google" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Iniciar sesión con Google" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Se connecter avec Google" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 Google 登录" } } } },
+    "accounts.sign_in.google.failed" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Google’s answer was not the one expected. Try again." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "La respuesta de Google no era la esperada. Inténtalo de nuevo." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "La réponse de Google n’est pas celle attendue. Réessaie." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Google 的响应不符合预期。请重试。" } } } },
+    "accounts.sign_in.google.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Google’s own page opens, for your calendars. This app hands the answer to your server, which keeps the sign-in: no token stays on this device. Gmail is added with an app password." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Se abre la página de Google, para tus calendarios. Esta app pasa la respuesta a tu servidor, que guarda el acceso: ningún token se queda en este dispositivo. Gmail se añade con una contraseña de aplicación." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "La page de Google s’ouvre, pour tes agendas. Cette app transmet sa réponse à ton serveur, qui garde la connexion : aucun jeton ne reste sur cet appareil. Gmail s’ajoute avec un mot de passe d’application." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "将打开 Google 的页面，用于你的日历。此 App 把结果交给你的服务器保存登录：此设备上不会留下任何令牌。Gmail 使用应用专用密码添加。" } } } },
+    "accounts.sign_in.microsoft" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in with Microsoft" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Iniciar sesión con Microsoft" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Se connecter avec Microsoft" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "使用 Microsoft 登录" } } } },
+    "accounts.sign_in.microsoft.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your server asks Microsoft for a code; you type it on Microsoft’s page. Personal and work accounts both work." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu servidor pide un código a Microsoft; lo escribes en la página de Microsoft. Sirven las cuentas personales y de trabajo." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton serveur demande un code à Microsoft ; tu le saisis sur la page de Microsoft. Comptes personnels et professionnels." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器向 Microsoft 申请一个代码，你在 Microsoft 页面上输入。个人和工作账户均可。" } } } },
+    "accounts.sign_in.password_instead" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Mail: add it with an app password" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Correo: añádelo con una contraseña de aplicación" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Mails : les ajouter avec un mot de passe d’application" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "邮件：使用应用专用密码添加" } } } },
+    "accounts.source.server" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Set in your server’s settings: its login is changed there." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Configurada en los ajustes del servidor: su acceso se cambia allí." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réglé dans la configuration du serveur : sa connexion se change là-bas." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在服务器设置中配置：其登录信息需在那里修改。" } } } },
+    "accounts.status.error" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Your server cannot reach this account." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu servidor no puede acceder a esta cuenta." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton serveur n’arrive pas à joindre ce compte." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的服务器无法访问此账户。" } } } },
+    "accounts.status.needs_sign_in" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Sign in again: remove the account and add it once more." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Vuelve a iniciar sesión: quita la cuenta y añádela otra vez." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Reconnecte-toi : retire le compte et ajoute-le à nouveau." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "请重新登录：移除账户后再添加一次。" } } } },
+    "accounts.status.paused" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Paused" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "En pausa" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "En pause" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已暂停" } } } },
+    "accounts.summary.none" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing used" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Nada en uso" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien d’utilisé" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未使用任何服务" } } } },
+    "accounts.title" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "Account" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Cuenta" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Compte" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "账户" } } } },
+    "accounts.use" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "What to use" } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Qué usar" } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "À utiliser" } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "要使用的内容" } } } },
+    "accounts.use.footer" : { "extractionState" : "manual", "localizations" : {
+      "en" : { "stringUnit" : { "state" : "translated", "value" : "You can change these later, and pause each one." } },
+      "es" : { "stringUnit" : { "state" : "translated", "value" : "Puedes cambiarlo más tarde y pausar cada uno." } },
+      "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tu pourras les changer plus tard, et mettre chacun en pause." } },
+      "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "之后可以更改，也可以分别暂停。" } } } }
+  },
+  "version" : "1.0"
+}

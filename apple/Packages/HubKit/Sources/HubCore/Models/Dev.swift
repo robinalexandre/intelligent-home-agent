@@ -2,10 +2,12 @@ import Foundation
 
 // Dev activity: pull requests, review requests, pipeline runs, issues (docs/hub-api.md §7).
 
-/// GitHub, or Azure DevOps's Azure DevOps (`ado`), which only the Windows PC can read.
+/// GitHub, Azure DevOps (`ado`, read by the computers that reach it or with a token the hub
+/// keeps), or GitLab (from API level 4, read by the hub).
 public enum DevHost: String, LenientEnum, CaseIterable {
     case github
     case ado
+    case gitlab
     case unknown
 
     public static let unknownValue = DevHost.unknown

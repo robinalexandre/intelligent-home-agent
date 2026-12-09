@@ -69,8 +69,9 @@ public actor MockServer: HubTransport {
         return (response.body, http)
     }
 
-    /// What `GET /about` answers in mock mode.
-    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"])
+    /// What `GET /about` answers in mock mode: every feature (none listed to hide), at the API
+    /// level of the followed repositories (docs/compat.md).
+    public static let about = HubAbout(assistantName: HubAbout.defaultAssistantName, languages: ["fr", "en"], apiLevel: 4)
 
     private func respond(to request: MockRequest, headers: [String: String]) -> MockResponse {
         if request.method == "GET", request.path == "/about" { return .json(Self.about) }
@@ -132,8 +133,10 @@ public actor MockServer: HubTransport {
         case "followups": return try followUpsRoute(request, parts: parts)
         case "sentinel": return try sentinelRoute(request, parts: parts)
         case "autonomy": return try autonomyRoute(request, parts: parts)
+        case "mail" where parts.dropFirst().first == "send": return try mailSendRoute(request, parts: parts)
         case "mail": return try mailAutomationsRoute(request, parts: parts)
         case "watches": return try watchesRoute(request, parts: parts)
+        case "accounts": return try accountsRoute(request, parts: parts)
         case "portrait": return try portraitRoute(request, parts: parts)
         case "dreams": return try dreamsRoute(request, parts: parts)
         case "chat": return try chatRoute(request, parts: Array(parts.dropFirst()))

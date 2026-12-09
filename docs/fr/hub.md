@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 80b87e949e3a10179d95b8ca1fdb50c86c7aa8175ba2287d2ea4a75cdbe2f041
+source-sha256: b2eb7ff45bfe20a9e4988ed347e6abaf33e4bae2de339425390c933638870bb2
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -375,7 +375,9 @@ l'app), `cache.json` (la copie du dépôt de notes, déchiffrée quand il est ch
 `push-relay.json`, avec `HUB_SIGNING`, `handoff-key` (la clé de signature privée du hub), avec
 `HUB_SESSIONS`, `sessions.sqlite` (les sessions de code) et, avec `HUB_DEV`,
 `pr-snapshot.json` (l'instantané partagé de pr-watch), `github.json` et `github-sync.json` (ce
-que la synchro GitHub a trouvé en dernier). Le perdre désappaire tous les appareils, et une
+que la synchro GitHub a trouvé en dernier), `dev-repos.json` (les dépôts suivis),
+`dev-tokens.json` (les jetons de leurs connexions) et `dev-provider-sync.json` (ce que les
+lectures de GitLab et Azure DevOps ont trouvé en dernier). Le perdre désappaire tous les appareils, et une
 nouvelle clé de signature doit à nouveau être déclarée de confiance sur chaque ordinateur.
 
 ## Le sauvegarder
@@ -390,7 +392,7 @@ fait entre-temps ne laisse jamais une référence sans ses objets.
 
 | Dans l'archive | Laissé de côté, et pourquoi |
 |---|---|
-| `hub.sqlite`, `sessions.sqlite` (sauf avec `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json` ; `kb-store/notes.git` (les notes de la base de connaissances sur le serveur, du volume `kb_store`) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json` : reconstruits par le serveur (depuis le dépôt de notes, kb ou GitHub), certains déchiffrés. `location-history.sqlite` : une sauvegarde garderait vos positions plus longtemps que les jours que vous avez choisis. `handoff-key` : quiconque détient l'archive pourrait signer des notes qui tournent sur vos ordinateurs ; une clé perdue est recréée et déclarée de confiance une nouvelle fois. `chat-files/` : les fichiers et messages vocaux de la discussion, gardés seulement `FILES_KEEP_DAYS`. `kb-token` : recréé ; le volume de kb (`kb_data`) : son index et son modèle, reconstruits. |
+| `hub.sqlite`, `sessions.sqlite` (sauf avec `--no-sessions`), `chat.sqlite`, `settings.json`, `features.json`, `github.json`, `push-relay.json`, `location.json`, `places.json`, `location-settings.json`, `dev-repos.json`, `dev-provider-sync.json` ; `kb-store/notes.git` (les notes de la base de connaissances sur le serveur, du volume `kb_store`) | `cache.json`, `pr-snapshot.json`, `kb-graph.json`, `github-sync.json` : reconstruits par le serveur (depuis le dépôt de notes, kb ou GitHub), certains déchiffrés. `location-history.sqlite` : une sauvegarde garderait vos positions plus longtemps que les jours que vous avez choisis. `handoff-key` : quiconque détient l'archive pourrait signer des notes qui tournent sur vos ordinateurs ; une clé perdue est recréée et déclarée de confiance une nouvelle fois. `chat-files/` : les fichiers et messages vocaux de la discussion, gardés seulement `FILES_KEEP_DAYS`. `dev-tokens.json` : les jetons des hébergeurs de code ; se reconnecter est plus sûr qu'une archive qui lit vos dépôts. `kb-token` : recréé ; le volume de kb (`kb_data`) : son index et son modèle, reconstruits. |
 
 ```bash
 out=$HOME/backups/hub-$(date +%F).tar.gz

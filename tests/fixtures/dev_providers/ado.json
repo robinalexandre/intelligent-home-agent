@@ -1,0 +1,86 @@
+{
+  "_about": "Azure DevOps REST 7.1 answers as Microsoft documents them, trimmed to the fields read; names fictional.",
+  "connection": {
+    "authenticatedUser": {"id": "6f1c2d3e-0000-4000-8000-000000000042", "providerDisplayName": "Sam"}
+  },
+  "repositories": {
+    "count": 2,
+    "value": [
+      {
+        "id": "a1b2c3d4-0000-4000-8000-000000000001",
+        "name": "widgets",
+        "webUrl": "https://dev.azure.com/contoso/Shop/_git/widgets",
+        "isDisabled": false,
+        "project": {"name": "Shop", "visibility": "private"}
+      },
+      {
+        "id": "a1b2c3d4-0000-4000-8000-000000000002",
+        "name": "legacy",
+        "webUrl": "https://dev.azure.com/contoso/Shop/_git/legacy",
+        "isDisabled": true,
+        "project": {"name": "Shop", "visibility": "private"}
+      }
+    ]
+  },
+  "my_pull_requests": {
+    "value": [
+      {
+        "pullRequestId": 77,
+        "title": "Pay with gears",
+        "description": "",
+        "status": "active",
+        "isDraft": false,
+        "creationDate": "2026-12-08T10:00:00.000Z",
+        "sourceRefName": "refs/heads/feat/pay",
+        "targetRefName": "refs/heads/main",
+        "mergeStatus": "conflicts",
+        "createdBy": {"id": "6f1c2d3e-0000-4000-8000-000000000042", "displayName": "Sam"},
+        "reviewers": [{"displayName": "Jo", "vote": 10}, {"displayName": "Kim", "vote": 0}],
+        "repository": {"name": "widgets", "project": {"name": "Shop"}}
+      }
+    ]
+  },
+  "review_requests": {
+    "value": [
+      {
+        "pullRequestId": 78,
+        "title": "Refactor the cart",
+        "status": "active",
+        "isDraft": false,
+        "creationDate": "2026-12-08T11:00:00.000Z",
+        "createdBy": {"id": "other", "displayName": "Jo"},
+        "repository": {"name": "widgets", "project": {"name": "Shop"}}
+      }
+    ]
+  },
+  "builds": {
+    "value": [
+      {
+        "id": 3001,
+        "buildNumber": "20261209.1",
+        "status": "completed",
+        "result": "failed",
+        "reason": "manual",
+        "queueTime": "2026-12-09T06:00:00.000Z",
+        "startTime": "2026-12-09T06:01:00.000Z",
+        "finishTime": "2026-12-09T06:09:00.000Z",
+        "sourceBranch": "refs/heads/main",
+        "definition": {"name": "CI"},
+        "repository": {"name": "widgets"},
+        "requestedFor": {"displayName": "Sam"},
+        "_links": {"web": {"href": "https://dev.azure.com/contoso/Shop/_build/results?buildId=3001"}}
+      },
+      {
+        "id": 3002,
+        "buildNumber": "20261209.2",
+        "status": "inProgress",
+        "reason": "individualCI",
+        "queueTime": "2026-12-09T08:00:00.000Z",
+        "sourceBranch": "refs/heads/main",
+        "definition": {"name": "Other repo"},
+        "repository": {"name": "legacy"},
+        "_links": {"web": {"href": "https://dev.azure.com/contoso/Shop/_build/results?buildId=3002"}}
+      }
+    ]
+  }
+}

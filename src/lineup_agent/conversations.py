@@ -68,6 +68,8 @@ class Proposal:
     # What the request that parked it had read: "" for nothing, "others" for content
     # written by others, "hostile" for words aimed at an assistant. The app warns by it.
     read: str = ""
+    # What the apps show of the item it acts on (Tool.card): an email about to be sent.
+    card: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

@@ -27,12 +27,16 @@ export const FEATURES = [
   'mail_automations',
   // Veilles (docs/hub-api.md §26): absent from a hub that predates it.
   'watches',
+  // Sending a draft after the user's tap on that exact email, and its settings: absent before.
+  'mail_send',
   'chat',
   'portrait',
   'dreams',
   'location',
   // Choosing the main chats in Réglages (`/main-channels`).
   'main_channels',
+  // Réglages › Comptes (docs/hub-api.md §28): absent from a hub that predates it.
+  'accounts',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

@@ -36,6 +36,10 @@ const fr = {
     get approvalsFooter() {
       return `Ce ${thatAssistant()} fait sans te demander, et ce qui est compté avant de te le proposer.`;
     },
+    mailSend: 'Envoi des e-mails',
+    get mailSendFooter() {
+      return `Les boîtes depuis lesquelles ${assistantName()} peut envoyer un brouillon, après ton appui sur cet e-mail.`;
+    },
     loading: 'Chargement…',
     actions: (name: string) => `Actions pour « ${name} »`,
     error: {
@@ -212,6 +216,31 @@ const fr = {
     refused: 'Cette version n’est plus celle à installer, ou une installation est déjà en cours.',
   },
 
+  mailSend: {
+    off: 'L’envoi d’e-mails n’est pas en place sur le hub.',
+    get intro() {
+      return `${assistantName()} n’envoie un e-mail qu’après ton appui sur Envoyer, sur cet e-mail précis. Chaque e-mail demande son propre appui ; rien ne part jamais tout seul.`;
+    },
+    mailboxes: 'Boîtes mail',
+    noMailbox: 'Aucune boîte mail n’est configurée sur le hub.',
+    limits: (perHour: number, undo: number) => `Au plus ${perHour} e-mails par heure · ${undo} s pour annuler après ton appui`,
+    cannotSend: 'Cette boîte ne peut pas envoyer d’e-mails depuis le hub.',
+    recent: 'Envois récents',
+    recentEmpty: 'Aucun e-mail envoyé pour l’instant.',
+    recentFooter: (days: number) => `Les envois des ${days} derniers jours.`,
+    to: (who: string) => `À ${who}`,
+    cc: (who: string) => `Cc ${who}`,
+    attachments: (n: number) => `${n} ${pluralFr(n, 'pièce jointe', 'pièces jointes')}`,
+    noSubject: '(sans objet)',
+    status: { sent: 'Envoyé', failed: 'Échec', cancelled: 'Annulé', held: 'En attente d’envoi', unknown: 'État inconnu' },
+    sentCopy: {
+      saved: 'copie gardée dans Envoyés',
+      by_provider: 'copie gardée par la messagerie',
+      not_saved: 'aucune copie dans Envoyés',
+    },
+    draft: { in_trash: 'brouillon mis à la corbeille', kept: 'brouillon gardé' },
+  },
+
   approvals: {
     off: 'Le hub ne garde pas d’autorisations.',
     enabled: 'Agir sans demander',
@@ -276,6 +305,10 @@ const en: typeof fr = {
     approvals: 'Approvals',
     get approvalsFooter() {
       return `What ${assistantName()} does without asking you, and what is counted before it’s offered to you.`;
+    },
+    mailSend: 'Sending emails',
+    get mailSendFooter() {
+      return `The mailboxes ${assistantName()} may send a draft from, after you tap Send on that email.`;
     },
     loading: 'Loading…',
     actions: (name: string) => `Actions for “${name}”`,
@@ -452,6 +485,31 @@ const en: typeof fr = {
     allFeatures: 'See the features',
   },
 
+  mailSend: {
+    off: 'Sending emails isn’t set up on the hub.',
+    get intro() {
+      return `${assistantName()} sends an email only after you tap Send on that exact email. Each email needs its own tap; nothing is ever sent by itself.`;
+    },
+    mailboxes: 'Mailboxes',
+    noMailbox: 'No mailbox is set up on the hub.',
+    limits: (perHour: number, undo: number) => `At most ${perHour} emails an hour · ${undo} s to cancel after your tap`,
+    cannotSend: 'This mailbox can’t send emails from the hub.',
+    recent: 'Recent sends',
+    recentEmpty: 'No email sent yet.',
+    recentFooter: (days: number) => `Sends from the last ${days} days.`,
+    to: (who: string) => `To ${who}`,
+    cc: (who: string) => `Cc ${who}`,
+    attachments: (n: number) => `${n} ${pluralEn(n, 'attachment', 'attachments')}`,
+    noSubject: '(no subject)',
+    status: { sent: 'Sent', failed: 'Failed', cancelled: 'Cancelled', held: 'Waiting to send', unknown: 'Unknown state' },
+    sentCopy: {
+      saved: 'copy kept in Sent',
+      by_provider: 'copy kept by the mail provider',
+      not_saved: 'no copy in Sent',
+    },
+    draft: { in_trash: 'draft moved to the trash', kept: 'draft kept' },
+  },
+
   approvals: {
     off: 'The hub keeps no approvals.',
     enabled: 'Act without asking',
@@ -516,6 +574,10 @@ const es: typeof fr = {
     approvals: 'Autorizaciones',
     get approvalsFooter() {
       return `Lo que ${assistantName()} hace sin preguntarte y lo que cuenta antes de proponértelo.`;
+    },
+    mailSend: 'Envío de correos',
+    get mailSendFooter() {
+      return `Los buzones desde los que ${assistantName()} puede enviar un borrador, después de que pulses Enviar en ese correo.`;
     },
     loading: 'Cargando…',
     actions: (name: string) => `Acciones para «${name}»`,
@@ -692,6 +754,31 @@ const es: typeof fr = {
     allFeatures: 'Ver las funciones',
   },
 
+  mailSend: {
+    off: 'El envío de correos no está configurado en el hub.',
+    get intro() {
+      return `${assistantName()} solo envía un correo después de que pulses Enviar en ese correo concreto. Cada correo necesita su propia pulsación; nunca se envía nada por sí solo.`;
+    },
+    mailboxes: 'Buzones',
+    noMailbox: 'No hay ningún buzón configurado en el hub.',
+    limits: (perHour: number, undo: number) => `Como máximo ${perHour} correos por hora · ${undo} s para cancelar después de pulsar`,
+    cannotSend: 'Este buzón no puede enviar correos desde el hub.',
+    recent: 'Envíos recientes',
+    recentEmpty: 'Aún no se ha enviado ningún correo.',
+    recentFooter: (days: number) => `Los envíos de los últimos ${days} días.`,
+    to: (who: string) => `Para ${who}`,
+    cc: (who: string) => `Cc ${who}`,
+    attachments: (n: number) => `${n} ${pluralEs(n, 'adjunto', 'adjuntos')}`,
+    noSubject: '(sin asunto)',
+    status: { sent: 'Enviado', failed: 'Fallido', cancelled: 'Cancelado', held: 'Esperando el envío', unknown: 'Estado desconocido' },
+    sentCopy: {
+      saved: 'copia guardada en Enviados',
+      by_provider: 'copia guardada por el proveedor de correo',
+      not_saved: 'sin copia en Enviados',
+    },
+    draft: { in_trash: 'borrador movido a la papelera', kept: 'borrador conservado' },
+  },
+
   approvals: {
     off: 'El hub no guarda autorizaciones.',
     enabled: 'Actuar sin preguntar',
@@ -756,6 +843,10 @@ const zh: typeof fr = {
     approvals: '授权',
     get approvalsFooter() {
       return `${assistantName()} 不问你就会做的事，以及它在向你提议前所计数的事。`;
+    },
+    mailSend: '发送邮件',
+    get mailSendFooter() {
+      return `${assistantName()} 可以从哪些邮箱发送草稿：必须在你点了那封邮件的“发送”之后。`;
     },
     loading: '加载中…',
     actions: (name: string) => `“${name}”的操作`,
@@ -931,6 +1022,31 @@ const zh: typeof fr = {
     allFeatures: '查看功能',
   },
 
+  mailSend: {
+    off: 'hub 上尚未设置邮件发送。',
+    get intro() {
+      return `只有当你在那封邮件上点了“发送”，${assistantName()} 才会发送它。每封邮件都需要你单独点一次；不会有任何邮件自行发出。`;
+    },
+    mailboxes: '邮箱',
+    noMailbox: 'hub 上没有配置邮箱。',
+    limits: (perHour: number, undo: number) => `每小时最多 ${perHour} 封邮件 · 点按后有 ${undo} 秒可以取消`,
+    cannotSend: '此邮箱无法从 hub 发送邮件。',
+    recent: '最近发送',
+    recentEmpty: '还没有发送过邮件。',
+    recentFooter: (days: number) => `最近 ${days} 天的发送记录。`,
+    to: (who: string) => `收件人：${who}`,
+    cc: (who: string) => `抄送：${who}`,
+    attachments: (n: number) => `${n} 个附件`,
+    noSubject: '（无主题）',
+    status: { sent: '已发送', failed: '失败', cancelled: '已取消', held: '等待发送', unknown: '未知状态' },
+    sentCopy: {
+      saved: '已在“已发送”中保留副本',
+      by_provider: '邮件服务商保留了副本',
+      not_saved: '“已发送”中没有副本',
+    },
+    draft: { in_trash: '草稿已移到废纸篓', kept: '草稿已保留' },
+  },
+
   approvals: {
     off: 'hub 不保存授权。',
     enabled: '不经询问直接执行',
@@ -973,6 +1089,7 @@ export const sentinelCopy = localized({ fr: fr.sentinel, en: en.sentinel, es: es
 export const featuresCopy = localized({ fr: fr.features, en: en.features, es: es.features, zh: zh.features });
 export const featureOffCopy = localized({ fr: fr.featureOff, en: en.featureOff, es: es.featureOff, zh: zh.featureOff });
 export const approvalsCopy = localized({ fr: fr.approvals, en: en.approvals, es: es.approvals, zh: zh.approvals });
+export const mailSendCopy = localized({ fr: fr.mailSend, en: en.mailSend, es: es.mailSend, zh: zh.mailSend });
 export const mainChannelsCopy = localized({
   fr: fr.mainChannels,
   en: en.mainChannels,

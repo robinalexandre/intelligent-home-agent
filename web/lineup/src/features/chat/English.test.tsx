@@ -128,6 +128,28 @@ describe('the chat in English', () => {
     expect(frenchLeft(chat(), data)).toEqual([]);
   });
 
+  it('shows an email to send, and one held with its countdown', async () => {
+    const card = fixtures.chatEmailCard;
+    const mail = card.items[0]!;
+    const held = {
+      ...card,
+      id: 'm_13',
+      seq: 13,
+      items: [{ ...mail, number: 3, status: 'running' as const, hold: 'h_0123456789ab', undo_until: new Date(Date.now() + 9000).toISOString() }],
+    };
+    const data = open([card, held]);
+    const [email] = await screen.findAllByRole('region', { name: 'Email to send: Commande 1042 à la librairie' });
+    if (!email) throw new Error('no email');
+    expect(within(email).getByRole('button', { name: 'Send' })).toBeInTheDocument();
+    expect(within(email).getByRole('button', { name: 'Don’t send' })).toBeInTheDocument();
+    expect(within(email).getByRole('button', { name: 'Show more' })).toBeInTheDocument();
+    expect(within(email).getAllByRole('term').map((term) => term.textContent)).toEqual(['From', 'To', 'Cc', 'Bcc', 'Subject']);
+    expect(within(email).getByText('4 recipients')).toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sending in \d+ s$/);
+    expect(screen.getByRole('button', { name: 'Cancel sending' })).toBeInTheDocument();
+    expect(frenchLeft(chat(), data)).toEqual([]);
+  });
+
   it('explains why voice messages are off', async () => {
     const data = open(history, { ...THREAD, voice: { transcription: false, replies: false, max_seconds: 300 } });
     await screen.findByText('Read the offer');

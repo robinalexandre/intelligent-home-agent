@@ -990,7 +990,7 @@ async def test_ack_all_tells_same_named_repos_apart(tmp_path, github, http, cloc
     assert await acked({"repo": "other/widgets", "host": "github"}) == []
     assert set(github.json(ACKS)) >= {GH + "412", other, ado}
     assert_error(
-        await hub.call("POST", "/dev/prs/ack-all", json={"repo": "widgets", "host": "gitlab"}),
+        await hub.call("POST", "/dev/prs/ack-all", json={"repo": "widgets", "host": "bitbucket"}),
         422,
         "invalid",
         "host",

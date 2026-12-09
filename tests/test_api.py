@@ -64,7 +64,9 @@ def make_client(monkeypatch):
         get_settings.cache_clear()
         stub = StubAgent()
         monkeypatch.setattr(
-            main, "build_agent", lambda settings, ha, http, home=None, hub=None, location=None: stub
+            main,
+            "build_agent",
+            lambda settings, ha, http, home=None, hub=None, location=None, accounts=None: stub,
         )
         test_client = TestClient(main.app)
         test_client.__enter__()
@@ -335,6 +337,7 @@ def test_registry_only_has_configured_tools(monkeypatch, tmp_path):
         "list_email_drafts",
         "update_email_draft",
         "delete_email_draft",
+        "send_email_draft",
         "get_github_pull_requests",
         "get_assistant_reminders",
         "create_assistant_reminder",
@@ -495,6 +498,7 @@ MAIL_WRITES = {
     "list_email_drafts",
     "update_email_draft",
     "delete_email_draft",
+    "send_email_draft",
 }
 
 
@@ -521,6 +525,10 @@ def test_mail_and_calendar_are_only_read_until_writing_is_turned_on(monkeypatch)
     assert MAIL_WRITES | {"create_calendar_event"} <= writing.names()
     # Only the account opened to writes is offered for drafts and filing.
     assert "Accounts: Work (" in writing.get("save_email_draft").description
+    assert "Accounts that may send: Work." in writing.get("send_email_draft").description
+    monkeypatch.setenv("MAIL_SEND", "false")
+    assert "send_email_draft" not in registry().names()
+    monkeypatch.delenv("MAIL_SEND")
     assert "Accounts: Home, Work" in writing.get("get_recent_emails").description
     # Follow-ups need a chat to be asked in, besides an account that writes.
     follow = {"follow_up_email", "list_follow_ups", "cancel_follow_up"}
@@ -1001,7 +1009,9 @@ def test_what_the_tools_do_in_the_background_runs_while_the_app_does(monkeypatch
     stub = StubAgent()
     stub.tools = SimpleNamespace(jobs=[job])
     monkeypatch.setattr(
-        main, "build_agent", lambda settings, ha, http, home=None, hub=None, location=None: stub
+        main,
+        "build_agent",
+        lambda settings, ha, http, home=None, hub=None, location=None, accounts=None: stub,
     )
     with TestClient(main.app) as client:
         assert client.get("/health").status_code == 200

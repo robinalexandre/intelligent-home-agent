@@ -15,6 +15,7 @@ import {
   sendMessage,
   type ChatEvent,
   type ChatMessage,
+  type Chosen,
   type Decision,
   type Proposal,
   type Thread,
@@ -187,7 +188,7 @@ export function useChat() {
   }, [chat.state.turn]);
 
   const decideOn = useCallback(
-    async (decision: Decision, items: { number: number; rev: string }[], thread = 'lineup') => {
+    async (decision: Decision, items: Chosen[], thread = 'lineup') => {
       try {
         const { outcome } = await decide(hub, decision, items, thread);
         if (outcome.message) add([outcome.message]);

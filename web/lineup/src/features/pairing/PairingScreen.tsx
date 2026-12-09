@@ -18,6 +18,7 @@ import { useSession } from '../../auth/session';
 import { Banner } from '../../design/components';
 import { commonCopy } from '../../shared/copy';
 import { PasskeyEnrollment } from '../passkeys/PasskeyEnrollment';
+import { offerFollowedRepos } from '../repos/entry';
 import { pairingCopy as copy } from './copy';
 import { defaultMachine, detectPlatform, parsePairingInput } from './pairingInput';
 import './pairing.css';
@@ -111,6 +112,7 @@ export function PairingScreen() {
         app_version: `web ${__APP_VERSION__}`,
         client: 'web',
       });
+      offerFollowedRepos();
       if (await offersPasskey()) setPasskeyStep(true);
       else navigate(next, { replace: true });
     } catch (caught) {

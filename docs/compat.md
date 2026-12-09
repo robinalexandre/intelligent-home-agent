@@ -44,6 +44,7 @@ paired app only, so a stranger cannot tell which release runs there
 | 1 | 1.4.0 | `api_level` and, to a paired app, `version` in `GET /about` |
 | 2 | 1.4.0 | The server's updates: `GET`/`PUT /updates`, `POST /updates/install` ([hub-api.md §24](hub-api.md#24-updates-of-the-server)) |
 | 3 | 1.5.0 | With `location`: `GET /location`, the `continuous` and `visit` sources (`sources` in `GET /location/zones`), `tracking` and `battery` on a position, moves in the history and `lost_phone_hours` in the location settings ([hub-api.md §15](hub-api.md#15-where-the-user-is)) |
+| 4 | 1.5.0 | With `dev`: the followed repositories, `/dev/accounts` and `/dev/repos`, and `gitlab` as a dev item's `host` ([hub-api.md §29](hub-api.md#29-followed-repositories)) |
 
 A level is never lowered. Each new level adds a row here and a line in hub-api.md where its
 routes are described.
@@ -52,6 +53,15 @@ A feature the user can turn off needs no level: an app finds it by its name in `
 which an older server simply does not list. The Watches screen is one (`watches`,
 [hub-api.md §26](hub-api.md#26-watches)): its routes are new, so an older app never calls
 them, and a newer app shows no Watches screen on a server without the name.
+
+Settings that an app can now change keep working from `.env` both ways too. The accounts
+(feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,
+calendars and contacts are copied into `DATA_DIR/accounts.json` at each start and never
+rewritten in `.env`, so an older server started on the same folder still reads `.env` alone
+(the accounts added in the app are then left out, not lost), and an app that does not find
+`accounts` in `GET /about` shows no Accounts screen. A mailbox's send switch in Accounts is
+the one of the sending screen (`mail_send`, `DATA_DIR/mail-send.json`): an app with only
+one of the two screens sets the same switch.
 
 ## How it is checked
 

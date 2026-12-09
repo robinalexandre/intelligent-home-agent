@@ -6,6 +6,7 @@
  */
 
 import { useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import type { Build, DevActivity, Issue, PullRequest, RecentPR, ReviewRequest } from '../../api/dev';
 import { isHubError } from '../../api/errors';
 import type { Host } from '../../api/types';
@@ -14,8 +15,10 @@ import { Banner, EmptyState, FreshnessChip, ItemRow, SkeletonRow, type ContextPa
 import { Icon } from '../../design/Icon';
 import { commonCopy, errorMessage } from '../../shared/copy';
 import { bannerText } from '../../shared/freshness';
+import { hostCapsules, hostLabel } from '../../shared/hosts';
 import { clock, compactAge, parseInstant } from '../../shared/format';
 import { useNow } from '../../shared/hooks';
+import { FollowedReposLink } from '../repos/entry';
 import { IndeterminateBar, Menu, type MenuEntry } from './components';
 import { useDevCommands } from './commands';
 import { devCopy } from './copy';
@@ -90,13 +93,17 @@ function ListFrame({
 }) {
   const query = useDev();
   const now = useNow(30_000);
+  const location = useLocation();
   const activity = query.data?.data;
   const retry = () => void query.refetch();
 
   const head = (
     <div className="dev-list__head">
       <h1 className="t-title2">{title}</h1>
-      {activity && toolbar ? toolbar(activity) : null}
+      <div className="dev-list__tools">
+        {activity && toolbar ? toolbar(activity) : null}
+        <FollowedReposLink back={{ to: location.pathname, label: title }} />
+      </div>
     </div>
   );
 
@@ -190,8 +197,6 @@ function RepoHeader({ repo, children }: { repo: string; children?: ReactNode }) 
 
 // --- Rows -----------------------------------------------------------------------------------
 
-const adoCapsule = (host: Host) => (host === 'ado' ? [commonCopy.source.ado] : []);
-
 export function PullRequestRow({
   pr,
   now,
@@ -218,7 +223,7 @@ export function PullRequestRow({
         trailing={updated ? compactAge(updated, now) : null}
         unread={pr.unread > 0}
         unreadFeminine
-        capsules={adoCapsule(pr.host)}
+        capsules={hostCapsules(pr.host)}
         selected={selected}
       >
         {pr.parked?.why ? <span className="dev-row__detail">{pr.parked.why}</span> : null}
@@ -255,7 +260,7 @@ function ReviewRow({
         { text: devCopy.review.waiting, tone: 'pending' },
       ]}
       trailing={updated ? compactAge(updated, now) : null}
-      capsules={adoCapsule(review.host)}
+      capsules={hostCapsules(review.host)}
       selected={selected}
     />
   );
@@ -276,7 +281,7 @@ function RecentRow({ pr, now, selected }: { pr: RecentPR; now: Date; selected: b
           { text: pr.target, mono: true },
         ]}
         trailing={ended ? compactAge(ended, now) : null}
-        capsules={adoCapsule(pr.host)}
+        capsules={hostCapsules(pr.host)}
         selected={selected}
       />
     </Frame>
@@ -307,7 +312,7 @@ function RunRow({ run, now, selected }: { run: Build; now: Date; selected: boole
         asLastSeen={run.stale}
         context={context}
         trailing={at ? compactAge(at, now) : null}
-        capsules={adoCapsule(run.host)}
+        capsules={hostCapsules(run.host)}
         selected={selected}
       >
         {seen ? <span className="dev-row__detail">{devCopy.runLastSeen(clock(seen))}</span> : null}
@@ -344,11 +349,22 @@ function IssueRow({ issue, now, selected }: { issue: Issue; now: Date; selected:
 
 // --- Pull requests --------------------------------------------------------------------------
 
-function FilterMenu({ filter, onChange, repoNames }: { filter: PRFilter; onChange: (f: PRFilter) => void; repoNames: string[] }) {
+function FilterMenu({
+  filter,
+  onChange,
+  repoNames,
+  hosts,
+}: {
+  filter: PRFilter;
+  onChange: (f: PRFilter) => void;
+  repoNames: string[];
+  hosts: Host[];
+}) {
+  // GitLab is offered only once one of its rows is there: most setups never have one.
+  const choices: Host[] = ['github', ...(hosts.includes('gitlab') ? (['gitlab'] as Host[]) : []), 'ado'];
   const entries: MenuEntry[] = [
     { label: devCopy.filter.allHosts, checked: filter.host === null, onSelect: () => onChange({ ...filter, host: null }) },
-    { label: commonCopy.source.github, checked: filter.host === 'github', onSelect: () => onChange({ ...filter, host: 'github' }) },
-    { label: commonCopy.source.ado, checked: filter.host === 'ado', onSelect: () => onChange({ ...filter, host: 'ado' }) },
+    ...choices.map((host) => ({ label: hostLabel(host), checked: filter.host === host, onSelect: () => onChange({ ...filter, host }) })),
     'separator',
     { label: devCopy.filter.allRepos, checked: filter.repo === null, onSelect: () => onChange({ ...filter, repo: null }) },
     ...repoNames.map((repo) => ({ label: repo, checked: filter.repo === repo, onSelect: () => onChange({ ...filter, repo }) })),
@@ -384,7 +400,14 @@ export function PullRequestList({ selectedId }: { selectedId: string | null }) {
       title={devCopy.pullRequests}
       hosts={(activity) => hostsOf([...activity.prs, ...activity.reviews])}
       isEmpty={(activity) => prSections(activity, filter).length === 0}
-      toolbar={(activity) => <FilterMenu filter={filter} onChange={setFilter} repoNames={repos(activity)} />}
+      toolbar={(activity) => (
+        <FilterMenu
+          filter={filter}
+          onChange={setFilter}
+          repoNames={repos(activity)}
+          hosts={hostsOf([...activity.prs, ...activity.reviews])}
+        />
+      )}
       empty={(activity) =>
         activity.prs.length === 0 && activity.reviews.length === 0 ? (
           <EmptyState>

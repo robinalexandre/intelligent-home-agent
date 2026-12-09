@@ -184,13 +184,20 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below). |
+| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below), `send` (`false`; `true` lets a draft be sent on your tap, needs `write`), `smtp_host` (the IMAP host with `imap.` made `smtp.`), `smtp_port` (`587` STARTTLS, or `465` TLS), `smtp_username`, `smtp_password` (the IMAP login), `sent_copy` (a copy in Sent, except on Gmail), `oauth` (`microsoft`, or `google` with `GOOGLE_MAIL_OAUTH`, instead of a password: the sign-in made in the app's Accounts for that username). |
+| `ACCOUNTS_IN_APP` | `true` | With the hub: the Lineup app's Accounts screen adds, pauses and removes mailboxes, calendars and contacts, kept in `DATA_DIR/accounts.json` with the ones above ([accounts.md](accounts.md)). |
+| `GOOGLE_IOS_CLIENT_ID` | Lineup's shared client | Google Calendar sign-in from the Apple app: an iOS OAuth client id, public, no secret ([accounts.md](accounts.md#what-the-server-owner-sets-up)). Empty: no Google sign-in. |
+| `GOOGLE_WEB_CLIENT_ID`, `GOOGLE_WEB_CLIENT_SECRET` | unset | Google sign-in from the web app: a web OAuth client of your own, with `PUBLIC_URL` for the way back. Unset: the web app asks to connect from the iPhone or Mac app. |
+| `GOOGLE_MAIL_OAUTH` | `false` | Advanced: Gmail read over IMAP with the Google sign-in instead of an app password. Asks for Google's restricted mail scope, which a shared client may only use after Google's yearly security assessment (CASA) ([accounts.md](accounts.md#google)). |
+| `MICROSOFT_CLIENT_ID`, `MICROSOFT_TENANT` | unset, `common` | Outlook.com and Microsoft 365 sign-in (mail and calendar): an Entra app registration's client id ([accounts.md](accounts.md#microsoft)). |
 | `DELIVERIES_ENABLED` | `true` | With a mailbox: parcels noted from shipping emails. |
 | `FOLLOW_UPS`, `FOLLOW_UP_DAYS` | `true`, `5` | With an account that writes and a chat: when nobody answered an email you sent, ask after that many days whether to draft a reminder ([follow-ups](mail-calendar.md#follow-ups)). |
 | `MAIL_REALTIME` | `true` | With a mailbox and a chat or ntfy: watch each inbox (IMAP IDLE) and tell what matters as soon as it arrives ([new mail as it arrives](mail-calendar.md#new-mail-as-it-arrives)). |
 | `MAIL_REALTIME_FROM_HOUR`, `MAIL_REALTIME_TO_HOUR` | `7`, `22` | The hours new mail is told as it arrives; outside them it is left to your tasks (the morning briefing). |
 | `MAIL_FOLDER_SUGGESTIONS` | `true` | With an account that writes: when you read an email, propose one of your folders for it; it moves only on your tap ([folder suggestions](mail-calendar.md#folder-suggestions)). |
 | `MAIL_FOLDER_MODEL` | `LLM_MODEL` | The model asked when the history and the names find no folder. |
+| `MAIL_SEND` | `true` | With an account whose `send` is on (or switched on in the Lineup app): a draft may be sent, only on your own tap on that exact email ([sending an email](mail-calendar.md#sending-an-email)). `false` turns sending off for every account. |
+| `MAIL_SEND_PER_HOUR`, `MAIL_SEND_UNDO_SECONDS` | `10`, `10` | At most that many emails sent an hour; each held that many seconds after your tap, so you can still cancel it (`0`: sent at once). |
 | `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` | unset | The calendar server and an app password. |
 | `CALDAV_CALENDARS` | all | Only these calendars, by name. |
 | `CALDAV_WRITE`, `CALDAV_DEFAULT_CALENDAR` | `false`, the server's | Let the agent add events, and to which calendar. |
@@ -294,8 +301,10 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `memory-copy/` | With `MEMORY_STORE=github`: the copy used while GitHub can't be reached (`MEMORY_COPY_DIR`). |
 | `standing-approvals.json` | The writes you let run without asking, those counted toward asking, those you said no to. |
 | `followups.json` | The emails followed up, and where each stands. |
+| `accounts.json` | With the hub: your accounts (mail, calendars, contacts), what to use from each, and the secrets of those added in the app (app passwords, Google and Microsoft refresh tokens), mode 600. The logins of `.env` are not copied there ([accounts.md](accounts.md)). |
 | `mail-watch.json`, `mail-told.json` | With `MAIL_REALTIME`: the last message seen in each inbox, and the emails already handled as they arrived or by a task (two weeks), so none is told twice. |
 | `mail-folder-index.json`, `mail-folder-suggestions.json` | With `MAIL_FOLDER_SUGGESTIONS`: who wrote the emails filed in each of your folders (addresses and hashed Message-IDs, read again daily), and the senders whose suggestions you dismissed (30 days). |
+| `mail-send.json` | With an account that may send: each mailbox's switch from the Lineup app, and every email sent, cancelled or failed in the last 30 days (who, subject, file names, how it ended; never the text). |
 | `sentinel.json` | The sentinel's rules, what it saw last and its latest alerts. |
 | `journal/` | One line per request, one file per day. |
 | `dreams.json` | The night dreams, the facts they would keep, and when each was told. |
@@ -390,6 +399,11 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `HUB_GITHUB_POLL_SECONDS` | `180` | How often the server pulls GitHub itself; `0` leaves GitHub to the computers' pr-watch. |
 | `HUB_GITHUB_RESYNC_SECONDS` | `1800` | How often a repo whose webhook speaks is read again anyway. |
 | `HUB_WEBHOOK_SECRET` | unset | The secret of GitHub's webhook to `PUBLIC_URL/hub/v1/github/webhook`; unset, the route answers `404`. |
+| `GITHUB_OAUTH_CLIENT_ID` | unset | The client id of a GitHub App (or OAuth app) with device flow on, for signing in to GitHub from the app's followed repositories. Unset: the app asks for a token. Not a secret. |
+| `GITLAB_OAUTH_CLIENT_ID` | unset | The same for a GitLab application on gitlab.com (scopes `read_api`, `read_user`, and `api` for actions). |
+| `DEV_OAUTH_CLIENTS` | unset | `host=client_id` pairs, comma-separated, for GitHub Enterprise Server and self-managed GitLab. |
+| `DEV_LOCAL_HOSTS` | unset | Self-managed code hosts on your own network, `host` or `host:port`, comma-separated. Only these may resolve to a private address (for an account where you ticked "On my local network"), and only these may use a port besides 443 and 8443. |
+| `DEV_PROVIDER_POLL_SECONDS` | `300` | How often the server reads GitLab and Azure DevOps (signed in with a token) for the followed repositories; `0` turns it off. |
 
 ### Guides
 

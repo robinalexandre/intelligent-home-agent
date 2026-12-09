@@ -61,6 +61,20 @@ struct MockDatabase: Sendable {
     static let watchFixtures = ["watch", "watch-flights", "watch-flat", "watch-coffee", "watch-hotel", "watch-car"]
     /// The "now" the watches' fixtures were written at (the server's demo world).
     static let watchFixturesNow = Instant.parse("2026-12-09T09:00:00Z") ?? Date(timeIntervalSince1970: 0)
+    /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
+    var mailSend = MockMailSend()
+    /// The Accounts screen (§28): the providers this hub signs in to, the accounts, and the
+    /// sign-ins it follows (each read counted: a Microsoft code is typed by the second read).
+    var accounts = AccountsPage()
+    var accountFlows: [String: (flow: SignInFlow, choices: AccountChoices, reads: Int)] = [:]
+    /// The followed repositories (§29): the providers, the accounts, the repositories followed
+    /// (each with its own `paused`, the account's added on the way out), what each account
+    /// reaches, and the device sign-ins under way.
+    var repoProviders: [DevProvider] = []
+    var repoAccounts: [DevAccount] = []
+    var followedRepos: [FollowedRepo] = []
+    var providerRepos: [String: [ProviderRepo]] = [:]
+    var signIns: [String: MockSignIn] = [:]
     /// What the assistant learned about the user (§21) and its nights (§22).
     var portrait = PortraitPage()
     var dreams: DreamsPage
@@ -106,7 +120,7 @@ struct MockDatabase: Sendable {
         // The watches' fixtures were written on their own day: their instants move from it.
         func loadWatches<T: Decodable>(_ name: String, as type: T.Type) -> T? {
             guard let data = try? Fixtures.data(name), let text = String(data: data, encoding: .utf8) else { return nil }
-            let shifted = clock.shift(instants: text, since: Self.watchFixturesNow)
+            let shifted = words.json(clock.shift(instants: text, since: Self.watchFixturesNow))
             do {
                 return try HubJSON.decoder().decode(type, from: Data(shifted.utf8))
             } catch {
@@ -131,6 +145,14 @@ struct MockDatabase: Sendable {
         let watchPage = loadWatches("watches", as: WatchesPage.self)
         watchSites = watchPage?.sites ?? []
         watchLimits = watchPage?.limits ?? WatchLimits()
+        mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
+        mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
+        accounts = load("accounts", as: AccountsPage.self) ?? AccountsPage()
+        let accountsPage = load("dev-accounts", as: DevAccountsPage.self)
+        repoProviders = accountsPage?.providers ?? []
+        repoAccounts = accountsPage?.accounts ?? []
+        followedRepos = load("dev-repos", as: FollowedReposPage.self)?.repos ?? []
+        providerRepos = Self.seedProviderRepos(github: load("dev-account-repos", as: ProviderReposPage.self)?.repos ?? [])
         portrait = load(empty ? "portrait-empty" : "portrait", as: PortraitPage.self) ?? PortraitPage()
         dreams = load(empty ? "dreams-empty" : "dreams", as: DreamsPage.self)
             ?? DreamsPage(today: LocalDay(clock.today) ?? LocalDay(year: 2026, month: 11, day: 26))
@@ -165,6 +187,10 @@ struct MockDatabase: Sendable {
             autonomy.declined = []
             mailRules = MailRulesPage()
             mailActivity = MailActivityPage()
+            mailSend.activity = MailSendActivity()
+            accounts.accounts = []
+            repoAccounts = []
+            followedRepos = []
             return
         }
 
@@ -196,6 +222,7 @@ struct MockDatabase: Sendable {
             (try? Fixtures.data(name)).flatMap { String(data: $0, encoding: .utf8) }
                 .map { Data(words.json(clock.shift(json: $0)).utf8) }
         }
+        seedEmailToSend()
     }
 
     /// Moving the fixtures shifts local stamps by whole days, so at 08:00 today's 15:02 handoff and
@@ -226,6 +253,7 @@ struct MockDatabase: Sendable {
         finishAdvice()
         finishAssistantRequests()
         finishChatTurns()
+        finishHeldSends()
     }
 
     /// A fresh `rev`, a fresh id: stable across runs so tests can rely on them.

@@ -1,0 +1,44 @@
+{
+  "_about": "GitHub REST answers as GitHub documents them (api.github.com, 2022-11-28), trimmed to the fields read; names fictional.",
+  "user": {"login": "sam", "id": 1001, "type": "User"},
+  "user_repos": [
+    {
+      "id": 1,
+      "full_name": "acme/widgets",
+      "html_url": "https://github.com/acme/widgets",
+      "private": true,
+      "description": "Widgets for everyone",
+      "archived": false,
+      "pushed_at": "2026-12-08T17:02:11Z"
+    },
+    {
+      "id": 2,
+      "full_name": "acme/gears",
+      "html_url": "https://github.com/acme/gears",
+      "private": false,
+      "description": null,
+      "archived": false,
+      "pushed_at": "2026-12-01T09:00:00Z"
+    },
+    {
+      "id": 3,
+      "full_name": "sam/old-notes",
+      "html_url": "https://github.com/sam/old-notes",
+      "private": false,
+      "description": "",
+      "archived": true,
+      "pushed_at": "2025-01-01T09:00:00Z"
+    }
+  ],
+  "device_code": {
+    "device_code": "example-device-code-0001",
+    "user_code": "WDJB-MJHT",
+    "verification_uri": "https://github.com/login/device",
+    "expires_in": 900,
+    "interval": 5
+  },
+  "token_pending": {"error": "authorization_pending", "error_description": "The authorization request is still pending."},
+  "token_slow_down": {"error": "slow_down", "interval": 10},
+  "token_denied": {"error": "access_denied"},
+  "token_granted": {"access_token": "example-oauth-token-0001", "token_type": "bearer", "scope": "repo,read:org,read:user"}
+}

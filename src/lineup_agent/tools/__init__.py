@@ -32,6 +32,7 @@ from lineup_agent.tools.live_wind import (
 )
 from lineup_agent.tools.long_results import build_long_result_tools
 from lineup_agent.tools.mail import ImapMailbox, build_draft_tools, build_email_tools
+from lineup_agent.tools.mail_send import build_mail_send_tools
 from lineup_agent.tools.meals import build_meal_tools
 from lineup_agent.tools.memory import GitHubFile, LocalFile, Memory, build_memory_tools
 from lineup_agent.tools.netatmo import Netatmo, NetatmoAuth, build_netatmo_tools
@@ -137,6 +138,7 @@ __all__ = [
     "build_drive_tools",
     "build_drives",
     "build_email_tools",
+    "build_mail_send_tools",
     "build_engine_web_tools",
     "build_find_my_tools",
     "build_general_tools",

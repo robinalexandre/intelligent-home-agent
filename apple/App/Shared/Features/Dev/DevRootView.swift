@@ -40,6 +40,8 @@ struct DevRootView: View {
             ParkSheet(id: id)
         case .delegate(let about, let mode):
             DelegateSheet(about: about, mode: mode)
+        case .repos(let opening):
+            FollowedReposScreen(opening: opening)
         }
     }
 }
@@ -146,6 +148,8 @@ private struct DevPreview: View {
 #Preview("Run detail, dark") { DevPreview(route: .run(id: "b_29e80fbb"), scheme: .dark) }
 #Preview("Issues") { DevPreview(route: .issues) }
 #Preview("Issues, dark") { DevPreview(route: .issues, scheme: .dark) }
+#Preview("Followed repositories") { DevPreview(route: .repos(nil)) }
+#Preview("Followed repositories, dark") { DevPreview(route: .repos(nil), scheme: .dark) }
 #Preview("Issue detail") { DevPreview(route: .issue(id: "acme-widgets-9")) }
 #Preview("Issue detail, dark") { DevPreview(route: .issue(id: "acme-widgets-9"), scheme: .dark) }
 #Preview("Acquitter") { DevPreview(route: .ackPullRequest(id: "widgets-412-117f2240")) }

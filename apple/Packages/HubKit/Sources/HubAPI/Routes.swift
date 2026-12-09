@@ -322,6 +322,61 @@ public enum Routes {
         }
     }
 
+    // MARK: Followed repositories (§29)
+
+    /// Which repositories the dev activity follows, on which provider, for what. Only on a hub at
+    /// API level 4 with `dev` on (`HubAbout.followsRepositories`); an older one answers `404`.
+    /// Writes go straight to the hub, never through the outbox: a token is sent once and kept nowhere
+    /// on the device.
+    public enum FollowedRepos {
+        public static func accounts() -> Endpoint<DevAccountsPage> { .get("/dev/accounts") }
+
+        /// A device sign-in starts at once where the provider has one; a token is checked with the host.
+        public static func addAccount(_ account: NewDevAccount, idempotencyKey: String? = nil) -> Endpoint<DevAccountCreated> {
+            Endpoint.send(.post, "/dev/accounts", body: account, creating: true).reusing(idempotencyKey)
+        }
+
+        /// Pause or resume, allow actions, follow everything, or a new token.
+        public static func updateAccount(_ id: String, _ update: DevAccountUpdate) -> Endpoint<DevAccountResponse> {
+            .send(.put, "/dev/accounts/\(segment(id))", body: update)
+        }
+
+        /// The account, its token and its followed repositories go.
+        public static func removeAccount(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/dev/accounts/\(segment(id))") }
+
+        /// A new sign-in: to allow actions (`write`), or after the token was refused.
+        public static func signIn(account id: String, write: Bool? = nil) -> Endpoint<DeviceSignInStarted> {
+            .send(.post, "/dev/accounts/\(segment(id))/device", body: DeviceSignInRequest(write: write))
+        }
+
+        /// Asked every `interval` seconds while the state is `pending`.
+        public static func pollSignIn(account id: String) -> Endpoint<DeviceSignInPoll> {
+            .send(.post, "/dev/accounts/\(segment(id))/device/poll", body: [String: String]())
+        }
+
+        /// What the account reaches, `query`'s words in the path first.
+        public static func providerRepos(account id: String, query: String? = nil) -> Endpoint<ProviderReposPage> {
+            let words = query?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return .get(
+                "/dev/accounts/\(segment(id))/repos", query: words.isEmpty ? [] : [QueryItem("q", String(words.prefix(200)))],
+                timeout: .seconds(30))
+        }
+
+        public static func repos() -> Endpoint<FollowedReposPage> { .get("/dev/repos") }
+
+        /// `201` when added, `200` when it was followed already.
+        public static func follow(_ request: FollowRepoRequest) -> Endpoint<FollowedRepoResponse> {
+            .send(.put, "/dev/repos", body: request)
+        }
+
+        public static func updateRepo(_ id: String, _ update: FollowedRepoUpdate) -> Endpoint<FollowedRepoResponse> {
+            .send(.put, "/dev/repos/\(segment(id))", body: update)
+        }
+
+        /// With the account's `everything` on, the repository is then followed as everything else is.
+        public static func unfollow(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/dev/repos/\(segment(id))") }
+    }
+
     // MARK: Sessions (§8.3)
 
     public enum Sessions {
@@ -532,7 +587,7 @@ public enum Routes {
         }
 
         public static func decline(_ selection: ChatProposalSelection, idempotencyKey: String? = nil) -> Endpoint<ChatOutcomeResponse> {
-            Endpoint.send(.post, "/chat/proposals/decline", body: selection, creating: true).reusing(idempotencyKey)
+            Endpoint.send(.post, "/chat/proposals/decline", body: selection.declining, creating: true).reusing(idempotencyKey)
         }
 
         public static func choose(_ id: String, selected: [String]) -> Endpoint<ChatChoiceResponse> {
@@ -783,6 +838,71 @@ extension Routes {
         public static func seen(_ id: String) -> Endpoint<WatchSummaryResponse> {
             .send(.post, "/watches/\(segment(id))/seen", body: [String: String]())
         }
+    }
+
+    /// Sending emails (`mail_send`): the mailboxes' switches, the sends, and the cancel of a send
+    /// held after its tap. The send itself is a proposal approved alone (`Routes.Chat.approve`).
+    public enum MailSend {
+        public static func accounts() -> Endpoint<MailSendAccounts> { .get("/mail/send/accounts") }
+
+        /// Off by default; `409 cannot_send` for a mailbox with no way to send.
+        public static func setSend(_ account: String, _ on: Bool) -> Endpoint<MailSendAccountResponse> {
+            .send(.put, "/mail/send/accounts/\(segment(account))", body: MailSendSwitch(send: on))
+        }
+
+        public static func activity() -> Endpoint<MailSendActivity> { .get("/mail/send/activity") }
+
+        /// Nothing is sent; `409 too_late` once it went.
+        public static func cancel(hold id: String) -> Endpoint<MailSendHoldResponse> {
+            .send(.post, "/mail/send/holds/\(segment(id))/cancel", body: [String: String]())
+        }
+    }
+
+    /// The Accounts screen (§28): every account the assistant reads and its services. A password
+    /// or an authorization code goes to the hub once, in a body; no answer carries a secret.
+    public enum Accounts {
+        /// Checking a login (IMAP, CalDAV) or exchanging a code takes the hub a few round trips.
+        private static let signIn = Duration.seconds(60)
+
+        public static func list() -> Endpoint<AccountsPage> { .get("/accounts") }
+
+        /// `422 sign_in_failed` when the provider refuses the login, `409 exists` when it is listed.
+        public static func add(_ form: PasswordAccountForm, idempotencyKey: String? = nil) -> Endpoint<AccountResponse> {
+            Endpoint.send(.post, "/accounts", body: form, creating: true, timeout: signIn).reusing(idempotencyKey)
+        }
+
+        /// The code Google sent back to this app, exchanged by the hub with its iOS client id.
+        public static func addGoogle(_ signIn: GoogleAppSignIn, idempotencyKey: String? = nil) -> Endpoint<AccountResponse> {
+            Endpoint.send(.post, "/accounts/oauth/google/app", body: signIn, creating: true, timeout: Self.signIn)
+                .reusing(idempotencyKey)
+        }
+
+        /// Google's sign-in followed by the hub, for a browser (the web app's).
+        public static func startGoogleWeb(_ choices: AccountChoices) -> Endpoint<SignInFlowResponse> {
+            .send(.post, "/accounts/oauth/google/web", body: SignInFlowStart(services: choices))
+        }
+
+        /// Microsoft's device code: the hub answers the code to type and waits for it.
+        public static func startMicrosoft(_ choices: AccountChoices) -> Endpoint<SignInFlowResponse> {
+            .send(.post, "/accounts/oauth/microsoft", body: SignInFlowStart(services: choices))
+        }
+
+        public static func flow(_ id: String) -> Endpoint<SignInFlowResponse> { .get("/accounts/flows/\(segment(id))") }
+
+        /// The sign-in is given up.
+        public static func cancelFlow(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/accounts/flows/\(segment(id))") }
+
+        /// `409 reauthorize` when it needs a permission the sign-in did not give.
+        public static func update(_ id: String, _ changes: AccountChanges) -> Endpoint<AccountResponse> {
+            .send(.patch, "/accounts/\(segment(id))", body: changes)
+        }
+
+        public static func refreshCalendars(_ id: String) -> Endpoint<AccountResponse> {
+            .send(.post, "/accounts/\(segment(id))/calendars/refresh", body: [String: String](), timeout: signIn)
+        }
+
+        /// Its services stop at once. `204`, also when it is gone already.
+        public static func remove(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/accounts/\(segment(id))") }
     }
 }
 

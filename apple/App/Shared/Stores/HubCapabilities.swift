@@ -50,7 +50,14 @@ final class HubCapabilities {
 
     /// Whether a place has something to show on this hub.
     func offers(_ place: Place) -> Bool {
-        place.features.isEmpty || place.features.contains(where: offers)
+        if place == .repos { return followsRepositories }
+        return place.features.isEmpty || place.features.contains(where: offers)
+    }
+
+    /// The hub lets the user choose the repositories its dev activity follows (API level 4,
+    /// `dev` on). An older hub shows nothing of it.
+    var followsRepositories: Bool {
+        (about?.followsRepositories ?? false) && offers(.dev)
     }
 
     /// Whether the hub serves anything of a space: one of the places of its hub.
@@ -135,14 +142,14 @@ extension Place {
         case .today, .timers: []
         case .chat: [.chat]
         case .knowledge: [.knowledge]
-        case .pullRequests, .reviews, .pipelines, .issues: [.dev]
+        case .pullRequests, .reviews, .pipelines, .issues, .repos: [.dev]
         case .proReminders, .persoReminders: [.reminders]
         case .handoffs: [.handoffs]
         case .sessions: [.sessions]
         case .sport, .recipes, .guides: [.guides]
         case .meals: [.meals]
         case .tasks: [.tasks]
-        case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy]
+        case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy, .mailSend]
         case .places: [.location]
         case .mails: [.mailAutomations]
         case .watches: [.watches]
@@ -187,6 +194,8 @@ extension SettingsRoute {
         case .dreams: [.dreams]
         case .places, .placesHome: [.location]
         case .mailsHome: [.mailAutomations]
+        case .mailSend: [.mailSend]
+        case .repos: [.dev]
         case .section(let section): section.feature.map { [$0] } ?? []
         default: []
         }
@@ -200,6 +209,7 @@ extension SettingsRoute.Section {
         case .workout: .guides
         case .meals: .meals
         case .sessions: .sessions
+        case .accounts: .accounts
         default: nil
         }
     }

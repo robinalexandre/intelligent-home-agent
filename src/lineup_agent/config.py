@@ -10,7 +10,15 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, BaseModel, Field, SecretStr, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    Field,
+    PrivateAttr,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from lineup_agent.activities import resolve
@@ -32,6 +40,12 @@ CsvList = Annotated[list[str], NoDecode]
 CHATGPT_ENGINE = "chatgpt-subscription"
 # Same rule as tools.ridexp.ID_PATTERN: the id goes into RideXP API paths and links.
 RideXPId = Annotated[str, Field(pattern=r"^[0-9A-Za-z_-]{1,64}$")]
+
+# Lineup's shared Google OAuth client for the iPhone and Mac apps (an iOS client: public,
+# PKCE, no secret; Google Calendar scopes only). docs/accounts.md#what-the-server-owner-sets-up
+LINEUP_GOOGLE_IOS_CLIENT_ID = (
+    "814447775749-d7k68jif2mbhdg60u50nn4e2v303j8qp.apps.googleusercontent.com"
+)
 
 # The chats what the agent says by itself and the code's questions may go to
 # (main_channels.py), in the order the app lists them; MAIN_CHANNELS also takes "both"
@@ -144,11 +158,16 @@ class MailAccount(BaseModel):
     name: str
     host: str
     username: str
-    password: SecretStr
+    # The login's password; empty with ``oauth``.
+    password: SecretStr | None = None
+    # Logs in with OAuth (XOAUTH2) instead of a password: "microsoft" or "google", with the
+    # sign-in made from the Lineup app's Accounts screen for this username (accounts.py).
+    oauth: Literal["google", "microsoft"] | None = None
     port: int = 993
     mailbox: str = "INBOX"
     # Let the agent save drafts, flag emails and file them into the user's own folders in
-    # this account. It never sends and never deletes. Off: the account is only read.
+    # this account. It never deletes, and sends only with "send" below on the user's tap.
+    # Off: the account is only read.
     write: bool = False
     # The From address of the drafts, when the login isn't the address (some providers
     # log in with a user name).
@@ -161,6 +180,60 @@ class MailAccount(BaseModel):
     # Watch the inbox for new mail as it arrives (IMAP IDLE, mail_watch.py) when
     # MAIL_REALTIME is on. Off: this account is only read by the tasks and on request.
     realtime: bool = True
+    # Sending (docs/mail-calendar.md#sending-an-email): the agent may send one of this
+    # account's drafts, each only on the user's own tap on that exact email. Needs write.
+    # This is the starting value of the account's switch in the Lineup app, which wins once
+    # it was used (DATA_DIR/mail-send.json).
+    send: bool = False
+    # The SMTP submission server; empty: the IMAP host with "imap." made "smtp."
+    # (imap.gmail.com gives smtp.gmail.com). 587 is STARTTLS, 465 TLS from the start.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    # The SMTP login when it differs from the IMAP one; empty: the same.
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    # Save a copy of what was sent in the Sent folder. Empty: yes, except on Gmail, which
+    # saves it by itself; false for another provider that does too.
+    sent_copy: bool | None = None
+
+    @model_validator(mode="after")
+    def _send_needs_write(self) -> "MailAccount":
+        if self.send and not self.write:
+            raise ValueError(f'Mail account {self.name}: "send" needs "write": true.')
+        if self.smtp_port not in (465, 587, 25, 2525):
+            raise ValueError(f"Mail account {self.name}: smtp_port is 587, 465, 25 or 2525.")
+        return self
+
+    @property
+    def smtp_server(self) -> str | None:
+        """Where this account submits email, or None when no server is known."""
+        if self.smtp_host:
+            return self.smtp_host.strip() or None
+        if self.host.lower().startswith("imap."):
+            return "smtp." + self.host[len("imap.") :]
+        return None
+
+    # Where the access token of an ``oauth`` login comes from, set by accounts.py.
+    _token: Callable[[], str] | None = PrivateAttr(default=None)
+
+    @model_validator(mode="after")
+    def _has_a_login(self) -> "MailAccount":
+        if self.password is None and self.oauth is None:
+            raise ValueError(f"mail account {self.name}: a password or oauth is needed")
+        return self
+
+    def use_token(self, token: Callable[[], str] | None) -> "MailAccount":
+        self._token = token
+        return self
+
+    def xoauth2(self) -> str | None:
+        """The SASL XOAUTH2 string of an OAuth login (blocking: it may refresh the token),
+        or None for a password login."""
+        if self.oauth is None:
+            return None
+        if self._token is None:
+            raise ValueError(f"{self.name}: no {self.oauth} sign-in for {self.username}")
+        return f"user={self.username}\x01auth=Bearer {self._token()}\x01\x01"
 
 
 class McpServer(BaseModel):
@@ -586,6 +659,28 @@ class Settings(BaseSettings):
     # The calendar new events go to, by name; empty: the one the server gives as default.
     caldav_default_calendar: str | None = None
 
+    # --- Accounts added from the Lineup app (accounts.py, docs/accounts.md) -------------
+    # The app's Accounts screen: mailboxes, calendars and contacts added, paused and removed
+    # from the app, kept in DATA_DIR/accounts.json with the ones of this file. Needs the hub.
+    accounts_in_app: bool = True
+    # Google sign-in (Google Calendar): the OAuth client ids of a Google Cloud project. The
+    # iOS client for the Apple app (no secret), the web client for the web app (with its
+    # secret, Google asks for it, and PUBLIC_URL for the way back). Without a web client the
+    # web app sends the user to the Apple app for it. Unset: Lineup's shared iOS client
+    # (public, no secret); empty: no Google sign-in.
+    google_ios_client_id: str | None = LINEUP_GOOGLE_IOS_CLIENT_ID
+    google_web_client_id: str | None = None
+    google_web_client_secret: SecretStr | None = None
+    # Advanced: Gmail over IMAP and SMTP with the Google sign-in instead of an app password.
+    # Asks for Google's restricted mail scope, which a client used by others may only ask
+    # for after Google's yearly security assessment (CASA): for a server's own client.
+    google_mail_oauth: bool = False
+    # Microsoft sign-in (Outlook.com, Microsoft 365: mail and calendar): the application
+    # (client) id of an Entra app registration with public client flows allowed.
+    microsoft_client_id: str | None = None
+    # common: work, school and personal accounts; organizations, consumers, or a tenant id.
+    microsoft_tenant: str = "common"
+
     # --- Contacts' birthdays (CardDAV, read-only) --------------------------------------
     # Shown as all-day events in the calendar. Username and password default to CalDAV's.
     carddav_url: str | None = None
@@ -627,6 +722,12 @@ class Settings(BaseSettings):
     # with "write". The model for that call; empty: LLM_MODEL.
     mail_folder_suggestions: bool = True
     mail_folder_model: str = ""
+    # Sending a draft on the user's tap (docs/mail-calendar.md#sending-an-email), for the
+    # accounts whose "send" is on: false turns it off for all of them. At most this many
+    # emails an hour, each held this many seconds after the tap so it can still be cancelled.
+    mail_send: bool = True
+    mail_send_per_hour: int = Field(10, ge=1, le=100)
+    mail_send_undo_seconds: int = Field(10, ge=0, le=60)
 
     # --- Travel time from home (OpenStreetMap: Nominatim + OSRM, no key) ---------------
     travel_enabled: bool = True
@@ -772,6 +873,20 @@ class Settings(BaseSettings):
     # GitHub's webhook signature secret (POST /hub/v1/github/webhook); empty: the route
     # answers 404.
     hub_webhook_secret: SecretStr | None = None
+    # The followed repositories' sign-in from the app (OAuth's device flow): the client id
+    # of a GitHub App or OAuth app with device flow on (github.com), of a GitLab application
+    # (gitlab.com), and "host=client_id" pairs, comma-separated, for GitHub Enterprise and
+    # self-managed GitLab. A client id is not a secret. Empty: the app asks for a token.
+    github_oauth_client_id: str | None = None
+    gitlab_oauth_client_id: str | None = None
+    dev_oauth_clients: str | None = None
+    # Self-managed code hosts on the user's own network: "host" or "host:port" entries,
+    # comma-separated. Only these may resolve to a private address (for an account the user
+    # put on their local network), and only these may use a port besides 443 and 8443.
+    dev_local_hosts: str | None = None
+    # How often the server reads GitLab and Azure DevOps (with a token) for the followed
+    # repositories; 0 turns it off.
+    dev_provider_poll_seconds: int = 300
 
     # --- Guides: workouts, recipes, step-by-step guides (docs/guides.md) ---------------
     # Written by the assistant, followed in the Lineup app (HUB_ENABLED) with timers, and

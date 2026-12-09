@@ -4,6 +4,7 @@ import { ApprovalsScreen } from './ApprovalsScreen';
 import { Offered } from './FeatureGate';
 import { FeaturesScreen } from './FeaturesScreen';
 import { FollowUpsScreen } from './FollowUpsScreen';
+import { MailSendScreen } from './MailSendScreen';
 import { SentinelScreen } from './SentinelScreen';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -31,6 +32,14 @@ export const settingsRoutes: RouteObject[] = [
     element: (
       <Offered feature="autonomy">
         <ApprovalsScreen />
+      </Offered>
+    ),
+  },
+  {
+    path: PAGES.mailSend,
+    element: (
+      <Offered feature="mail_send">
+        <MailSendScreen />
       </Offered>
     ),
   },

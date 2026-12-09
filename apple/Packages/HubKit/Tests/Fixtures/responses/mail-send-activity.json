@@ -1,0 +1,9 @@
+{
+  "days": 30,
+  "sends": [
+    {"id": "s_5c0e9a7b21", "at": "2026-11-26T09:58:00Z", "account": "iCloud", "from": "Sam Lee <sam@example.com>", "to": ["lea@example.com"], "cc": [], "bcc": [], "subject": "Clés de l’appartement", "attachments": [], "status": "sent", "error": null, "sent_copy": "saved", "draft": "in_trash"},
+    {"id": "s_8f13d0c4e6", "at": "2026-11-25T18:20:00Z", "account": "Gmail", "from": "Sam Lee <sam.lee@example.org>", "to": ["jo@example.net"], "cc": [], "bcc": [], "subject": "Re: Dîner samedi", "attachments": [], "status": "cancelled", "error": null, "sent_copy": null, "draft": "kept"},
+    {"id": "s_2a7b6e91f0", "at": "2026-11-24T08:05:00Z", "account": "iCloud", "from": "Sam Lee <sam@example.com>", "to": ["atelier@garage.example.com"], "cc": ["kim@example.com"], "bcc": [], "subject": "Rendez-vous révision", "attachments": ["carte-grise.pdf"], "status": "failed", "error": "Le serveur a refusé l’adresse atelier@garage.example.com : boîte pleine.", "sent_copy": null, "draft": "kept"},
+    {"id": "s_d4e0b8a3c7", "at": "2026-11-20T16:44:00Z", "account": "Gmail", "from": "Sam Lee <sam.lee@example.org>", "to": ["contact@mutuelle.example.com"], "cc": [], "bcc": ["sam@example.com"], "subject": "Remboursement consultation du 12 novembre", "attachments": ["facture.pdf", "ordonnance.jpg"], "status": "sent", "error": null, "sent_copy": "by_provider", "draft": "in_trash"}
+  ]
+}

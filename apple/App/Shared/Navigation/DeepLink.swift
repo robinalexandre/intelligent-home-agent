@@ -80,6 +80,16 @@ enum DeepLink: Hashable, Sendable {
         case "watches" where segments.isEmpty:
             self = .route(.watches(.list))
             return
+        case "repos" where segments.isEmpty:
+            self = .route(.dev(.repos(nil)))
+            return
+        case "repos" where segments == ["add"]:
+            self = .route(.dev(.repos(.add(provider: value("provider"), signIn: value("sign_in") == "1"))))
+            return
+        case "repos" where segments.count == 1:
+            guard let account = id() else { return nil }
+            self = .route(.dev(.repos(.pick(account: account, query: value("q")))))
+            return
         case "meals" where segments.count <= 1:
             let day = segments.first.flatMap { LocalDay($0) }
             if segments.first != nil, day == nil { return nil }
@@ -160,6 +170,7 @@ enum DeepLink: Hashable, Sendable {
         case .settings(.mailsHome): components.host = "mails"
         case .watches(.list): components.host = "watches"
         case .watches(.detail(let id)): components.host = "watch"; components.path = "/\(id)"
+        case .dev(.repos(nil)), .settings(.repos): components.host = "repos"
         case .knowledge(.note(let id)): components.host = "note"; components.path = "/\(id)"
         default: return nil
         }

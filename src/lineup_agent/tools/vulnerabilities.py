@@ -191,6 +191,9 @@ class Vulnerabilities:
         self._http = http
         self.repos = self._repos = repos
         self._osv = osv_url.rstrip("/")
+        # The followed repositories (followed_repos), once the dev activity has them: only
+        # a repository followed for its security watch is checked.
+        self.followed: Any = None
         # The last check of each repository and when it ran (time.monotonic).
         self._checked: dict[str, tuple[float, dict[str, Any]]] = {}
 
@@ -308,6 +311,12 @@ async def _owned_repo(vulns: Vulnerabilities, args: dict[str, Any]) -> str:
     owned = {r["repo"].casefold(): r["repo"] for r in await vulns.repos.owned()}
     if repo.casefold() not in owned:
         raise ToolError(f"{repo} is not one of the user's repositories.")
+    followed = vulns.followed
+    if followed is not None and not followed.allows_github(owned[repo.casefold()], "security"):
+        raise ToolError(
+            f"{repo} is not followed for the security watch: the user turns it on in Lineup's "
+            "followed repositories."
+        )
     return owned[repo.casefold()]
 
 
@@ -451,6 +460,7 @@ def build_security_bump_tools(
                 repo,
                 complexity=NORMAL if any(b["major"] for b in bumps) else SIMPLE,
                 announce=ctx.user_waits,
+                followed_for="security",
             )
             result["job"] = job.id
             result["title"] = job.title

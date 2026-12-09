@@ -3,17 +3,18 @@
  * what it will do, then Accepter la sélection, Tout accepter, Refuser la sélection
  * (docs/hub-api.md §20.5). Only these buttons approve; each action goes by its number and
  * rev, so what runs is exactly what is shown. After a hostile read nothing is ticked, and
- * approving everything asks a second click.
+ * approving everything asks a second click. An email to send has its own buttons instead.
  */
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { CardItem, Decision } from '../../api/chat';
+import { emailOf, isEmailItem, type CardItem, type Chosen, type Decision } from '../../api/chat';
 import { isHubError } from '../../api/errors';
 import { Icon, type IconName } from '../../design/Icon';
 import { errorMessage } from '../../shared/copy';
 import { assistantName } from '../../shared/assistant';
 import { cardRead, defaultSelection, pendingItems, statusWord } from './chatModel';
 import { chatCopy } from './copy';
+import { EmailProposal } from './EmailProposal';
 
 const GLYPH: Record<CardItem['status'], IconName> = {
   pending: 'waiting',
@@ -27,17 +28,22 @@ const GLYPH: Record<CardItem['status'], IconName> = {
 export interface CardProps {
   items: CardItem[];
   /** Sends the decision; rejects with the hub's error. */
-  onDecide: (decision: Decision, items: { number: number; rev: string }[]) => Promise<unknown>;
+  onDecide: (decision: Decision, items: Chosen[]) => Promise<unknown>;
   /** Under the buttons: where the result goes, for another chat's actions. */
   note?: string;
   title?: string;
 }
 
 export function ProposalCard({ items, onDecide, note, title }: CardProps) {
-  const pending = pendingItems(items);
-  const read = cardRead(items);
+  // An email to send is approved on its own (EmailProposal): never ticked, never in Accept all,
+  // and one this app can't draw is only ever declined.
+  const plain = items.filter((item) => !isEmailItem(item));
+  const waiting = pendingItems(items).length;
+  const pending = pendingItems(plain);
+  const read = cardRead(plain);
+  const warning = cardRead(items);
   const pendingKey = pending.map((i) => `${i.number}:${i.rev}`).join(',');
-  const [selected, setSelected] = useState<Set<number>>(() => defaultSelection(items));
+  const [selected, setSelected] = useState<Set<number>>(() => defaultSelection(plain));
   const [busy, setBusy] = useState<Decision | 'all' | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -99,27 +105,67 @@ export function ProposalCard({ items, onDecide, note, title }: CardProps) {
 
   return (
     <section
-      className={`proposal-card proposal-card--${read}`}
+      className={`proposal-card proposal-card--${warning}`}
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
-      data-pending={pending.length}
+      data-pending={waiting}
     >
       <header className="proposal-card__head">
         <span className="proposal-card__glyph" aria-hidden="true">
-          <Icon name={pending.length ? 'waiting' : 'check'} size={16} />
+          <Icon name={waiting ? 'waiting' : 'check'} size={16} />
         </span>
         <h2 id={headingId} className="proposal-card__title t-headline">
-          {title ?? chatCopy.card.title(pending.length)}
+          {title ?? chatCopy.card.title(waiting)}
         </h2>
       </header>
-      {pending.length && read !== 'none' ? (
-        <p className={`proposal-card__warning proposal-card__warning--${read}`} role="note">
+      {waiting && warning !== 'none' ? (
+        <p className={`proposal-card__warning proposal-card__warning--${warning}`} role="note">
           <Icon name="warning" size={15} />
-          <span>{read === 'hostile' ? chatCopy.card.hostile : chatCopy.card.others}</span>
+          <span>{warning === 'hostile' ? chatCopy.card.hostile : chatCopy.card.others}</span>
         </p>
       ) : null}
       <ul className="proposal-card__items">
         {items.map((item) => {
+          const email = emailOf(item);
+          if (email) {
+            return (
+              <li key={item.number} className={`proposal-item proposal-item--email proposal-item--${item.status}`}>
+                <EmailProposal item={item} email={email} onDecide={onDecide} />
+              </li>
+            );
+          }
+          if (isEmailItem(item)) {
+            const open = item.status === 'pending';
+            return (
+              <li key={item.number} className={`proposal-item proposal-item--email proposal-item--${item.status}`}>
+                <span className="proposal-item__status" aria-hidden="true">
+                  <Icon name={GLYPH[item.status]} size={14} />
+                </span>
+                <div className="proposal-item__text">
+                  <span className="proposal-item__number t-caption">{item.number}</span>
+                  <span className="proposal-item__summary">{item.summary}</span>
+                  {open ? (
+                    <>
+                      <span className="proposal-item__state t-footnote">{chatCopy.email.unshown}</span>
+                      <button
+                        type="button"
+                        className="button button--plain email-proposal__decline"
+                        onClick={() => void run('decline', [item], 'decline')}
+                        disabled={busy !== null}
+                      >
+                        {chatCopy.email.dontSend}
+                      </button>
+                    </>
+                  ) : (
+                    <span className="proposal-item__state t-footnote">
+                      {statusWord(item.status)}
+                      {item.note ? ` · ${item.note}` : ''}
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          }
           const id = `${headingId}-${item.number}`;
           const open = item.status === 'pending';
           return (

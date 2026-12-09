@@ -19,6 +19,7 @@ import { useScope } from '../shared/scope';
 import { useToast } from '../shared/toast';
 import { useOverview } from '../shared/useOverview';
 import { isHubError } from '../api/errors';
+import { FollowReposPrompt } from '../features/repos/entry';
 import { TimerAlarms } from '../features/timers/TimerAlarms';
 import { CommandPalette } from './CommandPalette';
 import { shellCopy } from './copy';
@@ -201,6 +202,7 @@ export function Shell() {
       </div>
       {paletteOpen ? <CommandPalette onClose={closePalette} /> : null}
       <TimerAlarms />
+      <FollowReposPrompt />
     </div>
   );
 }

@@ -612,6 +612,151 @@
   color: var(--status-attention-text);
 }
 
+/* An email to send, inside the card: approved on its own (EmailProposal.tsx). */
+.proposal-item--email {
+  display: block;
+}
+.email-proposal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-s);
+}
+.email-proposal__title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-weight: 600;
+}
+.email-proposal__title .icon {
+  color: var(--tint);
+}
+.email-proposal__account {
+  margin-left: auto;
+}
+.email-view {
+  margin-top: var(--space-s);
+  padding: var(--space-s) var(--space-m) var(--space-m);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+}
+.email-view__recipients {
+  margin: 0 0 var(--space-xs);
+  color: var(--label-secondary);
+}
+.email-view__fields {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding-bottom: var(--space-s);
+  border-bottom: 1px solid var(--separator);
+}
+.email-view__field {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, auto) 1fr;
+  gap: var(--space-s);
+  align-items: baseline;
+}
+.email-view__field dt {
+  color: var(--label-secondary);
+}
+.email-view__field dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.email-view__field--subject dd {
+  font-weight: 600;
+}
+.email-view__text {
+  margin: var(--space-s) 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.email-view__text--clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.email-view__more {
+  min-height: 0;
+  margin-top: var(--space-xxs);
+  padding: 0;
+  color: var(--tint);
+}
+.email-view__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-s) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.email-view__file {
+  min-height: 32px;
+  padding: 0 var(--space-s);
+  cursor: default;
+}
+.email-proposal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+  margin-top: var(--space-m);
+}
+.email-proposal__actions .button,
+.email-proposal__cancel {
+  min-height: 36px;
+  border-radius: var(--radius-md);
+}
+.email-proposal__decline {
+  color: var(--status-attention-text);
+}
+.email-proposal__hint {
+  margin: var(--space-s) 0 0;
+  color: var(--label-tertiary);
+}
+.email-proposal__hold {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  margin-top: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-md);
+  background: var(--banner-amber);
+}
+.email-proposal__countdown,
+.email-proposal__state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.email-proposal__countdown {
+  color: var(--status-pending-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.email-proposal__state {
+  margin: var(--space-s) 0 0;
+  color: var(--label-secondary);
+}
+.email-proposal__state--done,
+.email-proposal__state--tooLate {
+  color: var(--status-ok-text);
+}
+.email-proposal__state--failed {
+  color: var(--status-attention-text);
+}
+.email-proposal--declined .email-view,
+.email-proposal--expired .email-view {
+  opacity: 0.6;
+}
+
 /* The composer. */
 .composer {
   width: 100%;

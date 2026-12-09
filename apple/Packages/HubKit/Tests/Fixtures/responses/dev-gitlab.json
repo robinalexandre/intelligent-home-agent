@@ -1,0 +1,83 @@
+{
+  "prs": [
+    {
+      "id": "widgets-31-5be0a7c1",
+      "space": "pro",
+      "host": "gitlab",
+      "url": "https://gitlab.example.com/acme/mobile/widgets/-/merge_requests/31",
+      "repo": "widgets",
+      "number": 31,
+      "title": "Show the widget count on the home screen",
+      "description": "The home screen says how many widgets are left.",
+      "status": "open",
+      "source": "feat/widget-count",
+      "target": "main",
+      "after": null,
+      "conflicts": false,
+      "waiting": "Waiting for review",
+      "waiting_code": "review",
+      "waiting_for": null,
+      "ci": "CI passed",
+      "ci_state": "green",
+      "checks": [],
+      "votes": [],
+      "changes": [],
+      "unread": 0,
+      "note": "opened by you",
+      "auto": "opened",
+      "reviewed": false,
+      "review_requested": false,
+      "parked": null,
+      "ack": null,
+      "attention": false,
+      "tone": "quiet",
+      "can_merge": false,
+      "host_actions": false,
+      "updated": "2026-11-26T12:10:00Z",
+      "checked": "2026-11-26T14:25:00Z"
+    }
+  ],
+  "reviews": [],
+  "builds": [
+    {
+      "id": "b_7c1e44a0",
+      "space": "pro",
+      "host": "gitlab",
+      "url": "https://gitlab.example.com/acme/mobile/widgets/-/pipelines/880",
+      "repo": "widgets",
+      "pipeline": "Pipeline",
+      "number": "880",
+      "branch": "feat/widget-count",
+      "status": "succeeded",
+      "requested_by": "sam",
+      "trigger": "push",
+      "commit": "feat: show the widget count",
+      "queued": "2026-11-26T12:00:00Z",
+      "started": "2026-11-26T12:00:30Z",
+      "ended": "2026-11-26T12:06:10Z",
+      "stale": false,
+      "ack": null,
+      "attention": false,
+      "tone": "ok",
+      "has_steps": false
+    }
+  ],
+  "issues": [],
+  "recent": [],
+  "sources": {
+    "github": {
+      "refreshed_at": "2026-11-26T14:28:10Z",
+      "refreshed_by": "mac",
+      "stale": false,
+      "low_power": false,
+      "errors": []
+    },
+    "gitlab": {
+      "refreshed_at": "2026-11-26T14:25:00Z",
+      "refreshed_by": "assistant",
+      "stale": false,
+      "low_power": false,
+      "errors": []
+    }
+  }
+}

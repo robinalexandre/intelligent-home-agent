@@ -529,9 +529,9 @@ export function hostFreshness(activity: DevActivity, host: Host): Freshness {
   return { source: host, value: activity.sources[host] ?? NEVER };
 }
 
-/** The hosts the items come from, GitHub first. */
+/** The hosts the items come from, GitHub first. A host this app does not know is left out. */
 export function hostsOf(items: { host: Host }[]): Host[] {
-  return (['github', 'ado'] as Host[]).filter((host) => items.some((item) => item.host === host));
+  return (['github', 'gitlab', 'ado'] as Host[]).filter((host) => items.some((item) => item.host === host));
 }
 
 /** Azure DevOps rows past the stale threshold are drawn "as last seen" (DESIGN §4.4). */

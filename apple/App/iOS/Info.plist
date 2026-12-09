@@ -8,6 +8,8 @@
 	<string>$(LINEUP_KEYCHAIN_SERVICE)</string>
 	<key>LineupIDPrefix</key>
 	<string>$(LINEUP_ID_PREFIX)</string>
+	<key>LineupGoogleIOSClientID</key>
+	<string>$(LINEUP_GOOGLE_IOS_CLIENT_ID)</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -17,6 +19,14 @@
 			<array>
 				<string>hub</string>
 				<string>lineup</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(LINEUP_BUNDLE_ID).google</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(LINEUP_GOOGLE_URL_SCHEME)</string>
 			</array>
 		</dict>
 	</array>

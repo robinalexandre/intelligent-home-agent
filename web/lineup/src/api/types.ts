@@ -12,7 +12,8 @@ export type Space = 'pro' | 'perso';
 /** The scope picker's value; `all` is "Tout". */
 export type Scope = Space | 'all';
 
-export type Host = 'github' | 'ado';
+/** `gitlab` from API level 4 (docs/hub-api.md §7, §29). */
+export type Host = 'github' | 'ado' | 'gitlab';
 
 /** §4: one source's freshness. */
 export interface SourceFreshness {
@@ -31,9 +32,10 @@ export interface SessionsFreshness {
 export interface Sources {
   github?: SourceFreshness;
   ado?: SourceFreshness;
+  gitlab?: SourceFreshness;
   notes?: SourceFreshness;
   kb?: SourceFreshness & { notes?: number };
   sessions?: SessionsFreshness;
 }
 
-export type SourceName = 'github' | 'ado' | 'notes' | 'kb';
+export type SourceName = 'github' | 'ado' | 'gitlab' | 'notes' | 'kb';

@@ -73,6 +73,11 @@ import autonomyGrant from './responses/autonomy-grant.json';
 import type { Autonomy, StandingGrant } from '../api/autonomy';
 import mailRules from './responses/mail-rules.json';
 import mailRulesEn from './responses/mail-rules-en.json';
+import accounts from './responses/accounts.json';
+import accountsAdded from './responses/accounts-added.json';
+import accountsFlowDone from './responses/accounts-flow-done.json';
+import accountsFlowGoogle from './responses/accounts-flow-google.json';
+import accountsFlowMicrosoft from './responses/accounts-flow-microsoft.json';
 import mailActivity from './responses/mail-activity.json';
 import mailActivityEn from './responses/mail-activity-en.json';
 import type { MailActivity, MailRules } from '../api/mailAutomations';
@@ -85,6 +90,11 @@ import watchCoffee from './responses/watch-coffee.json';
 import watchHotel from './responses/watch-hotel.json';
 import watchCar from './responses/watch-car.json';
 import type { WatchDetail, WatchList } from '../api/watches';
+import mailSendAccounts from './responses/mail-send-accounts.json';
+import mailSendActivity from './responses/mail-send-activity.json';
+import chatEmailCard from './responses/chat-email-card.json';
+import type { SendAccounts, SendActivityList } from '../api/mailSend';
+import type { ChatMessage } from '../api/chat';
 import portrait from './responses/portrait.json';
 import dreams from './responses/dreams.json';
 import type { Dreams } from '../api/dreams';
@@ -100,6 +110,10 @@ import features from './responses/features.json';
 import toConnect from './responses/to-connect.json';
 import type { FeatureState, ToConnect } from '../api/features';
 import type { NetworkDevice, SentinelOverview } from '../api/sentinel';
+import devAccounts from './responses/dev-accounts.json';
+import devRepos from './responses/dev-repos.json';
+import devProviderRepos from './responses/dev-provider-repos.json';
+import type { Account, AccountsAnswer, ProviderRepo, Repo } from '../api/repos';
 
 export const fixtures = {
   overview: overview as unknown as Overview,
@@ -167,6 +181,12 @@ export const fixtures = {
   // Mails (Perso): written by the hub's own code (mail_automations.py), in French and English
   mailRules: mailRules as unknown as MailRules,
   mailRulesEn: mailRulesEn as unknown as MailRules,
+  // Raw answers: the screen reads them through api/accounts.ts's lenient readers.
+  accounts,
+  accountsAdded,
+  accountsFlowDone,
+  accountsFlowGoogle,
+  accountsFlowMicrosoft,
   mailActivity: mailActivity as unknown as MailActivity,
   mailActivityEn: mailActivityEn as unknown as MailActivity,
   // Veilles (Perso): written by the hub's own code (watches.py); the hub sends no words
@@ -178,6 +198,10 @@ export const fixtures = {
   watchCoffee: watchCoffee as unknown as { watch: WatchDetail },
   watchHotel: watchHotel as unknown as { watch: WatchDetail },
   watchCar: watchCar as unknown as { watch: WatchDetail },
+  // Sending emails: the mailboxes that may send, the sends, and a card with an email to send
+  mailSendAccounts: mailSendAccounts as unknown as SendAccounts,
+  mailSendActivity: mailSendActivity as unknown as SendActivityList,
+  chatEmailCard: chatEmailCard as unknown as ChatMessage,
   // Portrait and Rêves
   portrait: portrait as unknown as Portrait,
   dreams: dreams as unknown as Dreams,
@@ -190,6 +214,10 @@ export const fixtures = {
   // Réglages › Fonctionnalités: a hub with notes, push and a few features off
   features: features as unknown as { features: FeatureState[] },
   toConnect: toConnect as unknown as { count: number; items: ToConnect[] },
+  // Followed repositories (API level 4): fictional accounts on GitHub, a GitLab server and Azure DevOps
+  devAccounts: devAccounts as unknown as AccountsAnswer,
+  devRepos: devRepos as unknown as { repos: Repo[]; accounts: Account[] },
+  devProviderRepos: devProviderRepos as unknown as { repos: ProviderRepo[]; account: Account },
 };
 
 /** A copy, so a test can change it freely. */

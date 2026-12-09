@@ -65,6 +65,17 @@ def build_proposal_tools(
         if any(p.created_turn >= conv.turn for p in chosen):
             raise ToolError("The user has not answered yet: ask them and wait for their reply.")
         done, failed = [], []
+        own = [p for p in chosen if (tool := registry.get(p.tool)) is not None and tool.own_tap]
+        if own and (not ctx.tapped or len(own) > 1):
+            # Left waiting: the user still sends each one with its own tap.
+            error = (
+                "Sent only on the user's own tap on that email's card or poll option, never "
+                "on words: tell them to tap Send under it."
+                if not ctx.tapped
+                else "Each email is sent with a tap of its own: the user approves one at a time."
+            )
+            failed += [{"number": p.number, "error": error} for p in own]
+            chosen = [p for p in chosen if p not in own]
         for proposal in chosen:
             conv.proposals.remove(proposal)
             changed = [
@@ -75,6 +86,7 @@ def build_proposal_tools(
             if changed:
                 failed.append({"number": proposal.number, "error": f"{changed} changed since."})
                 continue
+            ctx.proposal = proposal
             try:
                 result = await registry.run(proposal.tool, proposal.args, ctx, approved=True)
             except ToolError as exc:
@@ -87,6 +99,8 @@ def build_proposal_tools(
                     registry.autonomy.approved(proposal.tool, proposal.pattern)
                 for hook in getattr(registry, "on_approved", ()):
                     hook(proposal)
+            finally:
+                ctx.proposal = None
         return {"done": done, "failed": failed}
 
     async def drop_proposals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:

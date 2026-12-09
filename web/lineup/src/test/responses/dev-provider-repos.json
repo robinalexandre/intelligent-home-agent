@@ -1,0 +1,83 @@
+{
+  "repos": [
+    {
+      "path": "acme/widgets",
+      "name": "widgets",
+      "url": "https://github.com/acme/widgets",
+      "private": true,
+      "description": "The widget store",
+      "archived": false,
+      "pushed_at": "2026-12-08T17:02Z",
+      "followed": {
+        "id": "r_3f9a1c2b4d",
+        "account": "github-github.com",
+        "provider": "github",
+        "path": "acme/widgets",
+        "name": "widgets",
+        "url": "https://github.com/acme/widgets",
+        "follow": {"prs": true, "ci": true, "issues": true, "security": false, "jobs": false},
+        "paused": false,
+        "added": "2026-12-09T10:00Z"
+      }
+    },
+    {
+      "path": "acme/gadgets",
+      "name": "gadgets",
+      "url": "https://github.com/acme/gadgets",
+      "private": false,
+      "description": null,
+      "archived": false,
+      "pushed_at": "2026-12-07T09:41Z",
+      "followed": {
+        "id": "r_7c21d0e9aa",
+        "account": "github-github.com",
+        "provider": "github",
+        "path": "acme/gadgets",
+        "name": "gadgets",
+        "url": "https://github.com/acme/gadgets",
+        "follow": {"prs": true, "ci": false, "issues": false, "security": true, "jobs": false},
+        "paused": true,
+        "added": "2026-12-09T10:02Z"
+      }
+    },
+    {
+      "path": "acme/docs-site",
+      "name": "docs-site",
+      "url": "https://github.com/acme/docs-site",
+      "private": false,
+      "description": "Docs for the widget store",
+      "archived": false,
+      "pushed_at": "2026-12-01T12:00Z",
+      "followed": null
+    },
+    {
+      "path": "sam/dotfiles",
+      "name": "dotfiles",
+      "url": "https://github.com/sam/dotfiles",
+      "private": true,
+      "description": null,
+      "archived": true,
+      "pushed_at": null,
+      "followed": null
+    }
+  ],
+  "account": {
+    "id": "github-github.com",
+    "provider": "github",
+    "host": "github.com",
+    "org": null,
+    "label": "GitHub",
+    "auth": "device",
+    "login": "sam",
+    "has_token": true,
+    "signing_in": false,
+    "write": false,
+    "write_needs_sign_in": false,
+    "paused": false,
+    "everything": false,
+    "scopes": ["read:user"],
+    "followed": 2,
+    "error": null,
+    "added": "2026-12-09T10:00Z"
+  }
+}

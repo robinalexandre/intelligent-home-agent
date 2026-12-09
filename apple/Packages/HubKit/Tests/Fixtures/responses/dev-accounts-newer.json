@@ -1,0 +1,64 @@
+{
+  "providers": [
+    {
+      "kind": "github",
+      "label": "GitHub",
+      "default_host": "github.com",
+      "device_flow": true,
+      "needs_org": false,
+      "via_computers": false,
+      "follows": ["prs", "ci", "deploys", "issues"],
+      "read_scopes": ["repo"],
+      "write_scopes": ["workflow"],
+      "token_url": "https://github.com/settings/personal-access-tokens/new",
+      "token_read": "Read-only",
+      "token_write": "Read and write",
+      "oauth_hosts": ["github.com"],
+      "server_token": "yes",
+      "regions": {"eu": true}
+    },
+    {
+      "kind": "bitbucket",
+      "label": "Bitbucket",
+      "default_host": "bitbucket.org",
+      "device_flow": true,
+      "follows": ["prs"]
+    },
+    "not a provider"
+  ],
+  "later": ["gitea", "forgejo"],
+  "accounts": [
+    {
+      "id": "github-github.com",
+      "provider": "github",
+      "host": "github.com",
+      "org": null,
+      "label": "GitHub",
+      "auth": "app",
+      "login": "sam",
+      "has_token": true,
+      "signing_in": false,
+      "write": false,
+      "paused": "yes",
+      "everything": false,
+      "scopes": ["repo", 7],
+      "followed": "two",
+      "error": "rate_limited",
+      "added": "last week",
+      "write_needs_sign_in": false,
+      "colour": "#5856D6"
+    },
+    {
+      "id": "bitbucket-bitbucket.org",
+      "provider": "bitbucket",
+      "host": "bitbucket.org",
+      "label": "Bitbucket",
+      "auth": "device"
+    },
+    {
+      "provider": "gitlab",
+      "host": "gitlab.example.com",
+      "label": "GitLab with no id"
+    }
+  ]
+}

@@ -101,6 +101,11 @@ SUBSCRIBER_BACKLOG = 500
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MIMETYPE = re.compile(r"[a-z]+/[a-z0-9.+-]+")
 _REV = re.compile(r"[0-9a-f]{16}")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
+_ITEM_KEYS = {"number", "rev", "email"}
+# Kept on a card's email item once its send ended, never shown: the go's own update, which
+# may come after it, leaves it as it is.
+SETTLED = "_settled"
 # Kinds of the assistant's messages that push while no app has the stream open.
 PUSHED = frozenset({"text", "voice", "report", "result", "choice", "proposals"})
 
@@ -324,6 +329,10 @@ class _Changed(Exception):
     """An action the app named no longer waits as it was shown."""
 
 
+class _Unseen(Exception):
+    """An email approved by an app that did not show its card."""
+
+
 # --- The channel ---------------------------------------------------------------------------
 
 
@@ -462,6 +471,7 @@ class AppChat:
                 "status": "pending",
                 "note": None,
                 "expires_at": _iso(p.created_at + PROPOSAL_DAYS * 86400),
+                **({"email": p.card} if p.card else {}),
             }
             for p in waiting
         ]
@@ -569,11 +579,21 @@ class AppChat:
             numbers = {p.number for p in chosen if p.poll_id == poll_id}
             items = [
                 {**i, "status": status, "note": (notes or {}).get(i["number"], i["note"])}
-                if i["number"] in numbers
+                # An email whose send already settled keeps how it ended.
+                if i["number"] in numbers and not i.get(SETTLED)
                 else i
                 for i in card["items"]
             ]
             self.changed(self.log.update(card["id"], items=items))
+
+    def show_send(self, card_ref: str, number: int, changes: dict[str, Any]) -> None:
+        """Where the send of an email item stands (mail_send.py): its hold and the time
+        it can be cancelled until, then how it ended."""
+        card = self.log.by_ref(card_ref) if card_ref else None
+        if card is None:
+            return
+        items = [{**i, **changes} if i["number"] == number else i for i in card["items"]]
+        self.changed(self.log.update(card["id"], items=items))
 
     def _announce(self, message: dict[str, Any]) -> None:
         center = self._push()
@@ -827,7 +847,7 @@ class AppChat:
 
 
 def _item(item: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in item.items() if k != "expires_at"}
+    return {k: v for k, v in item.items() if k not in ("expires_at", SETTLED)}
 
 
 # --- Routes ------------------------------------------------------------------------------
@@ -874,6 +894,7 @@ def _proposals(request: Request, chat: AppChat, thread: str) -> list[dict[str, A
                 "message": card["id"] if card else None,
                 "created_at": _iso(p.created_at),
                 "expires_at": _iso(p.created_at + PROPOSAL_DAYS * 86400),
+                **({"email": p.card} if p.card else {}),
             }
         )
     return found
@@ -1094,7 +1115,10 @@ async def list_proposals(request: Request, me: AppDevice) -> Response:
     return respond(request, {"proposals": found})
 
 
-def _decision(body: dict[str, Any]) -> tuple[str, list[tuple[int, str]]]:
+Chosen = tuple[int, str, str | None]
+
+
+def _decision(body: dict[str, Any]) -> tuple[str, list[Chosen]]:
     unknown = set(body) - {"thread", "items"}
     if unknown:
         raise invalid(sorted(unknown)[0], "A decision holds thread and items only.")
@@ -1104,18 +1128,20 @@ def _decision(body: dict[str, Any]) -> tuple[str, list[tuple[int, str]]]:
     items = body.get("items")
     if not isinstance(items, list) or not 1 <= len(items) <= 50:
         raise invalid("items", "items names 1 to 50 actions: [{number, rev}].")
-    chosen: list[tuple[int, str]] = []
+    chosen: list[Chosen] = []
     for item in items:
-        if not isinstance(item, dict) or set(item) != {"number", "rev"}:
-            raise invalid("items", "Each item is {number, rev}.")
-        number, rev = item["number"], item["rev"]
+        if not isinstance(item, dict) or not {"number", "rev"} <= set(item) <= _ITEM_KEYS:
+            raise invalid("items", "Each item is {number, rev} (and email for an email).")
+        number, rev, email = item["number"], item["rev"], item.get("email")
         if isinstance(number, bool) or not isinstance(number, int) or number < 1:
             raise invalid("items", "number is the action's number.")
         if not isinstance(rev, str) or not _REV.fullmatch(rev):
             raise invalid("items", "rev is the action's rev, as listed.")
-        if any(n == number for n, _ in chosen):
+        if email is not None and (not isinstance(email, str) or not _DIGEST.fullmatch(email)):
+            raise invalid("items", "email is the digest of the email card the app showed.")
+        if any(n == number for n, _, _ in chosen):
             raise invalid("items", "Each action once.")
-        chosen.append((number, rev))
+        chosen.append((number, rev, email))
     return thread, chosen
 
 
@@ -1135,14 +1161,21 @@ async def _idle(session: ChatSession) -> None:
         await asyncio.sleep(0.05)
 
 
-def _picker(thread: str, items: list[tuple[int, str]]) -> Callable[[Conversation], list[Proposal]]:
+def _picker(
+    thread: str, items: list[Chosen], *, approving: bool
+) -> Callable[[Conversation], list[Proposal]]:
     def pick(conv: Conversation) -> list[Proposal]:
         waiting = {p.number: p for p in conv.open_proposals() if p.shown}
         chosen = []
-        for number, rev in items:
+        for number, rev, email in items:
             proposal = waiting.get(number)
             if proposal is None or proposal_rev(thread, proposal) != rev:
                 raise _Changed
+            # An email goes only from an app that showed its card whole and says so with
+            # the card's digest: an older app, or one that could not draw the card, has no
+            # approval to give for it (it may still decline).
+            if approving and proposal.card is not None and email != proposal.card.get("digest"):
+                raise _Unseen
             chosen.append(proposal)
         return chosen
 
@@ -1165,7 +1198,7 @@ async def _decide(request: Request, me: Any, approving: bool) -> Response:
                 headers={"Retry-After": str(wait)},
             )
         await _idle(session)
-        pick = _picker(thread, items)
+        pick = _picker(thread, items, approving=approving)
         before = chat.log.last_seq()
         outcome: dict[str, Any] = {"thread": thread, "done": [], "failed": [], "declined": []}
         try:
@@ -1188,7 +1221,7 @@ async def _decide(request: Request, me: Any, approving: bool) -> Response:
                     else:
                         chat.background(session.go_on(go))
             else:
-                note = f"[The user declined in the app: {[n for n, _ in items]}]"
+                note = f"[The user declined in the app: {[n for n, _, _ in items]}]"
                 declined = await session.decline(pick, note)
                 outcome["declined"] = [p.number for p in declined]
                 if thread == LINEUP:
@@ -1200,6 +1233,13 @@ async def _decide(request: Request, me: Any, approving: bool) -> Response:
                 "These actions no longer wait as shown: here they are now.",
                 extra={"current": _proposals(request, chat, thread)},
             ) from None
+        except _Unseen:
+            raise HubError(
+                409,
+                "card_unseen",
+                "This email can only be sent from an app that shows it whole: update the "
+                "app, or open the chat in the web app.",
+            ) from None
         said = None
         if thread == LINEUP:
             later, _ = chat.log.page(None, before, 100)
@@ -1207,7 +1247,7 @@ async def _decide(request: Request, me: Any, approving: bool) -> Response:
             said = said or next((chat.shown(m) for m in later if m["role"] == "assistant"), None)
         outcome["message"] = said
         verb = "approved" if approving else "declined"
-        log.info("Hub chat: %s %s %s in %s", me.id, verb, [n for n, _ in items], thread)
+        log.info("Hub chat: %s %s %s in %s", me.id, verb, [n for n, _, _ in items], thread)
         return 200, {"outcome": outcome}
 
     return await idempotent(request, f"chat:{me.id}", create, body)

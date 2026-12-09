@@ -1,0 +1,9 @@
+{
+  "accounts": [
+    {"name": "iCloud", "address": "sam@example.com", "can_send": true, "send": true, "why": null},
+    {"name": "Gmail", "address": "sam.lee@example.org", "can_send": true, "send": false, "why": null},
+    {"name": "Travail", "address": "sam@work.example.com", "can_send": false, "send": false, "why": "Aucun serveur SMTP connu pour cette boîte : indique smtp_host dans MAIL_ACCOUNTS."}
+  ],
+  "per_hour": 10,
+  "undo_seconds": 10
+}

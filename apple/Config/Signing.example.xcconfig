@@ -22,5 +22,10 @@ LINEUP_APP_GROUP = group.com.example.lineup
 // The published build names the shared link host instead, which serves the file for every
 // hub's /h/<hub host>/… links (docs/site.md): LINEUP_LINK_HOST = lineup-agent.tech
 
+// Optional: your own Google iOS OAuth client (docs/accounts.md), with your hub's
+// GOOGLE_IOS_CLIENT_ID set to the same id. Default: Lineup's shared one.
+// LINEUP_GOOGLE_IOS_CLIENT_ID = 123456789012-abc.apps.googleusercontent.com
+// LINEUP_GOOGLE_URL_SCHEME = com.googleusercontent.apps.123456789012-abc
+
 // Optional: your assistant's name, so "Hey Siri, ask <name>" works like "… ask Lineup".
 // LINEUP_ASSISTANT_NAME = Sam

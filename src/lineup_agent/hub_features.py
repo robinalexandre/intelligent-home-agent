@@ -590,6 +590,50 @@ FEATURES: tuple[Feature, ...] = (
         within="autonomy",
     ),
     Feature(
+        "mail_send",
+        "MAIL_SEND",
+        {
+            "en": "Sending emails",
+            "fr": "Envoi de mails",
+            "es": "Envío de correos",
+            "zh": "发送邮件",
+        },
+        _wizard(
+            "Needs a mailbox with write access and an SMTP server",
+            "Il faut une boîte mail en écriture et un serveur SMTP",
+            "Necesita un buzón con acceso de escritura y un servidor SMTP",
+            "需要一个可写入的邮箱和一个 SMTP 服务器",
+        ),
+        _about(
+            "A draft leaves only when you tap Send on that exact email.",
+            "Un brouillon ne part que quand tu appuies sur Envoyer pour ce mail précis.",
+            "Un borrador solo sale cuando tocas Enviar en ese mismo correo.",
+            "只有当你在这封邮件上点按“发送”时，草稿才会发出。",
+        ),
+        # Turned off in the app, every send still held is cancelled at once
+        # (MailOutbox.enabled), so its cancel route has nothing left to stop.
+        paths=("/mail/send",),
+        requires=lambda s: any(a.write and a.smtp_server for a in s.mail_accounts),
+    ),
+    Feature(
+        "accounts",
+        "ACCOUNTS_IN_APP",
+        {"en": "Accounts", "fr": "Comptes", "es": "Cuentas", "zh": "账户"},
+        _wizard(
+            "Needs ACCOUNTS_IN_APP",
+            "Il faut ACCOUNTS_IN_APP",
+            "Necesita ACCOUNTS_IN_APP",
+            "需要 ACCOUNTS_IN_APP",
+        ),
+        _about(
+            "Your mailboxes, calendars and contacts, added and paused from here.",
+            "Tes boîtes mail, agendas et contacts, ajoutés et mis en pause d'ici.",
+            "Tus buzones, calendarios y contactos, añadidos y pausados desde aquí.",
+            "你的邮箱、日历和联系人，在这里添加和暂停。",
+        ),
+        paths=("/accounts",),
+    ),
+    Feature(
         "sentinel",
         "SENTINEL",
         {

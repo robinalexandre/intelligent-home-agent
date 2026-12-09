@@ -236,6 +236,89 @@ class CalDavCalendar:
             raise ToolError(f"Calendar unavailable: {type(exc).__name__}") from exc
 
 
+class CalDavAccount:
+    """One CalDAV login's calendars by name, the way accounts.py reads every provider:
+    ``calendars``, ``events`` of one calendar, ``add`` to one. Blocking calls in a thread."""
+
+    def __init__(self, url: str, username: str, password: str) -> None:
+        self._url = url
+        self._username = username
+        self._password = password
+
+    def _all(self) -> list[tuple[Any, str]]:
+        client = caldav.DAVClient(
+            url=self._url, username=self._username, password=self._password, timeout=15
+        )
+        return [(c, c.get_display_name() or "") for c in client.principal().calendars()]
+
+    async def _run(self, call: Any, *args: Any) -> Any:
+        try:
+            return await asyncio.to_thread(call, *args)
+        except ToolError:
+            raise
+        except Exception as exc:
+            raise ToolError(f"Calendar unavailable: {type(exc).__name__}") from exc
+
+    def _list(self) -> list[dict[str, Any]]:
+        found = []
+        for cal, name in self._all():
+            takes = "VEVENT" in (cal.get_supported_components() or ["VEVENT"])
+            found.append(
+                {"id": name, "name": name, "color": None, "can_write": takes, "primary": False}
+            )
+        return found
+
+    async def calendars(self) -> list[dict[str, Any]]:
+        return await self._run(self._list)
+
+    def _named(self, calendar_id: str) -> Any:
+        for cal, name in self._all():
+            if name.casefold() == calendar_id.casefold():
+                return cal
+        raise ToolError(f"No calendar named {calendar_id}.")
+
+    def _events(
+        self, calendar_id: str, name: str, start: datetime, end: datetime
+    ) -> list[CalendarEvent]:
+        cal = self._named(calendar_id)
+        return [
+            event_from_component(item.component, name)
+            for item in cal.search(event=True, start=start, end=end, expand=True)
+        ]
+
+    async def events(
+        self, calendar_id: str, name: str, start: datetime, end: datetime
+    ) -> list[CalendarEvent]:
+        return await self._run(self._events, calendar_id, name, start, end)
+
+    def _add(self, calendar_id: str, ical: bytes) -> None:
+        self._named(calendar_id).add_event(ical.decode())
+
+    async def add(
+        self,
+        calendar_id: str,
+        title: str,
+        start: datetime | date,
+        end: datetime | date,
+        location: str | None,
+        notes: str | None,
+    ) -> None:
+        await self._run(self._add, calendar_id, event_ical(title, start, end, location, notes))
+
+
+def event_fields(ical: bytes) -> dict[str, Any]:
+    """Title, start, end, place and notes of the one event ``event_ical`` wrote."""
+    for component in icalendar.Calendar.from_ical(ical).walk("VEVENT"):
+        return {
+            "title": str(component.get("summary", "")),
+            "start": component.decoded("dtstart"),
+            "end": component.decoded("dtend"),
+            "location": str(component["location"]) if "location" in component else None,
+            "notes": str(component["description"]) if "description" in component else None,
+        }
+    raise ToolError("No event to add.")
+
+
 def place_key(latitude: float, longitude: float) -> str:
     return f"{float(latitude)},{float(longitude)}"
 
@@ -290,8 +373,17 @@ def _day(value: datetime | date, tz: ZoneInfo) -> date:
     return value.astimezone(tz).date() if isinstance(value, datetime) else value
 
 
+class CalendarWriter(Protocol):
+    """What the write tool needs: CalDavCalendar, or accounts.LiveCalendar (which may also
+    take the calendar's name and lists ``writable_names``)."""
+
+    async def add_event(self, ical: bytes) -> str: ...
+
+    async def events_everywhere(self, start: datetime, end: datetime) -> list[CalendarEvent]: ...
+
+
 def build_calendar_write_tools(
-    calendar: CalDavCalendar, timezone: str, language: str = "en"
+    calendar: CalendarWriter, timezone: str, language: str = "en"
 ) -> list[Tool]:
     tz = ZoneInfo(timezone)
     s = strings(language)
@@ -313,7 +405,10 @@ def build_calendar_write_tools(
             raise ToolError("title is required.")
         start, end = event_times(args)
         ical = event_ical(title, start, end, args.get("location"), args.get("notes"))
-        name = await calendar.add_event(ical)
+        if chosen := str(args.get("calendar") or "").strip():
+            name = await calendar.add_event(ical, chosen)  # type: ignore[call-arg]
+        else:
+            name = await calendar.add_event(ical)
         return {
             "added_to": name,
             "title": title,
@@ -353,12 +448,39 @@ def build_calendar_write_tools(
         where = s.calendar_where.format(location=args["location"]) if args.get("location") else ""
         notes = s.calendar_notes.format(notes=args["notes"]) if args.get("notes") else ""
         # Kept for days while it waits: the date itself, never "tomorrow".
-        return s.calendar_add_summary.format(
+        line = s.calendar_add_summary.format(
             title=args.get("title"),
             when=say_span(start, end, tz, language, relative=False),
             where=where,
             notes=notes,
         )
+        if chosen := str(args.get("calendar") or "").strip():
+            line += s.calendar_in.format(calendar=chosen)
+        return line
+
+    properties: dict[str, Any] = {
+        "title": {"type": "string"},
+        "start": {"type": "string", "description": '"YYYY-MM-DD HH:MM", local time'},
+        "end": {"type": "string"},
+        "all_day": {"type": "boolean"},
+        "location": {"type": "string"},
+        "notes": {"type": "string"},
+    }
+    # Several calendars take events (accounts.py): the model may name one.
+    if names := list(getattr(calendar, "writable_names", lambda: [])()):
+        properties["calendar"] = {
+            "type": "string",
+            "description": "Only when the user names one; else the default. One of: "
+            + ", ".join(names),
+        }
+    properties[EVEN_IF_DONE] = EVEN_IF_DONE_SCHEMA
+
+    def vet(args: dict[str, Any], _: ToolContext) -> None:
+        chosen = str(args.get("calendar") or "").strip().casefold()
+        if chosen and chosen not in {n.casefold() for n in names}:
+            raise ToolError(
+                f"No calendar named {args['calendar']} takes events. Calendars: {names}"
+            )
 
     return [
         Tool(
@@ -373,21 +495,14 @@ def build_calendar_write_tools(
             ),
             input_schema={
                 "type": "object",
-                "properties": {
-                    "title": {"type": "string"},
-                    "start": {"type": "string", "description": '"YYYY-MM-DD HH:MM", local time'},
-                    "end": {"type": "string"},
-                    "all_day": {"type": "boolean"},
-                    "location": {"type": "string"},
-                    "notes": {"type": "string"},
-                    EVEN_IF_DONE: EVEN_IF_DONE_SCHEMA,
-                },
+                "properties": properties,
                 "required": ["title", "start"],
             },
             handler=create_calendar_event,
             needs_clean_turn=True,
             proposable=True,
             describe=describe,
+            vet=vet,
             already_done=already_there,
         )
     ]

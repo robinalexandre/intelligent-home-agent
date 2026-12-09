@@ -27,9 +27,7 @@ struct OtherThreadSheet: View {
                             EmptyState(ChatCopy.text("chat.others.empty \(label)"), symbol: "checkmark.circle")
                         } else {
                             ProposalPoll(
-                                items: proposals.map {
-                                    ChatItem(number: $0.number, rev: $0.rev, summary: $0.summary, read: $0.read, status: .pending)
-                                },
+                                items: proposals.map(\.item),
                                 isBusy: busy,
                                 approve: { items in await answer(items, approve: true) },
                                 decline: { items in await answer(items, approve: false) })

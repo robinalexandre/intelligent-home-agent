@@ -1,0 +1,26 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('jo%40example.com')/calendars",
+  "value": [
+    {
+      "id": "AAMkAGI2TGuLAAA=",
+      "name": "Calendar",
+      "color": "auto",
+      "hexColor": "",
+      "isDefaultCalendar": true,
+      "changeKey": "nfZyf7VcrEKLNoU37KWlkQAAA0x0+w==",
+      "canShare": true,
+      "canViewPrivateItems": true,
+      "canEdit": true,
+      "owner": {"name": "Jo", "address": "jo@example.com"}
+    },
+    {
+      "id": "AAMkAGI2TGuLBBB=",
+      "name": "Birthdays",
+      "color": "lightGreen",
+      "hexColor": "#87d28e",
+      "isDefaultCalendar": false,
+      "canEdit": false,
+      "owner": {"name": "Jo", "address": "jo@example.com"}
+    }
+  ]
+}

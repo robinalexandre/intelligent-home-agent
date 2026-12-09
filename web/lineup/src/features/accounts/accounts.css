@@ -1,0 +1,102 @@
+.accounts__account {
+  display: grid;
+  gap: var(--space-m);
+  padding-top: var(--space-l);
+  border-top: 1px solid var(--separator);
+}
+.accounts__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.accounts__status--ok {
+  color: var(--status-ok-text);
+}
+.accounts__status--paused {
+  color: var(--status-pending-text);
+}
+.accounts__status--needs_sign_in,
+.accounts__status--error {
+  color: var(--status-attention-text);
+}
+.accounts__service > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.accounts__actions {
+  justify-content: flex-end;
+}
+.accounts__add {
+  justify-self: start;
+}
+.accounts__calendar {
+  flex-wrap: wrap;
+}
+.accounts__calendar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+.accounts__dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--label-tertiary);
+}
+.accounts__calendar-choices {
+  flex-wrap: wrap;
+  gap: var(--space-m);
+}
+.accounts__calendar-choices label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.accounts__provider {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  width: 100%;
+  padding-block: var(--space-s);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.accounts__provider:hover,
+.accounts__provider:focus-visible {
+  background: var(--fill-selected);
+  outline: none;
+}
+.accounts__help {
+  justify-self: start;
+}
+.accounts__note {
+  margin: 0;
+  padding: 0 var(--space-m);
+}
+.accounts__host-inputs {
+  display: flex;
+  gap: var(--space-s);
+}
+.accounts__code-step {
+  gap: var(--space-m);
+}
+.accounts__code {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  user-select: all;
+}
+.accounts__code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-s);
+}

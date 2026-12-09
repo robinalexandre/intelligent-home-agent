@@ -1,0 +1,30 @@
+{
+  "account": {
+    "id": "gitlab-gitlab.com",
+    "provider": "gitlab",
+    "host": "gitlab.com",
+    "org": null,
+    "label": "GitLab",
+    "auth": "device",
+    "login": null,
+    "has_token": false,
+    "local_network": false,
+    "port": 443,
+    "signing_in": true,
+    "write": false,
+    "paused": false,
+    "everything": false,
+    "scopes": [],
+    "followed": 0,
+    "error": null,
+    "added": "2026-11-26T14:29:00Z",
+    "write_needs_sign_in": false
+  },
+  "device": {
+    "user_code": "WDJB-MJHT",
+    "verification_uri": "https://gitlab.com/oauth/device",
+    "verification_uri_complete": "https://gitlab.com/oauth/device?user_code=WDJB-MJHT",
+    "interval": 5,
+    "expires_in": 900
+  }
+}

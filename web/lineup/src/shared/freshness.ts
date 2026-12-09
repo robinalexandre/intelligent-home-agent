@@ -13,6 +13,7 @@ const HOUR = 60 * MIN;
 const THRESHOLDS: Record<SourceName, [number, number]> = {
   github: [30 * MIN, 2 * HOUR],
   ado: [4 * HOUR, 24 * HOUR],
+  gitlab: [30 * MIN, 2 * HOUR],
   notes: [15 * MIN, 2 * HOUR],
   kb: [2 * HOUR, 24 * HOUR],
 };

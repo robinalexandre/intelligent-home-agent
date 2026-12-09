@@ -1,0 +1,34 @@
+{
+  "providers": [
+    {"id": "icloud", "name": "iCloud", "auth": ["password"], "services": ["mail", "calendar", "contacts"], "password_services": null, "help_url": "https://account.apple.com", "fields": [], "imap": {"host": "imap.mail.me.com", "port": 993}, "smtp": {"host": "smtp.mail.me.com", "port": 587}, "oauth": null},
+    {"id": "google", "name": "Google", "auth": ["oauth", "password"], "services": ["mail", "calendar"], "password_services": ["mail"], "oauth_services": ["calendar"], "help_url": "https://myaccount.google.com/apppasswords", "fields": [], "imap": {"host": "imap.gmail.com", "port": 993}, "smtp": {"host": "smtp.gmail.com", "port": 465}, "oauth": {"kind": "pkce", "app": {"client_id": "000000000000-demo.apps.googleusercontent.com", "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth", "redirect_uri": "com.googleusercontent.apps.000000000000-demo:/oauth2redirect", "scopes": {"base": "openid email", "calendar_read": "https://www.googleapis.com/auth/calendar.readonly", "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}}, "web": true}},
+    {"id": "microsoft", "name": "Outlook, Microsoft 365", "auth": ["oauth"], "services": ["mail", "calendar"], "password_services": null, "oauth_services": ["mail", "calendar"], "help_url": null, "fields": [], "imap": {"host": "outlook.office365.com", "port": 993}, "smtp": {"host": "smtp.office365.com", "port": 587}, "oauth": {"kind": "device_code", "app": null, "web": false}},
+    {"id": "fastmail", "name": "Fastmail", "auth": ["password"], "services": ["mail", "calendar", "contacts"], "password_services": null, "help_url": "https://www.fastmail.com/settings/security/apps", "fields": [], "imap": {"host": "imap.fastmail.com", "port": 993}, "smtp": {"host": "smtp.fastmail.com", "port": 465}, "oauth": null},
+    {"id": "hostinger", "name": "Hostinger", "auth": ["password"], "services": ["mail"], "password_services": null, "help_url": null, "fields": [], "imap": {"host": "imap.hostinger.com", "port": 993}, "smtp": {"host": "smtp.hostinger.com", "port": 465}, "oauth": null},
+    {"id": "ovh", "name": "OVHcloud", "auth": ["password"], "services": ["mail"], "password_services": null, "help_url": null, "fields": [], "imap": {"host": "ssl0.ovh.net", "port": 993}, "smtp": {"host": "ssl0.ovh.net", "port": 465}, "oauth": null},
+    {"id": "other", "name": "Autre", "auth": ["password"], "services": ["mail", "calendar", "contacts"], "password_services": null, "help_url": null, "fields": ["imap", "smtp", "caldav_url", "carddav_url"], "imap": null, "smtp": null, "oauth": null}
+  ],
+  "accounts": [
+    {"id": "acc_3f9a1c2b", "provider": "icloud", "label": "iCloud", "address": "sam@icloud.example.com", "auth": "password", "source": "server", "paused": false, "status": "ok", "error": null, "added_at": "2026-11-02T09:00:00Z", "services": {
+      "mail": {"on": true, "paused": false, "access": "write", "realtime": true, "send": true, "send_available": true, "send_why": null},
+      "calendar": {"on": true, "paused": false, "access": "write", "calendars": [
+        {"id": "home", "name": "Maison", "color": "#34c759", "show": true, "write": true, "can_write": true, "default": true},
+        {"id": "family", "name": "Famille", "color": "#ff9500", "show": true, "write": false, "can_write": true, "default": false}
+      ]},
+      "contacts": {"on": true, "paused": false}
+    }},
+    {"id": "acc_7c1e04d9", "provider": "google", "label": "Gmail", "address": "sam.lee@gmail.example.com", "auth": "oauth", "source": "app", "paused": false, "status": "ok", "error": null, "added_at": "2026-11-20T18:30:00Z", "services": {
+      "mail": null,
+      "calendar": {"on": true, "paused": false, "access": "read", "calendars": [
+        {"id": "primary", "name": "Sam Lee", "color": "#4285f4", "show": true, "write": false, "can_write": true, "default": false},
+        {"id": "club@group.calendar.google.com", "name": "Club de voile", "color": "#0b8043", "show": false, "write": false, "can_write": false, "default": false}
+      ]},
+      "contacts": null
+    }},
+    {"id": "acc_e2b5f830", "provider": "fastmail", "label": "Fastmail", "address": "jo@fastmail.example.com", "auth": "password", "source": "app", "paused": true, "status": "paused", "error": null, "added_at": "2026-10-14T07:45:00Z", "services": {
+      "mail": {"on": true, "paused": false, "access": "read", "realtime": false, "send": false, "send_available": true, "send_why": "Il faut \"write\": true pour cette boîte."},
+      "calendar": {"on": false, "paused": false, "access": "read", "calendars": []},
+      "contacts": {"on": false, "paused": false}
+    }}
+  ]
+}

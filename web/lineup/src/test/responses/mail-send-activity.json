@@ -1,0 +1,50 @@
+{
+  "days": 30,
+  "sends": [
+    {
+      "id": "s_0123456789",
+      "at": "2026-11-26T14:20:00Z",
+      "account": "Maison",
+      "from": "Sam Lee <sam@example.com>",
+      "to": ["Max Carter <max@example.com>"],
+      "cc": ["kim@example.com"],
+      "bcc": [],
+      "subject": "Commande 1042 à la librairie",
+      "attachments": ["recu-1042.pdf"],
+      "status": "sent",
+      "error": null,
+      "sent_copy": "saved",
+      "draft": "in_trash"
+    },
+    {
+      "id": "s_1a2b3c4d5e",
+      "at": "2026-11-26T09:05:00Z",
+      "account": "Maison",
+      "from": "Sam Lee <sam@example.com>",
+      "to": ["Léa Martin <lea@example.com>"],
+      "cc": [],
+      "bcc": [],
+      "subject": "Réunion de copropriété",
+      "attachments": [],
+      "status": "cancelled",
+      "error": null,
+      "sent_copy": null,
+      "draft": "kept"
+    },
+    {
+      "id": "s_9f8e7d6c5b",
+      "at": "2026-11-25T18:42:00Z",
+      "account": "Perso",
+      "from": "Sam Lee <sam.lee@example.org>",
+      "to": ["contact@plombier.example.net"],
+      "cc": [],
+      "bcc": [],
+      "subject": "Devis pour le chauffe-eau",
+      "attachments": [],
+      "status": "failed",
+      "error": "Le serveur SMTP a refusé l’adresse de l’expéditeur.",
+      "sent_copy": null,
+      "draft": "kept"
+    }
+  ]
+}

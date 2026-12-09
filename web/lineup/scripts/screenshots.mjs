@@ -70,6 +70,8 @@ const API = {
   'GET /hub/v1/sentinel': () => fixture('sentinel'),
   'GET /hub/v1/sentinel/devices': () => fixture('sentinel-devices'),
   'GET /hub/v1/autonomy': () => fixture('autonomy'),
+  'GET /hub/v1/mail/send/accounts': () => fixture('mail-send-accounts'),
+  'GET /hub/v1/mail/send/activity': () => fixture('mail-send-activity'),
   // Portrait and Rêves
   'GET /hub/v1/portrait': () => fixture('portrait'),
   'GET /hub/v1/dreams': () => fixture('dreams'),
@@ -122,13 +124,15 @@ const PLACES_SCREENS = [
   { name: 'places-new', path: '/lineup/places', click: 'Ajouter un lieu' },
 ];
 
-// Réglages and the assistant's three screens.
+// Réglages and the assistant's screens.
 const ASSISTANT_SCREENS = [
   { name: 'assistant-card', path: '/lineup/assistant' },
   { name: 'assistant-settings', path: '/lineup/settings' },
+  { name: 'assistant-settings-end', path: '/lineup/settings', scrollToEnd: true },
   { name: 'assistant-followups', path: '/lineup/settings/followups' },
   { name: 'assistant-sentinel', path: '/lineup/settings/sentinel' },
   { name: 'assistant-approvals', path: '/lineup/settings/approvals' },
+  { name: 'assistant-mail-send', path: '/lineup/settings/mail-send' },
 ];
 
 // Réglages › Fonctionnalités: a hub with notes and push (what is still to connect on top), its

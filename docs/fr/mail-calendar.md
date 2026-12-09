@@ -1,27 +1,29 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 4dd7ffc0be62ec477714850c715f5d30a1890852bf58b5978a4bbfbf090ae12f
+source-sha256: 326a804b1318bfa05a0d4795d13fa7dd9e32d8db2036d62a0511d317a8ac8f34
 ---
 
 # Mails, agenda et contacts
 
 | | |
 |---|---|
-| **Ce que ça fait** | Lit vos boîtes mail (IMAP), vos agendas (CalDAV) et les anniversaires de vos contacts (CardDAV), et vous signale un mail important dès qu'il arrive. Si vous l'autorisez : brouillons, drapeaux, classement des mails et nouveaux événements dans l'agenda. Il n'envoie ni ne supprime jamais un mail. |
-| **Ce qu'il vous faut** | Un fournisseur qui propose ces standards avec un mot de passe d'application : iCloud, Gmail (mail), Fastmail, Nextcloud, la plupart des hébergeurs. Pas Outlook.com, Microsoft 365 ni Google Agenda, qui demandent une connexion OAuth. |
-| **Réglages** | `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL` ; les rubriques `mail` et `calendar` de l'assistant d'installation. Tous les réglages : [settings.md](../settings.md#mail-and-calendar). |
-| **Vérifier que ça marche** | `get_recent_emails` et `get_calendar_events` figurent parmi les outils du journal de démarrage ; demandez « qu'est-ce que j'ai aujourd'hui ? », « un mail de ma banque cette semaine ? ». Avec `MAIL_REALTIME`, le journal affiche `Mail watch: <account> is now idle` pour chaque boîte surveillée. |
-| **Vérifié** | Essayé sur le vrai service : iCloud (mail, agenda, contacts) et Gmail (mail). Pas essayé : Fastmail, Nextcloud et les autres serveurs ([plus bas](#ce-qui-a-été-essayé)). La surveillance des mails (IDLE) n'a tourné que contre un faux serveur IMAP, dans les tests. |
+| **Ce que ça fait** | Lit vos boîtes mail (IMAP), vos agendas (CalDAV) et les anniversaires de vos contacts (CardDAV), et vous signale un mail important dès qu'il arrive. Si vous l'autorisez : brouillons, drapeaux, classement des mails, nouveaux événements dans l'agenda, et un brouillon envoyé sur votre geste (SMTP). Il ne supprime jamais un mail, et n'en envoie jamais un de lui-même. |
+| **Ce qu'il vous faut** | Un fournisseur qui propose ces standards avec un mot de passe d'application : iCloud, Gmail (mail), Fastmail, Nextcloud, la plupart des hébergeurs. Outlook.com, Microsoft 365 et Google Agenda se connectent par OAuth depuis l'écran Comptes de l'app Lineup ([accounts.md](accounts.md)). |
+| **Réglages** | L'écran Comptes de l'app Lineup, ou `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL` ; les rubriques `mail` et `calendar` de l'assistant d'installation. Tous les réglages : [settings.md](../settings.md#mail-and-calendar). |
+| **Vérifier que ça marche** | `get_recent_emails` et `get_calendar_events` figurent parmi les outils du journal de démarrage ; demandez « qu'est-ce que j'ai aujourd'hui ? », « un mail de ma banque cette semaine ? ». Avec `MAIL_REALTIME`, le journal affiche `Mail watch: <account> is now idle` pour chaque boîte surveillée. Avec un compte qui peut envoyer, `send_email_draft` figure parmi les outils ; allumez l'envoi pour lui dans l'app Lineup, puis demandez « envoie ce brouillon à Sam ». |
+| **Vérifié** | Essayé sur le vrai service : iCloud (mail, agenda, contacts) et Gmail (mail). Pas essayé : Fastmail, Nextcloud et les autres serveurs ([plus bas](#ce-qui-a-été-essayé)). La surveillance des mails (IDLE) n'a tourné que contre un faux serveur IMAP, dans les tests. L'envoi (SMTP) n'a tourné que contre des serveurs SMTP et IMAP simulés, dans les tests : jamais encore chez un vrai fournisseur. |
 
 L'assistant lit vos boîtes mail par IMAP, vos agendas par CalDAV et les anniversaires de
 vos contacts par CardDAV. Ce sont des standards ouverts : tout fournisseur qui les
 propose avec un mot de passe convient. Par défaut, il ne fait que lire. L'écriture
 (brouillons, drapeaux, classement, nouveaux événements) se choisit compte mail par compte
-mail, et à part pour l'agenda.
+mail, et à part pour l'agenda ; envoyer un brouillon est un autre choix, compte par compte,
+en plus de l'écriture.
 
 `python3 scripts/setup.py` vous demande tout cela (les rubriques `mail` et `calendar` de
 son menu) ; les réglages sont décrits plus bas pour
-le faire à la main.
+le faire à la main. Avec l'app Lineup, son écran Comptes les ajoute, les met en pause et
+les retire aussi, et connecte les comptes Google et Microsoft par OAuth ([accounts.md](accounts.md)).
 
 ## Ce que fait l'assistant
 
@@ -33,8 +35,10 @@ le faire à la main.
 
 Ce qu'il ne fait jamais, quels que soient les réglages :
 
-- **Il n'envoie jamais un mail.** Un brouillon attend dans votre app de mail ; vous le
-  relisez et vous appuyez sur Envoyer.
+- **Il n'envoie jamais un mail de lui-même.** Un brouillon attend dans votre app de mail ;
+  vous le relisez et vous appuyez sur Envoyer. Là où vous avez allumé
+  [l'envoi](#envoyer-un-mail), il peut aussi envoyer un brouillon, mais seulement une fois
+  que vous avez touché Envoyer pour ce mail précis, affiché en entier.
 - **Il ne supprime jamais un mail** et n'en met jamais un dans la corbeille, les
   indésirables, les envoyés ou les brouillons. Il ne range que dans vos propres dossiers.
 - Un brouillon qu'il remplace ou supprime part dans la corbeille du compte, où vous pouvez
@@ -60,6 +64,7 @@ suivant les approuve ([Modèle de sécurité](README.md#le-modèle-de-sécurité
 | Ranger un mail dans un dossier | dans une demande qui n'a rien lu, quand vous l'avez demandé | après toute lecture ; jamais de lui-même dans une tâche programmée |
 | Créer un dossier de mail | | toujours |
 | Modifier ou supprimer un brouillon | | toujours |
+| Envoyer un brouillon | jamais | toujours, et seulement sur votre geste sur la carte ou l'option de ce mail |
 
 Chaque brouillon enregistré est signalé sous la réponse par le code, avec ses
 destinataires et ses fichiers. Quand un brouillon contient des fichiers et que la demande
@@ -100,6 +105,10 @@ Une liste JSON sur une seule ligne, un objet par compte :
 | `mailbox` | `INBOX` | La boîte de réception. |
 | `drafts`, `sent`, `trash` | trouvés tout seuls | Les noms exacts des dossiers, seulement quand l'assistant se trompe (voir « Dossiers spéciaux »). |
 | `realtime` | `true` | `false` exclut ce compte des [nouveaux mails dès leur arrivée](#les-nouveaux-mails-dès-leur-arrivée) : ses mails ne sont alors lus que par vos tâches et quand vous le demandez. |
+| `send` | `false` | `true` permet à l'assistant d'[envoyer un brouillon](#envoyer-un-mail) de ce compte sur votre geste ; il faut `write`. L'interrupteur du compte dans l'app Lineup l'emporte dès que vous vous en êtes servi. |
+| `smtp_host`, `smtp_port` | le serveur IMAP avec `imap.` changé en `smtp.`, `587` | Le serveur d'envoi SMTP : `587` avec STARTTLS, ou `465` en TLS dès le départ. |
+| `smtp_username`, `smtp_password` | l'identifiant IMAP | Seulement quand le fournisseur veut un autre identifiant pour l'envoi. |
+| `sent_copy` | oui, sauf sur Gmail | Si l'assistant garde ce qu'il a envoyé dans le dossier Envoyés ; `false` pour un fournisseur qui l'y range lui-même. |
 ### Fournisseurs
 
 Utilisez un *mot de passe d'application* : un mot de passe à part pour un seul programme,
@@ -112,8 +121,8 @@ IMAP.
 | iCloud Mail | `imap.mail.me.com` | [account.apple.com](https://account.apple.com) > Connexion et sécurité > Mots de passe pour app. L'identification à deux facteurs doit être activée. | L'identifiant est votre adresse iCloud Mail, ou seulement la partie avant le `@` quand l'adresse complète est refusée ; dans ce cas, renseignez `address` pour que les brouillons portent le bon expéditeur. Le même mot de passe sert pour l'agenda et les contacts. |
 | Gmail | `imap.gmail.com` | [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). La validation en deux étapes doit être activée. | Indisponible pour les comptes inscrits au Programme Protection Avancée, et un administrateur Google Workspace peut désactiver les mots de passe d'application. |
 | Fastmail | `imap.fastmail.com` | Settings > Privacy & Security > App passwords > New app password, avec l'accès au mail (et aux agendas et contacts pour s'en servir aussi). | |
-| Un autre fournisseur ou votre propre serveur | son serveur IMAP | Un mot de passe d'application si le fournisseur en propose, sinon le mot de passe du compte. | Port 993 en TLS uniquement : STARTTLS sur le port 143 n'est pas pris en charge. |
-| Outlook.com, Microsoft 365 | | | Non pris en charge : ils n'acceptent que la connexion OAuth en IMAP. |
+| Un autre fournisseur ou votre propre serveur | son serveur IMAP | Un mot de passe d'application si le fournisseur en propose, sinon le mot de passe du compte. | Port 993 en TLS uniquement : STARTTLS sur le port 143 n'est pas pris en charge. Le certificat du serveur et son nom sont toujours vérifiés (un certificat auto-signé est refusé). |
+| Outlook.com, Microsoft 365 | `outlook.office365.com` | Aucun : ils n'acceptent que OAuth. Ajoutez le compte dans l'écran Comptes de Lineup, qui se connecte chez Microsoft ([accounts.md](accounts.md#microsoft)). | Connexion par XOAUTH2. |
 
 ### Ce qui change d'un fournisseur à l'autre, et comment c'est géré
 
@@ -238,7 +247,7 @@ d'exécution qu'une tâche récurrente : elle démarre *non sûre*, les lit avec
 | iCloud Mail | oui | Mot de passe pour app, comme pour la lecture. |
 | Gmail | oui | Mot de passe d'application ; IMAP doit être activé dans les paramètres de Gmail. L'envoi immédiat propre à Gmail (Pub/Sub) demande un projet Google Cloud et OAuth : pas utilisé, IDLE donne la même minute. |
 | Fastmail, Yahoo, la plupart des hébergeurs (Dovecot, Cyrus) | oui | Mot de passe d'application. |
-| Outlook.com, Hotmail, Microsoft 365 | oui, mais | Le serveur a IDLE, mais n'accepte qu'une connexion OAuth (XOAUTH2), que l'assistant n'a pas encore : illisible pour l'instant. Les notifications de changement de Microsoft Graph demanderaient l'enregistrement d'une application, OAuth et un webhook HTTPS public. |
+| Outlook.com, Hotmail, Microsoft 365 | oui | Connecté depuis l'écran Comptes de Lineup (XOAUTH2). Les notifications de changement de Microsoft Graph ne sont pas utilisées : elles demanderaient un webhook HTTPS public. |
 | Un serveur sans `IDLE` | non | Laissé à vos tâches, comme avant. |
 
 ### Suggestions de dossier
@@ -311,6 +320,103 @@ annule un classement ([standing-approvals.md](standing-approvals.md#lécran-mail
 fonctions (`mail_folders`) et les allume ou les éteint aussitôt. Les expéditeurs écartés
 sont gardés dans `DATA_DIR/mail-folder-suggestions.json`.
 
+### Envoyer un mail
+
+**En clair.** Dites « envoie-le à Sam » et l'assistant vous montre le mail en entier (de
+qui il vient, À, Cc, Cci, l'objet, le texte et les fichiers) avec un bouton **Envoyer**. Il
+ne part que quand vous touchez Envoyer pour ce mail précis. Vous avez alors quelques
+secondes pour annuler ; ensuite il part de votre propre serveur de mail, une copie arrive
+dans vos Envoyés et le brouillon va à la corbeille. Rien d'autre ne change : l'assistant
+n'envoie toujours rien de lui-même.
+
+**L'allumer.** Boîte par boîte, éteint par défaut : allumez-le dans l'app Lineup (Réglages,
+Envoi de mails), ou mettez `"send": true` dans le compte (il faut `"write": true`).
+L'interrupteur de l'app l'emporte dès que vous vous en êtes servi. `MAIL_SEND=false` éteint
+l'envoi pour tous les comptes ; l'app le liste parmi les fonctions (`mail_send`) et peut
+l'éteindre aussitôt.
+
+**Ce que l'assistant peut faire, et ce qu'il ne fait pas.**
+
+- **Seulement un brouillon, seulement le vôtre.** `send_email_draft` prend un compte et
+  l'identifiant d'un brouillon donné par `list_email_drafts` : il envoie ce qui est dans
+  votre dossier Brouillons, octet pour octet tel qu'on vous l'a montré. L'assistant écrit ou
+  modifie le brouillon d'abord, comme avant.
+- **Seulement sur votre geste sur ce mail.** L'envoi attend toujours, même quand vous l'avez
+  demandé dans une demande qui n'a rien lu. Il se fait sur votre geste sur sa propre carte
+  dans l'app, ou sur sa propre option du choix WhatsApp ou Telegram : jamais sur un « oui »
+  écrit ou dit (un message peut être collé ou dicté), jamais avec un autre mail dans le
+  même geste. Un plan que vous avez approuvé, une tâche programmée ou un message venu d'un
+  appareil verrouillé peuvent seulement le proposer.
+- **Jamais de lui-même.** Aucun [accord permanent](standing-approvals.md) ne peut couvrir
+  un envoi, et « demande-moi de moins en moins » n'en compte jamais un. Après avoir lu un
+  mail ou une page, l'assistant peut encore proposer un envoi que vous avez demandé ; il
+  attend votre geste comme les autres.
+- **Exactement ce que vous avez vu.** Quand la carte est faite, le code lit le brouillon et
+  garde son SHA-256. À votre geste, il relit le brouillon, et encore une fois au moment où
+  il part : un seul octet changé (par vous dans votre app de mail, ou par autre chose) et
+  rien n'est envoyé, on vous le dit. Ce qui part est ce brouillon, avec seulement sa date
+  mise à maintenant, un Message-ID ajouté quand il n'en a pas, et sa ligne Cci retirée des
+  en-têtes (ces adresses le reçoivent quand même).
+- **Montré en entier, ou pas du tout.** Chaque destinataire par son adresse seule (un nom
+  affiché pourrait passer pour quelqu'un d'autre) avec leur nombre, le texte entier, le
+  nom, le type et la taille de chaque fichier. Un brouillon qui ne peut pas être montré en
+  entier n'est jamais proposé : plus de 50 destinataires, un texte de plus de 2000
+  caractères, une version HTML qui dit autre chose que le texte, un caractère invisible
+  où que ce soit dans l'expéditeur, une adresse, l'objet, le texte ou le nom d'un fichier
+  (caractères de largeur nulle, inversions bidi qui changent l'ordre d'un texte,
+  séparateurs de ligne ; un emoji assemblé par un liant de largeur nulle compte aussi), ou
+  une partie qui n'est ni le texte ni un fichier (une image intégrée). Vous les envoyez
+  depuis votre app de mail. Rien n'est nettoyé pour l'affichage : guillemets et
+  tabulations s'affichent tels quels, si bien que ce que vous approuvez est exactement ce
+  qui part.
+- **Aucun champ ne peut passer pour un autre.** Dans WhatsApp et Telegram, où le choix
+  tient en une ligne de texte, le compte, l'adresse seule de l'expéditeur et chaque
+  destinataire viennent d'abord ; puis l'objet, chaque fichier et le texte, chacun entre
+  ⟦ ⟧. Un objet comme « Hi; to boss@example.com » s'affiche
+  `subject: ⟦Hi; to boss@example.com⟧`, et un brouillon dont l'objet, un nom de fichier
+  ou le texte contient ⟦ ou ⟧ (ou un objet avec un saut de ligne) n'est jamais proposé.
+  La carte de l'app montre chaque champ à part.
+- **Lu en entier quand d'autres l'ont écrit.** Quand la demande qui a proposé l'envoi a lu
+  un contenu écrit par d'autres (l'avertissement jaune de la carte) et que le texte est
+  replié derrière « Afficher plus », le bouton **Envoyer** de l'app reste grisé tant que
+  vous ne l'avez pas déplié une fois. Un mail que vous avez dicté vous-même garde Envoyer
+  prêt. Dans WhatsApp et Telegram, un tel mail n'a pas d'option à lui quand sa ligne est
+  trop longue pour en tenir une : un court message vous renvoie vers l'app.
+- **Quelques secondes pour annuler.** Après votre geste, le mail attend
+  `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
+  **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer
+  maintenant » arrive dessous. Une annulation après le départ le dit. Éteindre l'envoi,
+  pour la boîte ou pour toutes, annule ce qui attend encore.
+- **Une limite.** Au plus `MAIL_SEND_PER_HOUR` (10) mails par heure, tous comptes
+  confondus : au-delà, l'assistant garde le brouillon et le dit.
+- **Chaque envoi gardé.** Chaque envoi, annulation ou échec est gardé 30 jours dans
+  `DATA_DIR/mail-send.json` (à qui, l'objet, les noms des fichiers, comment ça s'est fini ;
+  jamais le texte) et listé dans l'app sous Réglages, Envoi de mails.
+- **Les erreurs en une ligne.** Une connexion refusée, des destinataires refusés, un serveur
+  injoignable : la carte et la discussion le disent en une phrase courte, et rien n'est
+  retenté tout seul.
+
+**Comment il est envoyé.** Par la soumission SMTP : le port 587 avec STARTTLS (refusé quand
+le serveur n'en propose pas) ou 465 en TLS dès le départ, avec le mot de passe
+d'application du compte, sauf si `smtp_username` et `smtp_password` disent autre chose. Le
+serveur est `smtp_host`, ou le serveur IMAP avec `imap.` changé en `smtp.` ; sans l'un ni
+l'autre, le compte ne peut pas envoyer. Ensuite une copie est enregistrée dans le dossier
+Envoyés, sauf sur Gmail (reconnu à sa capacité `X-GM-EXT-1`), qui range lui-même ce que son
+serveur SMTP envoie ; `"sent_copy": false` fait de même pour un autre fournisseur qui le
+fait aussi. Le brouillon va à la corbeille du compte, seulement s'il est encore celui qui
+est parti.
+
+| Fournisseur | Serveur SMTP | Remarques |
+|---|---|---|
+| iCloud Mail | `smtp.mail.me.com`, 587 | Le même mot de passe pour app. Quand votre identifiant IMAP n'est que la partie avant le `@`, mettez l'adresse complète dans `smtp_username`. |
+| Gmail | `smtp.gmail.com`, 587 ou 465 | Le même mot de passe d'application. Gmail garde la copie dans Envoyés lui-même : l'assistant n'en ajoute pas une seconde. |
+| Fastmail | `smtp.fastmail.com`, 587 ou 465 | Le même mot de passe d'application, avec le droit d'envoyer. |
+| Un autre fournisseur | son serveur d'envoi | Renseignez `smtp_host` quand son nom n'est pas celui du serveur IMAP avec `smtp.`. |
+| Outlook.com, Microsoft 365 | | Pas encore : leurs boîtes se connectent par OAuth (Comptes), et l'envoi par OAuth n'est pas encore pris en charge. |
+
+Aucun n'a encore été essayé sur le vrai service : les tests font tourner tout le chemin
+contre un serveur SMTP simulé et un serveur IMAP simulé.
+
 ## Agenda
 
 ```bash
@@ -328,7 +434,7 @@ CALDAV_DEFAULT_CALENDAR=       # where new events go, by name
 | Fastmail | `https://caldav.fastmail.com/dav/` | Un mot de passe d'application avec l'accès aux agendas. |
 | Nextcloud | `https://<your host>/remote.php/dav` | Paramètres > Sécurité > Appareils et sessions > Créer un nouveau mot de passe d'application. |
 | Un autre serveur CalDAV (Radicale, Baikal, un hébergeur…) | son adresse DAV | Le mot de passe du compte, ou un mot de passe d'application. |
-| Google Agenda, Microsoft 365 | | Non pris en charge : leurs agendas demandent une connexion OAuth. Un [connecteur](../connectors.md) peut les atteindre quand le fournisseur a un serveur MCP. |
+| Google Agenda, Outlook / Microsoft 365 | | Pas par CalDAV : ajoutez le compte dans l'écran Comptes de Lineup, qui se connecte chez Google ou Microsoft et lit leurs agendas par leurs propres API ([accounts.md](accounts.md)). |
 
 Les nouveaux événements vont dans l'agenda nommé dans `CALDAV_DEFAULT_CALENDAR`. Sans ce
 réglage, dans celui que le serveur indique comme agenda par défaut (iCloud et Fastmail le
@@ -340,6 +446,10 @@ n'en indique aucun, dans le premier agenda qui accepte des événements, parmi c
 Un événement a un titre, un début, une fin (une heure, ou une journée pour un événement
 sur la journée entière, quand aucune n'est donnée), un lieu et des notes. Les heures sont
 dans le fuseau `TIMEZONE`.
+
+Avec plusieurs comptes (l'écran Comptes de Lineup, [accounts.md](accounts.md)), l'agenda
+réunit les agendas affichés de tous ; un nouvel événement va dans l'agenda que vous
+nommez, sinon dans celui marqué par défaut.
 
 ## Anniversaires des contacts
 

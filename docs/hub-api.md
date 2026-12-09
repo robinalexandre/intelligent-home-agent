@@ -206,7 +206,9 @@ Device = {
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
   (§25, the Mails screen: standing approvals on and a mailbox with write access; off
-  whenever `autonomy` is), and `main_channels` (§20.8) whenever the
+  whenever `autonomy` is), `mail_send` (§27) with `MAIL_SEND` and a mailbox that can send,
+  `accounts` (§28, with `ACCOUNTS_IN_APP`, on by default), and `main_channels` (§20.8)
+  whenever the
   hub runs (no switch: the setting is only shown with at least two chats set up).
 - The app reads it again when it comes to the foreground, after it switches a feature,
   and on a silent push whose `changed` holds `features` (§11.2).
@@ -1019,9 +1021,26 @@ the user's from the payload without a search. The poll then reads a PR, or a rep
 only every `HUB_GITHUB_RESYNC_SECONDS` (1800) while its repo's webhook delivered in the
 last 24 hours, every poll otherwise.
 
-**Azure DevOps** is optional and read only from what the computers that reach it wrote:
-the server never calls it, its records and rows are shown as they are, and its host
-actions answer `409`.
+**Azure DevOps** is optional and read by default only from what the computers that reach
+it wrote: the server does not call it, its records and rows are shown as they are, and its
+host actions answer `409`. An Azure DevOps account added with a token in the followed
+repositories (§29) is read by the server itself, as GitLab is.
+
+**GitLab, and Azure DevOps with a token** (`dev_provider_sync.py`), every
+`DEV_PROVIDER_POLL_SECONDS` (300; `0` turns it off): each account signed in, not paused,
+asks its host for the followed repositories' open PRs the user opened, the review requests,
+the user's pipeline runs and (GitLab) the issues assigned to them. They make a `gitlab` or
+`ado` section beside GitHub's (`by: "assistant"`), and the user's PRs become records the
+server keeps in `HUB_DIR/dev-provider-sync.json` (mode `600`), never in the notes
+repository, whose pr-watch does not read GitLab. A PR a computer already tracks keeps the
+computer's record. Read, acknowledge, park and stop watching work on them as on the others;
+their host actions answer `409` (not built yet).
+
+**The followed repositories filter everything here** (§29): a PR, review request, run or
+issue of a repository not followed for it, or paused, or whose account is paused, is left
+out of `GET /dev`, the overview and the pushes, and GitHub's poll does not ask about it. A
+host no account covers is not filtered, so an older setup shows what it showed, unless the
+user removed its account: then nothing of that host is shown or asked.
 
 ### 7.1 Read
 
@@ -1038,7 +1057,7 @@ actions answer `409`.
 PR = {
   "id": "widgets-412-ab12cd34",
   "space": "perso",
-  "host": "github" | "ado",
+  "host": "github" | "ado" | "gitlab",   // "gitlab" from API level 4: show an unknown one neutrally
   "url": "https://github.com/acme/widgets/pull/412",
   "repo": "widgets", "number": 412,
   "title": "fix(deps): bump foo",
@@ -1169,7 +1188,7 @@ its next sync. Each answers the updated object.
 | `POST /dev/prs/{id}/read` | | Clears `unread` in the record; a merged or closed PR's record moves to `done/` |
 | `PUT /dev/prs/{id}/ack` | `{"until"?: "YYYY-MM-DD", "note"?: string (≤200), "remind"?: {"on": "YYYY-MM-DD"[ " HH:MM"]}}` | Stores the ack with the current alert in `acks.json`. `remind` also creates a reminder (group = the repo) |
 | `DELETE /dev/prs/{id}/ack` | | Removes the ack |
-| `POST /dev/prs/ack-all` | `{"repo": string, "host"?: "github" \| "ado"}` | Acks every PR of the repo that needs attention |
+| `POST /dev/prs/ack-all` | `{"repo": string, "host"?: "github" \| "ado" \| "gitlab"}` | Acks every PR of the repo that needs attention |
 | `PUT /dev/prs/{id}/park` | `{"why"?: string (≤200)}` | Sets `parked` and `parkedWhy` |
 | `DELETE /dev/prs/{id}/park` | | Unparks |
 | `DELETE /dev/prs/{id}` | | Stops watching: the record is removed and its URL added to `dismissed.txt` |
@@ -1907,6 +1926,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /dev`, `GET /dev/builds/{id}`, `GET /dev/prs/{id}/checks/{name}` | `app` | §7.1 |
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
+| `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
@@ -1940,6 +1960,10 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /mail/automations/rules`, `PATCH`/`DELETE /mail/automations/rules/{id}`, `POST /mail/automations/offers/{id}` | `app` | §25 |
 | `GET /mail/automations/activity`, `POST /mail/automations/activity/{id}/undo` | `app` | §25 |
 | `GET /watches`, `POST /watches`, `GET`/`PATCH`/`DELETE /watches/{id}`, `POST /watches/{id}/seen` | `app` | §26 |
+| `GET /mail/send/accounts`, `PUT /mail/send/accounts/{name}`, `GET /mail/send/activity`, `POST /mail/send/holds/{id}/cancel` | `app` | §27 |
+| `GET /accounts`, `POST /accounts`, `PATCH`/`DELETE /accounts/{id}`, `POST /accounts/{id}/calendars/refresh` | `app` | §28 |
+| `POST /accounts/oauth/google/app`, `POST /accounts/oauth/google/web`, `POST /accounts/oauth/microsoft`, `GET`/`DELETE /accounts/flows/{id}` | `app` | §28 |
+| `GET /v1/accounts/google/callback` (outside `/hub/v1`) | none (the flow's `state`) | §28 |
 
 ## 14. Knowledge base
 
@@ -2347,7 +2371,7 @@ route answers `404 not_found` while it is off.
 | `POST /chat/turns/{id}/cancel` | | `{"turn": Turn}`; `200` also when it ended already |
 | `GET /chat/events?after=<seq>` | `Accept: text/event-stream`, `Last-Event-ID` | The event stream (§20.4) |
 | `GET /chat/proposals?thread=lineup\|whatsapp\|telegram\|all` | | `{"proposals": [Proposal]}`: what waits for the user's go, oldest first (`lineup` by default) |
-| `POST /chat/proposals/approve` | `{"thread": "lineup", "items": [{"number": 3, "rev": "…"}]}`, `Idempotency-Key` | `200 {"outcome": Outcome}` |
+| `POST /chat/proposals/approve` | `{"thread": "lineup", "items": [{"number": 3, "rev": "…"}]}`, `Idempotency-Key`. An item with an `email` card also carries `"email": "<the card's digest>"`, sent only by an app that drew that card (§27) | `200 {"outcome": Outcome}`. `409 card_unseen` when an email item lacks its card's digest (an older app, or a card it could not draw): nothing runs |
 | `POST /chat/proposals/decline` | the same | `200 {"outcome": Outcome}` |
 | `POST /chat/choices/{id}` | `{"selected": [string]}` | `202 {"turn": Turn}` |
 | `GET /chat/files/{sha256}` | | The file, `Cache-Control: private, max-age=31536000, immutable` |
@@ -2378,7 +2402,10 @@ Message = {
 File = {"name": "receipt.jpg", "mimetype": "image/jpeg", "size": 48213, "sha256": "…"}
 Item = {"number": 3, "rev": "9f2c4e1a7b3d", "summary": "…", "read": "none" | "others" | "hostile",
         "status": "pending" | "running" | "done" | "failed" | "declined" | "expired",
-        "note": string | null}
+        "note": string | null,
+        "email": Email,                  // only for sending an email (§27), else absent
+        "hold": "h_…" | null,            // §27: while the send can still be cancelled
+        "undo_until": instant | null}    // §27: until when
 Choice = {"id": "c_…", "question": "Which day?", "options": ["Monday", "Tuesday"],
           "multiple": false, "answered": [string] | null}
 
@@ -2392,7 +2419,8 @@ Proposal = {
   "tool": "move_email", "kind": "write" | "plan",
   "read": "none" | "others" | "hostile",
   "message": "m_…" | null,               // the proposals card it is on, in lineup
-  "created_at": instant, "expires_at": instant
+  "created_at": instant, "expires_at": instant,
+  "email": Email                         // only for sending an email (§27), else absent
 }
 
 Outcome = {"thread": "lineup",
@@ -2543,6 +2571,10 @@ whole line of what it will do, and *Approve selected*, *Approve all* and *Declin
   `others` and more strongly on `hostile`: check each line before approving.
 - A turn running in that thread makes an approval wait for it, 30 seconds at most, then
   `409 busy` with `Retry-After`.
+- **An email to send** (an item with `email`, §27) is approved alone: a request that names
+  two of them fails both (in `failed`, still waiting), and so does any go that is not a tap
+  (a "yes" on WhatsApp). The app shows it as the email itself with its own Send and Don't
+  send buttons, out of *Approve selected* and *Approve all*.
 
 ### 20.6 Choices
 
@@ -3016,3 +3048,335 @@ Limits = {"watches": 30, "sites": 8, "every": [...], "search_every_min": "3 hour
   prices are within 10%: the same thing listed on two sites, or listed twice.
 - **Kept** in `DATA_DIR/watches.json`: 300 offers per watch, a gone offer 30 days, 60 prices
   per offer, 120 best prices.
+
+## 27. Sending an email
+
+The agent sends a draft only on the user's own tap on that exact email
+(`hub_mail_send.py`, over `mail_send.py`;
+[mail-calendar.md](mail-calendar.md#sending-an-email)). The tap is the chat's approval of
+the email's card (§20.5); these routes are each mailbox's switch, the sends of the last 30
+days, and the cancel of a send still held after the tap.
+
+- **Feature detection.** Served while `GET /about` lists `mail_send`: `MAIL_SEND` on (and
+  not turned off in the app, `PUT /features/mail_send`, which applies at once) and a mailbox
+  with `"write":true` and an SMTP server (`smtp_host`, or an IMAP host that starts with
+  `imap.`). An app that does not find it shows nothing of it; an older app never calls these
+  routes, and shows an email item as any other item (its `summary` holds the same: from,
+  to, cc, bcc, subject, the start of the text, the files). Off, they answer `404`.
+- **No new API level**: the feature's name is enough, and `email`, `hold` and
+  `undo_until` are new optional fields of a card's Item and of a Proposal (§20).
+- **Language.** `why` and an item's `note` are in the server's `LANGUAGE`.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /mail/send/accounts` | | `{"accounts": [Account], "per_hour": 10, "undo_seconds": 10}` |
+| `PUT /mail/send/accounts/{name}` | `{"send": bool}` | `{"account": Account}`. `409 cannot_send` to turn on a mailbox that can't send (`why` in `detail`); `404` for no such mailbox |
+| `GET /mail/send/activity` | | `{"days": 30, "sends": [Send]}`, newest first |
+| `POST /mail/send/holds/{id}/cancel` | `{}` | `{"hold": {"id": "h_…", "state": "cancelled"}}`. `409 too_late` once it is leaving or settled; `404` for a hold the server does not know (or one from before a restart, which was not sent) |
+
+```json
+Email = {
+  "account": "Home",
+  "from": "Sam <sam@example.com>",                    // the header as it is
+  "sender": "sam@example.com",                        // its bare address ("" when none)
+  "to": ["max@example.com"], "cc": ["kim@example.com"], "bcc": [],  // bare addresses, all
+  "recipients": 2,                                    // how many, duplicates counted once
+  "subject": "Order 1042 at the bookshop",
+  "preview": "Hello Max,\n\nThe total comes to 120.50.\n\nSam",  // the whole text, 2000 at most
+  "attachments": [{"name": "receipt.pdf", "type": "application/pdf", "size": 48213}],
+  "digest": "<sha256 of the draft, hex>"
+}
+Account = {"name": "Home", "address": "sam@example.com",
+           "can_send": true, "send": false,
+           "why": null | "No SMTP server known for this mailbox: set smtp_host in MAIL_ACCOUNTS."}
+Send = {
+  "id": "s_0123456789", "at": instant, "account": "Home",
+  "from": "Sam <sam@example.com>", "to": [string], "cc": [string], "bcc": [string],
+  "subject": "Order 1042 at the bookshop", "attachments": ["receipt.pdf"],
+  "status": "held" | "sending" | "sent" | "failed" | "cancelled",
+  "error": string | null,
+  "sent_copy": "saved" | "by_provider" | "not_saved" | null,  // the copy in Sent
+  "draft": "in_trash" | "kept" | null
+}
+```
+
+- **The card.** `email` is read by the code from the draft when the send is parked, never
+  written by the model; `from`, `to`, `subject` and `preview` are someone's words: text
+  only. `digest` is the draft's SHA-256 as shown: the server reads the draft again at the
+  tap and when it leaves, and sends nothing when it changed (`failed`, with the reason).
+  Nothing in it is cut: a draft that can't be shown whole (more than 50 recipients, a
+  text over 2000 characters, an HTML version whose text differs from the plain one, a
+  part that is neither the text nor a file) is never proposed. Show every field whole
+  (the text may fold behind a "show more"). When the item's `read` is not `none` and the
+  text is folded, keep Send disabled, with a line saying why, until the text was unfolded
+  once. A chat (WhatsApp, Telegram) gives such an email no option when its line is too
+  long for one, and points to the app instead.
+- **Turned off.** Turning sending off (the feature, or a mailbox's switch) cancels every
+  send of it still held; one already leaving goes on. The cancel route answers whatever
+  a mailbox's switch says.
+- **Fail closed.** An app that can't draw the card (a missing or malformed `email`) offers
+  no approve for it: only decline, and a pointer to the web app. Every field the digest
+  covers is read strictly: one missing or of another shape (a `cc` that is not a list, a
+  file without its `type` or `size`) means no card, never an empty field; only
+  `recipients` may be missing. The go names the card's
+  `digest` as `email` in its item; without it the server answers `409 card_unseen` and
+  nothing runs, so an app older than the card never sends an email it did not show.
+- **The tap.** `POST /chat/proposals/approve` with that item alone (§20.5). Its outcome is
+  `done` with a `note` ("sending in 10 s: you can still cancel"), then the card changes
+  (`message_changed`): the item gets `hold` and `undo_until`. Show a countdown and a Cancel
+  until then; the item ends `done` with `note` "Sent." or `failed` with the reason
+  ("Cancelled: nothing was sent.", a refused login, refused recipients...), and `hold` and
+  `undo_until` back to `null`. A failure is also said in the thread as a `text` message.
+- **WhatsApp and Telegram.** A choice "Cancel sending / Send it now" comes under the go
+  while it is held, then one line once it settled.
+- **Limit.** At most `per_hour` sends in the last hour, across the mailboxes: past it the
+  assistant keeps the draft, and the send is refused before it is shown.
+- **Kept** in `DATA_DIR/mail-send.json`: each mailbox's switch, and each send 30 days
+  (never the text). A send held when the server stops is not sent (`cancelled`).
+
+## 28. Accounts
+
+The Lineup app's **Accounts** screen (in Settings): every personal account the assistant
+reads, in one list (`hub_accounts.py`, over `accounts.py`; [accounts.md](accounts.md)). One
+account is one sign-in at one provider (iCloud, Google, Microsoft, Fastmail, Hostinger, OVH
+or any IMAP host) and offers up to three services: **mail** (IMAP), **calendar** (CalDAV,
+Google Calendar or Microsoft Graph) and **contacts** (CardDAV birthdays). The user ticks the
+services to use, pauses or removes an account or one service, and adds more later. The
+server applies every change at once, with no restart.
+
+- **Feature detection.** Served while `GET /about` lists `accounts` (`ACCOUNTS_IN_APP`, on by
+  default with the hub). An app that does not find it shows no Accounts screen; an older app
+  never calls these routes. Off, they answer `404`.
+- **Secrets go one way.** A password or an authorization code is sent once, in a request
+  body, and kept on the server (`DATA_DIR/accounts.json`, mode 600). No answer ever holds a
+  password, an access token or a refresh token.
+- **From the settings.** Accounts set in `.env` (`MAIL_ACCOUNTS`, `CALDAV_*`, `CARDDAV_*`)
+  are listed with `"source": "server"`; their login stays in `.env`. Pausing, the services,
+  the choice of calendars and removing work on them too; removed, one is not brought back at
+  the next start unless its login in `.env` changes.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /accounts` | | `{"providers": [Provider], "accounts": [Account]}` |
+| `POST /accounts` | `{"provider", "address", "password", "username"?, "label"?, "imap"?: {"host", "port"?}, "smtp"?: {"host", "port"?}, "caldav_url"?, "carddav_url"?, "services": Choices}`; `Idempotency-Key` | `201 {"account": Account}`. The login is checked first (an IMAP login for mail, the CalDAV or CardDAV server for the others): `422 sign_in_failed` with `field: "password"` when refused, `502 upstream` when the server does not answer. `409 not_available` for a provider that takes no password here (Microsoft), `409 exists` for the same login at the same provider already listed |
+| `POST /accounts/oauth/google/app` | `{"code", "code_verifier", "redirect_uri", "services": Choices}`; `Idempotency-Key` | `201 {"account": Account}`. The Apple app's sign-in (below): the server exchanges the code itself. `409 not_available` without `GOOGLE_IOS_CLIENT_ID`, `422 sign_in_failed` when Google refuses the code |
+| `POST /accounts/oauth/google/web` | `{"services": Choices}` | `201 {"flow": Flow}` with `authorize_url`. The web app's sign-in (below). `409 not_available` without `GOOGLE_WEB_CLIENT_ID` or `PUBLIC_URL` |
+| `POST /accounts/oauth/microsoft` | `{"services": Choices}` | `201 {"flow": Flow}` with `user_code` and `verification_uri`. `409 not_available` without `MICROSOFT_CLIENT_ID` |
+| `GET /accounts/flows/{id}` | | `{"flow": Flow}`. `404` for a flow unknown or ended more than 10 minutes ago |
+| `DELETE /accounts/flows/{id}` | | `204`: the sign-in is given up |
+| `PATCH /accounts/{id}` | `{"label"?, "paused"?, "services"?: Changes}` | `{"account": Account}`. `409 reauthorize` when a service or a write needs a permission the sign-in did not give (sign in again with it), `409 not_available` for `send` while the server cannot send or a service the provider does not offer, `404` for no such account |
+| `POST /accounts/{id}/calendars/refresh` | `{}` | `{"account": Account}` with the calendars read again from the provider. `502 upstream` when it does not answer |
+| `DELETE /accounts/{id}` | | `204`, also when it is gone already. Its services stop at once; for Google the server also revokes the sign-in |
+
+```json
+Provider = {
+  "id": "icloud" | "google" | "microsoft" | "fastmail" | "hostinger" | "ovh" | "other",
+  "name": "iCloud",
+  "auth": ["password"] | ["oauth"] | ["oauth", "password"], // what this server can do
+  "services": ["mail", "calendar", "contacts"],  // what an account of it can offer
+  "password_services": ["mail"],                 // with a password, when narrower (Google)
+  "oauth_services": ["calendar"],                // with the sign-in, when narrower (Google:
+                                                 // Gmail takes an app password); [] without
+  "help_url": "https://account.apple.com" | null, // where to make an app password
+  "fields": ["imap", "smtp", "caldav_url", "carddav_url"], // what the form asks ("other")
+  "imap": {"host": "imap.mail.me.com", "port": 993} | null, // preset hosts
+  "smtp": {"host": "smtp.mail.me.com", "port": 587} | null,
+  "oauth": {                                     // only with "oauth" in auth
+    "kind": "pkce" | "device_code",
+    "app": {"client_id": "….apps.googleusercontent.com",
+            "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+            "redirect_uri": "com.googleusercontent.apps.…:/oauth2redirect",
+            "scopes": {"base": "openid email",  // "mail" only with GOOGLE_MAIL_OAUTH
+                       "calendar_read": "https://www.googleapis.com/auth/calendar.readonly",
+                       "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}
+           } | null,                             // Google with GOOGLE_IOS_CLIENT_ID
+    "web": true | false                          // POST …/google/web works here
+  } | null
+}
+Choices = {                                      // what to use, chosen before the sign-in
+  "mail": {"on": bool, "access": "read" | "write"}?,
+  "calendar": {"on": bool, "access": "read" | "write"}?,
+  "contacts": {"on": bool}?
+}
+Changes = {                                      // every key optional
+  "mail": {"on", "paused", "access", "realtime", "send"}?,
+  "calendar": {"on", "paused", "access",
+               "calendars": [{"id", "show"?, "write"?, "default"?}]}?,
+  "contacts": {"on", "paused"}?
+}
+Account = {
+  "id": "acc_3f9a1c2b",
+  "provider": "google",
+  "label": "Personal",          // the name the assistant uses for it (a mail account's name)
+  "address": "sam@example.com",
+  "auth": "password" | "oauth",
+  "source": "app" | "server",   // server: from .env, its login set there
+  "paused": false,              // the whole account: nothing is called while paused
+  "status": "ok" | "paused" | "needs_sign_in" | "error",
+  "error": "The server refused the login." | null,
+  "added_at": instant,
+  "services": {                 // null: the provider does not offer it
+    "mail": {"on": true, "paused": false, "access": "read" | "write",
+             "realtime": true,  // new mail as it arrives (MAIL_REALTIME)
+             "send": false,     // the mailbox's send switch (§27)
+             "send_available": true,  // the server sends now
+             "send_why": "Needs \"write\": true for this mailbox." | null} | null,
+    "calendar": {"on": true, "paused": false, "access": "read" | "write",
+                 "calendars": [{"id": "primary", "name": "Sam", "color": "#4285f4" | null,
+                                "show": true, "write": true, "can_write": true,
+                                "default": true}]} | null,
+    "contacts": {"on": false, "paused": false} | null
+  }
+}
+Flow = {
+  "id": "f_5e2c90ab14f7",
+  "provider": "google" | "microsoft",
+  "status": "waiting" | "done" | "expired" | "declined" | "failed",
+  "expires_at": instant,
+  "authorize_url": "https://accounts.google.com/…" | null,   // Google, web app
+  "user_code": "ABCD-EFGH" | null,                           // Microsoft
+  "verification_uri": "https://microsoft.com/devicelogin" | null,
+  "interval": 5,                // seconds between two reads worth making
+  "account": Account | null,    // once done
+  "error": "…" | null
+}
+```
+
+- **Services.** `on` is the user's tick; `paused` keeps the choice and calls nothing. A
+  service runs while the account and the service are both on and not paused. A calendar's
+  `show` puts it in the agenda; `write` lets new events go there (the service's `access`
+  must be `write` and `can_write` true); one calendar among all the accounts is the
+  `default` for new events.
+- **Sending** (§27). `send_available` is true while the server sends mail (`MAIL_SEND`, and
+  `mail_send` not turned off in the app); only then does the app show the switch. `send` is
+  the mailbox's own switch, the one `PUT /mail/send/accounts/{name}` sets, kept in
+  `DATA_DIR/mail-send.json`: `PATCH` with `{"services": {"mail": {"send": true}}}` turns it
+  on, `409 not_available` while the server does not send, `409 cannot_send` with the reason
+  in `detail` when the mailbox can't (`send_why`: read only, no SMTP server, signed in with
+  OAuth). Off cancels its sends still held. A mailbox that can send also lists `mail_send`
+  in `GET /about`, with no restart.
+- **Google, Apple app.** The app reads `providers[].oauth.app`, builds the authorization URL
+  itself (PKCE S256, `access_type=offline`, `prompt=consent`, `include_granted_scopes=true`,
+  `base` plus the scopes of the services ticked), opens it in `ASWebAuthenticationSession`
+  with the redirect URI's scheme, and sends the `code`, its `code_verifier` and the
+  `redirect_uri` to `POST /accounts/oauth/google/app`. The server exchanges the code with
+  the iOS client id (no secret) and keeps the refresh token; the app never sees a token.
+- **Google, web app.** `POST /accounts/oauth/google/web` keeps the PKCE verifier on the
+  server and answers the `authorize_url`. The web app goes there; Google sends the browser
+  back to `PUBLIC_URL/v1/accounts/google/callback`, where the flow's single-use `state` (10
+  minutes) lets the code in, and the server then sends the browser on to
+  `/lineup/settings/accounts?flow={id}`. The web app reads `GET /accounts/flows/{id}`. With
+  `oauth.web` false (no `GOOGLE_WEB_CLIENT_ID`: Lineup's shared Google client is an iOS
+  client), the web app offers Gmail's app password only and says to connect Google Calendar
+  from the iPhone or Mac app.
+- **Gmail** takes an app password: Google's sign-in gives the calendar only
+  (`oauth_services`), and a sign-in asking for mail answers `409 not_available` with
+  `field: "services"`. A server with `GOOGLE_MAIL_OAUTH` lists `mail` there and in the scopes.
+- **Microsoft.** The OAuth 2.0 device code flow: the app shows `user_code` and opens
+  `verification_uri`; the user signs in there (on any device) and types the code. The
+  server asks Microsoft every `interval` seconds until `done`, `declined` or `expired` (15
+  minutes); the app reads the flow every few seconds meanwhile.
+- **Kept** in `DATA_DIR/accounts.json` (mode 600): the accounts, their choices and secrets,
+  and the `.env` accounts removed in the app.
+
+## 29. Followed repositories
+
+Which repositories the dev activity (§7) follows, on which provider, for what
+(`hub_repos.py` over `followed_repos.py` and the adapters of `dev_providers.py`;
+[dev-activity.md](dev-activity.md#followed-repositories)).
+
+- **Feature detection.** `api_level` 4 or more, and `dev` in `GET /about`'s `features`.
+  The routes live under `/dev`: with the dev activity turned off (`PUT /features/dev`) they
+  answer `404` like the rest of it and no host is asked anything. An older app never calls
+  them and sees what it saw.
+- **Providers.** `github` (github.com and GitHub Enterprise Server), `gitlab` (gitlab.com
+  and self-managed) and `ado` (Azure DevOps). `later` names the ones planned
+  (`bitbucket`, `gitea`): an app shows none it does not know.
+- **Tokens are never served.** A token reaches the server once, in the body of `POST
+  /dev/accounts` or `PUT /dev/accounts/{id}`, and is kept in `HUB_DIR/dev-tokens.json`
+  (mode `600`), with the device flows waiting for the user. No answer holds a token, a
+  refresh token or a device code: an account says only `has_token`. A token the host
+  refuses is not kept (`422`, field `token`).
+- **Where the server connects.** A `host` is a domain name reached over https (an address
+  written as numbers is refused), on port 443 or 8443, or a port `DEV_LOCAL_HOSTS` names
+  for that host (`422 invalid`, field `port`, otherwise).
+  At every connection the name is resolved and every address it gets is checked: loopback,
+  link-local (the cloud metadata address 169.254.169.254 included), multicast, unspecified
+  and reserved addresses are always refused; private ones (RFC 1918, unique local, shared)
+  only for an account with `local_network`, which only the user turns on and only for a
+  host the server's owner listed in `DEV_LOCAL_HOSTS` (`422 host_not_allowed`, field
+  `local_network`, otherwise; a paired app alone cannot open the user's network). No error
+  names a resolved address. The connection
+  goes to the address checked, with the host's own name for TLS and `Host`, so an answer
+  that changes in between is checked again. No proxy from the environment is used.
+- **Read-only by default.** A sign-in asks the provider's read scopes (`read_scopes`); the
+  write scopes are asked only when `write` is on, and the server acts on a host only with
+  the account's `write` (for GitHub, it replaces `HUB_GITHUB_ACTIONS`). GitHub's classic
+  OAuth scopes have no read-only access to private repositories: a GitHub App registered
+  read-only ignores the scopes and gets only its permissions (dev-activity.md).
+- **Migration.** On its first start with this list, a server with `GITHUB_TOKEN` gets a
+  `github` account `"auth": "server"`, `"everything": true`, `write` as
+  `HUB_GITHUB_ACTIONS` was, and one `ado` account `"auth": "computers"` per Azure DevOps
+  organization pr-watch names. Once the notes repository is read, the repositories of
+  pr-watch's records, runs and issues are listed on them, followed for everything. Nothing
+  shown before disappears.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /dev/accounts` | | `{"providers": [Provider], "later": ["bitbucket", "gitea"], "accounts": [Account]}` |
+| `POST /dev/accounts` | `{"provider", "host"?, "port"?: 443, "local_network"?: bool, "org"? (ado), "auth"?: "device" \| "token" \| "computers" \| "server", "token"? (auth token), "write"?: bool, "everything"?: bool}`; `Idempotency-Key` | `201 {"account": Account, "device"?: Device}`. `auth` defaults to `device` where the provider has it, else `token`. `device` starts the sign-in at once. `409 exists` for an account already there, `409 no_oauth_app` when the server has no OAuth application for that host (use a token), `422` for a token the host refused, `422 host_not_allowed` (field `host`) for a host that resolves to an address the server refuses |
+| `PUT /dev/accounts/{id}` | `{"paused"?, "write"?, "everything"?, "local_network"?: bool, "token"?: string}` | `{"account": Account}`. Paused, nothing of the account is asked or shown, its repositories kept. A new `token` is checked with the host first |
+| `DELETE /dev/accounts/{id}` | | `204`; its token and its followed repositories go with it |
+| `POST /dev/accounts/{id}/device` | `{"write"?: bool}` | `{"device": Device, "account": Account}`: a new sign-in (to allow actions, or after the token was refused). `409 no_device_flow`, `409 no_oauth_app` |
+| `POST /dev/accounts/{id}/device/poll` | | `{"state": "pending" \| "done" \| "expired" \| "denied" \| "none", "account": Account}`. The host is asked at most once per its `interval`; call it every `interval` seconds while `pending` |
+| `GET /dev/accounts/{id}/repos?q=` | | `{"repos": [ProviderRepo], "account": Account}`: what the account reaches (300 at most, `q`'s words in the path first). `409 host_unreachable` for an account followed through the computers (type the path instead), `409 signed_out`, `409 token_refused`, `502 upstream` |
+| `GET /dev/repos` | | `{"repos": [Repo], "accounts": [Account]}` |
+| `PUT /dev/repos` | `{"account", "path", "url"?, "follow"?: {"prs", "ci", "issues", "security", "jobs": bool}, "paused"?: bool}` | `201 {"repo": Repo}` when added, `200` when it was there. Without `follow`, a new one follows `prs`, `ci` and `issues` |
+| `PUT /dev/repos/{id}` | `{"follow"?, "paused"?}` | `{"repo": Repo}` |
+| `DELETE /dev/repos/{id}` | | `204`. With the account's `everything` on, the repository is then followed as everything else is: set its `follow` to all false to leave it out |
+
+```json
+Provider = {
+  "kind": "github" | "gitlab" | "ado", "label": "GitLab", "default_host": "gitlab.com",
+  "device_flow": true,          // the server has an OAuth application for default_host
+  "oauth_hosts": ["gitlab.com", "git.example.com"],  // the hosts it has one for
+  "needs_org": false,           // Azure DevOps: an organization
+  "via_computers": false,       // may be followed through the computers' pr-watch
+  "server_token": false,        // github: GITHUB_TOKEN may be used ("auth": "server")
+  "follows": ["prs", "ci", "issues"],  // what a repository there may be followed for
+  "read_scopes": ["read_api", "read_user"], "write_scopes": ["api"],
+  "token_url": "https://gitlab.com/-/user_settings/personal_access_tokens",
+  "token_read": "Scopes read_api and read_user", "token_write": "Scope api"
+}
+Account = {
+  "id": "gitlab-gitlab.com", "provider": "gitlab", "host": "gitlab.com", "org": null,
+  "label": "GitLab", "auth": "device" | "token" | "computers" | "server",
+  "login": "sam" | null, "has_token": true, "signing_in": false,
+  "write": false, "write_needs_sign_in": false,  // write on, but the sign-in lacks its scopes
+  "paused": false, "everything": false, "scopes": ["read_api", "read_user"],
+  "port": 443, "local_network": false,  // a self-managed host on the user's own network
+  "followed": 3, "error": null | "token_refused" | "signed_out", "added": "2026-12-09T10:00Z"
+}
+Device = {"user_code": "WDJB-MJHT", "verification_uri": "https://gitlab.com/oauth/device",
+          "verification_uri_complete": "…" | null, "interval": 5, "expires_in": 900}
+ProviderRepo = {"path": "acme/widgets", "name": "widgets", "url": "https://…",
+                "private": true, "description": "…", "archived": false,
+                "pushed_at": "2026-12-08T17:02Z" | null, "followed": Repo | null}
+Repo = {
+  "id": "r_3f9a1c2b4d", "account": "github-github.com", "provider": "github",
+  "path": "acme/widgets", "name": "widgets", "url": "https://github.com/acme/widgets",
+  "follow": {"prs": true, "ci": true, "issues": true, "security": false, "jobs": false},
+  "paused": false,              // true also while its account is paused
+  "added": "2026-12-09T10:00Z" | null
+}
+```
+
+- **What `follow` means.** `prs`: its pull requests and review requests (§7, the
+  briefing's PR list). `ci`: its pipeline runs. `issues`: its issues. `security`: the
+  security watch checks its dependencies and may start the upgrade's job. `jobs`: coding
+  jobs may run on it. A provider's `follows` lists those that apply there.
+- **`everything`.** An account with it follows every repository it reaches, for
+  everything, except those listed with their own `follow` or `paused`; without it, only the
+  listed ones. A host with no account is not filtered, unless the user removed its account.
+- **Paths.** `owner/name` on GitHub, the project's full path on GitLab
+  (`group/sub/name`), `org/project/repository` on Azure DevOps.

@@ -328,6 +328,8 @@ trapped and restored on close.
 `hub://portrait` (what the assistant knows of you) and `hub://dreams` (its nights), both
 under the assistant's tab (§3.1), `hub://places` (Lieux: the last row of Perso on iPhone,
 its sidebar item on Mac, `/places` on the web),
+`hub://repos` (the followed repositories; `hub://repos/<account>?q=` opens an account's
+repositories to pick from, `hub://repos/add?provider=` a new account),
 `hub://pair?host=<host>&code=<code>`.
 
 Each one but `pair` is also a universal link, the one the assistant sends:
@@ -500,6 +502,7 @@ Large title "Pro". Inset grouped list. Each row: symbol, label, live summary, co
 | Handoffs | `arrow.left.arrow.right` | "1 à toi · 2 ouverts" |
 | Sessions | `text.bubble` | "Dernière : lineup, il y a 1 h" |
 | Savoir | `point.3.connected.trianglepath.dotted` | "262 fiches · 11 groupes" (§7.12; opens with the space filter on Pro) |
+| Dépôts suivis | `folder.badge.gearshape` | "Les dépôts que ton hub suit, et pour quoi"; only on a hub at API level 4 with `dev` (hub-api.md §29). `hub://repos`, also in Réglages › Fonctionnalités: per account (GitHub, GitLab, Azure DevOps) its switches (suivre, tous les dépôts, permettre des actions, off by default) and its repositories, each opening what it is followed for; "Ajouter un compte" signs in with a code shown large, or takes a token in a secure field, sent once |
 
 Footer: freshness chips for GitHub and Work.
 
@@ -1749,6 +1752,24 @@ red border, "Contenu suspect" and a warning haptic on confirm. Words typed in th
 approve anything: only these buttons do. A changed card (`409 proposal_changed`) reloads
 and says so. A question with options (`choice`): one tap answers, or tick then "Envoyer".
 
+**An email to send (`mail_send`).** An action that sends one of the user's drafts shows the
+email exactly as it will go, in an inset block: "Mail à envoyer · <mailbox>", De, then À, Cc
+and Cci when there are any with every address on its own line (never folded nor cut), "4
+destinataires", the subject in semibold, the whole text with its line breaks (folded after
+six lines behind "Tout afficher"), and one row per file (name, then type and size). Every word of it is
+plain text. It has its own "Envoyer" (prominent) and "Ne pas envoyer", acting on that email
+alone: it never gets a checkbox, "Tout accepter" and a selection skip it, and a card that
+also holds other actions says "Un mail part seulement avec son propre bouton Envoyer." above
+their buttons. After the tap, no dialog: "Envoi dans 8 s" counts down beside "Annuler
+l'envoi" (red, prominent) while the hub holds it; then "Envoi…", then "Envoyé", "Pas envoyé"
+with the hub's reason, or "Annulé : rien n'a été envoyé." A cancel too late says "Trop tard :
+le mail est déjà parti." An email this build cannot draw whole (a field missing, a file it
+cannot read, no digest) shows its sentence, "Ce mail ne peut pas être affiché en entier ici,
+donc il ne peut pas être envoyé d'ici. Envoie-le depuis ton app de mail, ou depuis l'app web."
+and "Ne pas envoyer" alone: never an "Envoyer". The go on an email names its card's digest;
+a hub's `409 card_unseen` says "Ce mail n'est pas parti, car il n'a pas pu être affiché en
+entier ici."
+
 **Voice.** Shown when `voice.transcription` is on. Hold the microphone to talk, release to
 send; slide up to the lock to keep talking hands-free, then send or bin; slide left to
 cancel; a tap starts a hands-free note (on the Mac, a click). Pulsing dot, timer, live
@@ -1834,11 +1855,12 @@ sentence.
 | Section | Content |
 |---|---|
 | **Espaces** | "Au lancement" (Tout / Pro / Perso / Le dernier utilisé). "Groupes Pro" (editable list). "Un mode de concentration peut choisir l'espace" with a link to the Focus settings |
+| **Comptes** (while the hub serves `accounts`, hub-api.md §28) | One row per account: the provider's tile, its name, the address, what it is used for ("Mails · Agendas", "En pause") and a warning line when it must sign in again. A row opens the account: "Compte utilisé" (the account's pause), then one section per service it offers: on, "Lecture seule" or read and write, "En pause"; for mail "Nouveaux mails dès leur arrivée" (and "Envoyer après ton accord" once the hub can send); for calendars each one's switch (in the agenda), "Relire la liste des agendas", and with write access "Nouveaux événements" (where events may go, "Agenda par défaut"); "Anniversaires des contacts". "Retirer le compte" asks first. "Ajouter un compte" opens a sheet: the providers this hub signs in to, then "À utiliser" (the services, read or write) and the sign-in: a password form (address, app password in a `SecureField` emptied once sent, a link to make one, the servers for "Autre hébergeur"), "Se connecter avec Google" (`ASWebAuthenticationSession`, PKCE; the code goes to the hub), or "Se connecter avec Microsoft" (the code in large monospaced type, "Copier", "Ouvrir la page", the hub followed every few seconds). Every switch applies at once; a refusal puts it back with the hub's reason in words |
 | **Notifications** | One toggle per type (§11.1). "Masquer les titres Azure DevOps" (on). Badge: "À traiter" in Pro / Les deux / Aucun |
 | **Séance** | Sons, Voix (voice and rate), Haptique, "Sons même en mode silencieux", "Garder l'écran allumé", "Préparation : 10 s" (read-only), Live Activity |
 | **Journal alimentaire** | Targets, read-only: "100 à 125 g · 2 300 à 2 500 kcal, réglées côté serveur" |
 | **Sessions** | "Afficher les automatisations" default; upload state per computer ("mac : envoyé il y a 5 min") |
-| **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser" |
+| **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser". "Envoi des mails" (while the hub serves `mail_send`): "L'assistant envoie un mail seulement après que tu as touché Envoyer sur ce mail précis…", one switch per mailbox (off by default; greyed with the hub's `why` where it cannot send), "10 mails par heure au plus · 10 s pour annuler après ta touche", then the sends of the last 30 days (subject, recipients, Envoyé / Pas envoyé / Annulé, the mailbox, when, the files, where the copy and the draft went) |
 | **Sécurité** | "Verrouiller l'espace Pro avec Face ID" (off; Touch ID on Mac). This device's name. "Cet ordinateur est : mac / windows / aucun" (Mac only; used for "À toi") |
 | **Appareils** | Paired devices with last seen and "Révoquer"; "Appairer un appareil"; uploader tokens listed apart as "Envoi des sessions · mac, windows" |
 | **Données** | "En attente d'envoi (2)" (the outbox: each item with "Réessayer" and "Abandonner"), cache size, "Vider le cache", sources and their freshness |

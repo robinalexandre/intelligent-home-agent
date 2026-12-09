@@ -57,6 +57,8 @@ PLAN_TAG = "[Plan you proposed and the user approved as shown; do it now as thei
 # How the agent learns that the writes it waited for ran on the user's go.
 RESUME_TAG = "[The user gave their go in the chat:"
 MAX_RESUME_CHARS = 30_000
+# A proposal's option when its go is the app's only (an email to send it can't show whole).
+IN_APP = "\x00in-app"
 
 
 # The user's tap in a choice the code sent by itself: what to say under it ("" for
@@ -467,7 +469,29 @@ class ChatSession:
         nothing until the user also ticks the send option: their signal they are done."""
         s, channel = self._s, self.channel
         conv = self.conversation()
-        waiting = [p for p in conv.open_proposals() if p.shown and not p.poll_id]
+        waiting = [
+            p for p in conv.open_proposals() if p.shown and not p.poll_id and p.option != IN_APP
+        ]
+        # An email written from what others wrote, too long to read whole in an option, gets
+        # no go here: only the app, which makes its text be unfolded first, sends it.
+        in_app = [
+            p
+            for p in waiting
+            if p.card is not None
+            and p.read
+            and too_long_for_option(p.number, p.summary, channel.option_chars)
+        ]
+        if in_app:
+            waiting = [p for p in waiting if p not in in_app]
+            try:
+                await channel.send(
+                    "\n".join(s.mail_send_in_app.format(number=p.number) for p in in_app)
+                )
+            except httpx.HTTPError as exc:
+                log.warning("Could not point to the app for the emails to send: %s", exc)
+            else:
+                for proposal in in_app:
+                    proposal.option = IN_APP
         # Two of a choice's options are the code's own: send and cancel.
         size = max(1, channel.max_options - 2)
         for start in range(0, len(waiting), size):

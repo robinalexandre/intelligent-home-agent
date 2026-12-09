@@ -146,6 +146,12 @@ public enum APIError: Error, Sendable, Hashable {
         guard case .changedElsewhere(let current?) = self else { return nil }
         return try? current.decode(as: type)
     }
+
+    /// The server's sentence about one field of a form, when it refused that field.
+    public func problem(on field: String) -> String? {
+        guard case .invalid(let name?, let detail) = self, name == field else { return nil }
+        return detail
+    }
 }
 
 // MARK: Reading an error answer
@@ -199,6 +205,8 @@ extension APIError {
         case "changed_elsewhere": return .changedElsewhere(current: envelope.current)
         case "too_large": return .tooLarge
         case "invalid": return .invalid(field: envelope.field, detail: detail)
+        // §29: a followed-repositories host, or its local network, the server will not reach.
+        case "host_not_allowed": return .invalid(field: envelope.field ?? "host", detail: detail)
         case "rate_limited": return .rateLimited(retryAfter: Self.parseRetryAfter(retryAfter))
         case "upstream": return .upstream(detail: detail)
         case "disabled": return .disabled(detail: detail)

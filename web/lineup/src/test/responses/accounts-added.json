@@ -1,0 +1,26 @@
+{
+  "account": {
+    "id": "acc_5a6b7c8d",
+    "provider": "fastmail",
+    "label": "Fastmail",
+    "address": "kim@example.net",
+    "auth": "password",
+    "source": "app",
+    "paused": false,
+    "status": "ok",
+    "error": null,
+    "added_at": "2026-11-26T14:35:00Z",
+    "services": {
+      "mail": { "on": true, "paused": false, "access": "read", "realtime": true, "send": false, "send_available": false },
+      "calendar": {
+        "on": true,
+        "paused": false,
+        "access": "read",
+        "calendars": [
+          { "id": "personal", "name": "Kim", "color": "#ff9500", "show": true, "write": false, "can_write": true, "default": false }
+        ]
+      },
+      "contacts": { "on": false, "paused": false }
+    }
+  }
+}

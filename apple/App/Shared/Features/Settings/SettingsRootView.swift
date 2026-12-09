@@ -51,6 +51,10 @@ struct SettingsRootView: View {
             PlacesSettings(isHome: true)
         case .mailsHome:
             MailAutomationsScreen()
+        case .mailSend:
+            MailSendSettings()
+        case .repos:
+            FollowedReposScreen()
         }
     }
 }
@@ -64,6 +68,7 @@ struct SettingsSectionView: View {
             switch section {
             case .spaces: SpacesSettings()
             case .features: FeaturesSettings()
+            case .accounts: AccountsSettings()
             case .notifications: NotificationSettings()
             case .workout: WorkoutSettings()
             case .meals: MealsSettings()
@@ -199,7 +204,7 @@ struct SettingsHome: View {
                 settings.cacheBytes.map(SettingsCopy.bytes)
             }
         case .about: SettingsAppInfo.shortVersion
-        case .workout, .meals, .sessions, .assistant, .features: nil
+        case .workout, .meals, .sessions, .assistant, .features, .accounts: nil
         }
     }
 
@@ -280,8 +285,9 @@ struct SettingsWindow: View {
         case .pairDevice: .devices
         case .outbox: .data
         case .places, .placesHome: .devices
+        case .repos: .features
         case .followUps, .sentinel, .approvals, .portrait, .portraitFacts, .portraitGuesses, .dreams, .assistantCard, .assistantHome,
-            .mailsHome:
+            .mailsHome, .mailSend:
             .assistant
         case .root: nil
         }

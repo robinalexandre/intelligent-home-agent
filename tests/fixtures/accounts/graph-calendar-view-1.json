@@ -1,0 +1,32 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users('jo%40example.com')/calendars('AAMkAGI2TGuLAAA%3D')/calendarView(subject,start,end,isAllDay,location,isCancelled)",
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/me/calendars/AAMkAGI2TGuLAAA=/calendarView?startDateTime=2026-12-09T23%3A00%3A00%2B00%3A00&endDateTime=2026-12-12T23%3A00%3A00%2B00%3A00&%24top=200&%24skip=200",
+  "value": [
+    {
+      "@odata.etag": "W/\"ZlnW4RIAV06KYYwlrfNZvQAALfZeRQ==\"",
+      "id": "AAMkAGI2TAAA1=",
+      "subject": "Weekly 1:1",
+      "type": "occurrence",
+      "isAllDay": false,
+      "isCancelled": false,
+      "start": {"dateTime": "2026-12-10T08:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-12-10T08:30:00.0000000", "timeZone": "UTC"},
+      "location": {
+        "displayName": "Eiffel Tower",
+        "locationType": "default",
+        "coordinates": {"latitude": 48.8584, "longitude": 2.2945}
+      }
+    },
+    {
+      "@odata.etag": "W/\"ZlnW4RIAV06KYYwlrfNZvQAALfZeRR==\"",
+      "id": "AAMkAGI2TAAA2=",
+      "subject": "Day off",
+      "type": "singleInstance",
+      "isAllDay": true,
+      "isCancelled": false,
+      "start": {"dateTime": "2026-12-11T00:00:00.0000000", "timeZone": "UTC"},
+      "end": {"dateTime": "2026-12-12T00:00:00.0000000", "timeZone": "UTC"},
+      "location": {"displayName": "", "locationType": "default"}
+    }
+  ]
+}

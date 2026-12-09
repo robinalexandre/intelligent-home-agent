@@ -1,0 +1,223 @@
+/* Réglages › Followed repositories: the grouped cards of Réglages, one per account. */
+.repos-accounts {
+  gap: var(--space-s);
+}
+.repos-empty {
+  padding: 0 var(--space-xs);
+}
+.repos-link {
+  color: var(--tint);
+}
+.repos-account.is-selected {
+  border-color: var(--tint);
+}
+.repos-account__head {
+  flex-wrap: nowrap;
+}
+.repos-account__symbol {
+  flex: none;
+  display: inline-flex;
+  padding-top: 2px;
+  color: var(--tint);
+}
+.repos-account.is-paused .repos-account__symbol,
+.repos-account.is-paused .repos-account__head .t-headline {
+  color: var(--label-secondary);
+}
+.repos-account__head .assistant-row__actions {
+  flex: none;
+  align-items: center;
+}
+.repos-account__sign-in {
+  align-items: center;
+  background: var(--banner-amber);
+  color: var(--status-pending-text);
+}
+.repos-account__pick {
+  justify-content: flex-start;
+  padding-block: var(--space-xs);
+}
+.repos-account__pick .button,
+.assistant-row__actions .button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.repos-toggle__help {
+  padding: 0 var(--space-m) var(--space-s);
+  margin-top: calc(-1 * var(--space-xs));
+}
+.repos-toggle > .repos-account__sign-in {
+  border-top: 1px solid var(--separator);
+}
+.repos-panel {
+  gap: var(--space-s);
+}
+.repos-subtitle {
+  padding: var(--space-s) var(--space-m) 0;
+}
+.form-card > .repos-subtitle + * {
+  border-top: 0;
+}
+.repos-pick-title {
+  margin-top: var(--space-s);
+}
+.repos-repo {
+  flex-wrap: nowrap;
+}
+.repos-repo__path {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
+}
+.repos-repo__path a {
+  color: inherit;
+  text-decoration: none;
+}
+.repos-repo__path a:hover {
+  text-decoration: underline;
+}
+.repos-repo.is-paused .repos-repo__path {
+  color: var(--label-secondary);
+}
+.repos-repo .assistant-row__actions {
+  flex: none;
+  align-items: center;
+}
+.repos-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+}
+.repos-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 2px var(--space-s) 2px var(--space-xs);
+  border-radius: var(--radius-capsule);
+  background: var(--fill-quaternary);
+  font-size: var(--text-subheadline);
+  color: var(--label-secondary);
+  cursor: pointer;
+}
+.repos-kind.is-on {
+  background: var(--fill-selected);
+  color: var(--label);
+}
+.repos-kind input,
+.repos-pick input,
+.repos-method input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--tint);
+}
+.repos-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--label-secondary);
+}
+.repos-search .form-input {
+  color: var(--label);
+}
+.repos-pick {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  cursor: pointer;
+}
+.repos-pick input {
+  flex: none;
+  margin-top: 2px;
+}
+.repos-pick:hover {
+  background: var(--fill-quaternary);
+}
+.repos-type__line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.repos-features {
+  padding: 0 var(--space-xs);
+}
+
+/* The sheets */
+.repos-form {
+  display: grid;
+  gap: var(--space-l);
+}
+.repos-platforms {
+  flex-wrap: wrap;
+  justify-self: start;
+}
+.repos-methods {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.repos-method {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+  padding: var(--space-xxs) 0;
+  cursor: pointer;
+}
+.repos-method input {
+  flex: none;
+  margin-top: 3px;
+}
+.repos-method__text {
+  display: grid;
+  gap: 2px;
+}
+.repos-device {
+  display: grid;
+  gap: var(--space-m);
+  justify-items: start;
+}
+.repos-device__code {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+}
+.repos-code {
+  padding: var(--space-s) var(--space-l);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+.repos-device__open {
+  text-decoration: none;
+}
+.repos-device__problem {
+  color: var(--status-attention-text);
+}
+
+/* The first-run step */
+.repos-first-run {
+  display: grid;
+  gap: var(--space-s);
+}
+.repos-first-run__icon {
+  display: inline-flex;
+  color: var(--tint);
+}
+
+@media (max-width: 480px) {
+  .repos-account__head,
+  .repos-repo {
+    flex-wrap: wrap;
+  }
+  .repos-code {
+    font-size: 22px;
+  }
+}

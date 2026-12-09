@@ -11,10 +11,11 @@ import html
 import logging
 import re
 import secrets
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -28,7 +29,13 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
-from lineup_agent import __version__, curation, kb_store
+from lineup_agent import __version__, curation, dev_providers, hub_features, hub_repos, kb_store
+from lineup_agent.accounts import (
+    GOOGLE_CALLBACK_PATH,
+    WEB_RETURN_PATH,
+    AccountsRuntime,
+    open_accounts,
+)
 from lineup_agent.activities import CATALOG
 from lineup_agent.activity_alerts import (
     ActivityAlerts,
@@ -40,7 +47,7 @@ from lineup_agent.autonomy import Autonomy
 from lineup_agent.browser_door import BrowserDoor
 from lineup_agent.browser_door import hub_router as hub_browser_door_router
 from lineup_agent.browser_door import router as browser_door_router
-from lineup_agent.chat import ChatChannel
+from lineup_agent.chat import DONE, FAILED, ChatChannel, same_message
 from lineup_agent.chat_session import (
     PLAN_TAG,
     ChatReports,
@@ -53,7 +60,7 @@ from lineup_agent.coder_sessions import (
     SessionWatcher,
     build_coder_session_tools,
 )
-from lineup_agent.config import Place, Settings, get_settings, home_on
+from lineup_agent.config import MailAccount, Place, Settings, get_settings, home_on
 from lineup_agent.config_crypt import ConfigCrypt, CryptError, patterns_from_attributes
 from lineup_agent.config_crypt import available as crypt_available
 from lineup_agent.conversations import (
@@ -67,6 +74,7 @@ from lineup_agent.deliver import Delivery, NtfyReports, Outbox, ReportChannel
 from lineup_agent.departure import CAR_NOTE, Departure, Report
 from lineup_agent.departure import NOTE as DEPARTURE_NOTE
 from lineup_agent.departure import record as record_departure
+from lineup_agent.dev_provider_sync import open_provider_sync
 from lineup_agent.dreams import Complete, DreamBook, Dreamer
 from lineup_agent.drive_content import (
     build_drive_content_tools,
@@ -87,13 +95,14 @@ from lineup_agent.home_devices import (
 )
 from lineup_agent.hub import install as install_hub
 from lineup_agent.hub import open_hub
+from lineup_agent.hub_accounts import router as hub_accounts_router
 from lineup_agent.hub_apns import build_apns
 from lineup_agent.hub_assistant import open_assistant
 from lineup_agent.hub_assistant import router as hub_assistant_router
 from lineup_agent.hub_autonomy import router as hub_autonomy_router
 from lineup_agent.hub_cache import HubCache
 from lineup_agent.hub_cache import router as hub_cache_router
-from lineup_agent.hub_chat import LINEUP, AppChat, open_chat
+from lineup_agent.hub_chat import LINEUP, SETTLED, AppChat, open_chat
 from lineup_agent.hub_chat import router as hub_chat_router
 from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
@@ -112,6 +121,7 @@ from lineup_agent.hub_location import router as hub_location_router
 from lineup_agent.hub_lost_phone import LostPhoneWatch
 from lineup_agent.hub_mail import router as hub_mail_router
 from lineup_agent.hub_mail_automations import router as hub_mail_automations_router
+from lineup_agent.hub_mail_send import router as hub_mail_send_router
 from lineup_agent.hub_meals import router as hub_meals_router
 from lineup_agent.hub_notes import router as hub_notes_router
 from lineup_agent.hub_overview import router as hub_overview_router
@@ -120,6 +130,8 @@ from lineup_agent.hub_portrait import router as hub_portrait_router
 from lineup_agent.hub_push import PushCenter
 from lineup_agent.hub_push import router as hub_push_router
 from lineup_agent.hub_relay import build_relay
+from lineup_agent.hub_repos import open_followed
+from lineup_agent.hub_repos import router as hub_repos_router
 from lineup_agent.hub_sentinel import router as hub_sentinel_router
 from lineup_agent.hub_sessions import open_sessions
 from lineup_agent.hub_sessions import router as hub_sessions_router
@@ -164,6 +176,7 @@ from lineup_agent.llm import (
 from lineup_agent.loop_watchdog import LoopWatchdog
 from lineup_agent.mail_automations import MailAutomations
 from lineup_agent.mail_folders import FolderSuggestions
+from lineup_agent.mail_send import SEND_FILE, Hold, MailOutbox
 from lineup_agent.mail_watch import Arrival, MailTold, MailWatch, new_mail_request
 from lineup_agent.main_channels import MainChats, MainReports, open_main_chats
 from lineup_agent.main_channels import router as main_channels_router
@@ -193,8 +206,6 @@ from lineup_agent.tasks import (
 )
 from lineup_agent.telegram import TelegramApi, TelegramBot
 from lineup_agent.tools import (
-    CalDavCalendar,
-    CardDavBirthdays,
     EntityPolicy,
     FindMy,
     GitHub,
@@ -207,7 +218,6 @@ from lineup_agent.tools import (
     LocalFile,
     LocalTrash,
     Memory,
-    MergedCalendar,
     OpenMeteo,
     ReminderRepo,
     RemoteBrowser,
@@ -235,6 +245,7 @@ from lineup_agent.tools import (
     build_knowledge_tools,
     build_live_sources,
     build_live_wind_tools,
+    build_mail_send_tools,
     build_meal_tools,
     build_memory_tools,
     build_note_tools,
@@ -570,7 +581,10 @@ def build_registry(
     kept: Kept | None = None,
     hub: HubStore | None = None,
     location: HubLocation | None = None,
+    accounts: AccountsRuntime | None = None,
 ) -> ToolRegistry:
+    # The mailboxes, calendars and contacts of .env and of the app's Accounts screen.
+    accounts = accounts or open_accounts(settings, http)
     policy = EntityPolicy.from_lists(
         settings.ha_exposed_domains, settings.ha_sensitive_domains, settings.ha_entity_denylist
     )
@@ -693,41 +707,25 @@ def build_registry(
         registry.extend(
             build_activity_alert_tools(registry.activity_alerts, language=settings.language)
         )
-    calendars: list = []
-    if settings.caldav_url and settings.caldav_username and settings.caldav_password:
-        calendar = CalDavCalendar(
-            settings.caldav_url,
-            settings.caldav_username,
-            settings.caldav_password.get_secret_value(),
-            settings.caldav_calendars,
-            settings.caldav_default_calendar,
-        )
-        calendars.append(calendar)
-        if settings.caldav_write:
-            registry.extend(
-                build_calendar_write_tools(calendar, settings.timezone, settings.language)
-            )
-    # Contacts' birthdays show as all-day events; the CalDAV login is used when CardDAV
-    # has none of its own (same account at most providers).
-    dav_user = settings.carddav_username or settings.caldav_username
-    dav_password = settings.carddav_password or settings.caldav_password
-    if settings.carddav_url and dav_user and dav_password:
-        calendars.append(
-            CardDavBirthdays(
-                http,
-                settings.carddav_url,
-                dav_user,
-                dav_password.get_secret_value(),
-                settings.timezone,
-            )
-        )
-    if calendars:
-        merged = calendars[0] if len(calendars) == 1 else MergedCalendar(calendars)
-        registry.extend(build_calendar_tools(merged, settings.timezone, settings.language))
-        registry.calendar = merged
-    mailboxes = [ImapMailbox(account) for account in settings.mail_accounts]
+    # The agenda of every account with a calendar (CalDAV, Google, Microsoft) and the
+    # contacts' birthdays, read as the accounts stand at each request.
+    registry.accounts = accounts
+    calendar = accounts.calendar
+
+    def calendar_tools() -> list[Tool]:
+        if not accounts.has_calendar():
+            return []
+        tools = build_calendar_tools(calendar, settings.timezone, settings.language)
+        if calendar.can_write():
+            tools += build_calendar_write_tools(calendar, settings.timezone, settings.language)
+        return tools
+
+    registry.extend_group("calendar", calendar_tools())
+    registry.calendar = calendar if accounts.has_calendar() else None
+    mailboxes = [ImapMailbox(account) for account in accounts.mail_accounts()]
     # What the mail watch handled as it arrived, kept apart in the tasks' runs (lifespan).
-    registry.mail_told = MailTold(Path(settings.data_dir) / "mail-told.json") if mailboxes else None
+    keep_told = mailboxes or accounts.store.path is not None
+    registry.mail_told = MailTold(Path(settings.data_dir) / "mail-told.json") if keep_told else None
     writable = [m for m in mailboxes if m.writable]
     registry.folder_suggestions = build_folder_suggestions(settings, writable, llm)
     registry.mail_automations = None
@@ -742,14 +740,68 @@ def build_registry(
                 account, uid, ctx, registry.get, registry.run, read=read
             )
 
-    registry.extend(build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest))
-    registry.extend(build_draft_tools(writable, settings.language))
+    # Sending a draft on the user's tap, for the accounts whose switch is on (mail_send.py).
+    # With the app's Accounts, a mailbox that can send may come later: the outbox is there.
+    registry.mail_outbox = None
+    if settings.mail_send and (
+        any(m.account.smtp_server for m in writable)
+        or (settings.hub_enabled and settings.accounts_in_app)
+    ):
+        registry.mail_outbox = MailOutbox(
+            Path(settings.data_dir) / SEND_FILE,
+            writable,
+            per_hour=settings.mail_send_per_hour,
+            undo_seconds=settings.mail_send_undo_seconds,
+            language=settings.language,
+        )
+    # The Accounts screen shows each mailbox's send switch while the server can send.
+    accounts.outbox = registry.mail_outbox
+
+    def mail_tools() -> list[Tool]:
+        return [
+            *build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest),
+            *build_draft_tools(writable, settings.language),
+            *build_mail_send_tools(registry.mail_outbox, settings.language),
+        ]
+
+    registry.extend_group("mail", mail_tools())
+
+    def accounts_changed() -> None:
+        """The user changed their accounts in the app: the tools read them at once. The
+        lists are changed in place, so what holds them (follow-ups, folder suggestions,
+        mail automations) sees the new mailboxes too."""
+        # A mailbox whose login did not change stays the same object: a send held after its
+        # tap is tied to it (MailOutbox.may_leave) and goes on through an unrelated change.
+        before = {box.name: box for box in mailboxes}
+
+        def same_or_new(account: MailAccount) -> ImapMailbox:
+            kept = before.get(account.name)
+            if (
+                kept is not None
+                and account.oauth is None
+                and kept.account.model_dump() == account.model_dump()
+            ):
+                return kept
+            return ImapMailbox(account)
+
+        mailboxes[:] = [same_or_new(account) for account in accounts.mail_accounts()]
+        writable[:] = [m for m in mailboxes if m.writable]
+        for holder in (registry.folder_suggestions, getattr(registry, "mail_automations", None)):
+            if holder is not None:
+                holder.mailboxes = {box.name.casefold(): box for box in writable}
+        if registry.mail_outbox is not None:
+            registry.mail_outbox.mailboxes = list(writable)
+        registry.swap("mail", mail_tools())
+        registry.swap("calendar", calendar_tools())
+        registry.calendar = calendar if accounts.has_calendar() else None
+
+    accounts.listeners.append(accounts_changed)
     registry.followups = None
     if settings.follow_ups and writable and settings.chat_enabled:
         # Watched by the code, asked about in the first chat (lifespan).
         registry.followups = FollowUps(
             Path(settings.data_dir) / "followups.json",
-            list(mailboxes),
+            mailboxes,
             settings.timezone,
             settings.follow_up_days,
             settings.language,
@@ -782,6 +834,7 @@ def build_registry(
     if settings.github_token:
         token = settings.github_token.get_secret_value()
         github = GitHub(http, token)
+        registry.github = github
         # One count of the token's rate limits for the tools and the hub's GitHub sync.
         registry.github_limits = github.limits
         registry.extend(build_github_tools(github))
@@ -2365,7 +2418,9 @@ def build_mail_watch(app: FastAPI, told: MailTold | None) -> MailWatch | None:
     tainted from the start, silent when nothing matters."""
     settings: Settings = app.state.settings
     accounts = [account for account in settings.mail_accounts if account.realtime]
-    if not settings.mail_realtime or not accounts or told is None:
+    # With the app's Accounts screen, a mailbox may come later: the watch waits for it.
+    later = settings.hub_enabled and settings.accounts_in_app
+    if not settings.mail_realtime or not (accounts or later) or told is None:
         return None
     if reports_reach(settings) is None:
         return None
@@ -2687,6 +2742,11 @@ def build_hub_push(settings: Settings, app: FastAPI) -> PushCenter:
     )
 
 
+def mail_can_send(outbox: MailOutbox | None) -> bool:
+    """A mailbox may send whatever its switch says: write access and an SMTP server."""
+    return outbox is not None and any(outbox.why_not(m) is None for m in outbox.mailboxes)
+
+
 def start_hub(
     app: FastAPI, settings: Settings, http: httpx.AsyncClient, registry: object
 ) -> list[asyncio.Task]:
@@ -2743,6 +2803,7 @@ def start_hub(
     app.state.reachable_repos = getattr(registry, "reachable_repos", None)
     app.state.folder_suggestions = getattr(registry, "folder_suggestions", None)
     app.state.mail_automations = getattr(registry, "mail_automations", None)
+    app.state.mail_outbox = getattr(registry, "mail_outbox", None)
     serve_guides(app, getattr(registry, "guides", None))
     serve_meals(app, getattr(registry, "meals", None))
     serve_watches(app, getattr(registry, "watches", None))
@@ -2759,6 +2820,8 @@ def start_hub(
         features.add("mail_folders")
     if app.state.mail_automations is not None:
         features.add("mail_automations")
+    if mail_can_send(app.state.mail_outbox):
+        features.add("mail_send")
     if (held := switches(app)) is not None:
         held.live.update(live_switches(app, settings, registry))
     if app.state.hub_cache is not None:
@@ -2903,12 +2966,20 @@ def live_switches(
         suggestions.enabled = on
         return True
 
+    def mail_send(on: bool) -> bool:
+        outbox = getattr(registry, "mail_outbox", None)
+        if outbox is None:
+            return not on
+        outbox.enabled = on
+        return True
+
     return {
         "guides": guides,
         "meals": meals,
         "watches": watches,
         "autonomy": autonomy,
         "mail_folders": mail_folders,
+        "mail_send": mail_send,
     }
 
 
@@ -2944,7 +3015,61 @@ def start_dev(
         limits=getattr(registry, "github_limits", None),
         resync=settings.hub_github_resync_seconds,
     )
-    return [asyncio.create_task(sync.run_forever())] if sync is not None else []
+    tasks = [asyncio.create_task(sync.run_forever())] if sync is not None else []
+    return tasks + follow_repos(app, settings, http, registry, github, sync, token)
+
+
+def follow_repos(
+    app: FastAPI,
+    settings: Settings,
+    http: httpx.AsyncClient,
+    registry: object,
+    github: Any,
+    sync: Any,
+    token: str | None,
+) -> list[asyncio.Task]:
+    """The followed repositories (docs/dev-activity.md): what the dev activity, its pushes,
+    the pull requests tool, the security watch and the coding jobs read, and the server's
+    own reads of GitLab and Azure DevOps."""
+    store = open_followed(app, settings, settings.hub_path)
+    if store is None:
+        return []
+    dev_providers.configure(settings.dev_local_hosts)
+    dev = next(f for f in hub_features.FEATURES if f.name == "dev")
+
+    def dev_off() -> bool:
+        return hub_features.is_off(app, dev)
+
+    def apply() -> None:
+        account = store.account_for("github")
+        if github is None:
+            return
+        github.actions = bool(account["write"]) if account else settings.hub_github_actions
+        signed_in = account is not None and account["auth"] in ("device", "token")
+        own = store.token(account["id"]) if signed_in and account else ""
+        github.host.use_token(own or token or "")
+
+    store.on_change.append(apply)
+    apply()
+    if sync is not None:
+        sync.followed = store
+        sync.is_off = dev_off
+    if (push := getattr(app.state, "hub_push", None)) is not None:
+        push.followed = store
+    for name in ("github", "vulnerabilities", "job_runner"):
+        if (user := getattr(registry, name, None)) is not None:
+            user.followed = store
+    provider_sync = open_provider_sync(
+        app,
+        store,
+        # None: the guarded client of dev_providers, which checks every host it connects to.
+        None,
+        settings.hub_path,
+        settings.dev_provider_poll_seconds,
+        client_ids=lambda: hub_repos.oauth_clients(settings),
+        is_off=dev_off,
+    )
+    return [asyncio.create_task(provider_sync.run_forever())] if provider_sync else []
 
 
 async def stop_hub(app: FastAPI, tasks: list[asyncio.Task]) -> None:
@@ -2974,6 +3099,7 @@ def build_agent(
     home: httpx.AsyncClient | None = None,
     hub: HubStore | None = None,
     location: HubLocation | None = None,
+    accounts: AccountsRuntime | None = None,
 ) -> Agent:
     key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
     check_subscription(settings)
@@ -2996,7 +3122,7 @@ def build_agent(
             else f"the API ({settings.llm_model}) for the rest",
         )
     kept = build_kept(settings, http)
-    registry = build_registry(settings, ha, http, llm, home, kept, hub, location)
+    registry = build_registry(settings, ha, http, llm, home, kept, hub, location, accounts)
     return Agent(
         llm,
         registry,
@@ -3254,6 +3380,68 @@ def ask_about_standing_approvals(
     main.answers(answer)
 
 
+def mail_sends_in_chats(chats: dict[str, ChatSession], outbox: MailOutbox, language: str) -> None:
+    """Each send the user tapped, told in the chat they tapped it in (mail_send.py): on the
+    app's card, its hold and how it ended; in WhatsApp or Telegram, a choice that cancels it
+    while it is held, then one line once it settled."""
+    s = strings(language)
+
+    def session_of(hold: Hold) -> ChatSession | None:
+        return next((c for c in chats.values() if c.conversation().id == hold.conversation), None)
+
+    async def told(hold: Hold) -> None:
+        session = session_of(hold)
+        if session is None:
+            return
+        channel = session.channel
+        if isinstance(channel, AppChat):
+            if hold.state == "held":
+                until = datetime.fromtimestamp(hold.until, UTC).replace(microsecond=0)
+                changes = {"hold": hold.id, "undo_until": until.isoformat().replace("+00:00", "Z")}
+            elif hold.settled:
+                status = "done" if hold.state == "sent" else "failed"
+                changes = {"status": status, "note": outbox.note(hold), "hold": None}
+                changes |= {"undo_until": None, SETTLED: True}
+            else:
+                return
+            channel.show_send(hold.card_ref, hold.number, changes)
+            if hold.state == "failed":
+                await channel.send(outbox.line(hold))
+            return
+        if hold.state == "held":
+            seconds = round(hold.until - time.time())
+            if seconds > 0:
+                question = s.mail_send_question.format(
+                    subject=hold.subject, to=hold.to, seconds=seconds
+                )
+                choice = await channel.send_choices(
+                    question[:250], [s.mail_send_cancel, s.mail_send_go], multiple=False
+                )
+                hold.choice = choice or ""
+            return
+        if hold.settled:
+            await channel.send(outbox.line(hold), reply_to=hold.choice or None)
+            if hold.choice:
+                await channel.mark(hold.choice, DONE if hold.state == "sent" else FAILED)
+
+    outbox.listeners.append(told)
+
+    async def answer(choice_id: str, selected: list[str]) -> str | None:
+        hold = outbox.by_choice(lambda choice: same_message(choice, choice_id))
+        if hold is None:
+            return None
+        if s.mail_send_cancel in selected:
+            outbox.cancel(hold.id)
+            return "" if hold.state == "held" else s.mail_send_too_late
+        if s.mail_send_go in selected:
+            outbox.release(hold.id)
+        return ""
+
+    for session in chats.values():
+        if not isinstance(session.channel, AppChat):
+            session.code_answers.append(answer)
+
+
 def follow_ups_in_chat(
     chats: MainChats | dict[str, ChatSession], followups: FollowUps, timezone: str
 ) -> Callable[[], Awaitable[None]] | None:
@@ -3487,6 +3675,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             proxy=settings.ha_proxy_url,
         )
     http = httpx.AsyncClient(timeout=settings.open_meteo_timeout_seconds)
+    # Every personal account (.env's and the app's), and the mailboxes they give: what the
+    # features that need one are set up from (accounts.py).
+    accounts = open_accounts(settings, http)
+    settings = accounts.effective(settings)
+    app.state.accounts = accounts
     app.state.settings = settings
     app.state.ha = ha
     app.state.http = http
@@ -3499,7 +3692,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.hub_switches = open_features(app, env) if settings.hub_enabled else None
     # Where the user is, from Lineup (docs/location.md): before the agent, for its tools.
     location = open_location(app, settings, home_today_of(settings), place_namer(settings, http))
-    app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location)
+    app.state.agent = build_agent(settings, ha, http, home, app.state.hub, location, accounts)
     # The engine's program (Claude Code), fetched at the first start, checked at each.
     app.state.engine_program = engine_program(settings)
     if app.state.engine_program is not None:
@@ -3541,6 +3734,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.delivery = build_delivery(settings, app.state.ntfy, main=main_chats)
     if isinstance(autonomy, Autonomy):
         ask_about_standing_approvals(main_chats, autonomy)
+    if isinstance(outbox := getattr(registry, "mail_outbox", None), MailOutbox):
+        mail_sends_in_chats(app.state.chats, outbox, settings.language)
     # What the tools keep doing in the background (a drive's index kept fresh), and the
     # tasks the agent starts by itself.
     background = list(getattr(registry, "jobs", []))
@@ -3562,6 +3757,24 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.mail_watch = build_mail_watch(app, getattr(registry, "mail_told", None))
     if app.state.mail_watch is not None:
         background.append(app.state.mail_watch.run)
+        watch = app.state.mail_watch
+        accounts.listeners.append(
+            lambda: watch.update([a for a in accounts.mail_accounts() if a.realtime])
+        )
+    if app.state.hub is not None and settings.accounts_in_app:
+        app.state.hub_features.add("accounts")
+        outbox = app.state.mail_outbox
+
+        def sending_listed() -> None:
+            """Sending is listed while a mailbox of the list can send (after the tools'
+            listener, which gives the outbox the new mailboxes)."""
+            if mail_can_send(outbox):
+                app.state.hub_features.add("mail_send")
+            else:
+                app.state.hub_features.discard("mail_send")
+
+        if outbox is not None:
+            accounts.listeners.append(sending_listed)
     if location is not None and location.history is not None:
         background.append(location.history.purge_forever)
     # A phone on regular tracking gone quiet: one message with its last position.
@@ -3680,6 +3893,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
+        if (outbox := getattr(app.state, "mail_outbox", None)) is not None:
+            # A held email is not sent once the server stops.
+            await outbox.aclose()
         if (requests := getattr(app.state, "assistant_requests", None)) is not None:
             await requests.aclose()
         if app_chat is not None:
@@ -3696,6 +3912,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await ha.aclose()
         if home is not None:
             await home.aclose()
+        await accounts.close()
         await http.aclose()
 
 
@@ -3731,6 +3948,8 @@ app.include_router(hub_autonomy_router)
 app.include_router(hub_followups_router)
 app.include_router(hub_mail_router)
 app.include_router(hub_mail_automations_router)
+app.include_router(hub_mail_send_router)
+app.include_router(hub_accounts_router)
 app.include_router(hub_portrait_router)
 app.include_router(hub_dreams_router)
 app.include_router(hub_sentinel_router)
@@ -3743,6 +3962,7 @@ app.include_router(hub_passkeys_router)
 app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_dev_router)
+app.include_router(hub_repos_router)
 app.include_router(hub_webhook_router)
 app.include_router(hub_overview_router)
 
@@ -3962,6 +4182,27 @@ async def withings_callback(
         status_code=code_status,
         media_type="text/plain; charset=utf-8",
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
+
+
+@app.get(GOOGLE_CALLBACK_PATH, include_in_schema=False)
+async def google_account_callback(
+    request: Request, state: str = "", code: str = "", error: str = ""
+) -> Response:
+    """Where Google sends the browser back after the web app's sign-in (hub_accounts.py):
+    only a waiting flow's single-use state lets the code in. Then on to the web app's
+    Accounts screen, which reads how the flow ended."""
+    accounts: AccountsRuntime | None = getattr(request.app.state, "accounts", None)
+    flow = await accounts.google_callback(state, code, error) if accounts and state else None
+    if flow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return Response(
+        status_code=status.HTTP_303_SEE_OTHER,
+        headers={
+            "Location": f"{WEB_RETURN_PATH}?flow={flow.id}",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+        },
     )
 
 

@@ -179,9 +179,18 @@ public struct ChatItem: Codable, Hashable, Sendable, Identifiable {
     public var read: ChatRead
     public var status: ChatItemStatus
     public var note: String?
+    /// The email it sends, as it will go (`mail_send`); `nil` for any other action, and for an
+    /// email preview this build cannot read.
+    public var email: ChatEmail?
+    /// It sends an email, its preview read or not: approved by its own tap, never with others.
+    public var sendsEmail: Bool
+    /// A send approved and held for its last seconds: cancelled with this id until `undoUntil`.
+    public var hold: String?
+    public var undoUntil: Date?
 
     public init(
-        number: Int, rev: String, summary: String, read: ChatRead = .none, status: ChatItemStatus, note: String? = nil
+        number: Int, rev: String, summary: String, read: ChatRead = .none, status: ChatItemStatus, note: String? = nil,
+        email: ChatEmail? = nil, sendsEmail: Bool? = nil, hold: String? = nil, undoUntil: Date? = nil
     ) {
         self.number = number
         self.rev = rev
@@ -189,12 +198,27 @@ public struct ChatItem: Codable, Hashable, Sendable, Identifiable {
         self.read = read
         self.status = status
         self.note = note
+        self.email = email
+        self.sendsEmail = sendsEmail ?? (email != nil)
+        self.hold = hold
+        self.undoUntil = undoUntil
     }
 
     public var id: Int { number }
 
+    /// Still cancellable at `now`: held (the hub clears `hold` once the send is over, whatever the
+    /// item's status says meanwhile) and its seconds not over.
+    public func isHeld(at now: Date) -> Bool {
+        guard hold != nil, let undoUntil else { return false }
+        return now < undoUntil
+    }
+
+    /// An email approved and not over yet: held, or on its way.
+    public var isSending: Bool { sendsEmail && (hold != nil || status == .running) }
+
     enum CodingKeys: String, CodingKey {
-        case number, rev, summary, read, status, note
+        case number, rev, summary, read, status, note, email, hold
+        case undoUntil = "undo_until"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -205,6 +229,11 @@ public struct ChatItem: Codable, Hashable, Sendable, Identifiable {
         read = ChatRead.warning(try c.decodeIfPresent(ChatRead.self, forKey: .read))
         status = try c.decodeIfPresent(ChatItemStatus.self, forKey: .status) ?? .unknown
         note = try c.decodeIfPresent(String.self, forKey: .note)
+        let send = try EmailSendFields(from: decoder)
+        email = send.email
+        sendsEmail = send.sendsEmail
+        hold = send.hold
+        undoUntil = send.undoUntil
     }
 }
 
@@ -476,11 +505,19 @@ public struct ChatProposal: Codable, Hashable, Sendable, Identifiable {
     public var message: String?
     public var createdAt: Date
     public var expiresAt: Date
+    /// The email it sends (`mail_send`), as on the card's item.
+    public var email: ChatEmail?
+    public var hold: String?
+    public var undoUntil: Date?
+    private var emailField: Bool
+
+    /// The tool whose proposals send an email.
+    public static let sendEmailTool = "send_email_draft"
 
     public init(
         thread: String = ChatThread.lineup, number: Int, rev: String, summary: String, tool: String,
         kind: ChatProposalKind = .write, read: ChatRead = .none, message: String? = nil, createdAt: Date,
-        expiresAt: Date
+        expiresAt: Date, email: ChatEmail? = nil, hold: String? = nil, undoUntil: Date? = nil
     ) {
         self.thread = thread
         self.number = number
@@ -492,14 +529,29 @@ public struct ChatProposal: Codable, Hashable, Sendable, Identifiable {
         self.message = message
         self.createdAt = createdAt
         self.expiresAt = expiresAt
+        self.email = email
+        self.hold = hold
+        self.undoUntil = undoUntil
+        emailField = email != nil
     }
 
     public var id: String { "\(thread)#\(number)" }
 
+    /// It sends an email: approved by its own tap, never with others.
+    public var sendsEmail: Bool { emailField || tool == Self.sendEmailTool }
+
+    /// As a card's item, for the poll that answers it.
+    public var item: ChatItem {
+        ChatItem(
+            number: number, rev: rev, summary: summary, read: read, status: .pending, email: email, sendsEmail: sendsEmail,
+            hold: hold, undoUntil: undoUntil)
+    }
+
     enum CodingKeys: String, CodingKey {
-        case thread, number, rev, summary, tool, kind, read, message
+        case thread, number, rev, summary, tool, kind, read, message, email, hold
         case createdAt = "created_at"
         case expiresAt = "expires_at"
+        case undoUntil = "undo_until"
     }
 
     public init(from decoder: any Decoder) throws {
@@ -514,6 +566,11 @@ public struct ChatProposal: Codable, Hashable, Sendable, Identifiable {
         message = try c.decodeIfPresent(String.self, forKey: .message)
         createdAt = try c.decode(Date.self, forKey: .createdAt)
         expiresAt = try c.decode(Date.self, forKey: .expiresAt)
+        let send = try EmailSendFields(from: decoder)
+        email = send.email
+        emailField = send.sendsEmail
+        hold = send.hold
+        undoUntil = send.undoUntil
     }
 }
 
@@ -528,10 +585,14 @@ public struct ChatProposalSelection: Codable, Hashable, Sendable {
     public struct Item: Codable, Hashable, Sendable {
         public var number: Int
         public var rev: String
+        /// The digest of the email card this app drew, on an approve only: the hub sends no email
+        /// without it (`409 card_unseen`). Absent from every other item, which older hubs reject.
+        public var email: String?
 
-        public init(number: Int, rev: String) {
+        public init(number: Int, rev: String, email: String? = nil) {
             self.number = number
             self.rev = rev
+            self.email = email
         }
     }
 
@@ -543,13 +604,20 @@ public struct ChatProposalSelection: Codable, Hashable, Sendable {
         self.items = items
     }
 
-    /// The items of a card of the `lineup` thread.
+    /// The items of a card of the `lineup` thread, each email naming the card drawn.
     public init(cardItems: [ChatItem]) {
-        self.init(thread: ChatThread.lineup, items: cardItems.map { Item(number: $0.number, rev: $0.rev) })
+        self.init(thread: ChatThread.lineup, items: cardItems.map { Item(number: $0.number, rev: $0.rev, email: $0.email?.digest) })
     }
 
     public init(_ proposals: [ChatProposal]) {
-        self.init(thread: proposals.first?.thread ?? ChatThread.lineup, items: proposals.map { Item(number: $0.number, rev: $0.rev) })
+        self.init(
+            thread: proposals.first?.thread ?? ChatThread.lineup,
+            items: proposals.map { Item(number: $0.number, rev: $0.rev, email: $0.email?.digest) })
+    }
+
+    /// The same items without the cards' digests: a decline names none.
+    public var declining: ChatProposalSelection {
+        ChatProposalSelection(thread: thread, items: items.map { Item(number: $0.number, rev: $0.rev) })
     }
 }
 
@@ -558,11 +626,30 @@ public struct ChatOutcome: Codable, Hashable, Sendable {
         public var number: Int
         public var summary: String
         public var note: String?
+        /// An email send held after the tap, when the hub says so here already.
+        public var hold: String?
+        public var undoUntil: Date?
 
-        public init(number: Int, summary: String, note: String? = nil) {
+        public init(number: Int, summary: String, note: String? = nil, hold: String? = nil, undoUntil: Date? = nil) {
             self.number = number
             self.summary = summary
             self.note = note
+            self.hold = hold
+            self.undoUntil = undoUntil
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case number, summary, note, hold
+            case undoUntil = "undo_until"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            number = try c.decode(Int.self, forKey: .number)
+            summary = try c.decodeIfPresent(String.self, forKey: .summary) ?? ""
+            note = try c.decodeIfPresent(String.self, forKey: .note)
+            hold = try? c.decodeIfPresent(String.self, forKey: .hold)
+            undoUntil = try? c.decodeIfPresent(Date.self, forKey: .undoUntil)
         }
     }
 

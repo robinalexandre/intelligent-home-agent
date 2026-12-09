@@ -30,6 +30,7 @@ import { commonCopy, errorMessage } from '../../shared/copy';
 import { agoAge, compactAge, dayKicker, elapsed, number, parseInstant } from '../../shared/format';
 import { bannerText, level, sourceName } from '../../shared/freshness';
 import { useNow } from '../../shared/hooks';
+import { hostCapsules } from '../../shared/hosts';
 import { useScreenKeys } from '../../shared/keys';
 import { inScope, useScope } from '../../shared/scope';
 import { useOverview } from '../../shared/useOverview';
@@ -335,7 +336,7 @@ function TodayItemRow({
       space={showsSpace ? item.space : null}
       unread={item.unread}
       unreadFeminine={isFeminine(item)}
-      capsules={item.host === 'ado' ? [commonCopy.source.ado] : []}
+      capsules={hostCapsules(item.host)}
       accessory={
         onRead ? (
           <button type="button" className="today-read" aria-label={todayCopy.read.action} title={todayCopy.read.action} onClick={onRead}>

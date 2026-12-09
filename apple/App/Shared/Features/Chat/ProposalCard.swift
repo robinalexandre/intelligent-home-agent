@@ -5,7 +5,8 @@ import SwiftUI
 
 /// The card of what waits for the user's go (API §20.5), as a native poll: one checkbox per
 /// action with the whole line of what it will do, then "Accepter la sélection", "Tout accepter"
-/// and "Refuser". Words typed in the chat never run anything: only these buttons do.
+/// and "Refuser". Words typed in the chat never run anything: only these buttons do. An email to
+/// send has its own Envoyer, never part of a selection.
 struct ProposalCard: View {
     let message: ChatMessage
     @Environment(ChatStore.self) private var store
@@ -15,7 +16,20 @@ struct ProposalCard: View {
         ProposalPoll(
             items: message.items, isBusy: store.answering.contains(message.id),
             approve: { items in await report(store.approve(items, on: message)) },
-            decline: { items in await report(store.decline(items, on: message)) })
+            decline: { items in await report(store.decline(items, on: message)) },
+            cancel: { item in await report(store.cancelSend(item, on: message)) },
+            wasCancelled: { item in store.cancelledSends.contains(ChatStore.sendKey(card: message.id, number: item.number)) })
+    }
+
+    private func report(_ answer: ChatStore.CancelAnswer) {
+        switch answer {
+        case .cancelled:
+            toasts.show(ToastItem(ChatCopy.string("chat.email.cancelled"), symbol: "arrow.uturn.backward", symbolColor: .hub.statusOk))
+        case .tooLate:
+            toasts.show(ToastItem(ChatCopy.string("chat.email.too_late"), symbol: "paperplane.fill", duration: 4))
+        case .failed(let error):
+            toasts.show(ToastItem(ChatCopy.failure(error), symbol: "exclamationmark.circle.fill", symbolColor: .hub.statusAttention, duration: 4))
+        }
     }
 
     private func report(_ answer: ChatStore.Answer) {
@@ -34,15 +48,22 @@ struct ProposalPoll: View {
     var isBusy = false
     let approve: @MainActor ([ChatItem]) async -> Void
     let decline: @MainActor ([ChatItem]) async -> Void
+    /// Cancels an email held after its tap; `nil` where nothing can be cancelled from here.
+    var cancel: (@MainActor (ChatItem) async -> Void)?
+    var wasCancelled: @MainActor (ChatItem) -> Bool = { _ in false }
     @State private var selected: Set<Int> = []
     @State private var confirming: [ChatItem]?
 
-    private var pending: [ChatItem] { items.filter { $0.status == .pending } }
+    /// Everything that waits, emails included.
+    private var waiting: [ChatItem] { items.filter { $0.status == .pending } }
+    /// What the checkboxes and "Tout accepter" may approve: never an email, which has its own tap.
+    private var pending: [ChatItem] { waiting.filter { !$0.sendsEmail } }
     private var chosen: [ChatItem] { pending.filter { selected.contains($0.number) } }
+    private var emailsWaiting: Bool { waiting.contains(where: \.sendsEmail) }
     /// The strongest warning among what waits.
     private var read: ChatRead {
-        if pending.contains(where: { $0.read == .hostile }) { return .hostile }
-        return pending.contains(where: { $0.read == .others }) ? .others : .none
+        if waiting.contains(where: { $0.read == .hostile }) { return .hostile }
+        return waiting.contains(where: { $0.read == .others }) ? .others : .none
     }
 
     var body: some View {
@@ -51,15 +72,30 @@ struct ProposalPoll: View {
             if read != .none { ReadWarning(read: read) }
             VStack(spacing: 0) {
                 ForEach(items) { item in
-                    ProposalRow(item: item, isOn: binding(for: item))
-                    if item.id != items.last?.id { Divider().padding(.leading, HubSize.touchTarget) }
+                    if item.sendsEmail {
+                        EmailProposalRow(
+                            item: item, wasCancelled: wasCancelled(item),
+                            send: { Task { await approve([item]) } },
+                            decline: { Task { await decline([item]) } },
+                            cancel: cancel.map { cancel in { Task { await cancel(item) } } })
+                    } else {
+                        ProposalRow(item: item, isOn: binding(for: item))
+                    }
+                    if item.id != items.last?.id { Divider().padding(.leading, item.sendsEmail ? 0 : HubSize.touchTarget) }
                 }
             }
-            if pending.isEmpty {
-                Label(ChatCopy.string("chat.card.done"), systemImage: "checkmark.circle")
-                    .font(.hub.footnote)
-                    .foregroundStyle(.secondary)
-            } else {
+            if waiting.isEmpty {
+                if !items.contains(where: \.isSending) {
+                    Label(ChatCopy.string("chat.card.done"), systemImage: "checkmark.circle")
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else if !pending.isEmpty {
+                if emailsWaiting {
+                    Label(ChatCopy.string("chat.email.own_tap"), systemImage: "envelope.badge")
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                }
                 buttons
             }
         }
@@ -92,10 +128,10 @@ struct ProposalPoll: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-            Image(systemName: pending.isEmpty ? "checklist.checked" : "hand.raised.fill")
-                .foregroundStyle(pending.isEmpty ? Color.secondary : Color.hub.statusPending)
+            Image(systemName: waiting.isEmpty ? "checklist.checked" : "hand.raised.fill")
+                .foregroundStyle(waiting.isEmpty ? Color.secondary : Color.hub.statusPending)
                 .accessibilityHidden(true)
-            Text(pending.isEmpty ? ChatCopy.string("chat.card.title.done") : ChatCopy.text("chat.card.title \(pending.count)"))
+            Text(waiting.isEmpty ? ChatCopy.string("chat.card.title.done") : ChatCopy.text("chat.card.title \(waiting.count)"))
                 .font(.hub.cardTitle)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Spacing.s)

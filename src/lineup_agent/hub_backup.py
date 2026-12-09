@@ -37,6 +37,8 @@ FILES = (
     "location.json",
     "places.json",
     "location-settings.json",
+    "dev-repos.json",
+    "dev-provider-sync.json",
 )
 # Rebuilt from the notes repository at startup, from kb or from GitHub, and some of them
 # decrypted: never worth a copy.
@@ -45,8 +47,10 @@ REBUILT = ("cache.json", "pr-snapshot.json", "kb-graph.json", "github-sync.json"
 # chose, and a backup would keep them longer; handoff-key (HUB_SIGNING) would let whoever
 # holds the archive sign notes that run on the user's computers. A lost key is made again
 # and trusted once more on each computer. chat-files/ (the chat's files and voice notes)
-# is kept only FILES_KEEP_DAYS, as the chat apps keep theirs.
-LEFT_OUT = ("location-history.sqlite", "handoff-key", "chat-files")
+# is kept only FILES_KEEP_DAYS, as the chat apps keep theirs. dev-tokens.json holds the code
+# hosts' tokens the followed repositories signed in with: signing in again is safer than
+# an archive that reads the user's repositories.
+LEFT_OUT = ("location-history.sqlite", "handoff-key", "chat-files", "dev-tokens.json")
 ARCHIVE_ROOT = "hub"
 # The notes kept on this server (kb_store.py), from KB_STORE_DIR: their repository only,
 # not kb's token, made again when missing.

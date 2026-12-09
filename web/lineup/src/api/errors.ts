@@ -36,6 +36,11 @@ export type HubErrorCode =
   | 'challenge_expired'
   | 'needs_domain'
   | 'needs_https'
+  // Accounts (§28).
+  | 'sign_in_failed'
+  | 'exists'
+  | 'not_available'
+  | 'reauthorize'
   // Client side: the request never got an answer, or not one the client can read.
   | 'offline'
   | 'timeout'
@@ -74,6 +79,10 @@ const SERVER_CODES: ReadonlySet<string> = new Set<HubErrorCode>([
   'challenge_expired',
   'needs_domain',
   'needs_https',
+  'sign_in_failed',
+  'exists',
+  'not_available',
+  'reauthorize',
 ]);
 
 /** The code a status implies when the body is not the envelope (a proxy's HTML page). */

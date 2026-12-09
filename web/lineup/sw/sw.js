@@ -17,7 +17,7 @@ const SCOPE = new URL(self.registration.scope);
 const API_PREFIX = '/hub/v1/';
 // Never kept: the pairing secrets, and the position history and its passkeys (§2.7), which
 // the app shows only after a passkey check.
-const NO_CACHE_API = ['/hub/v1/devices/pair', '/hub/v1/pairing-codes', '/hub/v1/location/history', '/hub/v1/passkeys'];
+const NO_CACHE_API = ['/hub/v1/devices/pair', '/hub/v1/pairing-codes', '/hub/v1/location/history', '/hub/v1/passkeys', '/hub/v1/accounts/flows'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

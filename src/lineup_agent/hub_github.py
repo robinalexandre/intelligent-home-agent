@@ -881,6 +881,13 @@ class GitHubHost:
         """The token's login once ``me`` asked for it, else ""."""
         return self._me or ""
 
+    def use_token(self, token: str) -> None:
+        """Another token for the same reads (the GitHub account signed in from the app's
+        followed repositories): whose it is is asked again."""
+        if token and token != self._token:
+            self._token = token
+            self._me = None
+
     async def snapshot(self, ref: PullRef) -> dict[str, Any]:
         """The PR as pr-watch records it in ``seen``."""
         return (await self.look(ref))[0]
