@@ -169,6 +169,14 @@ ALL_TOOLS = {
     "review_startup",
     "compare_startups",
     "read_startup_review",
+    "qonto_help",
+    "qonto_read",
+    "qonto_invoice_pdf",
+    "qonto_attach_file",
+    "qonto_create_invoice_draft",
+    "qonto_update_invoice_draft",
+    "qonto_finalize_invoice",
+    "qonto_mark_invoice_paid",
 }
 SECTIONS = ["calendar", "travel", "mail", "pull_requests", "reminders", "weather", "activities"]
 

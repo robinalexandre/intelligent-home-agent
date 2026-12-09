@@ -44,6 +44,7 @@ from lineup_agent.tools.pdf_forms import build_pdf_form_tools
 from lineup_agent.tools.pdf_pages import build_pdf_page_tools
 from lineup_agent.tools.procedures import build_procedure_tools
 from lineup_agent.tools.proposals import build_proposal_tools
+from lineup_agent.tools.qonto import Qonto, build_qonto_tools
 from lineup_agent.tools.reminders import ICloudReminders, build_reminder_tools
 from lineup_agent.tools.startups import MemoStore, StartupReviews, build_startup_tools
 from lineup_agent.tools.surf import build_surf_tools
@@ -166,6 +167,8 @@ __all__ = [
     "build_past_conversation_tools",
     "build_procedure_tools",
     "build_proposal_tools",
+    "Qonto",
+    "build_qonto_tools",
     "build_reminder_tools",
     "build_search_engine",
     "build_startup_tools",

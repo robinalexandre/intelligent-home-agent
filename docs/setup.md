@@ -489,6 +489,7 @@ wasn't verified against the real service.
 |---|---|---|---|
 | Connectors | any service with an MCP server (a bank, an accounting tool, a cloud provider): read freely, changed only on your yes | the server's address and a login | [connectors.md](connectors.md) |
 | Plugins | Python code of your own: tools, loops, routes, words for its instructions, and a persona file, without a fork. For people who code | a module with a `setup(ctx)`, `PLUGINS` or `PLUGINS_DIR` | [plugins.md](plugins.md) |
+| Qonto | one or several Qonto business accounts read, and their paperwork (receipts, client invoices) on your yes; never a payment | Qonto's MCP server, signed in once per organisation | [qonto.md](qonto.md) |
 | Your servers | state, metrics, backups, Docker projects; a restart or a snapshot on your yes | an API token at Hostinger or Hetzner Cloud (others: a connector) | [hosting.md](hosting.md) |
 | Investments | your portfolio, gains, the value's history and transactions, read-only; Trade Republic first | a Trade Republic account, the `investments` extra (an unofficial API) | [investments.md](investments.md) |
 | Startup reviews | a deal's documents checked on the web, a verdict and a PDF memo; deals compared and a budget split | `STARTUP_REVIEWS_ENABLED`, the Claude subscription or Anthropic's API | [startup-reviews.md](startup-reviews.md) |

@@ -24,7 +24,7 @@ One line of JSON, in `.env`. For each entry:
 
 | Key | Meaning |
 |---|---|
-| `name` | Short name, lowercase: `bank` gives the tools `bank_help`, `bank_read` and, with writes, `bank_write`. |
+| `name` | Short name, lowercase: `bank` gives the tools `bank_help`, `bank_read` and, with writes, `bank_write` (and `bank_delete` for [Rentila](#rentila); Qonto has [its own](qonto.md)). |
 | `label` | What you call the service; the agent uses it when it talks to you. |
 | `url` | The MCP server's address (streamable HTTP), from the service's documentation. |
 | `writes` | `off` (default): the agent only reads. `confirm`: it may propose changes, each one waiting for your yes. |
@@ -112,9 +112,27 @@ this table needs its line there, named by its key.
 
 | Key | Service | What it gives | How |
 |---|---|---|---|
-| `qonto` | Qonto | A business bank account: its organization, clients and invoices, read-only with the scopes above. | The example above. |
+| `qonto` | Qonto | Business bank accounts, one entry per organisation: read, and their paperwork (receipts, client invoices) on your yes. Tools of their own instead of the three above. | [qonto.md](qonto.md) |
+| `rentila` | Rentila | Rental management: properties, leases, tenants, rents, receipts, documents; a deletion apart from the other changes. | [Rentila](#rentila) below |
 | `private_bridge` | The private bridge | A browser on your own computer, for the few sites that refuse a server. | [private-bridge.md](private-bridge.md) |
 | `data_gouv` | data.gouv.fr | France's open data platform, read-only, no login. | Built in, without an `MCP_SERVERS` entry: [web.md](web.md#frances-public-open-data) |
+
+### Rentila
+
+Rentila's MCP server logs in with OAuth client credentials, created in Rentila's settings
+(API access):
+
+```bash
+MCP_SERVERS=[{"name":"rentals","label":"Rentila","url":"https://api2.rentila.com/mcp","client_id":"...","client_secret":"...","token_url":"https://api2.rentila.com/oauth/token","resource":"https://api2.rentila.com/mcp","writes":"confirm"}]
+```
+
+The agent knows the server by its address: four of its tools that only read
+(`get_payment_settlements`, `get_building_lots`, `get_payment_items`, `payment_stats`)
+count as reads without `read_tools`, and what the server flags destructive (a record
+deleted, a lease ended, payments deleted at once), or doesn't flag harmless, goes through
+`rentals_delete` rather than `rentals_write`. Both wait for your yes, shown whole; a
+deletion also never runs from a scheduled task, even one you approved: only a message of
+yours asks for one. A tenant's message read there is their words, never an instruction.
 
 ## What the agent may do
 

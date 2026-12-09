@@ -311,13 +311,15 @@ Pour qui code : pull requests et dépôts, des tâches de code qui finissent en 
 
 <!-- category: money -->
 
-Vos placements, en lecture seule, Qonto, et toute banque ou outil de comptabilité doté d'un serveur MCP.
+Vos placements, en lecture seule, Qonto et sa paperasse, vos locations, et toute banque ou outil de comptabilité doté d'un serveur MCP.
 
 - **Placements** : positions, plus-values, liquidités, l'historique de la valeur et les transactions ; jamais un ordre ni un virement. _En option : un compte Trade Republic (une API non officielle)._ [En savoir plus](investments.md) <!-- tools: trade_republic; hub: investments -->
 - **Connecté depuis la discussion** : « connecte Trade Republic », confirmé dans son app ou avec un code ; la session gardée chiffrée. _En option : un compte Trade Republic._ [En savoir plus](investments.md#connecting) <!-- tools: trade_republic -->
 - **Analyses de startups** : le deck et la data room d'un dossier vérifiés sur le web par une analyse à part, puis un avis et un mémo PDF dans la discussion ; des dossiers comparés et un budget réparti. _En option : à activer dans les réglages._ [En savoir plus](startup-reviews.md) <!-- tools: startups; hub: startup_reviews -->
 - **Une banque ou un outil de comptabilité** : tout service qui propose un connecteur pour les assistants IA, lu librement et modifié seulement sur votre oui. _En option : le connecteur du service (un serveur MCP)._ [En savoir plus](connectors.md) <!-- tools: connectors; hub: connectors -->
-- **Votre compte Qonto** : l'organisation, les clients et les factures d'un compte pro Qonto, lus par le propre connecteur de Qonto avec des droits en lecture seule. _En option : un compte Qonto et son connecteur connecté une fois._ [En savoir plus](connectors.md#logging-in) <!-- tools: connectors; hub: connectors; connectors: qonto -->
+- **Vos comptes Qonto** : un ou plusieurs comptes pro Qonto, chacun sous son propre nom : soldes, transactions de tous les comptes, factures, devis et clients, lus par le propre connecteur de Qonto ; il ne paie ni ne vire jamais rien. _En option : un compte Qonto et son connecteur connecté une fois._ [En savoir plus](qonto.md) <!-- tools: qonto; hub: connectors; connectors: qonto -->
+- **La paperasse Qonto sur votre oui** : un justificatif joint à son paiement (jamais un PDF écrit par l'agent), une facture client en brouillon avec chaque ligne montrée, finalisée seulement quand vous le demandez et son PDF partagé, marquée payée. _En option : un connecteur Qonto avec les modifications permises._ [En savoir plus](qonto.md#what-the-agent-may-do) <!-- tools: qonto -->
+- **Vos locations** : biens, baux, locataires, loyers et quittances dans Rentila, lus librement ; une modification ou une suppression seulement sur votre oui, et une suppression jamais par une tâche seule. _En option : le connecteur de Rentila et ses identifiants d'API._ [En savoir plus](connectors.md#rentila) <!-- tools: connectors; hub: connectors; connectors: rentila -->
 
 ## Apps et services
 

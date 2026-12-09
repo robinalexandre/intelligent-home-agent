@@ -49,6 +49,18 @@ class Strings:
     data_gouv_summary: str
     connector_write_summary: str
     may_destroy: str
+    # Qonto's paperwork, as the user approves it (tools/qonto.py).
+    qonto_attach_summary: str  # {label} {file} {payment}
+    qonto_payment: str  # {counterparty} {amount} {date}
+    qonto_draft_new: str  # {label} {client} {fields} {items}
+    qonto_draft_change: str  # {label} {invoice} {client} {fields} {items}
+    qonto_item: str  # {title} {description} {quantity} {unit} {price} {rate}
+    qonto_exemption: str  # {code}
+    qonto_invoice: str  # {number} {client} {total}
+    qonto_unnumbered: str
+    qonto_finalize_summary: str  # {label} {invoice}
+    qonto_paid_summary: str  # {label} {invoice}
+    qonto_paid_on: str  # {date}
     # A write that ran without a go, noted under the reply so it never goes unseen.
     written_line: str
     # Example of offering details in a chat, for the prompt.
@@ -710,6 +722,17 @@ LANGUAGES: dict[str, Strings] = {
         data_gouv_summary="Ask data.gouv.fr: {tool} {arguments} and carry on",
         connector_write_summary="{label}{warning}: {tool} {arguments}",
         may_destroy=" (may delete or overwrite)",
+        qonto_attach_summary="{label}: attach {file} to the payment {payment}",
+        qonto_payment="{counterparty} {amount} on {date}",
+        qonto_draft_new="{label}: a draft invoice for {client} ({fields}): {items}",
+        qonto_draft_change="{label}: change the draft {invoice} for {client} ({fields}): {items}",
+        qonto_item="{title}{description}: {quantity} {unit} × {price} excl. VAT, VAT {rate}",
+        qonto_exemption=" (VAT exemption {code})",
+        qonto_invoice="invoice {number}, {client}, {total}",
+        qonto_unnumbered="(draft)",
+        qonto_finalize_summary="{label}: finalize the {invoice} (it can't be changed after)",
+        qonto_paid_summary="{label}: mark the {invoice} paid",
+        qonto_paid_on=" on {date}",
         written_line="Written: {summary}",
         chat_detail_offer='"Want the details?"',
         document_title="Document",
@@ -1728,6 +1751,19 @@ LANGUAGES: dict[str, Strings] = {
         data_gouv_summary="Interroger data.gouv.fr : {tool} {arguments} et reprendre",
         connector_write_summary="{label}{warning} : {tool} {arguments}",
         may_destroy=" (peut supprimer ou écraser)",
+        qonto_attach_summary="{label} : joindre {file} au paiement {payment}",
+        qonto_payment="{counterparty} {amount} du {date}",
+        qonto_draft_new="{label} : un brouillon de facture pour {client} ({fields}) : {items}",
+        qonto_draft_change=(
+            "{label} : modifier le brouillon {invoice} pour {client} ({fields}) : {items}"
+        ),
+        qonto_item="{title}{description} : {quantity} {unit} × {price} HT, TVA {rate}",
+        qonto_exemption=" (exonération de TVA {code})",
+        qonto_invoice="facture {number}, {client}, {total}",
+        qonto_unnumbered="(brouillon)",
+        qonto_finalize_summary="{label} : finaliser la {invoice} (plus modifiable ensuite)",
+        qonto_paid_summary="{label} : marquer payée la {invoice}",
+        qonto_paid_on=" le {date}",
         written_line="Écrit : {summary}",
         chat_detail_offer='"Tu veux le détail ?"',
         document_title="Document",
@@ -2799,6 +2835,19 @@ LANGUAGES: dict[str, Strings] = {
         data_gouv_summary="Consultar data.gouv.fr: {tool} {arguments} y seguir",
         connector_write_summary="{label}{warning}: {tool} {arguments}",
         may_destroy=" (puede borrar o sobrescribir)",
+        qonto_attach_summary="{label}: adjuntar {file} al pago {payment}",
+        qonto_payment="{counterparty} {amount} del {date}",
+        qonto_draft_new="{label}: un borrador de factura para {client} ({fields}): {items}",
+        qonto_draft_change=(
+            "{label}: cambiar el borrador {invoice} para {client} ({fields}): {items}"
+        ),
+        qonto_item="{title}{description}: {quantity} {unit} × {price} sin IVA, IVA {rate}",
+        qonto_exemption=" (exención de IVA {code})",
+        qonto_invoice="factura {number}, {client}, {total}",
+        qonto_unnumbered="(borrador)",
+        qonto_finalize_summary="{label}: finalizar la {invoice} (ya no se podrá cambiar)",
+        qonto_paid_summary="{label}: marcar como pagada la {invoice}",
+        qonto_paid_on=" el {date}",
         written_line="Hecho: {summary}",
         chat_detail_offer='"¿Quieres los detalles?"',
         document_title="Documento",
@@ -3869,6 +3918,17 @@ LANGUAGES: dict[str, Strings] = {
         data_gouv_summary="查询 data.gouv.fr：{tool} {arguments}，然后继续",
         connector_write_summary="{label}{warning}：{tool} {arguments}",
         may_destroy="（可能删除或覆盖）",
+        qonto_attach_summary="{label}：将 {file} 附到付款 {payment}",
+        qonto_payment="{counterparty} {amount}（{date}）",
+        qonto_draft_new="{label}：为 {client} 创建发票草稿（{fields}）：{items}",
+        qonto_draft_change="{label}：修改 {client} 的草稿 {invoice}（{fields}）：{items}",
+        qonto_item="{title}{description}：{quantity} {unit} × {price}（不含增值税），增值税 {rate}",
+        qonto_exemption="（增值税豁免 {code}）",
+        qonto_invoice="发票 {number}，{client}，{total}",
+        qonto_unnumbered="（草稿）",
+        qonto_finalize_summary="{label}：定稿{invoice}（之后无法再修改）",
+        qonto_paid_summary="{label}：将{invoice}标记为已付",
+        qonto_paid_on="，付款日 {date}",
         written_line="已写入：{summary}",
         chat_detail_offer="“要看详情吗？”",
         document_title="文档",

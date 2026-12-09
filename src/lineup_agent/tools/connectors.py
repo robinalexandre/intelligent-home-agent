@@ -16,13 +16,20 @@ write. The rules are enforced here, not left to the prompt:
   reply, and it only runs through run_proposals, when the user says yes in a later
   message, in a request that read nothing else;
 - with ``"writes": "off"`` (the default) the write tools don't exist at all.
+
+A few services are known by their server's address (``SERVICES``). Qonto gets typed tools
+of its own instead (tools/qonto.py). Rentila's server flags its tools well, so what
+deletes gets a tool of its own, ``<name>_delete``, which a scheduled task never runs by
+itself, like every deletion.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
@@ -32,6 +39,37 @@ MAX_RESULT_CHARS = 12_000
 MAX_HELP_CHARS = 8_000
 MAX_SHOWN_CHARS = 600
 _TOOL_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_.-]{0,63}$")
+
+
+@dataclass(frozen=True)
+class Service:
+    """A service known by its MCP server's address."""
+
+    key: str
+    host: str
+    # Server tools that only read, though the server doesn't flag them read-only.
+    also_read: frozenset[str] = frozenset()
+    # What the server flags destructive gets <name>_delete, apart from <name>_write.
+    deletes_apart: bool = False
+
+
+SERVICES = (
+    Service("qonto", "mcp.qonto.com"),
+    Service(
+        "rentila",
+        "api2.rentila.com",
+        also_read=frozenset(
+            {"get_payment_settlements", "get_building_lots", "get_payment_items", "payment_stats"}
+        ),
+        deletes_apart=True,
+    ),
+)
+
+
+def service_of(url: str) -> Service | None:
+    """The known service an MCP server's address belongs to, if any."""
+    host = (urlsplit(url).hostname or "").lower()
+    return next((s for s in SERVICES if host == s.host), None)
 
 
 def is_read(spec: dict[str, Any], also_read: frozenset[str] = frozenset()) -> bool:
@@ -63,11 +101,22 @@ class Connector:
         writes: bool = False,
         also_read: frozenset[str] = frozenset(),
         language: str = "en",
+        deletes_apart: bool = False,
+        service: str = "",
     ) -> None:
         self.name, self.label, self.writes = name, client.label, writes
+        self.deletes_apart, self.service = deletes_apart, service
         self._language = language
         self._client, self._also_read = client, also_read
         self._specs: dict[str, dict[str, Any]] | None = None
+
+    @property
+    def client(self) -> MCPClient:
+        return self._client
+
+    @property
+    def language(self) -> str:
+        return self._language
 
     async def browse(self, url: str) -> str:
         """A page opened in the connector's browser, as the text it answers: the code's
@@ -84,7 +133,9 @@ class Connector:
         return self._specs
 
     def _kind(self, spec: dict[str, Any]) -> str:
-        return "read" if is_read(spec, self._also_read) else "write"
+        if is_read(spec, self._also_read):
+            return "read"
+        return "delete" if self.deletes_apart and is_destructive(spec) else "write"
 
     async def checked(self, args: dict[str, Any], kind: str) -> tuple[str, dict[str, Any]]:
         specs = await self.specs()
@@ -93,7 +144,7 @@ class Connector:
             raise ToolError(f"{self.label} has no tool {name!r}: see {self.name}_help.")
         actual = self._kind(specs[name])
         if actual != kind:
-            if actual == "write" and not self.writes:
+            if actual != "read" and not self.writes:
                 raise ToolError(f"{name} changes something, and {self.label} is read-only here.")
             raise ToolError(f"{name} is a {actual}: use {self.name}_{actual}.")
         arguments = args.get("arguments") or {}
@@ -127,10 +178,10 @@ class Connector:
         name, arguments = await self.checked(args, "read")
         return _cut(await self._client.call(name, arguments), MAX_RESULT_CHARS)
 
-    async def vet_write(self, args: dict[str, Any], _: ToolContext) -> None:
+    async def vet_write(self, args: dict[str, Any], _: ToolContext, kind: str = "write") -> None:
         """Refused before it is parked: the user is never asked about a call that is no
         write of this server, or that can't be shown to them whole."""
-        _, arguments = await self.checked(args, "write")
+        _, arguments = await self.checked(args, kind)
         shown = _shown(arguments)
         if len(shown) > MAX_SHOWN_CHARS or not shown.isprintable():
             raise ToolError(
@@ -153,6 +204,13 @@ class Connector:
     async def write(self, args: dict[str, Any], _: ToolContext) -> str:
         # Only reached on the user's go: the registry parks every call first.
         name, arguments = await self.checked(args, "write")
+        return _cut(await self._client.call(name, arguments), MAX_RESULT_CHARS)
+
+    async def vet_delete(self, args: dict[str, Any], ctx: ToolContext) -> None:
+        await self.vet_write(args, ctx, "delete")
+
+    async def delete(self, args: dict[str, Any], _: ToolContext) -> str:
+        name, arguments = await self.checked(args, "delete")
         return _cut(await self._client.call(name, arguments), MAX_RESULT_CHARS)
 
 
@@ -218,6 +276,25 @@ def build_connector_tools(connectors: list[Connector]) -> list[Tool]:
                     always_propose=True,
                     describe=c.describe_write,
                     vet=c.vet_write,
+                )
+            )
+        if c.writes and c.deletes_apart:
+            tools.append(
+                Tool(
+                    name=f"{c.name}_delete",
+                    description=(
+                        f"Delete, end or undo something in {c.label} with one of its "
+                        "deletion tools. Like a write, it waits for the user's go, shown "
+                        "whole under your reply; a scheduled task never runs one by itself."
+                    ),
+                    input_schema=_call_schema("delete with"),
+                    handler=c.delete,
+                    needs_clean_turn=True,
+                    needs_user_request=True,
+                    proposable=True,
+                    always_propose=True,
+                    describe=c.describe_write,
+                    vet=c.vet_delete,
                 )
             )
     return tools

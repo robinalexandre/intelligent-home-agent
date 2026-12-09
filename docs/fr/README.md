@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 09afb15a050a4dbc9628d9972c9088e88c381bcb550e4df48726d0d77b573a1e
+source-sha256: 4367d905c474d435893740cbb9a9aaf6725f1eab9592ca1553d9ea7b16a99722
 ---
 
 # Lineup
@@ -125,7 +125,7 @@ Tout est éteint tant que vous ne l'avez pas configuré, et l'assistant ne conna
 qui est allumé.
 
 <!-- features:start -->
-243 fonctions en 18 catégories, chacune en une ligne ici :
+245 fonctions en 18 catégories, chacune en une ligne ici :
 
 - **Il apprend à vous connaître** (13) : Avec le temps, il apprend comment vous vivez et travaillez, en fait plus avant que vous demandiez et vous demande moins : une pensée chaque matin, des habitudes qu'il vérifie face à ce que vous avez vraiment fait, des idées, de petites tâches qu'il propose de faire seul quand vous dites toujours oui, un portrait de vous que vous lisez puis adoptez ou écartez. Tout reste sur votre ordinateur.<br><img src="../images/features/learns.webp" width="420" alt="Il apprend à vous connaître">
 - **Il se souvient, et vous voyez tout** (14) : Il retient ce que vous lui dites, garde la trace de vos conversations passées et cherche dans vos propres notes avant de dire qu'il ne sait pas. Tout ce qu'il sait tient dans des fichiers que vous pouvez lire et ranger, et dans l'app sous forme de carte.<br><img src="../images/features/memory.webp" width="420" alt="Il se souvient, et vous voyez tout">
@@ -141,12 +141,12 @@ qui est allumé.
 - **Rappels et tâches** (7) : Des tâches programmées qui se taisent quand il n'y a rien de neuf, des rappels sur votre téléphone, dans un dépôt ou dans Rappels d'Apple.<br><img src="../images/features/tasks.webp" width="420" alt="Rappels et tâches">
 - **Web et navigateur** (18) : La recherche avec n'importe quel modèle, des pages lues de site en site, les pages hostiles repérées, des enquêtes, et un vrai Chrome pour les sites derrière votre connexion.<br><img src="../images/features/web.webp" width="420" alt="Web et navigateur">
 - **Travail et code** (19) : Pour qui code : pull requests et dépôts, des tâches de code qui finissent en pull request, une veille de sécurité, vos sessions Claude Code, des passations qui se lancent seules, vos serveurs.<br><img src="../images/features/code.webp" width="420" alt="Travail et code">
-- **Argent** (5) : Vos placements, en lecture seule, Qonto, et toute banque ou outil de comptabilité doté d'un serveur MCP.
+- **Argent** (7) : Vos placements, en lecture seule, Qonto et sa paperasse, vos locations, et toute banque ou outil de comptabilité doté d'un serveur MCP.
 - **Apps et services** (3) : Notes d'Apple et la connexion iCloud, tout service doté d'un serveur MCP.
 - **Sécurité** (13) : Tenu par le code, quoi qu'on dise au modèle : ce qu'il lit ne peut pas le faire agir, chaque écriture est montrée d'abord, mot pour mot, et serrures, suppressions et monde extérieur attendent votre oui.<br><img src="../images/features/security.webp" width="420" alt="Sécurité">
 - **Auto-hébergement** (20) : Un assistant d'installation, n'importe quel modèle ou votre abonnement Claude, Docker partout, Tailscale ou votre propre domaine, les secrets dans Doppler, mises à jour et sauvegardes en une commande.
 
-**[Les 243 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
+**[Les 245 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
 <!-- features:end -->
 
 L'app native sur l'iPhone et le Mac : [construisez-la vous-même](#lapp-native-lineup)
@@ -243,7 +243,8 @@ Chaque fonction ajoute ses propres règles par-dessus, décrites sur sa page :
 | [Documents](documents.md#ce-quil-peut-faire-et-ce-quil-ne-fait-pas) | Les PDF et les dessins sont produits sans rien à charger d'autre que les images de la conversation. Le code s'exécute dans la boîte fermée du fournisseur, jamais sur votre machine. |
 | [La discussion de l'app](../hub-api.md#20-chat) | Seules les apps appairées l'atteignent. Ce qui attend votre accord ne s'exécute que sur l'approbation explicite, par une app, de la version exacte de chaque action (numéro et révision, usage unique, 14 jours) ; là, les mots d'un message n'approuvent jamais. Les fichiers et les messages vocaux comptent comme les mots d'autrui et rendent la demande non sûre, comme dans les autres discussions. |
 | [Discussions](chat.md) | Vous seul atteignez l'agent : une seule discussion WhatsApp, ou les discussions privées Telegram que vous avez listées. Un message transféré ou cité, un fichier, les messages d'un groupe sont les mots d'autrui. Avec les réponses vocales allumées, la partie parlée d'une réponse part chez ElevenLabs ; un message vocal transféré ne reçoit jamais de réponse à voix haute. |
-| [Connecteurs](../connectors.md#what-the-agent-may-do) | Lire rend la demande non sûre ; une écriture attend toujours, montrée avec ses arguments exacts ; avec `writes: off`, les outils d'écriture n'existent pas. |
+| [Connecteurs](../connectors.md#what-the-agent-may-do) | Lire rend la demande non sûre ; une écriture attend toujours, montrée avec ses arguments exacts ; avec `writes: off`, les outils d'écriture n'existent pas. Une suppression dans Rentila a son propre outil, qu'aucune tâche programmée ne lance d'elle-même. |
+| [Qonto](../qonto.md#what-the-agent-may-do) | Seulement une liste fixe d'outils de lecture, décrits avec les mots de l'agent ; lire rend la demande non sûre. Aucun outil ne paie, ne vire ni n'approuve. Chaque démarche administrative attend votre oui, montrée en entier ; une facture n'est finalisée qu'à votre propre demande, et un PDF écrit par l'agent n'est jamais joint comme justificatif. |
 | [Mises à jour](updates.md#ce-que-fait-le-serveur) | L'agent n'installe rien : quand vous touchez le bouton, il laisse un numéro de version, que la partie root vérifie sur la liste des versions publiées du projet (plus récente, même version majeure, trois essais par jour) avant de l'installer et de la vérifier, avec retour en arrière en cas d'échec. Aucun outil du modèle ne peut en demander une. Chez Hostinger, le seul conteneur qui a le socket Docker n'a pas de réseau et une courte liste d'appels Docker autorisés. |
 | [Ajouter une partie au serveur](install.md#ajouter-une-partie-depuis-lapp) | Un conteneur ou une partie de l'image ne s'ajoute que sur le geste d'une app appairée, confirmé après qu'elle a dit ce qu'il faut télécharger. Le superviseur de root, une unité de l'hôte (aucun conteneur n'a le socket Docker), le prend sur un socket que seul le conteneur de l'agent atteint, signé avec une clé créée à l'installation, dans une liste fermée de six parties ; six par jour, jamais pendant une mise à jour, annulé si l'agent ne répond plus ensuite. Aucun outil du modèle ne peut en demander une. |
 | [Hébergement](../hosting.md#what-the-agent-may-and-may-not-do) | Une liste fixe de chemins d'API. Un redémarrage demande une demande claire de votre part ; un déploiement attend toujours, montré en entier. Aucune suppression. |
@@ -488,6 +489,8 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
   depuis ce dépôt, seulement face à une voiture simulée.
 - **Placements (Trade Republic)** : repris d'un déploiement privé ; depuis ce dépôt, il a
   tourné seulement face à des réponses simulées, jamais avec un vrai compte.
+- **Qonto et Rentila** : repris d'un déploiement privé où ils tournent face aux vrais
+  services ; depuis ce dépôt, seulement face à des serveurs MCP simulés.
 - **Accords permanents** : la question du code et sa réponse ont été testées seulement face
   à une discussion simulée ; l'annulation de l'écran Mails seulement face à un serveur IMAP
   simulé.

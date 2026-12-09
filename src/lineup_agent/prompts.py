@@ -758,9 +758,34 @@ def _daily_help(cfg: PromptConfig) -> str:
         lines.append(
             f"- Connected services ({', '.join(connectors)}): each has <name>_help listing "
             "what it offers and <name>_read to read from it; call help first when unsure of "
-            "a tool or its arguments. <name>_write, where it exists, never runs at once: it "
-            "waits for the user's go, and the exact call is shown to them under your reply. "
+            "a tool or its arguments. <name>_write and <name>_delete, where they exist, never "
+            "run at once: they wait for the user's go, and the exact call is shown to them "
+            "under your reply. "
             "Say in one sentence what will change and ask for a yes."
+        )
+    qonto = sorted(name[:-12] for name in t if name.endswith("_invoice_pdf"))
+    if qonto:
+        lines.append(
+            f"- Qonto business accounts ({', '.join(qonto)}): <name>_read reads balances, "
+            "transactions, invoices, quotes and clients of that organisation; never mix two "
+            "organisations' papers. Name things by counterparty, amount, date or invoice "
+            "number, never by id. You can't pay, transfer or approve anything; say so if "
+            "asked. Paperwork, where the tools exist, always waits for the user's go:\n"
+            "  - Receipts: a payment out with no file attached; look for the vendor's own "
+            "invoice in the emails around its date or in the drives, then <name>_attach_file. "
+            "A receipt is only the document the vendor issued: never make one with "
+            "create_pdf. When there is none, say so and where to get it.\n"
+            "  - Client invoices: read the client's previous invoices first and propose the "
+            "same lines with the new dates and quantities; <name>_create_invoice_draft (or "
+            "<name>_update_invoice_draft), then show the draft: lines, dates, total. "
+            "<name>_finalize_invoice only when the user asks for it; it shares the PDF, which "
+            "save_file_to_drive can file. Sending the invoice to the client stays the user's "
+            "job.\n"
+            "  - A payment received for an invoice: <name>_mark_invoice_paid, and "
+            "<name>_attach_file with the invoice's PDF (<name>_invoice_pdf) on that payment.\n"
+            "  - Notes or labels on a transaction: Qonto's API can't write them, so you "
+            "can't either; never claim you did. Give the transaction and the exact text to "
+            "paste in the Qonto app instead."
         )
     if "recall" in t:
         lines.append(

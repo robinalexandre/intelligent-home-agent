@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: 79da3556bbc35fc92be34abda3aa478c27e0617ae624d34828b23a0662dbd453
+source-sha256: ae2edf2e74a7f89b6396be301f92ab99dbd56bdb10dcc5e6b0330d253a35722e
 ---
 
 # L'installation, pas à pas
@@ -519,6 +519,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 |---|---|---|---|
 | Connecteurs | n'importe quel service avec un serveur MCP (une banque, un outil de comptabilité, un fournisseur cloud) : lu librement, modifié seulement sur votre oui | l'adresse du serveur et une connexion | [connectors.md](../connectors.md) |
 | Plugins | du code Python à vous : des outils, des boucles, des routes, des mots pour ses instructions, et un fichier de persona, sans fork. Pour les personnes qui codent | un module avec un `setup(ctx)`, `PLUGINS` ou `PLUGINS_DIR` | [plugins.md](../plugins.md) |
+| Qonto | un ou plusieurs comptes pro Qonto lus, et leur paperasse (justificatifs, factures clients) sur votre oui ; jamais un paiement | le serveur MCP de Qonto, connecté une fois par organisation | [qonto.md](../qonto.md) |
 | Vos serveurs | état, mesures, sauvegardes, projets Docker ; un redémarrage ou un instantané sur votre oui | un jeton d'API chez Hostinger ou Hetzner Cloud (les autres : un connecteur) | [hosting.md](../hosting.md) |
 | Placements | votre portefeuille, les plus-values, l'historique de sa valeur et les transactions, en lecture seule ; Trade Republic d'abord | un compte Trade Republic, l'extra `investments` (une API non officielle) | [investments.md](investments.md) |
 | Analyses de startups | les documents d'un dossier vérifiés sur le web, un avis et un mémo PDF ; des dossiers comparés et un budget réparti | `STARTUP_REVIEWS_ENABLED`, l'abonnement Claude ou l'API d'Anthropic | [startup-reviews.md](startup-reviews.md) |

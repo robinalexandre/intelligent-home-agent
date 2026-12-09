@@ -298,7 +298,7 @@ from lineup_agent.tools.base import JobGrant, request_context
 from lineup_agent.tools.browser import available as browser_available
 from lineup_agent.tools.capabilities import build_capability_tools
 from lineup_agent.tools.code_runner import build_code_tools
-from lineup_agent.tools.connectors import Connector, build_connector_tools
+from lineup_agent.tools.connectors import Connector, build_connector_tools, service_of
 from lineup_agent.tools.data_gouv import (
     build_data_gouv_tools,
     data_gouv_client,
@@ -347,6 +347,7 @@ from lineup_agent.tools.pdf_forms import build_pdf_form_tools
 from lineup_agent.tools.pdf_pages import build_pdf_page_tools
 from lineup_agent.tools.place_names import PlaceNamer
 from lineup_agent.tools.proposals import build_proposal_tools
+from lineup_agent.tools.qonto import build_qonto_tools
 from lineup_agent.tools.repos import Repositories, build_repository_tools
 from lineup_agent.tools.ridexp import RideXP
 from lineup_agent.tools.scheduled_tasks import build_task_tools
@@ -915,7 +916,10 @@ def build_registry(
     registry.connectors = build_connectors(
         settings, client_for(settings, "MCP_SERVERS", http), registry.wakers
     )
-    registry.extend(build_connector_tools(registry.connectors))
+    # A Qonto account gets typed tools of its own; any other connector the generic three.
+    qonto = [c for c in registry.connectors if c.service == "qonto"]
+    registry.extend(build_connector_tools([c for c in registry.connectors if c not in qonto]))
+    registry.extend(build_qonto_tools(qonto))
     # The notes on this server, made at the first start, before kb clones them.
     kb_store.server_store(settings)
     if settings.kb_url and (kb_token := kb_store.kb_token(settings)):
@@ -1487,13 +1491,16 @@ def build_connectors(
         if wakers is not None and (waker := wakers.connectors.get(server.name)) is not None:
             # A server on one of the user's computers: unreachable, that computer is woken.
             client = WakingClient(client, waker)
+        service = service_of(server.url)
         connectors.append(
             Connector(
                 server.name,
                 client,
                 writes=server.writes == "confirm",
-                also_read=frozenset(server.read_tools),
+                also_read=frozenset(server.read_tools) | (service.also_read if service else set()),
                 language=settings.language,
+                deletes_apart=bool(service and service.deletes_apart),
+                service=service.key if service else "",
             )
         )
     return connectors

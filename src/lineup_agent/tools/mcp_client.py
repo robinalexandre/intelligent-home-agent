@@ -194,6 +194,11 @@ class MCPClient:
             raise Unavailable(f"{self.label} unavailable: HTTP {resp.status_code}")
         return resp
 
+    @property
+    def http(self) -> httpx.AsyncClient:
+        """The client the server is reached through, for the files it hands out by link."""
+        return self._http
+
     def _new_id(self) -> int:
         self._next_id += 1
         return self._next_id

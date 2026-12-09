@@ -111,6 +111,9 @@ READ_ONLY = {
     "get_workouts",
     "tools/connectors.py:f'{c.name}_help'",
     "tools/connectors.py:f'{c.name}_read'",
+    "tools/qonto.py:f'{p}_help'",
+    "tools/qonto.py:f'{p}_read'",
+    "tools/qonto.py:f'{p}_invoice_pdf'",
     "tools/hosting.py:name",
     # Lookups and navigation: a query or an address goes out, nothing is kept.
     "data_gouv",

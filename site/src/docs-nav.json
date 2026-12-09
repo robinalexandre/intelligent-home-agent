@@ -83,6 +83,7 @@
         ["standing-approvals", "Standing approvals", "Accords permanents"],
         ["connectors", "Connectors", "Connecteurs"],
         ["plugins", "Plugins", "Plugins"],
+        ["qonto", "Qonto", "Qonto"],
         ["hosting", "Your servers", "Vos serveurs"],
         ["wake", "Waking your computers", "Réveiller vos ordinateurs"],
         ["investments", "Investments", "Placements"],

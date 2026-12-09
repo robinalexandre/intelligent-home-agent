@@ -310,13 +310,15 @@ For people who code: pull requests and repositories, coding jobs that end in a p
 
 <!-- category: money -->
 
-Your investments, read-only, Qonto, and any bank or accounting tool that has an MCP server.
+Your investments, read-only, Qonto and its paperwork, your rentals, and any bank or accounting tool that has an MCP server.
 
 - **Investments**: positions, gains, cash, the value's history and transactions; never an order or a transfer. _Optional: a Trade Republic account (an unofficial API)._ [More](investments.md) <!-- tools: trade_republic; hub: investments -->
 - **Connected from the chat**: "connect Trade Republic", confirmed in its app or with a code; the session kept encrypted. _Optional: a Trade Republic account._ [More](investments.md#connecting) <!-- tools: trade_republic -->
 - **Startup reviews**: a deal's deck and data room checked on the web by a separate analyst run, then a verdict and a PDF memo in the chat; deals compared and a budget split. _Optional: turned on in the settings._ [More](startup-reviews.md) <!-- tools: startups; hub: startup_reviews -->
 - **A bank or an accounting tool**: any service that offers a connector for AI assistants, read freely and changed only on your yes. _Optional: the service's connector (an MCP server)._ [More](connectors.md) <!-- tools: connectors; hub: connectors -->
-- **Your Qonto account**: a Qonto business account's organization, clients and invoices, read through Qonto's own connector with read-only scopes. _Optional: a Qonto account and its connector logged in once._ [More](connectors.md#logging-in) <!-- tools: connectors; hub: connectors; connectors: qonto -->
+- **Your Qonto accounts**: one or several Qonto business accounts, each under its own name: balances, transactions across every account, invoices, quotes and clients, read through Qonto's own connector; it never pays or transfers. _Optional: a Qonto account and its connector signed in once._ [More](qonto.md) <!-- tools: qonto; hub: connectors; connectors: qonto -->
+- **Qonto paperwork on your yes**: a receipt attached to its payment (never a PDF the agent wrote), a client invoice drafted with every line shown, finalized only when you ask and its PDF shared, marked paid. _Optional: a Qonto connector with writes on._ [More](qonto.md#what-the-agent-may-do) <!-- tools: qonto -->
+- **Your rentals**: properties, leases, tenants, rents and receipts in Rentila, read freely; a change or a deletion only on your yes, and a deletion never by a task alone. _Optional: Rentila's connector and its API credentials._ [More](connectors.md#rentila) <!-- tools: connectors; hub: connectors; connectors: rentila -->
 
 ## Apps & services
 

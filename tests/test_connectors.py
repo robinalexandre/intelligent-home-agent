@@ -39,10 +39,11 @@ SPECS = [
 class FakeServer:
     """An MCP server over respx: answers initialize, tools/list and tools/call."""
 
-    def __init__(self, url: str = URL, answer: str = "ok") -> None:
+    def __init__(self, url: str = URL, answer: str = "ok", specs: list | None = None) -> None:
         self.calls: list[tuple[str, dict]] = []
         self.tokens: list[str | None] = []
         self.answer = answer
+        self.specs = SPECS if specs is None else specs
         respx.post(url).mock(side_effect=self._handle)
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
@@ -55,7 +56,7 @@ class FakeServer:
         if method == "notifications/initialized":
             return httpx.Response(202)
         if method == "tools/list":
-            result = {"tools": SPECS}
+            result = {"tools": self.specs}
         else:
             self.calls.append((message["params"]["name"], message["params"]["arguments"]))
             result = {"content": [{"type": "text", "text": self.answer}]}
@@ -303,6 +304,60 @@ def test_settings_build_one_connector_per_server(monkeypatch, tmp_path):
         monkeypatch.setenv("MCP_SERVERS", json.dumps(bad))
         with pytest.raises(ValueError, match=match):
             main.Settings(_env_file=None)
+
+
+RENTALS = "https://api2.rentila.com/mcp"
+RENTAL_SPECS = [
+    {"name": "query_payments", "annotations": {"readOnlyHint": True}},
+    {"name": "payment_stats", "description": "Statistics, though not flagged read-only."},
+    {"name": "send_payment_receipt", "annotations": {"destructiveHint": False}},
+    {"name": "delete_record", "annotations": {"destructiveHint": True}},
+    {"name": "mystery"},
+]
+
+
+@respx.mock
+async def test_a_rental_tools_deletions_get_their_own_tool_that_a_task_never_runs(tmp_path):
+    server = FakeServer(RENTALS, answer="done", specs=RENTAL_SPECS)
+    entry = {"name": "rentals", "label": "Rentals", "url": RENTALS, "token": "t"}
+    settings = main.Settings(
+        _env_file=None,
+        agent_api_token="t",
+        llm_api_key="sk-test",
+        data_dir=str(tmp_path),
+        mcp_servers=[entry],
+    )
+    async with httpx.AsyncClient() as http:
+        (read_only,) = main.build_connectors(settings, http)
+        assert read_only.service == "rentila" and not read_only.writes
+        names = {t.name for t in build_connector_tools([read_only])}
+        assert names == {"rentals_help", "rentals_read"}
+
+        settings.mcp_servers[0].writes = "confirm"
+        (rentals,) = main.build_connectors(settings, http)
+        registry = ToolRegistry(build_connector_tools([rentals]))
+        registry.extend(build_proposal_tools(registry))
+        ctx = context()
+        # Read-only by the service's own descriptions, though not flagged so.
+        assert await registry.run("rentals_read", {"tool": "payment_stats"}, ctx) == "done"
+        with pytest.raises(ToolError, match="is a delete: use rentals_delete"):
+            await registry.run("rentals_write", {"tool": "delete_record"}, ctx)
+        with pytest.raises(ToolError, match="is a delete: use rentals_delete"):
+            await registry.run("rentals_write", {"tool": "mystery"}, ctx)
+        with pytest.raises(ToolError, match="is a write: use rentals_write"):
+            await registry.run("rentals_delete", {"tool": "send_payment_receipt"}, ctx)
+
+        scheduled = ToolContext(Conversation(id="t", turn=1), scheduled=True)
+        call = {"tool": "delete_record", "arguments": {"id": 7}}
+        parked = await registry.run("rentals_delete", call, scheduled)
+        assert parked["status"] == "waiting_for_the_user"
+        assert scheduled.actions[0]["summary"] == (
+            'Rentals (may delete or overwrite): delete_record {"id": 7}'
+        )
+        with pytest.raises(ToolError, match="scheduled task"):
+            await registry.run("rentals_delete", call, scheduled, approved=True)
+        assert await registry.run("rentals_delete", call, context(), approved=True) == "done"
+    assert server.calls == [("payment_stats", {}), ("delete_record", {"id": 7})]
 
 
 def load_login():
