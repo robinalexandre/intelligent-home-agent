@@ -49,6 +49,17 @@ def resolver(monkeypatch):
     return use
 
 
+@pytest.fixture
+def listed(monkeypatch):
+    """DEV_LOCAL_HOSTS as the server's owner set it, for one test."""
+    monkeypatch.setattr(dev_providers, "LOCAL_HOSTS", {})
+
+    def use(value: str) -> None:
+        dev_providers.configure(value)
+
+    return use
+
+
 @pytest.mark.parametrize(
     "address",
     [
@@ -74,7 +85,7 @@ def test_never_these_addresses_even_on_the_local_network(address):
     "address", ["10.0.0.5", "192.168.1.50", "172.16.3.4", "fd00::1", "100.64.0.1"]
 )
 def test_private_addresses_only_on_the_users_say_so(address):
-    assert "local network" in address_refused(address, local_network=False)
+    assert address_refused(address, local_network=False) == "a private address"
     assert address_refused(address, local_network=True) is None
 
 
@@ -100,16 +111,52 @@ def test_a_typed_port_is_left_to_the_port_field():
             valid_port(bad)
 
 
-async def test_every_address_of_the_name_must_be_allowed(resolver):
+async def test_every_address_of_the_name_must_be_allowed(resolver, listed):
+    listed("git.example.com")
     resolver(git_example_com=[[PUBLIC, "127.0.0.1"]])
-    with pytest.raises(HostNotAllowed, match="127.0.0.1"):
+    with pytest.raises(HostNotAllowed, match="never calls it") as refused:
         await checked_addresses("git.example.com", 443, local_network=True)
+    assert "127.0.0.1" not in str(refused.value)
     resolver(git_example_com=[["192.168.1.50"]])
-    with pytest.raises(HostNotAllowed, match="local network"):
+    with pytest.raises(HostNotAllowed, match="DEV_LOCAL_HOSTS") as refused:
         await checked_addresses("git.example.com", 443, local_network=False)
+    assert "192.168" not in str(refused.value)
     assert await checked_addresses("git.example.com", 443, local_network=True) == ["192.168.1.50"]
     with pytest.raises(HostNotAllowed, match="resolved"):
         await checked_addresses("nowhere.example.com", 443, local_network=False)
+
+
+async def test_a_private_address_needs_the_host_listed_on_the_server(resolver, listed):
+    resolver(git_example_com=[["192.168.1.50"]])
+    listed("")
+    # The account's flag alone, as any paired app may send it, is not enough.
+    with pytest.raises(HostNotAllowed, match="add git.example.com to DEV_LOCAL_HOSTS"):
+        await checked_addresses("git.example.com", 443, local_network=True)
+    listed("other.example.com, git.example.com")
+    assert await checked_addresses("git.example.com", 443, local_network=True)
+
+
+async def test_ports_443_and_8443_unless_the_setting_names_another(resolver, listed):
+    resolver(git_example_com=[[PUBLIC]])
+    listed("")
+    for port in (443, 8443):
+        assert await checked_addresses("git.example.com", port, local_network=False)
+    with pytest.raises(HostNotAllowed, match="git.example.com:3443 to DEV_LOCAL_HOSTS"):
+        await checked_addresses("git.example.com", 3443, local_network=False)
+    with pytest.raises(HostNotAllowed):
+        await checked_addresses("git.example.com", 22, local_network=False)
+    listed("git.example.com:3443")
+    assert await checked_addresses("git.example.com", 3443, local_network=False)
+    assert dev_providers.port_refused("other.example.com", 3443)
+
+
+def test_the_setting_is_read_leniently(listed):
+    listed(" Git.Example.com:3443 ,, lab.example.com., bad:port:x ")
+    assert dev_providers.LOCAL_HOSTS == {
+        "git.example.com": {3443},
+        "lab.example.com": set(),
+        "bad": set(),
+    }
 
 
 class Stream(httpcore.AsyncNetworkStream):
@@ -174,8 +221,9 @@ async def test_no_unix_socket():
 async def test_a_provider_on_a_refused_host_is_blocked_before_any_connection(resolver):
     resolver(git_example_com=[["169.254.169.254"]])
     gitlab = GitLab(None, host="git.example.com", token="t", local_network=True)
-    with pytest.raises(ProviderBlocked, match="169.254.169.254"):
+    with pytest.raises(ProviderBlocked, match="never calls it") as refused:
         await gitlab.whoami()
+    assert "169.254" not in str(refused.value)
 
 
 def test_the_guarded_client_takes_no_proxy_from_the_environment(monkeypatch):

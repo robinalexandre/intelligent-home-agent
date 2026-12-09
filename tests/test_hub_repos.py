@@ -66,6 +66,7 @@ def names(monkeypatch):
         return [ADDRESSES.get(host, "93.184.215.14")]
 
     monkeypatch.setattr(dev_providers, "resolve", resolve)
+    monkeypatch.setattr(dev_providers, "LOCAL_HOSTS", {})
 
 
 @pytest.fixture
@@ -199,8 +200,34 @@ async def test_a_host_on_a_refused_address_is_never_added(hub):
         assert_error(answer, 422, "invalid", "host")
 
 
+async def test_the_apps_local_network_flag_needs_the_owners_setting(hub):
+    asked = {
+        "provider": "gitlab",
+        "host": "git.example.com",
+        "local_network": True,
+        "auth": "token",
+        "token": "t",
+    }
+    answer = await hub.call("POST", "/dev/accounts", asked)
+    assert_error(answer, 422, "host_not_allowed", "local_network")
+    assert "DEV_LOCAL_HOSTS" in answer.json()["detail"]
+    answer = await hub.call(
+        "POST", "/dev/accounts", {**asked, "local_network": False, "port": 3443}
+    )
+    assert_error(answer, 422, "invalid", "port")
+    assert "git.example.com:3443" in answer.json()["detail"]
+    assert hub.store.accounts == []
+    account = hub.store.add_account("gitlab", host="lab.example.com", auth="token")
+    answer = await hub.call("PUT", f"/dev/accounts/{account['id']}", {"local_network": True})
+    assert_error(answer, 422, "host_not_allowed", "local_network")
+    assert hub.store.account(account["id"])["local_network"] is False
+    for body in hub.bodies:
+        assert "192.168.1.60" not in body
+
+
 @respx.mock
 async def test_a_local_server_only_when_the_user_says_so_and_on_its_port(hub):
+    dev_providers.configure("git.example.com")
     me = respx.get("https://git.example.com:8443/api/v4/user").mock(
         return_value=httpx.Response(200, json=GL["user"])
     )

@@ -402,6 +402,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `GITHUB_OAUTH_CLIENT_ID` | unset | The client id of a GitHub App (or OAuth app) with device flow on, for signing in to GitHub from the app's followed repositories. Unset: the app asks for a token. Not a secret. |
 | `GITLAB_OAUTH_CLIENT_ID` | unset | The same for a GitLab application on gitlab.com (scopes `read_api`, `read_user`, and `api` for actions). |
 | `DEV_OAUTH_CLIENTS` | unset | `host=client_id` pairs, comma-separated, for GitHub Enterprise Server and self-managed GitLab. |
+| `DEV_LOCAL_HOSTS` | unset | Self-managed code hosts on your own network, `host` or `host:port`, comma-separated. Only these may resolve to a private address (for an account where you ticked "On my local network"), and only these may use a port besides 443 and 8443. |
 | `DEV_PROVIDER_POLL_SECONDS` | `300` | How often the server reads GitLab and Azure DevOps (signed in with a token) for the followed repositories; `0` turns it off. |
 
 ### Guides

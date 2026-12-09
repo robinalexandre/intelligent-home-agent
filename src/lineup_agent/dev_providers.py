@@ -197,14 +197,14 @@ def address_refused(address: str, local_network: bool) -> str | None:
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     if ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_unspecified:
-        return f"{ip} is a loopback, link-local, multicast or unspecified address"
+        return "a loopback, link-local, multicast or unspecified address"
     if ip.is_reserved:
-        return f"{ip} is a reserved address"
+        return "a reserved address"
     if ip.is_global:
         return None
     if local_network:
         return None
-    return f"{ip} is on a private network: tick 'on my local network' for this account"
+    return "a private address"
 
 
 async def _getaddrinfo(host: str, port: int) -> list[str]:
@@ -213,14 +213,58 @@ async def _getaddrinfo(host: str, port: int) -> list[str]:
     return list(dict.fromkeys(str(info[4][0]) for info in found))
 
 
+# DEV_LOCAL_HOSTS, set at startup (configure): the hosts that may resolve to a private address
+# for an account on the local network, each with the ports allowed besides 443 and 8443.
+LOCAL_HOSTS: dict[str, set[int]] = {}
+PORTS = frozenset({HTTPS_PORT, 8443})
+
+
+def configure(local_hosts: str | None) -> None:
+    """``DEV_LOCAL_HOSTS``: ``host`` or ``host:port`` entries, comma-separated."""
+    LOCAL_HOSTS.clear()
+    for entry in (local_hosts or "").split(","):
+        name, _, port = entry.strip().lower().partition(":")
+        if not name:
+            continue
+        ports = LOCAL_HOSTS.setdefault(name.rstrip("."), set())
+        if port.isdigit() and 1 <= int(port) <= 65535:
+            ports.add(int(port))
+
+
+def local_host(host: str) -> bool:
+    return host.lower() in LOCAL_HOSTS
+
+
+def local_refusal(host: str) -> str:
+    return (
+        f"{host} resolves to a private address. If it is your own server on your local "
+        f"network, add {host} to DEV_LOCAL_HOSTS in the server's settings and tick 'On my "
+        "local network' for this account."
+    )
+
+
+def port_refused(host: str, port: int) -> str | None:
+    if port in PORTS or port in LOCAL_HOSTS.get(host.lower(), set()):
+        return None
+    return (
+        f"Port {port} is not one the server calls: 443 and 8443, or add {host}:{port} to "
+        "DEV_LOCAL_HOSTS in the server's settings."
+    )
+
+
 # Swapped in tests: no test resolves a real name.
 resolve: Callable[[str, int], Awaitable[list[str]]] = _getaddrinfo
 
 
 async def checked_addresses(host: str, port: int, local_network: bool) -> list[str]:
-    """The host's addresses, every one allowed; raises ``HostNotAllowed`` otherwise."""
+    """The host's addresses, every one allowed; raises ``HostNotAllowed`` otherwise. A
+    private address needs both the account's ``local_network`` and the host in
+    ``DEV_LOCAL_HOSTS``; the reason never names an address."""
     if _is_ip(host):
         raise HostNotAllowed(f"{host} is an address, not a name")
+    if (why := port_refused(host, port)) is not None:
+        raise HostNotAllowed(why)
+    local_network = local_network and local_host(host)
     try:
         addresses = await resolve(host, port)
     except OSError as exc:
@@ -229,7 +273,9 @@ async def checked_addresses(host: str, port: int, local_network: bool) -> list[s
         raise HostNotAllowed(f"{host} could not be resolved")
     for address in addresses:
         if (why := address_refused(address, local_network)) is not None:
-            raise HostNotAllowed(f"{host}: {why}")
+            if why == "a private address":
+                raise HostNotAllowed(local_refusal(host))
+            raise HostNotAllowed(f"{host} resolves to {why}: the server never calls it")
     return addresses
 
 

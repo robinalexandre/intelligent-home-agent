@@ -29,7 +29,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, SecretStr, ValidationError, field_validator
 
-from lineup_agent import __version__, curation, hub_features, hub_repos, kb_store
+from lineup_agent import __version__, curation, dev_providers, hub_features, hub_repos, kb_store
 from lineup_agent.accounts import (
     GOOGLE_CALLBACK_PATH,
     WEB_RETURN_PATH,
@@ -3034,6 +3034,7 @@ def follow_repos(
     store = open_followed(app, settings, settings.hub_path)
     if store is None:
         return []
+    dev_providers.configure(settings.dev_local_hosts)
     dev = next(f for f in hub_features.FEATURES if f.name == "dev")
 
     def dev_off() -> bool:

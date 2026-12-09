@@ -880,6 +880,10 @@ class Settings(BaseSettings):
     github_oauth_client_id: str | None = None
     gitlab_oauth_client_id: str | None = None
     dev_oauth_clients: str | None = None
+    # Self-managed code hosts on the user's own network: "host" or "host:port" entries,
+    # comma-separated. Only these may resolve to a private address (for an account the user
+    # put on their local network), and only these may use a port besides 443 and 8443.
+    dev_local_hosts: str | None = None
     # How often the server reads GitLab and Azure DevOps (with a token) for the followed
     # repositories; 0 turns it off.
     dev_provider_poll_seconds: int = 300

@@ -3298,11 +3298,15 @@ Which repositories the dev activity (§7) follows, on which provider, for what
   refresh token or a device code: an account says only `has_token`. A token the host
   refuses is not kept (`422`, field `token`).
 - **Where the server connects.** A `host` is a domain name reached over https (an address
-  written as numbers is refused), on port 443 unless the account's `port` says otherwise.
+  written as numbers is refused), on port 443 or 8443, or a port `DEV_LOCAL_HOSTS` names
+  for that host (`422 invalid`, field `port`, otherwise).
   At every connection the name is resolved and every address it gets is checked: loopback,
   link-local (the cloud metadata address 169.254.169.254 included), multicast, unspecified
   and reserved addresses are always refused; private ones (RFC 1918, unique local, shared)
-  only for an account with `local_network`, which only the user turns on. The connection
+  only for an account with `local_network`, which only the user turns on and only for a
+  host the server's owner listed in `DEV_LOCAL_HOSTS` (`422 host_not_allowed`, field
+  `local_network`, otherwise; a paired app alone cannot open the user's network). No error
+  names a resolved address. The connection
   goes to the address checked, with the host's own name for TLS and `Host`, so an answer
   that changes in between is checked again. No proxy from the environment is used.
 - **Read-only by default.** A sign-in asks the provider's read scopes (`read_scopes`); the

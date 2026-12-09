@@ -4,7 +4,7 @@
 |---|---|
 | **What it does** | Your pull requests, review requests, pipeline runs and followed issues in the Lineup app, from the repositories you choose on GitHub, GitLab and Azure DevOps, with what each waits for: read, acknowledge, park, stop watching, track a review request; if you allow it, approve, merge and re-run on GitHub. Push notifications when a PR needs you, gets a comment, is ready to merge or ends, a review is asked of you, a run fails or an issue moves. |
 | **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. A notes repository (`NOTES_REPO`, `GITHUB_TOKEN`) that the pr-watch skill of [claude-code-kit](https://github.com/robinalexandre/claude-code-kit) syncs its `pr-watch/` folder to from your computers. |
-| **Settings** | `HUB_DEV=true`; `HUB_GITHUB_ACTIONS`, `HUB_GITHUB_POLL_SECONDS`, `HUB_GITHUB_RESYNC_SECONDS`, `HUB_WEBHOOK_SECRET`; for signing in from the app, `GITHUB_OAUTH_CLIENT_ID`, `GITLAB_OAUTH_CLIENT_ID`, `DEV_OAUTH_CLIENTS`; `DEV_PROVIDER_POLL_SECONDS`. Whether dev items are Pro is the rule set's kinds `pr`, `review`, `build`, `issue` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#dev-activity). |
+| **Settings** | `HUB_DEV=true`; `HUB_GITHUB_ACTIONS`, `HUB_GITHUB_POLL_SECONDS`, `HUB_GITHUB_RESYNC_SECONDS`, `HUB_WEBHOOK_SECRET`; for signing in from the app, `GITHUB_OAUTH_CLIENT_ID`, `GITLAB_OAUTH_CLIENT_ID`, `DEV_OAUTH_CLIENTS`; `DEV_PROVIDER_POLL_SECONDS`, `DEV_LOCAL_HOSTS`. Whether dev items are Pro is the rule set's kinds `pr`, `review`, `build`, `issue` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#dev-activity). |
 | **Check it works** | `GET /hub/v1/about` lists `dev` in `features` and says `api_level` 4 or more. Open Lineup's dev pane: your tracked PRs show, and `sources.github.refreshed_by` reads `assistant` within three minutes of the start. Settings > Followed repositories lists your accounts. |
 | **Verified** | The test suite only, against recorded answers of GitHub, GitLab and Azure DevOps and copies of the notes repository. The GitHub part is ported from a private deployment where it runs every day; the GitLab and Azure DevOps reads and the device sign-in were never run against the real services. |
 
@@ -31,10 +31,11 @@ and once on the app's first run: "Do you code? Follow your repositories", which 
   sent back to any app. Azure DevOps may also stay "through your computers": the server
   then never calls it (below).
 - **Only where it should connect.** A self-managed host is a name reached over https, on
-  port 443 unless you set another. The server checks the addresses it resolves to at every
-  connection and never calls itself, the cloud's metadata address or anything link-local;
-  an address on a private network only when you tick "On my local network" for that
-  account.
+  port 443 or 8443. The server checks the addresses it resolves to at every connection and
+  never calls itself, the cloud's metadata address or anything link-local. A server on
+  your own network needs two things: its name in `DEV_LOCAL_HOSTS` on the server
+  (`git.example.com`, or `git.example.com:3443` for another port), and "On my local
+  network" ticked for that account in the app.
 - **Read-only by default.** A sign-in asks for reading only. Approve, merge and re-run are
   a separate switch per account ("Allow actions"), off by default; with the device flow,
   turning it on asks you to sign in again with the write scopes.

@@ -84,6 +84,18 @@ def _provider(request: Request, store: FollowedRepos, account: dict[str, Any]):
     return dev_providers.of_account(account, token)
 
 
+def _listed_local(host: str) -> None:
+    """'On my local network' only for a host the server's owner listed (DEV_LOCAL_HOSTS):
+    a paired app alone may not open the user's network to the server's calls."""
+    if not dev_providers.local_host(host):
+        raise HubError(
+            422,
+            "host_not_allowed",
+            f"{host} is not in DEV_LOCAL_HOSTS: add it to the server's settings first.",
+            field="local_network",
+        )
+
+
 async def _allowed_host(host: str, port: int, local_network: bool) -> None:
     """The host resolves only to addresses the server may call (dev_providers)."""
     try:
@@ -251,6 +263,10 @@ async def add_account(request: Request, _me: AppDevice) -> Response:
         port = dev_providers.valid_port(body.get("port"))
     except ValueError as exc:
         raise invalid("port", str(exc)) from None
+    if (why := dev_providers.port_refused(host, port)) is not None:
+        raise invalid("port", why)
+    if local_network:
+        _listed_local(host)
     token = _token(body) if auth == "token" else ""
 
     async def create() -> tuple[int, Any]:
@@ -366,6 +382,8 @@ async def update_account(ident: str, request: Request, _me: AppDevice) -> Respon
     body = await read_json(request)
     keys = ("paused", "write", "everything", "local_network")
     changes = {key: _bool(body, key) for key in keys}
+    if changes["local_network"]:
+        _listed_local(account["host"])
     if "token" in body:
         if account["auth"] not in ("token", "device"):
             raise invalid("token", "This account does not sign in with a token.")
