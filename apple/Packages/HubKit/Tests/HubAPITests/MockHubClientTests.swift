@@ -442,6 +442,37 @@ struct MockHubClientTests {
         await #expect(throws: APIError.notFound) { try await mock.send(Routes.Watches.detail(made.id)) }
     }
 
+    @Test("Goals: listed with the week, made once per key, changed, refused and deleted")
+    func goals() async throws {
+        let mock = fixedMock()
+        let page = try await mock.send(Routes.Goals.list())
+        #expect(page.goals.count == 5 && page.catalog.offered == [.sessions, .steps, .activeMinutes, .mealDays, .weightKg])
+        #expect(page.goals.map(\.status) == [.onTrack, .behind, .onTrack, .done, .unknown])
+
+        let activity = try await mock.send(Routes.Goals.activity())
+        #expect(activity.week.days.count == 7 && activity.week.days.first?.date == activity.week.first)
+        #expect(activity.week.days.filter(\.future).allSatisfy { $0.steps == nil && $0.sessions == nil })
+        #expect(activity.week.days.contains { !$0.future && $0.steps != nil })
+
+        let input = GoalInput(metric: .steps, period: .week, target: 9000, label: " Walk   more ")
+        let made = try await mock.send(Routes.Goals.create(input, idempotencyKey: "k-goal")).goal
+        let again = try await mock.send(Routes.Goals.create(input, idempotencyKey: "k-goal")).goal
+        #expect(made.id == again.id && made.label == "Walk more" && made.period == .week)
+        #expect(try await mock.send(Routes.Goals.list()).goals.count == 6)
+
+        await #expect(throws: APIError.invalid(field: "period", detail: "weight_kg is a target to reach: it has no period.")) {
+            try await mock.send(Routes.Goals.create(GoalInput(metric: .weightKg, period: .week, target: 70)))
+        }
+        await #expect(throws: APIError.invalid(field: "target", detail: "target must be between 500 and 100000.")) {
+            try await mock.send(Routes.Goals.create(GoalInput(metric: .steps, period: .month, target: 5)))
+        }
+
+        let changed = try await mock.send(Routes.Goals.update(made.id, GoalInput(period: .month, target: 10_000, label: ""))).goal
+        #expect(changed.period == .month && changed.target == 10_000 && changed.label == nil)
+        _ = try await mock.send(Routes.Goals.delete(made.id))
+        await #expect(throws: APIError.notFound) { try await mock.send(Routes.Goals.delete(made.id)) }
+    }
+
     @Test("Reminders: validation and the If-Match conflict")
     func reminderErrors() async throws {
         let mock = fixedMock()

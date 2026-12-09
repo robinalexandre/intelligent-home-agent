@@ -914,6 +914,25 @@ extension Routes {
         }
     }
 
+    /// The Activity screen (§30): long-term goals and this week at a glance.
+    public enum Goals {
+        public static func list() -> Endpoint<GoalsPage> { .get("/goals") }
+
+        public static func activity() -> Endpoint<ActivityPage> { .get("/activity") }
+
+        /// Carries an `Idempotency-Key`, so a retry makes it once.
+        public static func create(_ input: GoalInput, idempotencyKey: String? = nil) -> Endpoint<GoalResponse> {
+            Endpoint.send(.post, "/goals", body: input, creating: true).reusing(idempotencyKey)
+        }
+
+        /// Only the fields sent change; the metric never does.
+        public static func update(_ id: String, _ input: GoalInput) -> Endpoint<GoalResponse> {
+            .send(.put, "/goals/\(segment(id))", body: input)
+        }
+
+        public static func delete(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/goals/\(segment(id))") }
+    }
+
     /// The Watches screen (§26): searches and prices followed across sites. The hub sends data
     /// only; the app writes the words.
     public enum Watches {

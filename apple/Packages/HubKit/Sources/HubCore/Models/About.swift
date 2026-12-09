@@ -103,6 +103,8 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     case mailSend = "mail_send"
     /// The Accounts screen: every mail, calendar and contacts account, added and paused from here (§28).
     case accounts
+    /// The Activity screen: long-term goals and this week at a glance (§30).
+    case goals
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).
@@ -128,6 +130,7 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
         case "/watches": self = .watches
         case "/mail/send/accounts": self = .mailSend
         case "/accounts": self = .accounts
+        case "/goals", "/activity": self = .goals
         default: return nil
         }
     }

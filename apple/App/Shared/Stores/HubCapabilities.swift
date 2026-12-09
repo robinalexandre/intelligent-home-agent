@@ -148,6 +148,7 @@ extension Place {
         case .sessions: [.sessions]
         case .sport, .recipes, .guides: [.guides]
         case .meals: [.meals]
+        case .activity: [.goals]
         case .tasks: [.tasks]
         case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy, .mailSend]
         case .places: [.location]
@@ -176,6 +177,7 @@ extension Route {
         case .recipes(.askAssistant): [.guides, .requests]
         case .recipes: [.guides]
         case .meals: [.meals]
+        case .activity: [.goals]
         case .watches: [.watches]
         case .knowledge: [.knowledge]
         case .settings(let route): route.features

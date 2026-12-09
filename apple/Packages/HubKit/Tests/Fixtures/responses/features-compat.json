@@ -122,6 +122,17 @@
       "restart_needed": false
     },
     {
+      "name": "goals",
+      "label": "Objectifs et activité",
+      "setting": "GOALS_ENABLED",
+      "on": true,
+      "default": true,
+      "served": true,
+      "switchable": false,
+      "missing": null,
+      "restart_needed": false
+    },
+    {
       "name": "location",
       "label": "Position et lieux",
       "setting": "LOCATION_ENABLED",
