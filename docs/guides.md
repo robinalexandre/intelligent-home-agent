@@ -34,6 +34,15 @@ else read from its start in `TIMEZONE`. Sessions are logged by the app's player,
 afterwards in the app, or noted by the assistant from the chat. For each exercise the app
 may ask, round by round, how hard it felt (RPE 1 to 10) with a short note.
 
+## Planned sessions
+
+Sport lists the days and times you plan to train, such as every Tuesday at 14:00 and every
+Friday at 7:30, in the phone's time zone. Lineup's Today offers the next session of your
+programme only around one of them: from two hours before until the end of that day, or
+until a session is logged for it (a morning session leaves an evening one still to do).
+With nothing planned, Today never offers it: you start the session from Sport whenever you
+like. An older server keeps offering it every day, as before.
+
 ## What the assistant does with it
 
 - `save_guide` creates or replaces a guide from structured data, and answers with its link
@@ -55,5 +64,5 @@ may ask, round by round, how hard it felt (RPE 1 to 10) with a short note.
 
 ## Data
 
-`guides.json`, `logs.json` (the latest 2,000 sessions), `trash.json` and `images/`, in
-`GUIDES_DIR`. Nothing leaves the server; the images are served only to paired devices.
+`guides.json`, `logs.json` (the latest 2,000 sessions), `schedule.json` (the planned
+sessions), `trash.json` and `images/`, in `GUIDES_DIR`. Nothing leaves the server; the images are served only to paired devices.

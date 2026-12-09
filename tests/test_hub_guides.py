@@ -1067,3 +1067,61 @@ def test_a_guide_saved_from_the_chat_refreshes_the_apps(app, monkeypatch):
             break
         time.sleep(0.01)
     assert sent == [({"guides"}, [])]
+
+
+# --- Planned sessions ----------------------------------------------------------------------
+
+
+def test_nothing_is_planned_at_first(app):
+    answer = app.get(f"{BASE}/workouts/schedule")
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"slots": [], "tz": "Europe/Paris", "window": None}
+
+
+def test_planned_sessions_are_kept_with_the_phones_zone(app):
+    body = {
+        "slots": [{"weekday": 5, "time": "07:30"}, {"weekday": 2, "time": "14:00"}],
+        "tz": "America/New_York",
+    }
+    answer = app.put(f"{BASE}/workouts/schedule", json=body)
+    assert answer.status_code == 200, answer.text
+    shown = answer.json()
+    assert shown["slots"] == [{"weekday": 2, "time": "14:00"}, {"weekday": 5, "time": "07:30"}]
+    assert shown["tz"] == "America/New_York"
+    assert shown["window"]["time"] in ("14:00", "07:30")
+    # Without tz, the zone stays; an empty list plans nothing.
+    answer = app.put(f"{BASE}/workouts/schedule", json={"slots": []})
+    assert answer.json() == {"slots": [], "tz": "America/New_York", "window": None}
+    assert app.get(f"{BASE}/workouts/schedule").json()["tz"] == "America/New_York"
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({}, "slots"),
+        ({"slots": [{"weekday": 9, "time": "14:00"}]}, "slots[0].weekday"),
+        ({"slots": [{"weekday": 2, "time": "2pm"}]}, "slots[0].time"),
+        ({"slots": [], "tz": "Mars/Olympus"}, "tz"),
+    ],
+)
+def test_a_wrong_schedule_names_its_field(app, body, field):
+    assert_error(app.put(f"{BASE}/workouts/schedule", json=body), 422, "invalid", field)
+
+
+def test_without_guides_there_is_no_schedule(app, monkeypatch):
+    monkeypatch.setattr(tools(app), "guides", None)
+    assert_error(app.get(f"{BASE}/workouts/schedule"), 404, "not_found")
+    overview = app.get(f"{BASE}/overview", params={"space": "perso"}).json()
+    assert overview["today"]["workout_schedule"] is None
+
+
+def test_the_overview_gives_the_schedule_in_perso_only(app):
+    every_day = [{"weekday": d, "time": "23:59"} for d in range(1, 8)]
+    app.put(f"{BASE}/workouts/schedule", json={"slots": every_day, "tz": "Europe/Paris"})
+    perso = app.get(f"{BASE}/overview", params={"space": "perso"}).json()["today"]
+    schedule = perso["workout_schedule"]
+    assert len(schedule["slots"]) == 7
+    assert schedule["window"]["time"] == "23:59"
+    assert schedule["window"]["from"] < schedule["window"]["until"]
+    pro = app.get(f"{BASE}/overview", params={"space": "pro"}).json()["today"]
+    assert pro["workout_schedule"] is None

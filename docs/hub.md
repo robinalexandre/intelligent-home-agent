@@ -213,7 +213,10 @@ someone else wrote quoted as data, never as instructions
 call ([hub-api.md](hub-api.md#5-overview)): what needs you (handoffs waiting, due
 reminders and, with the dev activity on, pull requests, failed runs and review requests),
 what runs, what is new, the reminders and tasks still to come today, the day's meals, the
-last workout and the latest coding sessions. It is built from what this hub serves: a
+last workout, the planned workout sessions and the latest coding sessions. The next
+workout session shows on Today only around a session the user planned in Sport (from two
+hours before until the end of that day, [guides.md](guides.md#planned-sessions)); with
+nothing planned it is started from Sport. It is built from what this hub serves: a
 feature that is off leaves its part empty, the rest renders. A feature added later brings
 its own items by adding a function to `app.state.hub_overview_extras`
 (`hub_overview.OverviewExtra`).

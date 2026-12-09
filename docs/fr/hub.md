@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 3fc6afa6c7c8cde2ac45a3787f51ba7082c1e02faffe72e186bd125320a225ae
+source-sha256: 8962172ab964935fef25cce26e97c8aa60908f24509fec9942e8d2c19f7af26e
 ---
 
 # Le hub : l'API de l'app Lineup

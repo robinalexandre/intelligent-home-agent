@@ -51,6 +51,7 @@ from lineup_agent.hub import (
     respond,
     visible,
 )
+from lineup_agent.workout_schedule import ScheduleError, check_slots, schedule_out
 
 # Guides, logs and meals are always personal (API §3).
 SPACE = "perso"
@@ -602,6 +603,29 @@ async def history_of_exercise(
         raise invalid("limit", f"limit must be a whole number from 1 to {HISTORY_MAX}.")
     logs = store.logs(guide_id or None, limit=MAX_LOGS)
     return respond(request, {"name": asked, "entries": exercise_history(logs, asked, count)})
+
+
+# --- Planned sessions (API §9.1) ---------------------------------------------------------
+
+
+@router.get("/workouts/schedule")
+async def get_workout_schedule(request: Request, me: AppDevice) -> Response:
+    return respond(request, schedule_out(_guides(request), datetime.now(UTC)))
+
+
+@router.put("/workouts/schedule")
+async def put_workout_schedule(request: Request, me: AppDevice) -> Response:
+    """Replaces the planned sessions whole; ``tz`` (the phone's zone) is kept when left out."""
+    store = _guides(request)
+    body = await read_json(request)
+    try:
+        slots = check_slots(body.get("slots"))
+    except ScheduleError as exc:
+        raise invalid(exc.field, str(exc)) from exc
+    tz = body.get("tz")
+    kept = store.schedule().get("tz") if tz is None else zone_name(tz)
+    store.save_schedule({"slots": [slot.json() for slot in slots], "tz": kept or store.timezone})
+    return respond(request, schedule_out(store, datetime.now(UTC)))
 
 
 # --- Images (API §9.4) -------------------------------------------------------------------

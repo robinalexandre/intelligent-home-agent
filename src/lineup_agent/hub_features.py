@@ -425,7 +425,7 @@ FEATURES: tuple[Feature, ...] = (
             "Programas de entrenamiento, recetas y guías para seguir.",
             "可照着做的训练计划、食谱和指南。",
         ),
-        paths=("/guides", "/logs", "/exercises", "/images"),
+        paths=("/guides", "/logs", "/exercises", "/workouts", "/images"),
     ),
     Feature(
         "meals",

@@ -813,7 +813,8 @@ call, built from what this hub serves.
     "reminders_later": [Reminder],
     "tasks": [Task],
     "meals": {"date": "2026-11-26", "meals": 2, "protein_g": 64, "kcal": 1180, "targets": {"protein_g": [100, 125], "kcal": [2300, 2500]}},
-    "last_workout": {"log_id": "a1b2c3d4e5f6", "day": "2026-11-24", "guide_title": "Full body", "session": "Session A"}
+    "last_workout": {"log_id": "a1b2c3d4e5f6", "day": "2026-11-24", "guide_title": "Full body", "session": "Session A"},
+    "workout_schedule": WorkoutSchedule
   },
   "recent_sessions": [SessionSummary],
   "sources": {}
@@ -884,8 +885,9 @@ AttentionItem = {
 - `today.reminders_later` holds the reminders not due yet that come later today (a
   repeat's next time, a one-off's `on`), by that time, as `GET /reminders` gives them
   (§6.1); `today.tasks` the assistants' tasks due now or later today, by time, as
-  `GET /tasks` gives them with their digest links (§6.3). `meals` and `last_workout` are
-  `null` in the Pro scope or when the food journal or the guides are off;
+  `GET /tasks` gives them with their digest links (§6.3). `meals`, `last_workout` and
+  `workout_schedule` (the planned sessions, §9.1) are `null` in the Pro scope or when the
+  food journal or the guides are off;
   `recent_sessions` (the 3 latest interactive sessions, §8) is `[]` when the scope is not
   the sessions' space or `HUB_SESSIONS` is off.
 - `generated_at` is to the minute, so an unchanged overview answers `304` within it.
@@ -1801,6 +1803,8 @@ keeps what it was sent. Guides and logs are always `perso`.
 | `PUT /logs/{id}` | `LogIn` | `{"log": Log}` (guide, `source`, `id`, `logged_at` kept) |
 | `DELETE /logs/{id}` | | `204` |
 | `GET /exercises/history?name=&guide_id=&limit=` | `limit` default 20 | `{"name", "entries": [{"log_id", "day", "session", "reps", "load", "done", "efforts": [{"round", "rpe", "note"}]}]}`, newest first, over every stored log |
+| `GET /workouts/schedule` | | `WorkoutSchedule` |
+| `PUT /workouts/schedule` | `{"slots": [WorkoutSlot], "tz"?: "Europe/Paris"}`, the whole list | `WorkoutSchedule` |
 
 ```json
 GuideSummary = {"id", "kind": "workout" | "recipe" | "guide", "title", "description", "updated_at",
@@ -1823,6 +1827,11 @@ LogIn = {"source": "timer" | "later" | "chat", "session", "started_at": instant 
 
 Log = LogIn fields, with "started_at": instant | null and "finished_at": instant | null,
   + {"id" (12 hex), "guide_id", "guide_title", "logged_at": instant, "updated_at"?: instant, "day", "time", "space": "perso"}
+
+WorkoutSlot = {"weekday": 1-7 (1 Monday, 7 Sunday), "time": "HH:MM"}
+
+WorkoutSchedule = {"slots": [WorkoutSlot], "tz": "Europe/Paris",
+  "window": {"day": "YYYY-MM-DD", "weekday", "time", "from": instant, "until": instant} | null}
 ```
 
 - `POST` and `PUT` take the whole log: `started_at` is required, and so is a `session`
@@ -1870,6 +1879,24 @@ Log = LogIn fields, with "started_at": instant | null and "finished_at": instant
   the logs latest first (as `GET /logs`), then the circuits' order: an exercise done in
   two circuits of one session is two entries with the same `log_id`. `day` is the log's
   own (`local_day` when the phone sent it).
+- **Planned sessions** (`/workouts/schedule`): the days and times the user plans a
+  session, "every Tuesday at 14:00", set from Sport. Aujourd'hui offers the next session
+  only inside `window`: from 2 hours before the planned time until the end of that day
+  (midnight in `tz`), or until a session is logged for it. A session logged on a planned
+  day counts for the planned time nearest to it that day (by its `day` and `time`), so a
+  morning session leaves the evening one open. `window` is the one open now, else the next
+  one, else `null` (nothing planned): the app compares `from` and `until` with its own
+  clock, so it opens on time without asking again. With nothing planned the session is
+  never offered on Aujourd'hui; it is started from Sport.
+- `PUT` replaces the whole list: at most 14 slots, duplicates dropped, kept in the week's
+  order. `tz` is the phone's IANA zone; left out, the stored one stays (the server's
+  `TIMEZONE` at first). A wrong slot answers `422` with its `field` (`slots[0].time`).
+  It sends the silent refresh of the guides, like a guide saved.
+- **Compatibility**: an older server has no `/workouts/schedule` (`404`) and no
+  `today.workout_schedule` in the overview; the app then keeps offering the next session
+  always and shows no planning in Sport. An older app ignores the field and keeps doing so
+  on a newer server. No API level: the app goes by the overview's field and the route's
+  `404`.
 - A guide saved or changed (by the assistant, or from another device) sends a silent
   refresh with `changed: ["guides"]` (§11.2).
 
@@ -2240,6 +2267,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
 | `GET /guides`, `GET`/`PUT`/`DELETE /guides/{id}`, `POST /guides/{id}/restore`, `POST /guides/{id}/logs` | `app` | §9.1 |
 | `GET /logs`, `GET`/`PUT`/`DELETE /logs/{id}`, `GET /exercises/history` | `app` | §9.1 |
+| `GET`/`PUT /workouts/schedule` | `app` | §9.1 |
 | `GET /meals`, `POST /meals`, `PUT`/`DELETE /meals/{id}`, `POST`/`PUT /meals/{id}/estimate`, `POST /meals/advice` | `app` | §9.2 |
 | `GET /images/{name}`, `GET /meal-photos/{name}` | `app` | §9.4 |
 | `POST /assistant/requests`, `GET /assistant/requests/{id}` | `app` | §9.5 |

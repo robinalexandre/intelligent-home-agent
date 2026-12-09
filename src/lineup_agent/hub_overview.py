@@ -28,6 +28,7 @@ from lineup_agent.hub_sessions import Filters
 from lineup_agent.hub_space import SpaceScope, in_scope, space_settings
 from lineup_agent.hub_store import iso
 from lineup_agent.tools.assistant_reminders import is_due, runs_on, times_of
+from lineup_agent.workout_schedule import schedule_out
 
 # What a later feature adds to the overview (its own needs, runs, news): a callable that
 # takes the request and the context and gives lists of items by section, registered in
@@ -564,6 +565,11 @@ def _last_workout(request: Request) -> dict[str, Any] | None:
     }
 
 
+def _workout_schedule(request: Request, now: datetime) -> dict[str, Any] | None:
+    guides = getattr(request.app.state, "guides", None)
+    return schedule_out(guides, now) if guides is not None else None
+
+
 def dev_served(request: Request) -> bool:
     """The dev activity is on (hub_dev): its PRs, runs and reviews join the overview."""
     return getattr(request.app.state, "hub_pr_snapshot", None) is not None
@@ -638,6 +644,9 @@ async def get_overview(request: Request, me: AppDevice, scope: SpaceScope) -> Re
             "tasks": [t for t in tasks if in_scope(t["space"], scope)],
             "meals": _meals(request, ctx) if in_scope("perso", scope) else None,
             "last_workout": _last_workout(request) if in_scope("perso", scope) else None,
+            "workout_schedule": (
+                _workout_schedule(request, ctx.now) if in_scope("perso", scope) else None
+            ),
         },
         "recent_sessions": recent,
         "sources": sources,

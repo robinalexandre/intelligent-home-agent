@@ -1,6 +1,6 @@
 ---
 source: docs/guides.md
-source-sha256: e18004522d0b729e523800baaa38d0139b849fc630b7d9d55a44be96bc99c282
+source-sha256: b61755a9028d8d1cc192748b58f2fc49b7f11c1a222fe5769a5d21b7604689ca
 ---
 
 # Guides : séances de sport, recettes et guides pas à pas
@@ -42,6 +42,16 @@ le lecteur de séance de l'app, ajoutées après coup dans l'app, ou notées par
 depuis la discussion. Pour chaque exercice, l'app peut vous demander, tour par tour, quel
 effort vous avez ressenti (RPE de 1 à 10), avec une courte note.
 
+## Séances prévues
+
+Sport liste les jours et heures où vous prévoyez de vous entraîner, par exemple tous les
+mardis à 14 h et tous les vendredis à 7 h 30, dans le fuseau du téléphone. L'écran
+Aujourd'hui de Lineup ne propose la prochaine séance de votre programme qu'autour de l'une
+d'elles : de deux heures avant jusqu'à la fin de ce jour-là, ou jusqu'à ce qu'une séance
+soit notée pour elle (une séance du matin laisse celle du soir à faire). Sans rien de prévu,
+Aujourd'hui ne la propose jamais : vous lancez la séance depuis Sport quand vous voulez. Un
+serveur plus ancien continue de la proposer chaque jour, comme avant.
+
 ## Ce que l'assistant en fait
 
 - `save_guide` crée ou remplace un guide à partir de données structurées, et répond avec
@@ -65,6 +75,6 @@ effort vous avez ressenti (RPE de 1 à 10), avec une courte note.
 
 ## Les données
 
-`guides.json`, `logs.json` (les 2 000 dernières séances), `trash.json` et `images/`, dans
-`GUIDES_DIR`. Rien ne quitte le serveur ; les images ne sont servies qu'aux appareils
+`guides.json`, `logs.json` (les 2 000 dernières séances), `schedule.json` (les séances
+prévues), `trash.json` et `images/`, dans `GUIDES_DIR`. Rien ne quitte le serveur ; les images ne sont servies qu'aux appareils
 appairés.

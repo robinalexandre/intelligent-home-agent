@@ -147,6 +147,14 @@ class Meals:
 
 
 class Guides:
+    timezone = "Europe/Paris"
+
+    def schedule(self):
+        return {"slots": [{"weekday": 4, "time": "18:00"}], "tz": "Europe/Paris"}
+
+    def logs_between(self, start, end):
+        return [log for log in self.logs() if start <= log["day"] <= end]
+
     def logs(self, limit=20):
         return [
             {
@@ -501,6 +509,18 @@ async def test_today_holds_later_reminders_tasks_meals_and_the_last_workout(hub)
         "guide_title": "Full body",
         "session": "Séance A",
     }
+    # Thursday 26 November: the planned session of 18:00 is offered from 16:00 Paris time.
+    assert today["workout_schedule"] == {
+        "slots": [{"weekday": 4, "time": "18:00"}],
+        "tz": "Europe/Paris",
+        "window": {
+            "day": "2026-11-26",
+            "weekday": 4,
+            "time": "18:00",
+            "from": "2026-11-26T15:00:00Z",
+            "until": "2026-11-26T23:00:00Z",
+        },
+    }
 
 
 async def test_recent_sessions_and_every_source(hub):
@@ -619,6 +639,7 @@ async def test_without_a_config_repo_the_rest_still_renders(tmp_path, http, cloc
         "tasks": [],
         "meals": None,
         "last_workout": None,
+        "workout_schedule": None,
     }
     assert body["recent_sessions"] == [] and body["sources"] == {}
 

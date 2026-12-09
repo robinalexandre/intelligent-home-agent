@@ -690,6 +690,21 @@ class GuideStore:
             self._write(self._logs_file, left)
         return True
 
+    @property
+    def _schedule_file(self) -> Path:
+        return self.directory / "schedule.json"
+
+    def schedule(self) -> dict[str, Any]:
+        """The days and times the user plans their sessions (workout_schedule.py), as kept:
+        ``{"slots": [{"weekday", "time"}], "tz"}``; none planned is no slot."""
+        kept = self._read(self._schedule_file, {})
+        return kept if isinstance(kept, dict) else {}
+
+    def save_schedule(self, schedule: dict[str, Any]) -> None:
+        with self._lock:
+            self._write(self._schedule_file, schedule)
+        self._changed()
+
 
 def summary(guide: dict[str, Any]) -> dict[str, Any]:
     """What a list shows of a guide."""
