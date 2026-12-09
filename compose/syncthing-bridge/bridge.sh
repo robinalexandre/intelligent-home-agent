@@ -44,6 +44,11 @@ if [ -n "${BRIDGE_CRYPT_KEY:-}" ] && [ ! -f .git/git-crypt/keys/default ]; then
     exit 1
   }
 fi
+# Encrypted folders without the key: their files would be committed in clear.
+if grep -q 'filter=git-crypt' .gitattributes 2> /dev/null && [ ! -f .git/git-crypt/keys/default ]; then
+  echo "bridge: the repository encrypts folders (git-crypt): set NOTES_CRYPT_KEY" >&2
+  exit 1
+fi
 printf '%s\n' "$MACHINE" > .machine
 # This node only bridges: a sync started here by mistake must not capture anything.
 if [ ! -f "machines/$MACHINE.json" ]; then
