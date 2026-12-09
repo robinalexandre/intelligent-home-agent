@@ -144,6 +144,7 @@ describe('the chat in English', () => {
     expect(within(email).getByRole('button', { name: 'Don’t send' })).toBeInTheDocument();
     expect(within(email).getByRole('button', { name: 'Show more' })).toBeInTheDocument();
     expect(within(email).getAllByRole('term').map((term) => term.textContent)).toEqual(['From', 'To', 'Cc', 'Bcc', 'Subject']);
+    expect(within(email).getByText('4 recipients')).toBeInTheDocument();
     expect(screen.getByRole('timer')).toHaveTextContent(/^Sending in \d+ s$/);
     expect(screen.getByRole('button', { name: 'Cancel sending' })).toBeInTheDocument();
     expect(frenchLeft(chat(), data)).toEqual([]);

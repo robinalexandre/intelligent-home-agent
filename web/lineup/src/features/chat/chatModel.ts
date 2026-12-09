@@ -80,6 +80,25 @@ export function size(bytes: number): string {
   return `${megabytes} ${chatCopy.sizes.mb}`;
 }
 
+const OFFICE_KINDS: Record<string, string> = {
+  'vnd.openxmlformats-officedocument.wordprocessingml.document': 'DOCX',
+  'vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'XLSX',
+  'vnd.openxmlformats-officedocument.presentationml.presentation': 'PPTX',
+  msword: 'DOC',
+  'vnd.ms-excel': 'XLS',
+  'vnd.oasis.opendocument.text': 'ODT',
+  plain: 'TXT',
+};
+
+/** A file's kind from its MIME type: "PDF", "JPEG", "DOCX"; the raw type when it reads no better. */
+export function fileKind(type: string): string {
+  const subtype = type.split(';')[0]!.trim().toLowerCase().split('/')[1];
+  if (!subtype) return type;
+  if (OFFICE_KINDS[subtype]) return OFFICE_KINDS[subtype];
+  const short = subtype.replace(/^x-/, '').replace(/\+.*$/, '');
+  return /^[a-z0-9.-]{1,10}$/.test(short) ? short.toUpperCase() : type;
+}
+
 /** Why these files cannot go with one message, or null. */
 export function filesProblem(files: { name: string; size: number }[]): string | null {
   if (files.length > MAX_FILES) return chatCopy.composer.tooMany;

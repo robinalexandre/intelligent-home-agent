@@ -641,6 +641,10 @@
   border-radius: var(--radius-md);
   background: var(--bg);
 }
+.email-view__recipients {
+  margin: 0 0 var(--space-xs);
+  color: var(--label-secondary);
+}
 .email-view__fields {
   display: grid;
   gap: var(--space-xxs);

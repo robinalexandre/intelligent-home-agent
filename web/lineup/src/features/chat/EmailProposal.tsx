@@ -15,7 +15,7 @@ import { assistantName } from '../../shared/assistant';
 import { errorMessage } from '../../shared/copy';
 import { parseInstant } from '../../shared/format';
 import { useNow } from '../../shared/hooks';
-import { size, statusWord } from './chatModel';
+import { fileKind, size, statusWord } from './chatModel';
 import { chatCopy } from './copy';
 
 const PREVIEW_LINES = 6;
@@ -224,6 +224,7 @@ export function EmailView({ email }: { email: EmailPreview }) {
   ];
   return (
     <div className="email-view">
+      {email.recipients !== null ? <p className="email-view__recipients t-footnote">{chatCopy.email.recipients(email.recipients)}</p> : null}
       <dl className="email-view__fields">
         {rows.map(([label, value]) => (
           <div key={label} className="email-view__field">
@@ -262,6 +263,11 @@ export function EmailView({ email }: { email: EmailPreview }) {
               <span className="chat-file__name" data-hub-content>
                 {file.name}
               </span>
+              {file.type ? (
+                <span className="chat-file__size t-caption" data-hub-content>
+                  {fileKind(file.type)}
+                </span>
+              ) : null}
               {file.size !== null ? <span className="chat-file__size t-caption">{size(file.size)}</span> : null}
             </li>
           ))}

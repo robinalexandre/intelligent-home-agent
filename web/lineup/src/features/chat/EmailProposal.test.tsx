@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emailOf, type CardItem, type ChatMessage, type Thread } from '../../api/chat';
 import { clone, fixtures } from '../../test/fixtures';
 import { mockFetch, renderApp, signIn, type MockRoutes } from '../../test/renderApp';
+import { fileKind } from './chatModel';
 import { message } from './testing';
 import { chatTiming } from './useChat';
 
@@ -67,11 +68,12 @@ describe('an email to send in the card', () => {
     const fields = within(email).getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling?.textContent]);
     expect(fields).toEqual([
       ['De', 'Sam Lee <sam@example.com>'],
-      ['À', 'Max Carter <max@example.com>'],
+      ['À', 'max@example.com, lea@example.com'],
       ['Cc', 'kim@example.com'],
       ['Cci', 'archives@example.com'],
       ['Objet', 'Commande 1042 à la librairie'],
     ]);
+    expect(within(email).getByText('4 destinataires')).toBeInTheDocument();
     expect(within(email).getByText('Boîte Maison')).toBeInTheDocument();
     const text = within(email).getByText(/Merci pour ta commande/);
     // Line breaks are kept as the email has them.
@@ -82,7 +84,7 @@ describe('an email to send in the card', () => {
     expect(text).not.toHaveClass('email-view__text--clamped');
     expect(within(email).getByRole('button', { name: 'Afficher moins' })).toHaveAttribute('aria-expanded', 'true');
     const files = within(email).getByRole('list', { name: 'Pièces jointes' });
-    expect(within(files).getByRole('listitem')).toHaveTextContent('recu-1042.pdf47 Ko');
+    expect(within(files).getByRole('listitem')).toHaveTextContent('recu-1042.pdfPDF47 Ko');
     // Its own buttons, no checkbox: the card's selection holds the other action only.
     expect(within(email).queryByRole('checkbox')).toBeNull();
     expect(within(email).getByRole('button', { name: 'Envoyer' })).toBeEnabled();
@@ -242,5 +244,17 @@ describe('an email of a shape this app does not know', () => {
     // Optional parts may be missing; a file of an unknown shape is skipped.
     const lean = emailOf({ email: { ...email, cc: undefined, bcc: undefined, account: undefined, attachments: [{ size: 3 }, { name: 'a.txt' }], later: 1 } });
     expect(lean).toMatchObject({ cc: [], bcc: [], account: null, attachments: [{ name: 'a.txt', type: null, size: null }] });
+    expect(emailOf({ email })!.recipients).toBe(4);
+    for (const recipients of [undefined, '4', 0, 2.5]) expect(emailOf({ email: { ...email, recipients } })!.recipients).toBeNull();
+  });
+
+  it('names a file’s kind from its type', () => {
+    expect(fileKind('application/pdf')).toBe('PDF');
+    expect(fileKind('image/jpeg')).toBe('JPEG');
+    expect(fileKind('image/svg+xml')).toBe('SVG');
+    expect(fileKind('text/plain; charset=utf-8')).toBe('TXT');
+    expect(fileKind('application/vnd.openxmlformats-officedocument.wordprocessingml.document')).toBe('DOCX');
+    expect(fileKind('application/vnd.some-vendor.thing')).toBe('application/vnd.some-vendor.thing');
+    expect(fileKind('pdf')).toBe('pdf');
   });
 });

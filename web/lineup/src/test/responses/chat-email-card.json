@@ -16,7 +16,7 @@
     {
       "number": 1,
       "rev": "5c1e9a7b3d2f",
-      "summary": "Envoyer le brouillon « Commande 1042 à la librairie » à Max Carter <max@example.com> depuis Maison",
+      "summary": "Envoyer le mail de Maison (Sam Lee <sam@example.com>) — à max@example.com, lea@example.com; cc kim@example.com; cci archives@example.com; destinataires en tout : 4; objet : Commande 1042 à la librairie; texte : Bonjour Max, ⏎ ⏎ Merci pour ta commande n° 1042 à la librairie.; joindre recu-1042.pdf (application/pdf, 47 KB)",
       "read": "others",
       "status": "pending",
       "note": null,
@@ -25,9 +25,10 @@
       "email": {
         "account": "Maison",
         "from": "Sam Lee <sam@example.com>",
-        "to": ["Max Carter <max@example.com>"],
+        "to": ["max@example.com", "lea@example.com"],
         "cc": ["kim@example.com"],
         "bcc": ["archives@example.com"],
+        "recipients": 4,
         "subject": "Commande 1042 à la librairie",
         "preview": "Bonjour Max,\n\nMerci pour ta commande n° 1042 à la librairie.\nLe total fait 120,50 € : trois livres et la livraison.\n\nTu trouveras le reçu en pièce jointe.\nLe colis part demain matin.\n\nBonne journée,\nSam",
         "attachments": [{ "name": "recu-1042.pdf", "type": "application/pdf", "size": 48213 }],

@@ -51,7 +51,10 @@ export interface EmailPreview {
   to: string[];
   cc: string[];
   bcc: string[];
+  /** How many distinct addresses it goes to; null from a hub that does not say. */
+  recipients: number | null;
   subject: string;
+  /** The whole text, line breaks kept. */
   preview: string;
   attachments: EmailAttachment[];
   digest: string | null;
@@ -96,6 +99,8 @@ export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
     to,
     cc,
     bcc,
+    recipients:
+      typeof email.recipients === 'number' && Number.isInteger(email.recipients) && email.recipients > 0 ? email.recipients : null,
     subject: email.subject,
     preview: email.preview,
     attachments,
