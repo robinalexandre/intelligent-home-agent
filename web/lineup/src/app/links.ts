@@ -45,6 +45,9 @@ export const DEEP_LINKS = {
   places: 'places',
   /** Mails: what the assistant does to the user's emails by itself (§25). */
   mails: 'mails',
+  /** Veilles: searches and prices followed across sites (§26), and one watch. */
+  watches: 'watches',
+  watch: 'watch/:id',
 } as const;
 
 export type DeepLinkKind = keyof typeof DEEP_LINKS;
@@ -126,6 +129,8 @@ export const paths = {
   guides: () => '/guides',
   tasks: () => '/tasks',
   mails: () => '/mails',
+  watches: () => '/watches',
+  watch: (id: string) => `/watch/${enc(id)}`,
   knowledge: () => '/note',
   search: () => '/search',
   chat: () => '/chat',

@@ -96,6 +96,8 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     case mainChannels = "main_channels"
     /// The Mails screen: the mail rules, the sender rules offered, and what they did (§25).
     case mailAutomations = "mail_automations"
+    /// The Watches screen: searches and prices followed across sites (§26).
+    case watches
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).
@@ -118,6 +120,7 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
         case "/chat": self = .chat
         case "/main-channels": self = .mainChannels
         case "/mail/automations/rules": self = .mailAutomations
+        case "/watches": self = .watches
         default: return nil
         }
     }

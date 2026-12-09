@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 89fbd438011d94465909158ff19cf715ba7ef24233e6df89101b73e2c58e19f0
+source-sha256: be9cb8b3ba078a5e61a8681967201e1894829d50792f5f26c14b38a6a7b2e024
 ---
 
 # Lineup
@@ -125,7 +125,7 @@ Tout est éteint tant que vous ne l'avez pas configuré, et l'assistant ne conna
 qui est allumé.
 
 <!-- features:start -->
-225 fonctions en 18 catégories, chacune en une ligne ici :
+227 fonctions en 18 catégories, chacune en une ligne ici :
 
 - **Il apprend à vous connaître** (12) : Avec le temps, il apprend comment vous vivez et travaillez, en fait plus avant que vous demandiez et vous demande moins : une pensée chaque matin, des habitudes qu'il vérifie face à ce que vous avez vraiment fait, des idées, de petites tâches qu'il propose de faire seul quand vous dites toujours oui, un portrait de vous que vous lisez puis adoptez ou écartez. Tout reste sur votre ordinateur.<br><img src="../images/features/learns.webp" width="420" alt="Il apprend à vous connaître">
 - **Il se souvient, et vous voyez tout** (14) : Il retient ce que vous lui dites, garde la trace de vos conversations passées et cherche dans vos propres notes avant de dire qu'il ne sait pas. Tout ce qu'il sait tient dans des fichiers que vous pouvez lire et ranger, et dans l'app sous forme de carte.<br><img src="../images/features/memory.webp" width="420" alt="Il se souvient, et vous voyez tout">
@@ -139,14 +139,14 @@ qui est allumé.
 - **Météo et plein air** (9) : La météo partout, le vent par spot, le surf par plage, des créneaux secs pour un tour à vélo ou une randonnée, le vent mesuré maintenant, les marées, et un message quand un bon créneau arrive.
 - **Alimentation et santé** (14) : Un journal alimentaire à partir d'une photo, des programmes d'entraînement et leur lecteur, des recettes avec minuteurs, le poids, le sommeil, le cœur et le sport de Withings, le tout gardé sur votre serveur.<br><img src="../images/features/health.webp" width="420" alt="Alimentation et santé">
 - **Rappels et tâches** (7) : Des tâches programmées qui se taisent quand il n'y a rien de neuf, des rappels sur votre téléphone, dans un dépôt ou dans Rappels d'Apple.<br><img src="../images/features/tasks.webp" width="420" alt="Rappels et tâches">
-- **Web et navigateur** (14) : La recherche avec n'importe quel modèle, des pages lues de site en site, les pages hostiles repérées, des enquêtes, et un vrai Chrome pour les sites derrière votre connexion.<br><img src="../images/features/web.webp" width="420" alt="Web et navigateur">
+- **Web et navigateur** (16) : La recherche avec n'importe quel modèle, des pages lues de site en site, les pages hostiles repérées, des enquêtes, et un vrai Chrome pour les sites derrière votre connexion.<br><img src="../images/features/web.webp" width="420" alt="Web et navigateur">
 - **Travail et code** (17) : Pour qui code : pull requests et dépôts, des tâches de code qui finissent en pull request, une veille de sécurité, vos sessions Claude Code, des passations qui se lancent seules, vos serveurs.<br><img src="../images/features/code.webp" width="420" alt="Travail et code">
 - **Argent** (3) : Vos placements, en lecture seule, et toute banque ou outil de comptabilité doté d'un serveur MCP.
 - **Apps et services** (3) : Notes d'Apple et la connexion iCloud, tout service doté d'un serveur MCP.
 - **Sécurité** (11) : Tenu par le code, quoi qu'on dise au modèle : ce qu'il lit ne peut pas le faire agir, chaque écriture est montrée d'abord, mot pour mot, et serrures, suppressions et monde extérieur attendent votre oui.<br><img src="../images/features/security.webp" width="420" alt="Sécurité">
 - **Auto-hébergement** (18) : Un assistant d'installation, n'importe quel modèle ou votre abonnement Claude, Docker partout, Tailscale ou votre propre domaine, les secrets dans Doppler, mises à jour et sauvegardes en une commande.
 
-**[Les 225 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
+**[Les 227 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
 <!-- features:end -->
 
 L'app native sur l'iPhone et le Mac : [construisez-la vous-même](#lapp-native-lineup)
@@ -248,6 +248,7 @@ Chaque fonction ajoute ses propres règles par-dessus, décrites sur sa page :
 | [Des passations qui se lancent seules](hub.md#des-passations-qui-se-lancent-seules) | Éteint par défaut. Un ordinateur n'exécute une note que si une clé à laquelle il fait confiance l'a signée : la clé propre au hub, gardée dans `HUB_DIR`, approuvée une fois par ordinateur d'après l'empreinte qu'affiche le serveur. Le hub ne signe à nouveau qu'une note que sa propre signature couvre encore, toujours avec une nouvelle ligne de réponse (chaque tentative s'exécute une fois) ; le périmètre, le dépôt ou la branche d'une exécution ne changent que sur votre accord, jamais parce qu'une note ou un compte rendu le demande. |
 | [Guides](guides.md#ce-que-lassistant-en-fait) | Éteint par défaut. Après la lecture d'une page, d'un mail ou d'un fichier, enregistrer un guide attend votre accord : ce qu'il garde revient plus tard à l'assistant. Les images sont gardées sur le serveur, jamais sous forme d'adresse web. |
 | [Journal alimentaire](meals.md#ce-que-lassistant-en-fait) | Éteint par défaut. Les mots d'un repas arrivent au modèle comme des données, jamais comme des instructions ; la photo d'un repas venu de la discussion doit être une photo que vous avez envoyée. Les photos perdent leurs métadonnées et ne sont servies qu'aux appareils appairés. |
+| [Veilles](watches.md#sécurité) | Éteintes par défaut. Elles ne font que relever et prévenir : aucune source n'achète, ne contacte, ne remplit de formulaire ni n'agit sur un site, et aucun outil ne tourne pendant un passage. Les offres sont gardées comme des données ; celle dont les mots s'adressent à un assistant est signalée et nommée de façon neutre ; lire des offres marque la demande comme après une recherche web. Un plafond de recherches et de lectures par le modèle par veille. |
 | [Où vous êtes](location.md#ce-que-lassistant-en-fait) | Éteint par défaut. Une écriture d'une demande qui a lu votre position est refusée quand elle la contient (rue, point de repère, lien de carte, coordonnées) ; un tel tour ne garde que ses noms d'outils dans le journal. Les noms de lieux sont éteints par défaut : allumés, chaque recherche envoie une position hors de vos lieux au serveur de cartes que vous avez choisi, et ses noms arrivent au modèle raccourcis, sans ceux qui s'adressent à un assistant. Les positions passées s'ouvrent dans l'app Apple derrière le verrou de l'appareil, et dans un navigateur seulement après une vérification par la clé d'accès créée dans les minutes qui suivent l'appairage ; un code créé dans un navigateur n'appaire jamais un appareil qui les lit. |
 | [La mémoire sur la carte des connaissances](memory-notes.md#ce-quil-écrit-et-où) | Allumé par défaut avec la base de connaissances. Une copie de la mémoire, écrite seulement sur votre serveur ou dans un dossier qu'un dépôt de notes chiffre, et jamais envoyée vers un dépôt distant quand les notes y partent ; une ligne qui ressemble à une clé, un jeton ou un mot de passe ne devient pas une note. Le texte de chaque fait part une fois au modèle, comme des données, pour trouver ses sujets. |
 | [Les pensées de la nuit](dreams.md#règles) | Éteint par défaut. Deux appels au modèle sans outils ; ce que disent le journal, les notes, les événements et les rappels, ce sont des données. Une pensée ou un fait à retenir est une proposition racontée dans le point du matin, et rien n'est écrit dans la mémoire sans votre oui. |
@@ -388,6 +389,9 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
 
 - **Telegram** : écrit d'après la documentation de la Bot API, testé seulement face à une
   imitation.
+- **Veilles** : les pages, les flux, les recherches web, l'API Browse d'eBay et le pont
+  privé ont seulement été simulés ; les adresses de recherche du catalogue n'ont jamais été
+  ouvertes depuis ce dépôt ([watches.md](watches.md)).
 - **Mises à jour du serveur** : la proposition, l'installation, la vérification et le
   retour en arrière ont tourné seulement face à un GitHub, un clone, une pile et une API
   Docker simulés ; la première vraie version après elles sera leur premier vrai essai

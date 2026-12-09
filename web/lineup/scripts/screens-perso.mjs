@@ -1,6 +1,16 @@
 // The Perso screens of `npm run screenshots`: their mock answers and their shots, one block
 // per feature. `fixture(name)` reads src/test/responses/<name>.json.
 
+import { readFileSync } from 'node:fs';
+
+const WATCH_FIXTURES = ['watch', 'watch-flights', 'watch-flat', 'watch-coffee', 'watch-hotel', 'watch-car'];
+const watchId = (name) =>
+  JSON.parse(readFileSync(new URL(`../src/test/responses/${name}.json`, import.meta.url), 'utf8')).watch.id;
+const BIKE = watchId('watch');
+const CAR = watchId('watch-car');
+/** The day the watches' fixtures were written. */
+const WATCHES_NOW = new Date('2026-12-09T10:00:00Z');
+
 /** Extra mock routes: `"METHOD /hub/v1/path": (url) => body`. */
 export function persoApi(fixture) {
   return {
@@ -41,6 +51,18 @@ export function persoApi(fixture) {
     'GET /hub/v1/mail/automations/rules': (url) => fixture(url.searchParams.get('lang') === 'en' ? 'mail-rules-en' : 'mail-rules'),
     'GET /hub/v1/mail/automations/activity': (url) =>
       fixture(url.searchParams.get('lang') === 'en' ? 'mail-activity-en' : 'mail-activity'),
+    // --- watches: the hub sends data only; each watch by its id
+    'GET /hub/v1/watches': () => fixture('watches'),
+    ...Object.fromEntries(
+      WATCH_FIXTURES.flatMap((name) => {
+        const body = fixture(name);
+        const id = JSON.parse(body).watch.id;
+        return [
+          [`GET /hub/v1/watches/${id}`, () => body],
+          [`POST /hub/v1/watches/${id}/seen`, () => JSON.stringify({ watch: JSON.parse(body).watch })],
+        ];
+      }),
+    ),
   };
 }
 
@@ -154,6 +176,13 @@ export const PERSO_SCREENS = [
   { name: 'mails', path: '/lineup/mails', narrow: true },
   { name: 'mails-end', path: '/lineup/mails', scrollToEnd: true, narrow: true },
   { name: 'mails-delete', path: '/lineup/mails', act: (page) => page.getByRole('button', { name: 'Supprimer' }).first().click() },
+  // --- watches, on the fixtures' day
+  { name: 'watches', path: '/lineup/watches', now: WATCHES_NOW, narrow: true },
+  { name: 'watch-bike', path: `/lineup/watch/${BIKE}`, now: WATCHES_NOW },
+  { name: 'watch-bike-end', path: `/lineup/watch/${BIKE}`, now: WATCHES_NOW, scrollToEnd: true },
+  { name: 'watch-car', path: `/lineup/watch/${CAR}`, now: WATCHES_NOW },
+  { name: 'watch-new', path: '/lineup/watches', now: WATCHES_NOW, click: 'Nouvelle veille', settleMs: 1200 },
+  { name: 'watch-delete', path: `/lineup/watch/${BIKE}`, now: WATCHES_NOW, click: 'Supprimer' },
   { name: 'today-perso', path: '/lineup/today', init: (now) => window.localStorage.setItem('lineup.scope', 'perso'), narrow: true },
   {
     name: 'today-perso-timer',

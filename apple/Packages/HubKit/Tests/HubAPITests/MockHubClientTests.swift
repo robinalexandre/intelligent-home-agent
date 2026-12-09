@@ -403,6 +403,45 @@ struct MockHubClientTests {
         #expect(sent?.query["lang"] == "fr")
     }
 
+    @Test("Watches: listed, opened and seen, made once per key, changed, paused and deleted")
+    func watches() async throws {
+        let mock = fixedMock()
+        let page = try await mock.send(Routes.Watches.list())
+        #expect(page.watches.count == 6 && page.sites.first?.key == "any" && page.limits.watches == 30)
+        #expect(page.watches.map(\.status) == [.ok, .ok, .ok, .ok, .paused, .needsComputer])
+        let bike = try #require(page.watches.first)
+        #expect(bike.best?.price != nil && bike.newCount == 2 && bike.change?.amount ?? 0 < 0)
+
+        let detail = try await mock.send(Routes.Watches.detail(bike.id)).watch
+        #expect(detail.groups.count == bike.offerCount && detail.history.count > 1)
+        #expect(detail.groups.contains { $0.offers.count > 1 })
+        #expect(detail.offers.contains { $0.isNew } && detail.offers.allSatisfy { $0.url?.scheme == "https" })
+        let seen = try await mock.send(Routes.Watches.seen(bike.id)).watch
+        #expect(seen.newCount == 0)
+        #expect(try await mock.send(Routes.Watches.detail(bike.id)).watch.offers.allSatisfy { !$0.isNew })
+
+        let input = WatchInput(
+            query: "Peugeot e-208", kind: .car, criteria: WatchCriteria(maxPrice: 18000, currency: "EUR", condition: .used),
+            sites: ["any"], every: "day", alerts: WatchAlerts(dropPercent: 5))
+        let made = try await mock.send(Routes.Watches.create(input, idempotencyKey: "k-watch")).watch
+        let again = try await mock.send(Routes.Watches.create(input, idempotencyKey: "k-watch")).watch
+        #expect(made.id == again.id && made.summary.name == "Peugeot e-208" && made.summary.status == .pending)
+        #expect(made.criteria.maxPrice == 18000 && made.alerts.dropPercent == 5)
+        #expect(try await mock.send(Routes.Watches.list()).watches.count == 7)
+
+        await #expect(throws: APIError.invalid(field: "query", detail: "query is required: what to look for.")) {
+            try await mock.send(Routes.Watches.create(WatchInput(query: " ", sites: ["any"])))
+        }
+
+        let renamed = try await mock.send(Routes.Watches.update(made.id, WatchInput(name: "e-208"))).watch
+        #expect(renamed.summary.name == "e-208" && renamed.summary.query == "Peugeot e-208")
+        let paused = try await mock.send(Routes.Watches.setPaused(made.id, true)).watch
+        #expect(paused.summary.paused && paused.summary.status == .paused && paused.summary.nextRun == nil)
+        _ = try await mock.send(Routes.Watches.delete(made.id))
+        _ = try await mock.send(Routes.Watches.delete(made.id))
+        await #expect(throws: APIError.notFound) { try await mock.send(Routes.Watches.detail(made.id)) }
+    }
+
     @Test("Reminders: validation and the If-Match conflict")
     func reminderErrors() async throws {
         let mock = fixedMock()

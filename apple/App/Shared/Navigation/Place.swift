@@ -33,13 +33,16 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     /// days of activity): a row of the Perso hub on iPhone, above Lieux; an item of the Perso
     /// group on Mac.
     case mails
+    /// Veilles: searches and prices followed across sites (hub-api.md §26); a row of the Perso hub
+    /// on iPhone, above Mails, and an item of the Perso group on Mac.
+    case watches
     /// Mac sidebar foot, only while a timer runs.
     case timers
 
     static let proHub: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .knowledge]
-    static let persoHub: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .knowledge, .mails, .places]
+    static let persoHub: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .knowledge, .watches, .mails, .places]
     static let proSidebar: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions]
-    static let persoSidebar: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .mails]
+    static let persoSidebar: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .tasks, .watches, .mails]
 
     static func hub(_ space: Space) -> [Place] { space == .pro ? proHub : persoHub }
 
@@ -70,6 +73,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .assistant: "sparkles"
         case .places: "mappin.and.ellipse"
         case .mails: "envelope"
+        case .watches: "binoculars"
         case .timers: "timer"
         }
     }
@@ -94,7 +98,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         switch self {
         case .today, .chat, .knowledge, .assistant, .places, .mails, .timers: nil
         case .pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions: .pro
-        case .sport, .meals, .recipes, .guides, .persoReminders, .tasks: .perso
+        case .sport, .meals, .recipes, .guides, .persoReminders, .tasks, .watches: .perso
         }
     }
 
@@ -125,6 +129,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .assistant: .settings(.assistantHome)
         case .places: .settings(.placesHome)
         case .mails: .settings(.mailsHome)
+        case .watches: .watches(.list)
         case .timers: .timers(.board)
         }
     }
@@ -158,6 +163,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
             .assistant
         case .settings(.placesHome), .settings(.places): .places
         case .settings(.mailsHome): .mails
+        case .watches: .watches
         case .chat: .chat
         case .search, .onboarding, .settings: nil
         }

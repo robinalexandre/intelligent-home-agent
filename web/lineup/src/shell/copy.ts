@@ -35,6 +35,7 @@ const fr = {
       return `Tâches ${ofAssistant()}`;
     },
     mails: 'Mails',
+    watches: 'Veilles',
     timers: 'Minuteurs',
     search: 'Recherche',
     settings: 'Réglages',
@@ -102,6 +103,7 @@ const en: typeof fr = {
       return `${assistantPossessive()} tasks`;
     },
     mails: 'Mail',
+    watches: 'Watches',
     timers: 'Timers',
     search: 'Search',
     settings: 'Settings',
@@ -155,6 +157,7 @@ const es: typeof fr = {
     dreams: 'Sueños',
     places: 'Lugares',
     mails: 'Correo',
+    watches: 'Seguimientos',
     pullRequests: 'Pull requests',
     reviews: 'Revisiones solicitadas',
     pipelines: 'Pipelines',
@@ -223,6 +226,7 @@ const zh: typeof fr = {
     dreams: '梦境',
     places: '地点',
     mails: '邮件',
+    watches: '关注',
     pullRequests: '拉取请求',
     reviews: '审查请求',
     pipelines: '流水线',

@@ -18,6 +18,8 @@ enum Route: Hashable, Sendable {
     case recipes(RecipesRoute)
     case timers(TimersRoute)
     case meals(MealsRoute)
+    /// Veilles: searches and prices followed across sites (hub-api.md §26).
+    case watches(WatchesRoute)
     case knowledge(KnowledgeRoute)
     case search(SearchRoute)
     case onboarding(OnboardingRoute)
@@ -47,6 +49,7 @@ enum Route: Hashable, Sendable {
         case .recipes(let route): route.presentation
         case .timers: .sheet
         case .meals(let route): route.presentation
+        case .watches: .push
         case .knowledge(let route): route.presentation
         case .search: .push
         case .onboarding: .cover
@@ -245,6 +248,13 @@ enum MealsRoute: Hashable, Sendable {
         case .photo: .cover
         }
     }
+}
+
+enum WatchesRoute: Hashable, Sendable {
+    /// `hub://watches`: every watch, where it stands and its best price now.
+    case list
+    /// `hub://watch/<id>`: its offers grouped across sites, its sites and its rules.
+    case detail(id: String)
 }
 
 enum KnowledgeRoute: Hashable, Sendable {

@@ -1,0 +1,144 @@
+{
+  "watch": {
+    "id": "w_b8d31d1d",
+    "name": "T3 à louer, Lyon 7e",
+    "query": "appartement T3 location Lyon 7e",
+    "kind": "property",
+    "paused": false,
+    "every": "3 hours",
+    "at": "09:00",
+    "status": "ok",
+    "best": {
+      "price": 1150.0,
+      "currency": "EUR",
+      "site": "annonces.example.com",
+      "offer_id": "o_32aae6f0c8"
+    },
+    "change": {
+      "amount": -40.0,
+      "percent": -3.4
+    },
+    "new_count": 0,
+    "offer_count": 2,
+    "last_run": "2026-12-09T08:00:00Z",
+    "next_run": "2026-12-09T11:00:00Z",
+    "criteria": {
+      "max_price": 1300.0,
+      "currency": "EUR",
+      "place": "Lyon",
+      "radius_km": 3,
+      "date_from": "",
+      "date_to": "",
+      "condition": "any"
+    },
+    "sites": [
+      {
+        "source": "leboncoin",
+        "label": "leboncoin",
+        "how": "computer",
+        "status": "needs_computer",
+        "count": 0,
+        "checked": "2026-12-09T08:00:00Z"
+      },
+      {
+        "source": "annonces.example.com",
+        "label": "annonces.example.com",
+        "how": "search",
+        "status": "ready",
+        "count": 2,
+        "checked": "2026-12-09T08:00:00Z"
+      }
+    ],
+    "alerts": {
+      "new": true,
+      "drop_percent": null,
+      "below": null,
+      "back_in_stock": false
+    },
+    "groups": [
+      {
+        "id": "g_32aae6f0c8",
+        "title": "T3 68 m², balcon, Jean Macé",
+        "best": {
+          "price": 1150.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_32aae6f0c8",
+            "site": "annonces.example.com",
+            "title": "T3 68 m², balcon, Jean Macé",
+            "price": 1150.0,
+            "currency": "EUR",
+            "url": "https://annonces.example.com/l/t3-jean-mace",
+            "place": "Lyon 7e",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 1190.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 1150.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_1c60f4cde4",
+        "title": "T3 lumineux 72 m², Gerland",
+        "best": {
+          "price": 1240.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_1c60f4cde4",
+            "site": "annonces.example.com",
+            "title": "T3 lumineux 72 m², Gerland",
+            "price": 1240.0,
+            "currency": "EUR",
+            "url": "https://annonces.example.com/l/t3-gerland",
+            "place": "Lyon 7e",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-12-04T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 1240.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "at": "2026-11-27T08:00:00Z",
+        "price": 1190.0
+      },
+      {
+        "at": "2026-12-04T08:00:00Z",
+        "price": 1150.0
+      }
+    ],
+    "spent": {
+      "month": "2026-11",
+      "calls": 5
+    },
+    "created": "2026-11-27T09:00:00Z"
+  }
+}

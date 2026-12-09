@@ -1,0 +1,160 @@
+{
+  "watch": {
+    "id": "w_1eefc837",
+    "name": "Vols Paris–Tokyo en avril",
+    "query": "vol Paris Tokyo aller-retour",
+    "kind": "trip",
+    "paused": false,
+    "every": "6 hours",
+    "at": "09:00",
+    "status": "ok",
+    "best": {
+      "price": 642.0,
+      "currency": "EUR",
+      "site": "google.com",
+      "offer_id": "o_51b6bed923"
+    },
+    "change": {
+      "amount": -38.0,
+      "percent": -5.6
+    },
+    "new_count": 0,
+    "offer_count": 2,
+    "last_run": "2026-12-09T08:00:00Z",
+    "next_run": "2026-12-09T14:00:00Z",
+    "criteria": {
+      "max_price": 700.0,
+      "currency": "EUR",
+      "place": "",
+      "radius_km": null,
+      "date_from": "2027-04-03",
+      "date_to": "2027-04-17",
+      "condition": "any"
+    },
+    "sites": [
+      {
+        "source": "google_flights",
+        "label": "Google Flights",
+        "how": "computer",
+        "status": "ready",
+        "count": 1,
+        "checked": "2026-12-09T08:00:00Z"
+      },
+      {
+        "source": "any",
+        "label": "any",
+        "how": "search",
+        "status": "ready",
+        "count": 2,
+        "checked": "2026-12-09T08:00:00Z"
+      }
+    ],
+    "alerts": {
+      "new": true,
+      "drop_percent": null,
+      "below": 650.0,
+      "back_in_stock": false
+    },
+    "groups": [
+      {
+        "id": "g_51b6bed923",
+        "title": "ANA via Francfort, 3 → 17 avril",
+        "best": {
+          "price": 642.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_51b6bed923",
+            "site": "google.com",
+            "title": "ANA via Francfort, 3 → 17 avril",
+            "price": 642.0,
+            "currency": "EUR",
+            "url": "https://flights.example.com/r/ana-fra",
+            "place": "",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-12-01T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-12-01T08:00:00Z",
+                "price": 698.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 680.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 642.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_442f4fab36",
+        "title": "Finnair via Helsinki, 4 → 16 avril",
+        "best": {
+          "price": 688.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_442f4fab36",
+            "site": "travel.example.com",
+            "title": "Finnair via Helsinki, 4 → 16 avril",
+            "price": 688.0,
+            "currency": "EUR",
+            "url": "https://travel.example.com/f/ay-hel",
+            "place": "",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 705.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 690.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 688.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "at": "2026-12-01T08:00:00Z",
+        "price": 698.0
+      },
+      {
+        "at": "2026-12-04T08:00:00Z",
+        "price": 680.0
+      },
+      {
+        "at": "2026-12-09T08:00:00Z",
+        "price": 642.0
+      }
+    ],
+    "spent": {
+      "month": "2026-11",
+      "calls": 20
+    },
+    "created": "2026-11-27T09:00:00Z"
+  }
+}

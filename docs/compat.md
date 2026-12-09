@@ -48,6 +48,11 @@ paired app only, so a stranger cannot tell which release runs there
 A level is never lowered. Each new level adds a row here and a line in hub-api.md where its
 routes are described.
 
+A feature the user can turn off needs no level: an app finds it by its name in `features`,
+which an older server simply does not list. The Watches screen is one (`watches`,
+[hub-api.md §26](hub-api.md#26-watches)): its routes are new, so an older app never calls
+them, and a newer app shows no Watches screen on a server without the name.
+
 ## How it is checked
 
 - **The server against every past release:** each release leaves the API it served in

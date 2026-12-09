@@ -225,6 +225,20 @@ class Strings:
     activity_alert_title: str
     activity_alert_label: str
     activity_alert_resume_label: str
+    # Watches (watches.py): a run's message, one line per rule that fired; {title} is the
+    # offer's (or watch_flagged_title), {price} and {old} written with their currency.
+    watch_title: str
+    watch_header: str
+    watch_line_first: str
+    watch_line_new: str
+    watch_line_drop: str
+    watch_line_below: str
+    watch_line_stock: str
+    watch_more: str
+    watch_flagged_title: str
+    watch_create_label: str
+    watch_resume_label: str
+    watch_delete_summary: str
     # {icon} {activity} {where} {day} {start} {end} {facts} {id}
     activity_alert_forecast: str
     # {icon} {activity} {where} {facts} {time} {station} {id}
@@ -863,6 +877,18 @@ LANGUAGES: dict[str, Strings] = {
         activity_alert_title="Outdoor",
         activity_alert_label="Activity alert",
         activity_alert_resume_label="Activity alert back on",
+        watch_title="Watches",
+        watch_header="🔎 {name}",
+        watch_line_first="{count} offers found, the best {price} on {site}: {title} {url}",
+        watch_line_new="New: {title}, {price} on {site} {url}",
+        watch_line_drop="Down {percent}%: {title}, {old} → {price} on {site} {url}",
+        watch_line_below="Under {below}: {title}, {price} on {site} {url}",
+        watch_line_stock="Back in stock: {title}, {price} on {site} {url}",
+        watch_more="And {count} more in Lineup.",
+        watch_flagged_title="an offer whose text speaks to an assistant",
+        watch_create_label="New watch",
+        watch_resume_label="Watch back on",
+        watch_delete_summary="Delete the watch «{name}» and its offers",
         activity_alert_forecast=(
             "{icon} {activity} · {where}, {day} {start}–{end}: {facts}. (alert no. {id})"
         ),
@@ -1270,6 +1296,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Food journal",
                 "the meals you noted in Lineup, their estimates and the day's balance",
             ),
+            "watches": (
+                "Watches",
+                "a search or a price followed across sites, told only when something changes",
+            ),
             "lineup": (
                 "The Lineup app",
                 "a link to pair an iPhone or a Mac with the app",
@@ -1318,6 +1348,10 @@ LANGUAGES: dict[str, Strings] = {
             "sentinel": (
                 "Home sentinel",
                 "motion while you are away, low batteries, devices offline",
+            ),
+            "watches": (
+                "Watches",
+                "new offers, price drops and returns in stock for what you follow",
             ),
         },
         draft_summary="{account} draft — {what}",
@@ -1800,6 +1834,19 @@ LANGUAGES: dict[str, Strings] = {
         activity_alert_title="Plein air",
         activity_alert_label="Alerte activité",
         activity_alert_resume_label="Alerte activité réactivée",
+        watch_title="Veilles",
+        watch_header="🔎 {name}",
+        watch_line_first="{count} offres trouvées, la meilleure à {price} sur {site} : {title} "
+        "{url}",
+        watch_line_new="Nouveau : {title}, {price} sur {site} {url}",
+        watch_line_drop="En baisse de {percent} % : {title}, {old} → {price} sur {site} {url}",
+        watch_line_below="Sous {below} : {title}, {price} sur {site} {url}",
+        watch_line_stock="De retour en stock : {title}, {price} sur {site} {url}",
+        watch_more="Et {count} de plus dans Lineup.",
+        watch_flagged_title="une offre dont le texte s'adresse à un assistant",
+        watch_create_label="Nouvelle veille",
+        watch_resume_label="Veille réactivée",
+        watch_delete_summary="Supprimer la veille « {name} » et ses offres",
         activity_alert_forecast=(
             "{icon} {activity} · {where}, {day} {start}–{end} : {facts}. (alerte n°{id})"
         ),
@@ -2244,6 +2291,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Journal des repas",
                 "les repas notés dans Lineup, leurs estimations et l'équilibre de la journée",
             ),
+            "watches": (
+                "Veilles",
+                "une recherche ou un prix suivi sur plusieurs sites, dit seulement quand ça bouge",
+            ),
             "lineup": (
                 "L'app Lineup",
                 "un lien pour appairer un iPhone ou un Mac avec l'app",
@@ -2292,6 +2343,10 @@ LANGUAGES: dict[str, Strings] = {
             "sentinel": (
                 "Sentinelle",
                 "mouvement en ton absence, piles faibles, appareils hors ligne",
+            ),
+            "watches": (
+                "Veilles",
+                "nouvelles offres, baisses de prix et retours en stock de ce que tu suis",
             ),
         },
         draft_summary="Brouillon {account} — {what}",

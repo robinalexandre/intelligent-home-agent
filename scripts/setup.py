@@ -978,6 +978,13 @@ def ask_meals(p: Prompter, env: dict[str, str]) -> None:
     turn_on(env, "meals")
 
 
+def ask_watches(p: Prompter, env: dict[str, str]) -> None:
+    p.say("  Watches: a search or a price followed across sites, told only when something")
+    p.say("  changes; 'any site' needs the web search, the Watches screen the hub")
+    p.say("  (docs/watches.md).")
+    turn_on(env, "watches")
+
+
 def ask_location(p: Prompter, env: dict[str, str]) -> None:
     with_hub(p, env)
     p.say("  Where you are: the app on your phone sends its position and its arrivals and")
@@ -1700,6 +1707,7 @@ GROUPS = [
     ),
     ("Guides (docs/guides.md)", ["GUIDES_ENABLED"]),
     ("Food journal (docs/meals.md)", ["MEALS_ENABLED"]),
+    ("Watches (docs/watches.md)", ["WATCHES_ENABLED"]),
     (
         "Where you are (docs/location.md)",
         [
@@ -1878,6 +1886,7 @@ FEATURES = {
     "hosting": "your servers at a hosting provider (Hostinger, Hetzner Cloud)",
     "investments": "your investments at Trade Republic, read-only (an unofficial API)",
     "web": "web search engine, web pages, investigations (search and pages are on anyway)",
+    "watches": "watches: a search or a price followed across sites, told when it changes",
     "browser": "a remote browser, for sites behind your login",
     "access": "how the agent is reached: this machine, the home network, Tailscale, a domain...",
 }
@@ -1892,7 +1901,7 @@ MENU = [
     ("places", ["location"]),
     ("work_code", ["github", "dev", "sessions", "signing", "jobs", "hosting"]),
     ("money", ["investments"]),
-    ("web_browser", ["web", "browser"]),
+    ("web_browser", ["web", "watches", "browser"]),
     ("server", ["access"]),
 ]
 # The order they are asked in: how it is reached and the chats first (the night, the
@@ -1914,6 +1923,7 @@ ASK_ORDER = [
     "drives",
     "documents",
     "web",
+    "watches",
     "memory",
     "knowledge",
     "github",
@@ -2092,6 +2102,7 @@ def ask_features(
         "sentinel": lambda: ask_sentinel(p, env),
         "guides": lambda: ask_guides(p, env),
         "meals": lambda: ask_meals(p, env),
+        "watches": lambda: ask_watches(p, env),
         "health": lambda: ask_health(p, env),
         "outdoor": outdoor,
         "location": lambda: ask_location(p, env),

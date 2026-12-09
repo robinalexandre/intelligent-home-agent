@@ -127,6 +127,7 @@ from lineup_agent.hub_signing import load_key, note_signer
 from lineup_agent.hub_space import open_space_settings
 from lineup_agent.hub_space import router as hub_space_router
 from lineup_agent.hub_store import HubStore
+from lineup_agent.hub_watches import router as hub_watches_router
 from lineup_agent.hub_webhook import HubWebhook
 from lineup_agent.hub_webhook import router as hub_webhook_router
 from lineup_agent.hub_whatsapp import router as hub_whatsapp_router
@@ -339,6 +340,8 @@ from lineup_agent.tools.workouts import (
 )
 from lineup_agent.transcription import Transcriber, shared_transcriber
 from lineup_agent.transcription import available as voice_available
+from lineup_agent.watch_sites import Ebay, Page, Reader, SearchUrls, ebay_marketplace
+from lineup_agent.watches import Sources, WatchRunner, WatchStore, build_watch_tools
 from lineup_agent.whatsapp import Waha, WhatsAppChannel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -803,7 +806,8 @@ def build_registry(
         registry.extend(
             build_location_tools(location, settings.timezone, home_name(settings), location.namer)
         )
-    registry.extend(build_connector_tools(build_connectors(settings, http)))
+    registry.connectors = build_connectors(settings, http)
+    registry.extend(build_connector_tools(registry.connectors))
     # The notes on this server, made at the first start, before kb clones them.
     kb_store.server_store(settings)
     if settings.kb_url and (kb_token := kb_store.kb_token(settings)):
@@ -964,6 +968,16 @@ def build_registry(
         )
         workout_sources.append(GuideLogWorkouts(registry.guides))
     registry.extend(build_workout_tools(settings.timezone, workout_sources))
+    # Searches and prices followed across sites (docs/watches.md); the hub serves the same
+    # watches (hub_watches.py).
+    registry.watches = build_watches(settings, http, llm, registry.connectors)
+    registry.extend(
+        build_watch_tools(
+            registry.watches.store if registry.watches else None,
+            registry.watches,
+            language=settings.language,
+        )
+    )
     registry.meals = build_meals(settings, llm, registry.guides)
     registry.extend(
         build_meal_tools(
@@ -1025,6 +1039,72 @@ def build_folder_suggestions(
         model=model,
         language=settings.language,
         enabled=settings.mail_folder_suggestions,
+    )
+
+
+def build_watches(
+    settings: Settings,
+    http: httpx.AsyncClient | None,
+    llm: LLMClient,
+    connectors: list[Connector] | None = None,
+) -> WatchRunner | None:
+    """The watches (docs/watches.md): their store, the sources they read and the runner
+    lifespan starts; the hub serves the same watches (hub_watches.py)."""
+    if not settings.watches_enabled or http is None:
+        return None
+    pages = WebPages(trusted_domains(settings.home_country, settings.web_trusted_domains))
+
+    async def fetch(url: str) -> Page:
+        # A clean request of its own: public addresses only, every redirect checked.
+        got = await pages.fetch(url, ToolContext(Conversation(id="watches")))
+        return Page(got.url, got.status, got.mimetype, got.text)
+
+    model = settings.watches_model or settings.llm_model
+    client = SubscriptionFirst(subscription_engine(settings, model), llm)
+    search = None
+    if settings.web_search_enabled and settings.web_search_backend != "native":
+        key = settings.web_search_api_key
+        engine = build_search_engine(
+            settings.web_search_backend,
+            http,
+            url=settings.web_search_url,
+            api_key=key.get_secret_value() if key else None,
+            language=settings.language,
+            country=settings.home_country,
+        )
+        search = SearchUrls(engine=engine)
+    elif settings.web_search_enabled:
+        search = SearchUrls(
+            llm=llm,
+            model=settings.web_search_model,
+            plan=subscription_engine(settings, settings.web_search_model),
+        )
+    bridge = next((c for c in connectors or [] if c.name == settings.watches_computer), None)
+    if settings.watches_computer and bridge is None:
+        log.warning("WATCHES_COMPUTER names no MCP_SERVERS entry: %s", settings.watches_computer)
+    reader = Reader(
+        fetch=fetch,
+        llm=client,
+        model=model,
+        search=search,
+        browse=bridge.browse if bridge is not None else None,
+    )
+    ebay = None
+    if settings.watches_ebay_client_id and settings.watches_ebay_client_secret:
+        ebay = Ebay(
+            http,
+            settings.watches_ebay_client_id,
+            settings.watches_ebay_client_secret.get_secret_value(),
+            ebay_marketplace(settings.watches_ebay_marketplace, settings.home_country),
+        )
+    store = WatchStore(Path(settings.data_dir) / "watches.json", settings.timezone)
+    return WatchRunner(
+        store,
+        Sources(reader, ebay),
+        language=settings.language,
+        calls_per_run=settings.watches_calls_per_run,
+        calls_per_month=settings.watches_calls_per_month,
+        quiet=(settings.watches_quiet_start, settings.watches_quiet_end),
     )
 
 
@@ -2648,13 +2728,14 @@ def start_hub(
     app.state.mail_automations = getattr(registry, "mail_automations", None)
     serve_guides(app, getattr(registry, "guides", None))
     serve_meals(app, getattr(registry, "meals", None))
+    serve_watches(app, getattr(registry, "watches", None))
     # What runs, for GET /hub/v1/about: it lists what of it the user did not turn off
     # (hub_features.py), so the app offers only the screens served here. The overview
     # (Today) is built from whatever else is served, so it is always there.
     features = {"settings", "overview"} | ({"push"} if app.state.hub_push.enabled else set())
     features |= {
         name
-        for name in ("autonomy", "followups", "sentinel", "guides", "meals")
+        for name in ("autonomy", "followups", "sentinel", "guides", "meals", "watches")
         if getattr(app.state, name) is not None
     }
     if app.state.folder_suggestions is not None:
@@ -2721,6 +2802,34 @@ def serve_meals(app: FastAPI, store: MealStore | None) -> None:
         app.state.hub_push.watch_meals(store)
 
 
+def serve_watches(app: FastAPI, runner: WatchRunner | None) -> None:
+    """The watches the hub serves; a run that changed one refreshes the apps."""
+    app.state.watches = runner
+    if runner is not None:
+        loop, push = asyncio.get_running_loop(), app.state.hub_push
+        runner.store.on_changed.append(
+            lambda: loop.call_soon_threadsafe(push.refresh_devices, {"watches"}, [])
+        )
+
+
+def start_watches(app: FastAPI, runner: WatchRunner | None) -> asyncio.Task | None:
+    """The watches' runs, their messages through the main chats or a push."""
+    if runner is None:
+        return None
+    title = strings(app.state.settings.language).watch_title
+
+    async def send(text: str) -> bool:
+        try:
+            await tell_user(app, title, text)
+        except (NotifyError, httpx.HTTPError) as exc:
+            # Not said: kept, tried again on the next round.
+            log.warning("Watch message not sent: %s", exc)
+            return False
+        return True
+
+    return asyncio.create_task(runner.watch(send))
+
+
 def live_switches(
     app: FastAPI, settings: Settings, registry: object
 ) -> dict[str, Callable[[bool], bool]]:
@@ -2744,6 +2853,25 @@ def live_switches(
             app.state.hub_features.add("meals")
         return (getattr(registry, "meals", None) is not None) == on
 
+    def watches(on: bool) -> bool:
+        runner = app.state.watches
+        if on and runner is None:
+            turned_on = settings.model_copy(update={"watches_enabled": True})
+            llm = getattr(registry, "llm", None) or NoApi()
+            http = getattr(app.state, "http", None)
+            runner = build_watches(turned_on, http, llm, getattr(registry, "connectors", None))
+            serve_watches(app, runner)
+            if runner is not None:
+                app.state.hub_features.add("watches")
+        task = getattr(app.state, "watch_task", None)
+        if on and runner is not None and task is None:
+            app.state.watch_task = start_watches(app, runner)
+        elif not on and task is not None:
+            # Off: the runs stop at once; the watches stay on disk for a switch back on.
+            task.cancel()
+            app.state.watch_task = None
+        return (getattr(registry, "watches", None) is not None) == on
+
     def autonomy(on: bool) -> bool:
         if granted is None:
             return not on
@@ -2758,7 +2886,13 @@ def live_switches(
         suggestions.enabled = on
         return True
 
-    return {"guides": guides, "meals": meals, "autonomy": autonomy, "mail_folders": mail_folders}
+    return {
+        "guides": guides,
+        "meals": meals,
+        "watches": watches,
+        "autonomy": autonomy,
+        "mail_folders": mail_folders,
+    }
 
 
 def start_dev(
@@ -3469,6 +3603,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             return True
 
         jobs.append(asyncio.create_task(alerts.watch(send_alert)))
+    # Searches and prices followed across sites (docs/watches.md).
+    app.state.watch_task = start_watches(app, getattr(registry, "watches", None))
+    if app.state.watch_task is not None:
+        jobs.append(app.state.watch_task)
     if (pets := build_pet_alerts(settings, devices)) is not None:
         title = strings(settings.language).pet_alert_title
         jobs.append(asyncio.create_task(pets.watch(lambda text: tell_user(app, title, text))))
@@ -3487,6 +3625,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 "follow_ups": watching_follow_ups is not None,
                 "mail_realtime": app.state.mail_watch is not None,
                 "sentinel": isinstance(sentinel, Sentinel),
+                "watches": app.state.watch_task is not None,
             }
         )
     log_setup(
@@ -3581,6 +3720,7 @@ app.include_router(hub_sentinel_router)
 app.include_router(self_update_router)
 app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
+app.include_router(hub_watches_router)
 app.include_router(hub_location_router)
 app.include_router(hub_passkeys_router)
 app.include_router(hub_sessions_router)

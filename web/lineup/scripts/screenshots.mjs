@@ -171,7 +171,7 @@ const ONLY = process.env.LINEUP_SHOTS?.split(',').filter(Boolean) ?? [];
 async function shoot(
   browser,
   base,
-  { name, path, scheme, width, height, signedIn, scrollToEnd = false, click = null, act, init, settleMs = 300, api = {} },
+  { name, path, scheme, width, height, signedIn, scrollToEnd = false, click = null, act, init, settleMs = 300, api = {}, now = NOW },
 ) {
   if (ONLY.length > 0 && !ONLY.some((prefix) => name.startsWith(prefix))) return null;
   if (LANG !== 'fr' && (click || act)) return null;
@@ -184,12 +184,12 @@ async function shoot(
     serviceWorkers: 'block',
   });
   const page = await context.newPage();
-  await page.clock.setFixedTime(NOW);
+  await page.clock.setFixedTime(now);
   if (signedIn) {
     await page.addInitScript((value) => window.localStorage.setItem('lineup.session.v1', value), JSON.stringify(session));
   }
   await page.addInitScript((value) => window.localStorage.setItem('lineup.language.v1', value), JSON.stringify(LANG));
-  if (init) await page.addInitScript(init, NOW.getTime());
+  if (init) await page.addInitScript(init, now.getTime());
   await page.route('**/hub/v1/**', (route) => {
     const request = route.request();
     const url = new URL(request.url());

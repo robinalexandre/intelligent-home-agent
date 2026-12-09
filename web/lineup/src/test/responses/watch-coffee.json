@@ -1,0 +1,188 @@
+{
+  "watch": {
+    "id": "w_9031e7ea",
+    "name": "Machine à café Barista",
+    "query": "machine expresso broyeur Barista",
+    "kind": "object",
+    "paused": false,
+    "every": "day",
+    "at": "09:00",
+    "status": "ok",
+    "best": {
+      "price": 529.0,
+      "currency": "EUR",
+      "site": "shop-a.example.com",
+      "offer_id": "o_6a9ef804b2"
+    },
+    "change": {
+      "amount": -20.0,
+      "percent": -3.6
+    },
+    "new_count": 0,
+    "offer_count": 1,
+    "last_run": "2026-12-09T08:00:00Z",
+    "next_run": "2026-12-10T08:00:00Z",
+    "criteria": {
+      "max_price": null,
+      "currency": "EUR",
+      "place": "",
+      "radius_km": null,
+      "date_from": "",
+      "date_to": "",
+      "condition": "any"
+    },
+    "sites": [
+      {
+        "source": "https://shop-a.example.com/p/barista-express",
+        "label": "https://shop-a.example.com/p/barista-express",
+        "how": "page",
+        "status": "ready",
+        "count": 1,
+        "checked": "2026-12-09T08:00:00Z"
+      },
+      {
+        "source": "https://shop-b.example.com/cafe/barista-express-inox",
+        "label": "https://shop-b.example.com/cafe/barista-express-inox",
+        "how": "page",
+        "status": "ready",
+        "count": 1,
+        "checked": "2026-12-09T08:00:00Z"
+      },
+      {
+        "source": "https://shop-c.example.com/item/48213",
+        "label": "https://shop-c.example.com/item/48213",
+        "how": "page",
+        "status": "ready",
+        "count": 1,
+        "checked": "2026-12-09T08:00:00Z"
+      }
+    ],
+    "alerts": {
+      "new": false,
+      "drop_percent": null,
+      "below": 500.0,
+      "back_in_stock": true
+    },
+    "groups": [
+      {
+        "id": "g_6a9ef804b2",
+        "title": "Sage Barista Express Inox",
+        "best": {
+          "price": 529.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_6a9ef804b2",
+            "site": "shop-a.example.com",
+            "title": "Sage Barista Express Inox",
+            "price": 529.0,
+            "currency": "EUR",
+            "url": "https://shop-a.example.com/p/barista-express",
+            "place": "",
+            "listed": "",
+            "available": true,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 599.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 579.0
+              },
+              {
+                "at": "2026-12-07T08:00:00Z",
+                "price": 549.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 529.0
+              }
+            ]
+          },
+          {
+            "id": "o_4d9b77300f",
+            "site": "shop-c.example.com",
+            "title": "Barista Express — acier",
+            "price": 569.0,
+            "currency": "EUR",
+            "url": "https://shop-c.example.com/item/48213",
+            "place": "",
+            "listed": "",
+            "available": true,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 589.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 569.0
+              }
+            ]
+          },
+          {
+            "id": "o_58ba7ca597",
+            "site": "shop-b.example.com",
+            "title": "Machine expresso Barista Express inox brossé",
+            "price": 599.0,
+            "currency": "EUR",
+            "url": "https://shop-b.example.com/cafe/barista-express-inox",
+            "place": "",
+            "listed": "",
+            "available": false,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 629.0
+              },
+              {
+                "at": "2026-12-07T08:00:00Z",
+                "price": 599.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "at": "2026-11-27T08:00:00Z",
+        "price": 589.0
+      },
+      {
+        "at": "2026-12-04T08:00:00Z",
+        "price": 579.0
+      },
+      {
+        "at": "2026-12-07T08:00:00Z",
+        "price": 549.0
+      },
+      {
+        "at": "2026-12-09T08:00:00Z",
+        "price": 529.0
+      }
+    ],
+    "spent": {
+      "month": "2026-11",
+      "calls": 0
+    },
+    "created": "2026-11-27T09:00:00Z"
+  }
+}

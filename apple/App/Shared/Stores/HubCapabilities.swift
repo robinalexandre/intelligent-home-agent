@@ -145,6 +145,7 @@ extension Place {
         case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy]
         case .places: [.location]
         case .mails: [.mailAutomations]
+        case .watches: [.watches]
         }
     }
 }
@@ -168,6 +169,7 @@ extension Route {
         case .recipes(.askAssistant): [.guides, .requests]
         case .recipes: [.guides]
         case .meals: [.meals]
+        case .watches: [.watches]
         case .knowledge: [.knowledge]
         case .settings(let route): route.features
         case .chat: [.chat]

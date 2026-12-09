@@ -1,0 +1,138 @@
+{
+  "watches": [],
+  "sites": [
+    {
+      "key": "any",
+      "label": "any",
+      "kinds": [
+        "object",
+        "property",
+        "car",
+        "trip",
+        "hotel",
+        "other"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "ebay",
+      "label": "eBay",
+      "kinds": [
+        "object",
+        "car"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "leboncoin",
+      "label": "leboncoin",
+      "kinds": [
+        "object",
+        "car",
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "vinted",
+      "label": "Vinted",
+      "kinds": [
+        "object"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "amazon",
+      "label": "Amazon",
+      "kinds": [
+        "object"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "booking",
+      "label": "Booking.com",
+      "kinds": [
+        "hotel"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "airbnb",
+      "label": "Airbnb",
+      "kinds": [
+        "hotel",
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "google_flights",
+      "label": "Google Flights",
+      "kinds": [
+        "trip"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "autoscout24",
+      "label": "AutoScout24",
+      "kinds": [
+        "car"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "idealista",
+      "label": "idealista",
+      "kinds": [
+        "property"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "zillow",
+      "label": "Zillow",
+      "kinds": [
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "rightmove",
+      "label": "Rightmove",
+      "kinds": [
+        "property"
+      ],
+      "how": "search",
+      "status": "ready"
+    }
+  ],
+  "limits": {
+    "watches": 30,
+    "sites": 8,
+    "every": [
+      "hour",
+      "3 hours",
+      "6 hours",
+      "12 hours",
+      "day",
+      "3 days",
+      "week"
+    ],
+    "search_every_min": "3 hours",
+    "calls_per_run": 8,
+    "calls_per_month": 200
+  }
+}

@@ -38,6 +38,16 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "mail-automations-activity": MailActivityPage.self,
     "mail-automations-rule": MailRuleResponse.self,
     "mail-automations-undone": MailActionResponse.self,
+    // Written by the server's own code (watches.py, a demo world run over a few days) for the
+    // Watches screen of docs/hub-api.md §26.
+    "watches": WatchesPage.self,
+    "watches-empty": WatchesPage.self,
+    "watch": WatchResponse.self,
+    "watch-flights": WatchResponse.self,
+    "watch-flat": WatchResponse.self,
+    "watch-coffee": WatchResponse.self,
+    "watch-hotel": WatchResponse.self,
+    "watch-car": WatchResponse.self,
     // Written by hand from the portrait and the dreams of docs/hub-api.md §21, §22
     // (hub_portrait.py, hub_dreams.py).
     "portrait": PortraitPage.self,
@@ -256,7 +266,14 @@ private let nullable: [String: Set<String>] = [
     ],
     "rule": ["folder", "to_account", "sender", "domain", "created_at", "last_used_at", "last"],
     "last": ["at"],
-    "offers": ["sender"],
+    // The Mails screen's offers (§25) and a watch's (§26).
+    "offers": ["sender", "price", "available"],
+    // The Watches screen (§26).
+    "watches": ["best", "change", "last_run", "next_run"],
+    "watch": ["best", "change", "last_run", "next_run", "created"],
+    "criteria": ["max_price", "radius_km"],
+    "alerts": ["drop_percent", "below"],
+    "sites": ["checked"],
     "activity": ["rule_id", "folder", "to_account", "at", "undone_at"],
     "action": ["rule_id", "folder", "to_account", "at", "undone_at"],
     "grants": ["created_at", "last_used_at"],

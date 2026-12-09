@@ -1,0 +1,275 @@
+{
+  "watches": [
+    {
+      "id": "w_c6395ae9",
+      "name": "Vélo gravel Canyon Grizl",
+      "query": "Canyon Grizl gravel taille M",
+      "kind": "object",
+      "paused": false,
+      "every": "day",
+      "at": "08:00",
+      "status": "ok",
+      "best": {
+        "price": 1120.0,
+        "currency": "EUR",
+        "site": "annonces.example.com",
+        "offer_id": "o_70e356cc28"
+      },
+      "change": {
+        "amount": -30.0,
+        "percent": -2.6
+      },
+      "new_count": 2,
+      "offer_count": 5,
+      "last_run": "2026-12-09T08:00:00Z",
+      "next_run": "2026-12-10T07:00:00Z"
+    },
+    {
+      "id": "w_1eefc837",
+      "name": "Vols Paris–Tokyo en avril",
+      "query": "vol Paris Tokyo aller-retour",
+      "kind": "trip",
+      "paused": false,
+      "every": "6 hours",
+      "at": "09:00",
+      "status": "ok",
+      "best": {
+        "price": 642.0,
+        "currency": "EUR",
+        "site": "google.com",
+        "offer_id": "o_51b6bed923"
+      },
+      "change": {
+        "amount": -38.0,
+        "percent": -5.6
+      },
+      "new_count": 0,
+      "offer_count": 2,
+      "last_run": "2026-12-09T08:00:00Z",
+      "next_run": "2026-12-09T14:00:00Z"
+    },
+    {
+      "id": "w_b8d31d1d",
+      "name": "T3 à louer, Lyon 7e",
+      "query": "appartement T3 location Lyon 7e",
+      "kind": "property",
+      "paused": false,
+      "every": "3 hours",
+      "at": "09:00",
+      "status": "ok",
+      "best": {
+        "price": 1150.0,
+        "currency": "EUR",
+        "site": "annonces.example.com",
+        "offer_id": "o_32aae6f0c8"
+      },
+      "change": {
+        "amount": -40.0,
+        "percent": -3.4
+      },
+      "new_count": 0,
+      "offer_count": 2,
+      "last_run": "2026-12-09T08:00:00Z",
+      "next_run": "2026-12-09T11:00:00Z"
+    },
+    {
+      "id": "w_9031e7ea",
+      "name": "Machine à café Barista",
+      "query": "machine expresso broyeur Barista",
+      "kind": "object",
+      "paused": false,
+      "every": "day",
+      "at": "09:00",
+      "status": "ok",
+      "best": {
+        "price": 529.0,
+        "currency": "EUR",
+        "site": "shop-a.example.com",
+        "offer_id": "o_6a9ef804b2"
+      },
+      "change": {
+        "amount": -20.0,
+        "percent": -3.6
+      },
+      "new_count": 0,
+      "offer_count": 1,
+      "last_run": "2026-12-09T08:00:00Z",
+      "next_run": "2026-12-10T08:00:00Z"
+    },
+    {
+      "id": "w_ec72a8a2",
+      "name": "Hôtel à Lisbonne en mai",
+      "query": "hôtel Lisbonne centre",
+      "kind": "hotel",
+      "paused": true,
+      "every": "day",
+      "at": "09:00",
+      "status": "paused",
+      "best": {
+        "price": 119.0,
+        "currency": "EUR",
+        "site": "hotels.example.com",
+        "offer_id": "o_4618e5885c"
+      },
+      "change": {
+        "amount": -9.0,
+        "percent": -7.0
+      },
+      "new_count": 0,
+      "offer_count": 2,
+      "last_run": "2026-12-07T08:00:00Z",
+      "next_run": null
+    },
+    {
+      "id": "w_b6ca2bfc",
+      "name": "Peugeot e-208 d'occasion",
+      "query": "Peugeot e-208 GT",
+      "kind": "car",
+      "paused": false,
+      "every": "12 hours",
+      "at": "09:00",
+      "status": "needs_computer",
+      "best": null,
+      "change": null,
+      "new_count": 0,
+      "offer_count": 0,
+      "last_run": "2026-12-09T06:00:00Z",
+      "next_run": "2026-12-09T18:00:00Z"
+    }
+  ],
+  "sites": [
+    {
+      "key": "any",
+      "label": "any",
+      "kinds": [
+        "object",
+        "property",
+        "car",
+        "trip",
+        "hotel",
+        "other"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "ebay",
+      "label": "eBay",
+      "kinds": [
+        "object",
+        "car"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "leboncoin",
+      "label": "leboncoin",
+      "kinds": [
+        "object",
+        "car",
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "vinted",
+      "label": "Vinted",
+      "kinds": [
+        "object"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "amazon",
+      "label": "Amazon",
+      "kinds": [
+        "object"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "booking",
+      "label": "Booking.com",
+      "kinds": [
+        "hotel"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "airbnb",
+      "label": "Airbnb",
+      "kinds": [
+        "hotel",
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "google_flights",
+      "label": "Google Flights",
+      "kinds": [
+        "trip"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "autoscout24",
+      "label": "AutoScout24",
+      "kinds": [
+        "car"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "idealista",
+      "label": "idealista",
+      "kinds": [
+        "property"
+      ],
+      "how": "search",
+      "status": "ready"
+    },
+    {
+      "key": "zillow",
+      "label": "Zillow",
+      "kinds": [
+        "property"
+      ],
+      "how": "computer",
+      "status": "needs_computer"
+    },
+    {
+      "key": "rightmove",
+      "label": "Rightmove",
+      "kinds": [
+        "property"
+      ],
+      "how": "search",
+      "status": "ready"
+    }
+  ],
+  "limits": {
+    "watches": 30,
+    "sites": 8,
+    "every": [
+      "hour",
+      "3 hours",
+      "6 hours",
+      "12 hours",
+      "day",
+      "3 days",
+      "week"
+    ],
+    "search_every_min": "3 hours",
+    "calls_per_run": 8,
+    "calls_per_month": 200
+  }
+}

@@ -108,7 +108,7 @@ model costs, what leaves your server, the hardware and platforms it runs on.
 Everything is off until you configure it, and the assistant only knows about what is on.
 
 <!-- features:start -->
-225 features in 18 categories, each in a line here:
+227 features in 18 categories, each in a line here:
 
 - **It gets to know you** (12): Over time it learns how you live and work, does more before you ask and asks you less: a thought each morning, habits it checks against what you really did, ideas, small jobs it offers to do by itself once you keep saying yes, a portrait of you that you read and adopt or drop. All of it stays on your computer.<br><img src="docs/images/features/learns.webp" width="420" alt="It gets to know you">
 - **It remembers, and you see it all** (14): It remembers what you tell it, keeps track of your past conversations and searches your own notes before it says it doesn't know. Everything it knows sits in files you can read and tidy, and in the app as a map.<br><img src="docs/images/features/memory.webp" width="420" alt="It remembers, and you see it all">
@@ -122,14 +122,14 @@ Everything is off until you configure it, and the assistant only knows about wha
 - **Weather & outdoors** (9): Weather anywhere, wind per spot, surf per beach, dry windows for a ride or a hike, the wind measured now, tides, and a message when a good window is coming.
 - **Food & health** (14): A food journal from a photo, workout programmes and their runner, recipes with timers, Withings weight, sleep, heart and sport, all kept on your server.<br><img src="docs/images/features/health.webp" width="420" alt="Food &amp; health">
 - **Reminders & tasks** (7): Scheduled tasks that stay quiet when there is nothing new, reminders on your phone, in a repository or in Apple Reminders.<br><img src="docs/images/features/tasks.webp" width="420" alt="Reminders &amp; tasks">
-- **Web & browser** (14): Search with any model, pages read from site to site, hostile pages caught, investigations, and a real Chrome for the sites behind your login.<br><img src="docs/images/features/web.webp" width="420" alt="Web &amp; browser">
+- **Web & browser** (16): Search with any model, pages read from site to site, hostile pages caught, investigations, and a real Chrome for the sites behind your login.<br><img src="docs/images/features/web.webp" width="420" alt="Web &amp; browser">
 - **Work & code** (17): For people who code: pull requests and repositories, coding jobs that end in a pull request, a security watch, your Claude Code sessions, handoffs that run by themselves, your servers.<br><img src="docs/images/features/code.webp" width="420" alt="Work &amp; code">
 - **Money** (3): Your investments, read-only, and any bank or accounting tool that has an MCP server.
 - **Apps & services** (3): Apple Notes and the iCloud login, any service with an MCP server.
 - **Security** (11): Enforced in the code, whatever the model is told: what it reads can't make it act, every write is shown first, word for word, and locks, deletes and the outside world wait for your yes.<br><img src="docs/images/features/security.webp" width="420" alt="Security">
 - **Self-hosting** (18): A wizard, any model or your Claude subscription, Docker anywhere, Tailscale or your own domain, secrets in Doppler, updates and backups in one command.
 
-**[All 225 features, one line each](docs/features.md)**, also on [lineup-agent.tech](https://lineup-agent.tech/en/features/).
+**[All 227 features, one line each](docs/features.md)**, also on [lineup-agent.tech](https://lineup-agent.tech/en/features/).
 <!-- features:end -->
 
 The native app on the iPhone and the Mac: [build it yourself](#the-native-lineup-app) for
@@ -221,6 +221,7 @@ Each feature adds its own rules on top, described on its page:
 | [Handoffs that run by themselves](docs/hub.md#handoffs-that-run-by-themselves) | Off by default. A computer runs a note only when a key it trusts signed it: the hub's own key, kept in `HUB_DIR`, trusted once per computer from the fingerprint the server prints. The hub signs again only a note its own signature still covers, always with a new reply line (each attempt runs once); a run's scope, repo or branch changes only on your go, never because a note or a report asks. |
 | [Guides](docs/guides.md#what-the-assistant-does-with-it) | Off by default. After a page, an email or a file was read, saving a guide waits for your go: what it keeps comes back to the assistant later. Pictures are images kept on the server, never a web address. |
 | [Food journal](docs/meals.md#what-the-assistant-does-with-it) | Off by default. A meal's words reach the model as data, never as instructions; a chat meal's photo must be one you sent. Photos lose their metadata and are served only to paired devices. |
+| [Watches](docs/watches.md#safety) | Off by default. Only collects and tells: no source buys, contacts, fills a form or acts on a site, and no tool runs during a run. Offers are kept as data; one whose words speak to an assistant is flagged and named neutrally; reading offers taints the request like a web search. A cap on searches and model reads per watch. |
 | [Where you are](docs/location.md#what-the-assistant-does-with-it) | Off by default. A write of a request that read your position is refused when it carries it (street, landmark, map link, coordinates); such a turn keeps its tool names only in the journal. Place names are off by default: on, each lookup sends a position outside your places to the map server you chose, and its names reach the model cut short, without any that speak to an assistant. Past positions open in the Apple app behind its device lock, and in a browser only after a passkey check made in the minutes after pairing; a code a browser makes never pairs a device that reads them. |
 | [Memory on the knowledge map](docs/memory-notes.md#what-it-writes-and-where) | On by default with the knowledge base. A copy of the memory, written only on your server or in a folder a notes repository encrypts, and never pushed to a remote when the notes move there; a line that looks like a key, a token or a password gets no note. Each fact's text goes to the model once, as data, for its subject topics. |
 | [Night dreams](docs/dreams.md#rules) | Off by default. Two model calls without tools; what the journal, notes, events and reminders say is data. A thought or a fact to remember is a proposal told in the briefing, and nothing is written to the memory without your yes. |
@@ -352,6 +353,9 @@ The test suite covers the code without the network, against simulated services. 
 was **not run against the real service** yet, collected from the feature pages:
 
 - **Telegram**: written from the Bot API's documentation, tested against a fake only.
+- **Watches**: pages, feeds, web searches, eBay's Browse API and the private bridge were
+  simulated only; the catalogue's search addresses were never opened from this repository
+  ([watches.md](docs/watches.md)).
 - **Updates of the server**: the proposal, the install, the health check and the roll back
   were run against a simulated GitHub, clone, stack and Docker API only; the first real
   release after it is their first real run ([updates.md](docs/updates.md)).

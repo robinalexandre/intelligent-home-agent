@@ -75,6 +75,8 @@ struct LaunchOptions: Equatable {
                 if options.link == nil { options.link = .route(Place.places.route()) }
             } else if raw.lowercased() == "mails" {
                 if options.link == nil { options.link = .route(Place.mails.route()) }
+            } else if raw.lowercased() == "watches" {
+                if options.link == nil { options.link = .route(Place.watches.route()) }
             } else {
                 options.tab = Router.Tab(rawValue: raw.lowercased())
                 if options.tab == nil { logger.error("-HubTab \(raw, privacy: .public): unknown, ignored") }

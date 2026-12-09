@@ -754,6 +754,36 @@ extension Routes {
             .send(.post, "/mail/automations/activity/\(segment(id))/undo", body: [String: String](), query: language)
         }
     }
+
+    /// The Watches screen (§26): searches and prices followed across sites. The hub sends data
+    /// only; the app writes the words.
+    public enum Watches {
+        public static func list() -> Endpoint<WatchesPage> { .get("/watches") }
+
+        public static func detail(_ id: String) -> Endpoint<WatchResponse> { .get("/watches/\(segment(id))") }
+
+        /// Its first look runs within a minute. Carries an `Idempotency-Key`, so a retry makes it once.
+        public static func create(_ input: WatchInput, idempotencyKey: String? = nil) -> Endpoint<WatchResponse> {
+            Endpoint.send(.post, "/watches", body: input, creating: true).reusing(idempotencyKey)
+        }
+
+        /// Only the fields sent change; `paused` alone pauses or resumes.
+        public static func update(_ id: String, _ input: WatchInput) -> Endpoint<WatchResponse> {
+            .send(.patch, "/watches/\(segment(id))", body: input)
+        }
+
+        public static func setPaused(_ id: String, _ paused: Bool) -> Endpoint<WatchResponse> {
+            update(id, WatchInput(paused: paused))
+        }
+
+        /// Gone for good with its offers; `204`, also when it is gone already.
+        public static func delete(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/watches/\(segment(id))") }
+
+        /// The user opened it: none of its offers is new any more.
+        public static func seen(_ id: String) -> Endpoint<WatchSummaryResponse> {
+            .send(.post, "/watches/\(segment(id))/seen", body: [String: String]())
+        }
+    }
 }
 
 // What the assistant learned about the user (§21) and what it thought about at night (§22).

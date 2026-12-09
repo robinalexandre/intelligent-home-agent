@@ -1,0 +1,294 @@
+{
+  "watch": {
+    "id": "w_c6395ae9",
+    "name": "Vélo gravel Canyon Grizl",
+    "query": "Canyon Grizl gravel taille M",
+    "kind": "object",
+    "paused": false,
+    "every": "day",
+    "at": "08:00",
+    "status": "ok",
+    "best": {
+      "price": 1120.0,
+      "currency": "EUR",
+      "site": "annonces.example.com",
+      "offer_id": "o_70e356cc28"
+    },
+    "change": {
+      "amount": -30.0,
+      "percent": -2.6
+    },
+    "new_count": 2,
+    "offer_count": 5,
+    "last_run": "2026-12-09T08:00:00Z",
+    "next_run": "2026-12-10T07:00:00Z",
+    "criteria": {
+      "max_price": 1800.0,
+      "currency": "EUR",
+      "place": "",
+      "radius_km": null,
+      "date_from": "",
+      "date_to": "",
+      "condition": "any"
+    },
+    "sites": [
+      {
+        "source": "any",
+        "label": "any",
+        "how": "search",
+        "status": "ready",
+        "count": 4,
+        "checked": "2026-12-09T08:00:00Z"
+      },
+      {
+        "source": "ebay",
+        "label": "eBay",
+        "how": "search",
+        "status": "ready",
+        "count": 2,
+        "checked": "2026-12-09T08:00:00Z"
+      }
+    ],
+    "alerts": {
+      "new": true,
+      "drop_percent": 5.0,
+      "below": null,
+      "back_in_stock": false
+    },
+    "groups": [
+      {
+        "id": "g_70e356cc28",
+        "title": "Gravel Canyon Grizl AL 6 taille M",
+        "best": {
+          "price": 1120.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_70e356cc28",
+            "site": "annonces.example.com",
+            "title": "Gravel Canyon Grizl AL 6 taille M",
+            "price": 1120.0,
+            "currency": "EUR",
+            "url": "https://annonces.example.com/v/88412",
+            "place": "Annecy",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-12-01T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-12-01T08:00:00Z",
+                "price": 1150.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 1120.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_ad29af525f",
+        "title": "Canyon Grizl 6 taille M + pédales",
+        "best": {
+          "price": 1380.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_ad29af525f",
+            "site": "ebay.com",
+            "title": "Canyon Grizl 6 taille M + pédales",
+            "price": 1380.0,
+            "currency": "EUR",
+            "url": "https://www.ebay.com/itm/204533011902",
+            "place": "Chambéry",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-12-09T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": true,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 1380.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_734432284d",
+        "title": "Canyon Grizl CF SL 7 taille M, 2023, très bon état",
+        "best": {
+          "price": 1450.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_734432284d",
+            "site": "velo.example.com",
+            "title": "Canyon Grizl CF SL 7 taille M, 2023, très bon état",
+            "price": 1450.0,
+            "currency": "EUR",
+            "url": "https://velo.example.com/annonce/grizl-cf-sl7-m",
+            "place": "Lyon",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 1690.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 1590.0
+              },
+              {
+                "at": "2026-12-07T08:00:00Z",
+                "price": 1570.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 1450.0
+              }
+            ]
+          },
+          {
+            "id": "o_edf4a3c11e",
+            "site": "ebay.com",
+            "title": "Canyon Grizl CF SL 7 — M — 2023",
+            "price": 1490.0,
+            "currency": "EUR",
+            "url": "https://www.ebay.com/itm/204512398871",
+            "place": "Grenoble",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 1720.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 1690.0
+              },
+              {
+                "at": "2026-12-07T08:00:00Z",
+                "price": 1590.0
+              },
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 1490.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_cb49c8f144",
+        "title": "Canyon Grizl 7 (reconditionné, garanti 1 an)",
+        "best": {
+          "price": 1749.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_cb49c8f144",
+            "site": "shop-a.example.com",
+            "title": "Canyon Grizl 7 (reconditionné, garanti 1 an)",
+            "price": 1749.0,
+            "currency": "EUR",
+            "url": "https://shop-a.example.com/p/grizl-7-reconditionne",
+            "place": "",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-11-27T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": false,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-11-27T08:00:00Z",
+                "price": 1799.0
+              },
+              {
+                "at": "2026-12-04T08:00:00Z",
+                "price": 1749.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "g_60d6182e1e",
+        "title": "Grizl CF SLX 8 eTap taille M",
+        "best": {
+          "price": 1790.0,
+          "currency": "EUR"
+        },
+        "offers": [
+          {
+            "id": "o_60d6182e1e",
+            "site": "velo.example.com",
+            "title": "Grizl CF SLX 8 eTap taille M",
+            "price": 1790.0,
+            "currency": "EUR",
+            "url": "https://velo.example.com/annonce/grizl-slx8",
+            "place": "Dijon",
+            "listed": "",
+            "available": null,
+            "condition": "",
+            "first_seen": "2026-12-09T08:00:00Z",
+            "last_seen": "2026-12-09T08:00:00Z",
+            "new": true,
+            "flagged": false,
+            "history": [
+              {
+                "at": "2026-12-09T08:00:00Z",
+                "price": 1790.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "history": [
+      {
+        "at": "2026-11-27T08:00:00Z",
+        "price": 1690.0
+      },
+      {
+        "at": "2026-12-01T08:00:00Z",
+        "price": 1150.0
+      },
+      {
+        "at": "2026-12-09T08:00:00Z",
+        "price": 1120.0
+      }
+    ],
+    "spent": {
+      "month": "2026-11",
+      "calls": 20
+    },
+    "created": "2026-11-27T09:00:00Z"
+  }
+}

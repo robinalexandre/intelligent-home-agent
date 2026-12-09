@@ -77,6 +77,9 @@ enum DeepLink: Hashable, Sendable {
         case "mails" where segments.isEmpty:
             self = .route(.settings(.mailsHome))
             return
+        case "watches" where segments.isEmpty:
+            self = .route(.watches(.list))
+            return
         case "meals" where segments.count <= 1:
             let day = segments.first.flatMap { LocalDay($0) }
             if segments.first != nil, day == nil { return nil }
@@ -108,6 +111,7 @@ enum DeepLink: Hashable, Sendable {
         case "guide": self = .route(.guide(id: id))
         case "log": self = .route(.sport(.editLog(id: id)))
         case "note": self = .route(.knowledge(.note(id: id)))
+        case "watch": self = .route(.watches(.detail(id: id)))
         default: return nil
         }
     }
@@ -154,6 +158,8 @@ enum DeepLink: Hashable, Sendable {
         case .settings(.dreams): components.host = "dreams"
         case .settings(.placesHome): components.host = "places"
         case .settings(.mailsHome): components.host = "mails"
+        case .watches(.list): components.host = "watches"
+        case .watches(.detail(let id)): components.host = "watch"; components.path = "/\(id)"
         case .knowledge(.note(let id)): components.host = "note"; components.path = "/\(id)"
         default: return nil
         }

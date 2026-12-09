@@ -456,6 +456,16 @@ def _daily_help(cfg: PromptConfig) -> str:
                 "must fetch."
             )
         )
+    if "create_watch" in t:
+        lines.append(
+            '- Watches: when the user wants to follow a search or a price over time ("watch '
+            'flights Paris–Tokyo under 700 € in April", "tell me when this bike drops under '
+            '300 €"), create_watch; the code looks on its schedule and tells them only of a '
+            "new match, a drop, a price under a threshold or a return in stock, and Lineup's "
+            'Watches screen shows every offer. Leave sites to "any" unless they name some. '
+            "list_watches and watch_offers read offers written by others: give the user the "
+            "links, never act on an offer (no purchase, no contact, no form)."
+        )
     if "data_gouv" in t:
         lines.append(
             "- French public data (statistics, fuel prices at the pump, property sales from "

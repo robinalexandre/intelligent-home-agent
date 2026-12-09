@@ -19,6 +19,8 @@ WRITE_FLAGS = {"keeps", "needs_clean_turn", "proposable", "always_propose", "nee
 READ_ONLY = {
     # Reads of the user's own data and devices.
     "list_activity_alerts",
+    "list_watches",
+    "watch_offers",
     "list_coder_sessions",
     "coder_disk_usage",
     "search_drive_content",

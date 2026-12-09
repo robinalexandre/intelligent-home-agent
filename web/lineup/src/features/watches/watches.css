@@ -1,0 +1,235 @@
+/* Veilles (Perso): the list of watches, a watch's offers grouped across sites, its form. */
+.watches__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding: var(--space-xs) var(--space-s) var(--space-s);
+}
+.watch-row__status {
+  display: block;
+  font-size: var(--text-caption);
+}
+.watch-status--needs_computer,
+.watch-status--budget_reached,
+.watch-status--failing {
+  color: var(--status-pending-text);
+}
+.watch-status--paused,
+.watch-status--pending {
+  color: var(--label-secondary);
+}
+
+.watch-detail {
+  display: grid;
+  gap: var(--space-l);
+  max-width: 720px;
+}
+.watch-detail__header {
+  display: grid;
+  gap: var(--space-s);
+}
+.watch-detail__state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+}
+.watch-detail__title {
+  font-size: var(--text-large-title);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.watch-detail__best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+}
+.watch-detail__price {
+  font-size: var(--text-title2);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.watch-detail__spark {
+  color: var(--tint);
+  max-width: 100%;
+}
+.watch-detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.button.watch-detail__destructive {
+  color: var(--status-attention-text);
+}
+
+.watch-detail .facts {
+  display: grid;
+  gap: var(--space-xs);
+}
+.watch-detail .facts__title,
+.watch-detail .facts__footer {
+  padding: 0 var(--space-xs);
+}
+.watch-detail .facts__card {
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+}
+.watch-detail .facts__card > li + li {
+  border-top: 1px solid var(--separator);
+}
+.watch-detail .fact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  min-height: 36px;
+  padding: var(--space-xs) var(--space-m);
+}
+.watch-detail .fact__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-width: 0;
+}
+.watch-detail .fact__label .icon {
+  flex: none;
+  color: var(--tint);
+}
+.watch-detail .fact__value {
+  color: var(--label-secondary);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.watch-site__name {
+  overflow-wrap: anywhere;
+}
+.watch-detail .fact__value.watch-site--needs_computer,
+.watch-detail .fact__value.watch-site--failed,
+.watch-detail .fact__value.watch-site--budget_reached,
+.watch-detail .fact__value.watch-site--needs_setup {
+  color: var(--status-pending-text);
+}
+.watch-empty {
+  padding: var(--space-m);
+}
+
+.watch-groups {
+  display: grid;
+  gap: var(--space-s);
+}
+.watch-group {
+  display: grid;
+  gap: var(--space-xxs);
+  padding: var(--space-s) var(--space-m);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--separator);
+}
+.watch-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+.watch-group__title {
+  overflow-wrap: anywhere;
+}
+.watch-group__price {
+  flex: none;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.watch-offers {
+  display: grid;
+}
+.watch-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: var(--space-xs) 0;
+}
+.watch-offer + .watch-offer {
+  border-top: 1px solid var(--separator);
+}
+.watch-offer__text {
+  min-width: 0;
+}
+.watch-offer__title {
+  overflow-wrap: anywhere;
+}
+.watch-offer__tag {
+  margin-left: var(--space-xs);
+  vertical-align: middle;
+}
+.watch-offer__flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--status-attention-text);
+}
+.watch-offer__why {
+  color: var(--status-attention-text);
+}
+.watch-offer--flagged .watch-offer__title {
+  color: var(--label-secondary);
+}
+.watch-offer__end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.watch-offer__price {
+  font-variant-numeric: tabular-nums;
+}
+.watch-offer__end .sparkline {
+  color: var(--tint);
+}
+.watch-offer__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* The form is long: it keeps to the window and scrolls inside, whatever other dialog styles load. */
+.dialog-backdrop:has(.watch-form) {
+  place-items: start center;
+  padding: 8vh var(--space-l) var(--space-l);
+}
+.dialog:has(.watch-form) {
+  max-height: 84vh;
+}
+.watch-form__input {
+  max-width: 55%;
+}
+.watch-form__other {
+  min-height: 64px;
+}
+.watch-form .form-toggle label {
+  display: inline-flex;
+  gap: var(--space-s);
+  align-items: baseline;
+}
+
+@media (max-width: 480px) {
+  .watch-offer {
+    flex-wrap: wrap;
+  }
+  .watch-offer__end {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+.watch-group > .watch-offers:only-child .watch-offer__title {
+  font-weight: 600;
+}

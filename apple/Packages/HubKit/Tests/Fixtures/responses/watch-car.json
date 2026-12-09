@@ -1,0 +1,50 @@
+{
+  "watch": {
+    "id": "w_b6ca2bfc",
+    "name": "Peugeot e-208 d'occasion",
+    "query": "Peugeot e-208 GT",
+    "kind": "car",
+    "paused": false,
+    "every": "12 hours",
+    "at": "09:00",
+    "status": "needs_computer",
+    "best": null,
+    "change": null,
+    "new_count": 0,
+    "offer_count": 0,
+    "last_run": "2026-12-09T06:00:00Z",
+    "next_run": "2026-12-09T18:00:00Z",
+    "criteria": {
+      "max_price": 18000.0,
+      "currency": "EUR",
+      "place": "Nantes",
+      "radius_km": 100,
+      "date_from": "",
+      "date_to": "",
+      "condition": "used"
+    },
+    "sites": [
+      {
+        "source": "leboncoin",
+        "label": "leboncoin",
+        "how": "computer",
+        "status": "needs_computer",
+        "count": 0,
+        "checked": "2026-12-09T06:00:00Z"
+      }
+    ],
+    "alerts": {
+      "new": true,
+      "drop_percent": 5.0,
+      "below": null,
+      "back_in_stock": false
+    },
+    "groups": [],
+    "history": [],
+    "spent": {
+      "month": "2026-12",
+      "calls": 0
+    },
+    "created": "2026-12-09T08:00:00Z"
+  }
+}

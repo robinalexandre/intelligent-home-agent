@@ -123,6 +123,11 @@ src/lineup_agent/
                     logged (GuideStore, docs/guides.md); hub_guides.py serves them to Lineup
   meals.py          the food journal, its background estimates and each day's advice
                     (MealStore, docs/meals.md); hub_meals.py serves it to Lineup
+  watches.py        searches and prices followed across sites (docs/watches.md): the store,
+                    the runs, the merge across sites, the rules that speak, the chat's tools;
+                    watch_sites.py its sources, one adapter each (a product page, a feed,
+                    eBay's API, a site's search page, a site by its domain, any site), the
+                    cost cap (Budget); hub_watches.py serves them to Lineup
   hub_location.py   where the user is, from Lineup on their phone: positions, zones, the
                     app's places and the tasks waiting for a zone (docs/location.md);
                     hub_location_history.py keeps the positions of the days chosen, read
@@ -416,7 +421,7 @@ failed, the last result told: self_update.py).
 `mail-told.json` (the mail watch: last message seen, emails already handled),
 `mail-folder-index.json` and `mail-folder-suggestions.json` (folder suggestions: who is
 filed where, the senders dismissed), `guides/` (unless `GUIDES_DIR`), `meals/` (unless
-`MEALS_DIR`). In the hub's folder, with `LOCATION_ENABLED`: `location.json`, `places.json`,
+`MEALS_DIR`), `watches.json` (the watches, their offers and price histories). In the hub's folder, with `LOCATION_ENABLED`: `location.json`, `places.json`,
 `location-history.sqlite`, `location-settings.json`.
 `pet-alerts.json`, `departure.json` (the departure under way, Lineup's switch of the check),
 `icloud-web/` (the iCloud session), `trade-republic.session` (the

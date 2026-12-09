@@ -26,6 +26,7 @@ import { sportRoutes } from '../features/sport/routes';
 import { tasksRoutes } from '../features/tasks/routes';
 import { timersRoutes } from '../features/timers/routes';
 import { todayRoutes } from '../features/today/routes';
+import { watchesRoutes } from '../features/watches/routes';
 import { shellCopy } from '../shell/copy';
 import { Shell } from '../shell/Shell';
 import { paths } from './links';
@@ -69,6 +70,7 @@ export const shellRoutes: RouteObject[] = [
   ...gated('guides', recipesRoutes),
   ...gated('tasks', tasksRoutes),
   ...gated('mail_automations', mailRoutes),
+  ...gated('watches', watchesRoutes),
   ...gated('knowledge', knowledgeRoutes),
   ...gated('portrait', portraitRoutes),
   ...gated('dreams', dreamsRoutes),

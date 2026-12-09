@@ -98,6 +98,7 @@ FORMS: dict[str, re.Pattern[str] | set[str]] = {
     "DEPARTURE_ON_LEAVING_HOME": {"true"},
     "GUIDES_ENABLED": {"true"},
     "MEALS_ENABLED": {"true"},
+    "WATCHES_ENABLED": {"true"},
     "LOCATION_ENABLED": {"true"},
     "LOCATION_PLACE_NAMES": {"true"},
     "DEPARTURE_CHECK": {"false"},

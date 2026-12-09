@@ -198,6 +198,17 @@ struct MockClock: Sendable {
         return self.day(day, plus: -back)
     }
 
+    /// Moves every instant of a fixture written at `fixtureNow` so that its "now" is this clock's
+    /// now; local days (a trip's dates) stay as they are.
+    func shift(instants text: String, since fixtureNow: Date) -> String {
+        let seconds = now.timeIntervalSince(fixtureNow)
+        guard seconds != 0 else { return text }
+        return text.replacing(/"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)"/) { match in
+            guard let date = Instant.parse(String(match.output.1)) else { return String(match.output.0) }
+            return "\"\(Instant.format(date.addingTimeInterval(seconds)))\""
+        }
+    }
+
     /// Moves every instant and local day of a fixture so that its "now" is this clock's now.
     func shift(json text: String) -> String {
         let seconds = instantShift

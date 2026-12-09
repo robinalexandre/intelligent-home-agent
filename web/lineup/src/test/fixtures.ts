@@ -76,6 +76,15 @@ import mailRulesEn from './responses/mail-rules-en.json';
 import mailActivity from './responses/mail-activity.json';
 import mailActivityEn from './responses/mail-activity-en.json';
 import type { MailActivity, MailRules } from '../api/mailAutomations';
+import watches from './responses/watches.json';
+import watchesEmpty from './responses/watches-empty.json';
+import watchBike from './responses/watch.json';
+import watchFlights from './responses/watch-flights.json';
+import watchFlat from './responses/watch-flat.json';
+import watchCoffee from './responses/watch-coffee.json';
+import watchHotel from './responses/watch-hotel.json';
+import watchCar from './responses/watch-car.json';
+import type { WatchDetail, WatchList } from '../api/watches';
 import portrait from './responses/portrait.json';
 import dreams from './responses/dreams.json';
 import type { Dreams } from '../api/dreams';
@@ -160,6 +169,15 @@ export const fixtures = {
   mailRulesEn: mailRulesEn as unknown as MailRules,
   mailActivity: mailActivity as unknown as MailActivity,
   mailActivityEn: mailActivityEn as unknown as MailActivity,
+  // Veilles (Perso): written by the hub's own code (watches.py); the hub sends no words
+  watches: watches as unknown as WatchList,
+  watchesEmpty: watchesEmpty as unknown as WatchList,
+  watchBike: watchBike as unknown as { watch: WatchDetail },
+  watchFlights: watchFlights as unknown as { watch: WatchDetail },
+  watchFlat: watchFlat as unknown as { watch: WatchDetail },
+  watchCoffee: watchCoffee as unknown as { watch: WatchDetail },
+  watchHotel: watchHotel as unknown as { watch: WatchDetail },
+  watchCar: watchCar as unknown as { watch: WatchDetail },
   // Portrait and Rêves
   portrait: portrait as unknown as Portrait,
   dreams: dreams as unknown as Dreams,

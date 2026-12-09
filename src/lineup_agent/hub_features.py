@@ -405,6 +405,17 @@ FEATURES: tuple[Feature, ...] = (
         paths=("/meals", "/meal-photos"),
     ),
     Feature(
+        "watches",
+        "WATCHES_ENABLED",
+        {"en": "Watches", "fr": "Veilles"},
+        _wizard("Needs WATCHES_ENABLED", "Il faut WATCHES_ENABLED"),
+        _about(
+            "A search or a price followed across sites; told only when it changes.",
+            "Une recherche ou un prix suivi sur plusieurs sites ; dit seulement quand ça bouge.",
+        ),
+        paths=("/watches",),
+    ),
+    Feature(
         "location",
         "LOCATION_ENABLED",
         {

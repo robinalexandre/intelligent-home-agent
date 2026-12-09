@@ -308,6 +308,18 @@ export const PERSO_PLACES: Place[] = [
     space: 'perso',
     matches: under('/mails'),
   },
+  {
+    id: 'watches',
+    feature: 'watches',
+    get title() {
+      return shellCopy.place.watches;
+    },
+    icon: 'tag',
+    color: 'var(--tint)',
+    to: paths.watches(),
+    space: 'perso',
+    matches: under('/watches', '/watch'),
+  },
 ];
 
 export const SEARCH: Place = {

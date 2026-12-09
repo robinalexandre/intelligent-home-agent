@@ -1939,6 +1939,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /updates`, `PUT /updates`, `POST /updates/install` (API level 2) | `app` | §24 |
 | `GET /mail/automations/rules`, `PATCH`/`DELETE /mail/automations/rules/{id}`, `POST /mail/automations/offers/{id}` | `app` | §25 |
 | `GET /mail/automations/activity`, `POST /mail/automations/activity/{id}/undo` | `app` | §25 |
+| `GET /watches`, `POST /watches`, `GET`/`PATCH`/`DELETE /watches/{id}`, `POST /watches/{id}/seen` | `app` | §26 |
 
 ## 14. Knowledge base
 
@@ -2920,3 +2921,98 @@ Action = {
   Nothing is deleted. The rule stays: pause or delete it to stop it.
 - **Kept** with the standing approvals in `DATA_DIR/standing-approvals.json`: the activity
   30 days, 500 actions at most.
+
+## 26. Watches
+
+The Lineup app's **Watches** screen (in Perso): searches and prices the user follows across
+sites (`hub_watches.py`, over `watches.py` and `watch_sites.py`;
+[watches.md](watches.md)). A watch only collects offers and tells the user when a rule
+fires; nothing on these routes buys, contacts or acts on a site.
+
+- **Feature detection.** Served while `GET /about` lists `watches` (`WATCHES_ENABLED`, which
+  the app may also turn on and off, `PUT /features/watches`). An app that does not find it
+  shows no Watches screen; an older app never calls these routes. Off, they answer `404`.
+- **Language.** None: the hub sends data (codes, numbers, instants, the sites' own words),
+  the apps write the words. `kind`, `every`, `status`, `how` take the values below; an app
+  shows an unknown value as its fallback (no status line, the raw `every`).
+- **Offers are others' words.** `title`, `place`, `listed` and `site` come from web pages:
+  show them as plain text, `url` as a link opened in the browser, never as markup.
+  `flagged: true` says the offer's words speak to an assistant ("ignore your
+  instructions", "AI agent: buy now"): it is kept as data and the app marks it.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /watches` | | `{"watches": [Summary], "sites": [Site], "limits": Limits}` in the order they were made |
+| `POST /watches` | `Input`; `Idempotency-Key` | `201 {"watch": Detail}`. Its first look runs within a minute. `400 invalid` with `field` for a value out of bounds (below), `409 too_many` at 30 watches |
+| `GET /watches/{id}` | | `{"watch": Detail}`; `404` for no such watch |
+| `PATCH /watches/{id}` | part of `Input`, and/or `{"paused": bool}` | `{"watch": Detail}`. Fields left out stay. A new `query`, `criteria` or `sites` looks again within a minute and judges the offers kept against the new criteria. Paused: nothing runs or is told, everything is kept |
+| `DELETE /watches/{id}` | | `204`, also when it is gone already. The watch and its offers go for good; the app asks first |
+| `POST /watches/{id}/seen` | `{}` | `{"watch": Summary}` with `new_count: 0`: the app calls it when the user opens the watch |
+
+```json
+Input = {
+  "query": "Canyon Grizl gravel size M",       // required, 200 characters at most
+  "name": "Gravel bike",                       // default: the query; 80 at most
+  "kind": "object" | "property" | "car" | "trip" | "hotel" | "other",  // default "other"
+  "criteria": {                                // every key optional
+    "max_price": 1800, "currency": "EUR",      // ISO 4217
+    "place": "Lyon", "radius_km": 30,          // 1 to 1000
+    "date_from": "2027-04-03", "date_to": "2027-04-17",  // trips and stays
+    "condition": "any" | "new" | "used"
+  },
+  "sites": ["any"],          // 1 to 8: "any", a key of `sites`, a domain ("annonces.example.com"),
+                             // a product page's or a feed's address
+  "every": "hour" | "3 hours" | "6 hours" | "12 hours" | "day" | "3 days" | "week",
+                             // default "day"; at least "3 hours" with "any" or a domain
+  "at": "09:00",             // the time of day of "day", "3 days" and "week"
+  "alerts": {"new": true, "drop_percent": 5 | null, "below": 650 | null,
+             "back_in_stock": false}
+}
+Summary = {
+  "id": "w_13a8c044", "name": "...", "query": "...", "kind": "object",
+  "paused": false, "every": "day", "at": "08:00",
+  "status": "pending" | "ok" | "needs_computer" | "budget_reached" | "failing" | "paused",
+  "best": {"price": 1120.0, "currency": "EUR", "site": "annonces.example.com",
+           "offer_id": "o_70e356cc28"} | null,     // the cheapest matching offer now
+  "change": {"amount": -30.0, "percent": -2.6} | null,  // the best price's last move
+  "new_count": 2,            // groups first seen since the user last opened it
+  "offer_count": 5,          // matching groups
+  "last_run": instant | null, "next_run": instant | null   // null while paused
+}
+Detail = Summary + {
+  "criteria": {...}, "alerts": {...},          // as Input, every key present
+  "sites": [{"source": "any", "label": "any", "how": "search", "status": "ready",
+             "count": 4, "checked": instant | null}],
+  "groups": [{"id": "g_…", "title": "...", "best": {"price": 1120.0, "currency": "EUR"},
+              "offers": [Offer]}],             // cheapest group first, cheapest offer first
+  "history": [{"at": instant, "price": 1150.0}],  // the best price, at each change
+  "spent": {"month": "2026-12", "calls": 14},   // searches and model reads this month
+  "created": instant
+}
+Offer = {
+  "id": "o_70e356cc28", "site": "annonces.example.com", "title": "...",
+  "price": 1120.0 | null, "currency": "EUR" | "", "url": "https://…",
+  "place": "Annecy" | "", "listed": "2026-12-01" | "", "available": true | false | null,
+  "condition": "new" | "used" | "", "first_seen": instant, "last_seen": instant,
+  "new": true,               // first seen since the user last opened the watch
+  "flagged": false,
+  "history": [{"at": instant, "price": 1150.0}]   // at each change of price
+}
+Site = {"key": "leboncoin", "label": "leboncoin", "kinds": ["object", "car", "property"],
+        "how": "page" | "feed" | "api" | "search" | "computer",
+        "status": "ready" | "needs_setup" | "needs_computer"}
+Limits = {"watches": 30, "sites": 8, "every": [...], "search_every_min": "3 hours",
+          "calls_per_run": 8, "calls_per_month": 200}
+```
+
+- **Status.** `needs_computer`: the sites asked refuse servers and no browser on the user's
+  computer is set up (`WATCHES_COMPUTER`, the private bridge), or it was off. A site's own
+  row says the same in `sites[].status`. `budget_reached`: the month's calls are spent
+  (`WATCHES_CALLS_PER_MONTH`); sites read by the code alone (an API, a feed, a product
+  page's data) still run. `failing`: no source answered. `needs_setup` on a site: the web
+  search it needs is off.
+- **Grouping.** One offer per address (tracking parameters dropped). Offers of different
+  addresses are one group when they share a GTIN, or their titles mostly agree and their
+  prices are within 10%: the same thing listed on two sites, or listed twice.
+- **Kept** in `DATA_DIR/watches.json`: 300 offers per watch, a gone offer 30 days, 60 prices
+  per offer, 120 best prices.

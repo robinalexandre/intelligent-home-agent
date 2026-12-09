@@ -798,6 +798,31 @@ class Settings(BaseSettings):
     # The model of those estimates. Empty: LLM_MODEL. It must read pictures for photos.
     meals_estimate_model: str = ""
 
+    # --- Watches: searches and prices followed across sites (docs/watches.md) ----------
+    # A search (a flat, an object, a car, a trip, a hotel) or a price followed on the sites
+    # named or any site, told only when something changes. Off: no watch tool or route.
+    watches_enabled: bool = False
+    # The model that reads a page the code can't (no tool, one page). Empty: LLM_MODEL.
+    watches_model: str = ""
+    # Calls a watch may spend (a web search, the model reading a page), per run and per
+    # calendar month: its cost cap. Sites read by the code alone (an API, a feed, a
+    # product page's data) spend none.
+    watches_calls_per_run: int = 8
+    watches_calls_per_month: int = 200
+    # Hours (local, 0-23) when the runs' messages wait: they are sent once it ends.
+    watches_quiet_start: int = 22
+    watches_quiet_end: int = 8
+    # eBay's Browse API, with an application's keys (developer.ebay.com). Empty: eBay is
+    # read through a web search restricted to it. The marketplace (EBAY_FR, EBAY_US...):
+    # empty follows HOME_COUNTRY.
+    watches_ebay_client_id: str = ""
+    watches_ebay_client_secret: SecretStr | None = None
+    watches_ebay_marketplace: str = ""
+    # The private bridge's MCP_SERVERS name (docs/private-bridge.md): the sites that refuse
+    # servers are read in the browser on your computer. Empty: they show "needs your
+    # computer".
+    watches_computer: str = ""
+
     # --- Health: Withings scale (weigh-ins, read-only; docs/health.md) -----------------
     withings_client_id: str | None = None
     withings_client_secret: SecretStr | None = None

@@ -69,6 +69,11 @@ class Connector:
         self._client, self._also_read = client, also_read
         self._specs: dict[str, dict[str, Any]] | None = None
 
+    async def browse(self, url: str) -> str:
+        """A page opened in the connector's browser, as the text it answers: the code's
+        own read for a watch (watches.py), on the private bridge (Playwright's MCP)."""
+        return await self._client.call("browser_navigate", {"url": url})
+
     async def specs(self) -> dict[str, dict[str, Any]]:
         """The server's tools, asked once, at the first use rather than at startup."""
         if self._specs is None:

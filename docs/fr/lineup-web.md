@@ -1,13 +1,13 @@
 ---
 source: docs/lineup-web.md
-source-sha256: 3f5b3dbc38405b63a2b96696671229f247921771badd578a819c0444f2aa515e
+source-sha256: 63f047407c8e9f210d605b3acbea8a6cc0b45adcb2b9894420f4b9028e2e3b53
 ---
 
 # Lineup sur le web
 
 | | |
 |---|---|
-| **Ce que ça fait** | Lineup, l'app du hub, sous forme d'app web installable (PWA) à `https://<your domain>/lineup/` : la vue d'ensemble du jour, les rappels, les passations, les pull requests et les exécutions, les sessions, la carte des connaissances, les programmes, les recettes, les repas, les minuteurs, les tâches de l'assistant et ce qu'il fait seul sur vos mails, dans les espaces Pro et Perso. |
+| **Ce que ça fait** | Lineup, l'app du hub, sous forme d'app web installable (PWA) à `https://<your domain>/lineup/` : la vue d'ensemble du jour, les rappels, les passations, les pull requests et les exécutions, les sessions, la carte des connaissances, les programmes, les recettes, les repas, les minuteurs, les tâches de l'assistant, ce qu'il fait seul sur vos mails et vos veilles (recherches et prix suivis sur plusieurs sites), dans les espaces Pro et Perso. |
 | **Ce qu'il vous faut** | L'API du hub sur le même serveur (`/hub/v1`), l'agent joignable en HTTPS (étape 4 de [setup.md](setup.md)), et un appareil appairé. L'image Docker construit l'app elle-même. |
 | **Réglages** | `LINEUP_WEB_DIR` (le dossier de la compilation, déjà bon dans l'image). |
 | **Vérifier que ça marche** | Ouvrez `https://<your domain>/lineup/` : l'écran d'appairage s'affiche. Sans compilation, `/lineup/` répond 404. |
@@ -62,7 +62,7 @@ L'API du hub est décrite dans `docs/hub-api.md`. En plus, l'app lit une petite 
 - `features` : les parties du hub que ce serveur propose. Chacune, quand elle est absente,
   cache une partie de l'app : `dev` (pull requests, demandes de relecture, pipelines,
   tickets), `reminders`, `handoffs`, `sessions`, `knowledge`, `tasks` (les tâches de
-  l'assistant), `guides` (programmes, recettes, guides), `meals`, `requests` (« Envoyer
+  l'assistant), `guides` (programmes, recettes, guides), `meals`, `watches` (Veilles), `requests` (« Envoyer
   à… », « Demander à… »), `jobs` (une passation envoyée à une tâche de code), `followups`,
   `sentinel` et `autonomy` (les trois écrans de Réglages), `chat` (Discussion), et
   `main_channels` (Réglages › Discussion principale : les discussions où l'assistant écrit

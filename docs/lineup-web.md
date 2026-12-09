@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **What it does** | Lineup, the hub's app, as an installable web app (PWA) at `https://<your domain>/lineup/`: today's overview, reminders, handoffs, pull requests and runs, sessions, the knowledge map, programmes, recipes, meals, timers, the assistant's tasks and what it does to your mail by itself, in Pro and Perso spaces. |
+| **What it does** | Lineup, the hub's app, as an installable web app (PWA) at `https://<your domain>/lineup/`: today's overview, reminders, handoffs, pull requests and runs, sessions, the knowledge map, programmes, recipes, meals, timers, the assistant's tasks, what it does to your mail by itself and your watches (searches and prices followed across sites), in Pro and Perso spaces. |
 | **What you need** | The hub API on the same server (`/hub/v1`), the agent reachable over HTTPS (step 4 of [setup.md](setup.md)), and a paired device. The Docker image builds the app itself. |
 | **Settings** | `LINEUP_WEB_DIR` (the build folder, already right in the image). |
 | **Check it works** | Open `https://<your domain>/lineup/`: the pairing screen shows. Without a build, `/lineup/` answers 404. |
@@ -53,7 +53,7 @@ The hub API is described in `docs/hub-api.md`. Beyond it, the app reads one smal
 - `features`: the parts of the hub this server offers. Each hides a part of the app when
   absent: `dev` (pull requests, review requests, pipelines, issues), `reminders`,
   `handoffs`, `sessions`, `knowledge`, `tasks` (the assistant's tasks), `guides`
-  (programmes, recipes, guides), `meals`, `requests` (« Envoyer à… », « Demander à… »),
+  (programmes, recipes, guides), `meals`, `watches` (Veilles), `requests` (« Envoyer à… », « Demander à… »),
   `jobs` (a handoff sent to a coding job), `followups`, `sentinel` and `autonomy` (the
   three screens of Réglages), `chat` (Discussion), and `main_channels` (Réglages ›
   Discussion principale: the chats where the assistant writes by itself and asks its

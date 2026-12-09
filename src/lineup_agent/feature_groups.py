@@ -626,6 +626,14 @@ GROUPS: tuple[Group, ...] = (
                 doc="web.md",
             ),
             Item(
+                "watches",
+                _l("Watches: searches and prices followed", "Veilles : recherches et prix suivis"),
+                hub=("watches",),
+                on={"WATCHES_ENABLED": "true"},
+                wizard="watches",
+                doc="watches.md",
+            ),
+            Item(
                 "investigations",
                 _l("Investigations", "Enquêtes", "Investigaciones", "调查"),
                 on={"INVESTIGATIONS_ENABLED": "true"},

@@ -138,6 +138,11 @@ The connector's rules hold ([connectors.md](connectors.md#what-the-agent-may-do)
 - the bridge itself keeps the browser to the listed sites, whatever the agent was told
   ([above](#how-it-keeps-to-the-listed-sites)).
 
+Watches ([watches.md](watches.md#sites-that-refuse-servers)) use the bridge on their own when
+`WATCHES_COMPUTER` names its `MCP_SERVERS` entry: the code opens a listed site's search page
+there (`browser_navigate`, nothing else: no click, no typing) and reads what it shows as
+data, with no model tool and no request around it.
+
 What it does not cover yet:
 
 - **A listed page's own requests.** See "What is still open" above: list sites you trust.

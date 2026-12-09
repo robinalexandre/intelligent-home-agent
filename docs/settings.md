@@ -313,6 +313,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `hub/` | The hub (unless `HUB_DIR`): `hub.sqlite` (paired devices, token hashes, push registrations, the last week's notification texts), `settings.json` (the rule set), `features.json` (the features turned off or on in the app, which win over their settings), `main-channels.json` (the main chats chosen in the app, which win over `MAIN_CHANNELS`), `cache.json` (the copy of the notes repository), `push-relay.json` (the relay's secret); with `HUB_SIGNING`, `handoff-key` (the hub's private signing key); with `LOCATION_ENABLED`, `location.json` (the last position and zone crossings), `places.json` (the places added in the app), `location-history.sqlite` (the positions of the days kept) and `location-settings.json` (how many days); with `HUB_SESSIONS`, `sessions.sqlite` (the coding sessions); with `HUB_CHAT`, `chat.sqlite` and `chat-files/` (the app's chat as it shows it). |
 | `guides/` | The guides (unless `GUIDES_DIR`): `guides.json`, `logs.json` (the sessions logged), `trash.json` (guides deleted in the last 30 days), `images/`. |
 | `meals/` | The food journal (unless `MEALS_DIR`): `meals.json`, `advice.json` (each day's advice), `photos/`. |
+| `watches.json` | With `WATCHES_ENABLED`: the watches, their offers and price histories, the calls they spent this month, the messages waiting for the end of the quiet hours. |
 | `icloud-web/`, `whisper/`, `claude/`, `drive-trash/` | The iCloud session, the speech model, Claude Code's transcripts, copies of files deleted from a drive. |
 | `engines/` | With a subscription engine: the program it runs (Claude Code or Codex), downloaded at the first start and checked against its pin ([subscription.md](subscription.md#claude-code-downloaded-at-the-first-start)). |
 | `codex/` | With `ENGINE=chatgpt-subscription`: Codex's own folder, with your ChatGPT login (`auth.json`, refreshed by Codex). |
@@ -411,6 +412,20 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `MEALS_GOAL` | empty | Your goal in your own words ("build muscle"), given to the model with each estimate and advice. |
 | `MEALS_AUTO_ESTIMATE` | `true` | Estimate each meal noted in the app right away and give each day its advice; off, only the assistant estimates them, in a chat. |
 | `MEALS_ESTIMATE_MODEL` | `LLM_MODEL` | The model of those estimates; it must read pictures for photos. |
+
+### Watches
+
+[watches.md](watches.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `WATCHES_ENABLED` | `false` | Searches and prices followed across sites (a flat, an object, a car, a trip, a hotel), told only when something changes, with Lineup's Watches screen. Off: no watch tool nor route. |
+| `WATCHES_MODEL` | `LLM_MODEL` | The model that reads a page the code can't (one page, no tool). |
+| `WATCHES_CALLS_PER_RUN`, `WATCHES_CALLS_PER_MONTH` | `8`, `200` | A watch's cost cap: the web searches and model reads it may spend per run and per calendar month. An API, a feed or a product page's own data spend none. |
+| `WATCHES_QUIET_START`, `WATCHES_QUIET_END` | `22`, `8` | The hours of the day when the watches' messages wait. |
+| `WATCHES_EBAY_CLIENT_ID`, `WATCHES_EBAY_CLIENT_SECRET` | unset | An eBay application's keys (developer.ebay.com), for its Browse API; unset, eBay is read through a web search restricted to it. |
+| `WATCHES_EBAY_MARKETPLACE` | after `HOME_COUNTRY` | `EBAY_FR`, `EBAY_US`, `EBAY_GB`...; `EBAY_US` for a country eBay has no site for. |
+| `WATCHES_COMPUTER` | unset | The `MCP_SERVERS` name of the private bridge ([private-bridge.md](private-bridge.md)): the sites that refuse servers are read in the browser on your computer. Unset, they say "needs your computer". |
 
 ### Connectors and hosting
 

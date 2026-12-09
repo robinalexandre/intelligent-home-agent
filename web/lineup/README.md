@@ -88,7 +88,7 @@ with scaled ingredients, the cooking stepper, and the recipe actions: add as a m
 delete, ask the assistant), `meals` (Journal alimentaire), `timers` (Minuteurs), `tasks`
 (the assistant's tasks) and `mail` (Mails at `/mails`: the mail rules, paused or deleted, the
 sender rules offered, and the last 30 days of what they did with Annuler, docs/hub-api.md
-§25, shown while `/about` lists `mail_automations`). Under Savoir in the sidebar, `night`: Portrait (what the assistant
+§25, shown while `/about` lists `mail_automations`), `watches` (Veilles at `/watches` and `/watch/<id>`: searches and prices followed across sites, offers grouped with their price history, made, paused and deleted there, docs/hub-api.md §26, shown while `/about` lists `watches`). Under Savoir in the sidebar, `night`: Portrait (what the assistant
 learned about the user, docs/hub-api.md §21) and Rêves (its nights, §22), each shown while
 `/about` lists `portrait` or `dreams`. Below them, `places`: Lieux (the places the phone
 watches and the tasks run on arriving or leaving, docs/hub-api.md §15), shown while `/about`
