@@ -622,6 +622,83 @@ Job = {"id": "a1b2c3d4e5f60718", "kind": "brick", "name": "kb", "label": "the kn
 - An app below level 6 sees `server_add` as an unknown field and shows `not_in_app` as
   before; an app of level 6 on an older hub finds no `server_add` and offers nothing.
 
+### 2.10 A connector signed in from the app
+
+API level 7. A service whose MCP server only knows a browser login (most banks: Qonto) is
+connected from the connectors' sheet, with no `scripts/mcp_login.py`: the server runs the
+[MCP authorization flow](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+(OAuth 2.1 with PKCE) and keeps the tokens; the app only opens the service's login page and
+hands back what the browser came back with (`src/lineup_agent/connector_sign_in.py`).
+
+| Method + path | Request | Response |
+|---|---|---|
+| `POST /features/connectors/sign-in` | `{"name", "url", "label"?, "scope"?, "client_id"?, "writes"?: "off" \| "confirm", "redirect_uri"}` | `201 {"sign_in": {"id": "si_…", "authorize_url", "redirect_uri", "expires_at"}}` |
+| `POST /features/connectors/sign-in/complete` | `{"state", "code"?, "error"?}` | `{"sign_in": {"status": "connected" \| "declined", "name", "account": string \| null}, "feature": FeatureState, "settings": Sheet}` |
+| `DELETE /features/connectors/sign-in/{name}` | | `{"revoked": bool, "feature": FeatureState, "settings": Sheet}` |
+
+- **Offered** where the connectors' sheet says so: its `MCP_SERVERS` field has `"sign_in":
+  true`, and each item `"signed_in": {"account": string | null, "at": ISO 8601 | null,
+  "revocable": bool}` once signed in (`null` otherwise). The sign-in itself never comes back:
+  no token, client secret or token address in any answer.
+- **Start.** The server checks `name` (the connector's short name; `409 exists` when another
+  connector has it at another address; the same name and address signs in again), `url`
+  (as a sheet's `url`: https, public addresses only) and `scope` (words, else what the
+  service asks for, with `offline_access` when it offers it). It then finds the login: the
+  MCP server's `401` and its `WWW-Authenticate: resource_metadata`, else its protected
+  resource metadata (RFC 9728, the path's well-known address, then the root's), then the
+  authorization server's metadata (RFC 8414, then OpenID discovery), whose `issuer` must be
+  the one named; metadata for another resource or issuer stops there (`502 upstream`), as
+  does a service that lists PKCE methods without `S256`. An older MCP server with no
+  metadata gets the default `/authorize`, `/token` and `/register` on its own origin. It
+  registers itself as a public client (RFC 7591, `client_name: "Lineup"`, the one
+  `redirect_uri`) unless the app sends a `client_id`; a service with no registration answers
+  `409 no_registration` (`field: client_id`): the user enters the client id the service gave.
+  `409 no_sign_in_needed` when the MCP server answers without a login (add it with the
+  sheet). Every address the server calls (the MCP server, the metadata, registration, token,
+  revocation and userinfo endpoints) must be https and resolve to public addresses, checked
+  at each connection; the login page's address must be https too.
+- **`redirect_uri`**: where the service sends the browser back, one of two forms only:
+  - `https://<link host>/h/<hub host>/connectors/callback`, the shared link host
+    (`lineup-agent.tech`, or `LINEUP_LINK_HOST`): the Apple apps open the login in
+    `ASWebAuthenticationSession`, which catches that address before anything loads; the
+    page there never forwards a code (its links keep only `m` and `new`). That catch needs
+    the shared host's `apple-app-site-association` to name the app under `webcredentials`,
+    which it does; a hub's own domain never names the native app so (its web app's
+    passkeys), so a self-built app whose links are its hub's own signs connectors in from the
+    web app.
+  - `<this server's origin>/lineup/connectors/callback`, the web app's page: https, or http
+    on `localhost` only, at the host the request came to or `PUBLIC_URL`'s. The access log
+    keeps that page's path without its query.
+
+  Neither needs the server to be reachable from the internet: the code comes back to the
+  app, which posts it to its server. Anything else is `422 invalid` (`field: redirect_uri`).
+- **The sign-in under way** lasts 10 minutes, in memory (a restart forgets it), at most 3 per
+  device; its `state` (32 random bytes) is kept only as a digest, and its PKCE verifier never
+  leaves the server. The app opens `authorize_url` as it is.
+- **Complete** with what the browser came back with, in the body, never a URL: `state` and
+  `code`, or `state` and `error` (`declined`). The state is spent at the first call whatever
+  comes next, and only from the device that started it: a second call, another device's,
+  or an expired one is `404 no_sign_in`. The server exchanges the code with its verifier,
+  `redirect_uri` and `resource` (RFC 8707); a refused code is `502 upstream`, an answer without
+  a refresh token `502 no_refresh_token` (ask `offline_access`). Who signed in (`account`)
+  comes from the ID token's `email`, `preferred_username` or `name`, else the service's
+  userinfo endpoint, else nothing.
+- **Kept** as the connector's `MCP_SERVERS` entry in the app's secrets file (§2.8):
+  `token_url`, `client_id`, the client secret a registration gave, `refresh_token`,
+  `resource`, `scope`, `account`, `signed_in_at`, `revocation_url`, all **bound to the
+  connector's `url`**: the sheet never shows or takes them, an item saved again keeps them
+  while its `url` stays, and a changed `url` is `422 invalid` ("disconnect, then sign in again
+  at the new one"). The agent renews the access token from the refresh token through the
+  same guarded client, and keeps a rotated refresh token on its data volume. A change of the
+  connectors waits for the next start (`restart_needed`), as the sheet's do.
+- **Disconnect** revokes the refresh token where the service has a revocation endpoint
+  (RFC 7009; `revoked` says whether it said yes, else remove the access on the service's own
+  page), then removes the connector.
+- **Limits**: an `app` token only; 10 starts or disconnections and 20 completions per device
+  in five minutes, then `429`. Each step is logged with the connector's name and the device,
+  never a code, a state or a token.
+- `scripts/mcp_login.py` still prints an entry for `.env`, for a server without the app.
+
 ## 3. The `space` field
 
 Every item carries `"space": "pro" | "perso"`, decided by the user's rule set. By default
@@ -1094,6 +1171,49 @@ Handoff = {
 | `GET /repos` | | `{"repos": [string]}` |
 | `POST /handoffs/draft` | `{"about": {"kind": "pr" \| "build" \| "review" \| "reminder" \| "session", "id": string}, "mode": "fix" \| "review" \| "diagnose" \| "continue", "for"?: string, "scope"?: "read" \| "review" \| "edit" \| "push" \| "ops"}` | `{"title", "repo", "repos", "branch", "pr", "goal", "where_it_stands", "next_steps", "prompt"}`: the note the app prefills (see "Drafts"); nothing is written. `404` for an item this server does not have; `422` (`scope`) for `review` with another mode |
 | `DELETE /handoffs/{id}` | `If-Match` names the open or the done one | `204`. Allowed on any handoff |
+
+**Asking a computer to run what the hub signs** (API level 7, with `HUB_SIGNING`, else
+`404`). A computer runs a note the hub signed only once it trusts the hub's key, and only
+that computer can say so: `handoff.sh trust` pins the key in a file the sync never carries.
+The app can only ask (`src/lineup_agent/hub_handoff_trust.py`):
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /handoff-trust` | | `{"signer": "lineup", "fingerprint": "SHA256:…", "computers": [Computer]}` |
+| `POST /handoff-trust/requests` | `{"for": "mac"}`, `Idempotency-Key` | `201 {"computer": Computer}`; `200` with the request already waiting for this key; `409 approved` when that computer already said yes to this key |
+| `DELETE /handoff-trust/requests/{id}` | | `{"computer": Computer}`: a waiting request withdrawn (closed, cancelled, `withdrawn_by` the device); `409 answered` once the computer signed it |
+
+```json
+Computer = {
+  "computer": "mac",
+  "status": "none" | "waiting" | "approved" | "refused" | "withdrawn" | "outdated",
+  "published": true,
+  "request": {"id": "2026-12-09-mac-allow-lineup-handoffs-to-self-run",
+              "requested_at": "2026-12-09 10:00", "requested_by": "iphone",
+              "closed_at": null, "approve": "bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && …",
+              "refuse": "bash ~/.claude/skills/handoff/handoff.sh cancel …"} | null
+}
+```
+
+- `computers`: each computer that published its key (`machines/<name>.pub`, `published`) and
+  each one a request names, `lineup` aside.
+- **The request** is a plain handoff note for that computer (`for`, `kind: trust-request`,
+  never a `run`, so nothing runs it), which its handoff skill lists at the next session. Its
+  body names the signer and the hub's fingerprint and gives the one line to run there:
+  `handoff.sh trust lineup <fingerprint> && handoff.sh sign <id> && handoff.sh done <id>`
+  (`approve`), or `handoff.sh cancel <id>` (`refuse`).
+- **Status**, from the latest request for that computer: `approved` only when the note
+  carries a valid signature of that computer's own key (`signed_by` the computer, checked
+  against `machines/<computer>.pub`) over a body naming the hub's current fingerprint;
+  `outdated` when it names an older key (ask again); `waiting` while it is open; `withdrawn`
+  when the app took it back; `refused` when it was closed otherwise; `none` without one.
+- **What the phone cannot do**: nothing the app or the hub writes makes `approved`, which
+  needs the computer's private key; the hub never writes `signed_by` or `signature` on a
+  request, and the handoff routes refuse to change one (`409 trust_request`: reply, edit,
+  launch, scope, copy, close, coding job). The status is only what the app shows: the trust
+  itself is the pin on the computer, which the hub never reaches. Removing the `lineup` line
+  of `~/.claude/handoff-runs/trusted` there takes it back; the app keeps showing the last
+  answer until the next request.
 
 ### 6.3 Assistant tasks
 
@@ -2096,6 +2216,8 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /to-connect` | `app` | §2.6 |
 | `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | `app` | §2.8 |
 | `GET`/`POST /server/bricks`, `POST /server/restart` (API level 6) | `app` | §2.9 |
+| `POST /features/connectors/sign-in`, `…/sign-in/complete`, `DELETE …/sign-in/{name}` (API level 7) | `app` | §2.10 |
+| `GET /handoff-trust`, `POST /handoff-trust/requests`, `DELETE /handoff-trust/requests/{id}` (API level 7) | `app` | §6.2 |
 | `GET /settings`, `PUT /settings` | `app` | §3 |
 | `POST /refresh` | `app` | §4 |
 | `GET /overview` | `app` | §5 |

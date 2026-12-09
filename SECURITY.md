@@ -66,6 +66,15 @@ of each feature's own rules and links to their pages; the tool flags behind them
   image, a command, a mount, a value it did not make), taking a request without the agent's
   signature or twice, being reached by another container or by a tool of the assistant, or
   leaving a part that the agent does not answer with.
+- A connector's sign-in from the app ([docs/hub-api.md
+  §2.10](docs/hub-api.md#210-a-connector-signed-in-from-the-app)): a `state` that works twice,
+  after it expired or from another device; a code exchanged without the PKCE verifier the
+  server holds; a token, code or state in an answer, a log or an address; a token sent to
+  another address than the one it was given for; the server calling a private or metadata
+  address that a service's metadata names; a callback other than the app's two.
+- Self-running handoffs ([docs/hub.md](docs/hub.md#handoffs-that-run-by-themselves)): a
+  phone or the server alone making a computer run what the hub signs, or making the app show
+  a computer's approval that computer's own key did not sign.
 - The site (`site/`) and the shared-link page sending a visitor somewhere it should not.
 
 ## Out of scope

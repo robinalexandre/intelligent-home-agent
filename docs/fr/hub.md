@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 7991498dd8df5e291d1c24f6aad7515bf90ae0b0dbe8a72058f559f87ab3fe42
+source-sha256: 0
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -131,6 +131,28 @@ seul liste les clés publiées et celles auxquelles l'ordinateur fait confiance.
 documentation de l'exécuteur lui-même est le `SKILL.md` du skill dans claude-code-kit ; ce
 projet ne modifie pas l'exécuteur.
 
+**Demander depuis l'app.** Réglages › Fonctionnalités › Passations qui se lancent seules
+liste vos ordinateurs (chacun dont la clé est dans `machines/`) et si chacun lance ce que le
+hub signe. L'app ne peut que demander : « Demander à mac » écrit une passation simple pour
+cet ordinateur (jamais une exécution, donc rien ne la lance), que son skill handoff liste à
+la session suivante, et l'app affiche « En attente de validation sur mac ». Sur le Mac, la
+note donne la ligne à y lancer :
+
+```bash
+bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && bash ~/.claude/skills/handoff/handoff.sh sign <id> && bash ~/.claude/skills/handoff/handoff.sh done <id>
+```
+
+Elle fait confiance à la clé du hub, signe la demande avec la clé propre au Mac et la ferme ;
+l'app affiche alors « Validé sur mac ». `handoff.sh cancel <id>` refuse. L'app ne lit
+« validé » que dans cette signature, vérifiée avec la clé que le Mac a publiée, sur une
+demande qui nomme l'empreinte actuelle du hub : ni un téléphone ni le serveur ne peuvent la
+produire, et la confiance elle-même est l'épingle dans `~/.claude/handoff-runs/trusted`, sur
+le Mac seulement. Les routes des passations refusent de répondre à une demande, de la
+modifier, de la lancer ou de la fermer (`409 trust_request`) ; l'app retire une demande qui
+attend encore. Une nouvelle clé du hub rend un oui antérieur `outdated` : redemandez. Côté
+ordinateur, c'est l'exécuteur de claude-code-kit tel qu'il est (`trust`, `sign`, `done`,
+`cancel`) : il n'y a pas encore de volet pour valider, seulement cette ligne.
+
 **Ce que le hub signe, et ce qu'il ne fait jamais.**
 
 - Une note écrite dans l'app avec `run` (`now`, ou une heure à venir) et l'ordinateur auquel
@@ -176,7 +198,7 @@ la liste parmi les fonctions en option (`handoff_signing`, Réglages › Fonctio
 que vous voyiez si elle est allumée, mais ne peut pas la changer
 (`PUT /features/handoff_signing` répond `400`), et un `features.json` qui la nomme ne change
 rien : un téléphone appairé n'obtient jamais de faire signer au hub des notes qui tournent
-sur vos ordinateurs.
+sur vos ordinateurs, ni qu'un ordinateur les lance (voir « Demander depuis l'app »).
 
 **Depuis la discussion.** Avec `HUB_SIGNING` et `NOTES_WRITE`, l'outil `create_handoff` de
 l'assistant prend `machine` et `run_now` (« lance-la sur le Mac maintenant »), signé avec la

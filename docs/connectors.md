@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **What it does** | Plugs in any service that has an MCP server (a bank, an accounting tool, a cloud provider): read freely, changed only on your yes. |
-| **What you need** | The server's HTTPS address and a login: an API token, OAuth client credentials, or a browser login done once with `scripts/mcp_login.py`. |
-| **Settings** | `MCP_SERVERS` (one line of JSON). The wizard does not ask for it. |
+| **What you need** | The server's HTTPS address and a login: an API token, OAuth client credentials, or a browser login, made from the app (Settings > Features > Connectors > Sign in to a service) or once with `scripts/mcp_login.py`. |
+| **Settings** | `MCP_SERVERS` (one line of JSON), or the connectors' sheet in the app. The wizard does not ask for it. |
 | **Check it works** | `<name>_help` and `<name>_read` are in the startup log's tools; ask a question the service can answer. |
 | **Verified** | Not run against the real service yet: the test suite only, against simulated services. |
 
@@ -41,7 +41,13 @@ Use what the service offers, in this order of simplicity:
    `"client_id"`, `"client_secret"`, `"token_url"`, and `"resource"` or `"scope"` if the
    service asks for them.
 3. **An OAuth login in the browser**, when the service only knows that one (most banks).
-   Run this once on a computer with a browser:
+   From the Lineup app (iPhone, iPad, Mac or the web app): Settings > Features >
+   Connectors > **Sign in to a service**, with a short name, the MCP server's address and,
+   if you want them narrower, the scopes. The service's login page opens; once you said
+   yes there, the row reads "Connected as …", with **Disconnect** (which also revokes the
+   access where the service allows it). See "Signing in from the app" below.
+
+   Or, without the app, run this once on a computer with a browser:
 
    ```bash
    python scripts/mcp_login.py bank https://mcp.bank.example/mcp --label "My Bank"
@@ -65,6 +71,38 @@ python scripts/mcp_login.py bank https://mcp.qonto.com/mcp --label Qonto \
 Any other bank, a hosting provider or an accounting tool works the same way with its own
 address and scopes. A service whose MCP server only runs on your own computer (started by a command
 rather than reached at an address) is not supported yet.
+
+## Signing in from the app
+
+The server runs the [MCP authorization flow](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+itself (OAuth 2.1 with PKCE; the routes are in [hub-api.md §2.10](hub-api.md#210-a-connector-signed-in-from-the-app)):
+
+1. It asks the MCP server, finds its login from the service's own metadata (the protected
+   resource's, then the authorization server's, whose issuer must match), and registers
+   itself as a client where the service lets it (dynamic client registration). A service
+   that doesn't asks for the client id it gave you.
+2. The app opens the login page. The service sends your browser back to the app, never to
+   your server: on iPhone, iPad and Mac to `lineup-agent.tech/h/<your hub>/connectors/callback`,
+   which the app catches before anything loads; in the web app to its own
+   `/lineup/connectors/callback` page. So a server you host at home with no address open to
+   the internet signs in all the same. (A Lineup you build yourself whose links are your
+   hub's own, without the shared link host, signs in from the web app.)
+3. The app hands the code and its one-time `state` to your server in a request body. The
+   server checks the state (single use, ten minutes, the same device), exchanges the code
+   with the PKCE verifier only it holds, and keeps the tokens with the connector.
+
+**What is kept, and where.** The refresh token, the client the service registered and its
+token address stay on your server, in the app's secrets file (`HUB_DIR/server-secrets.json`,
+mode 600, out of the backup), never shown to an app, logged or put in an address. They are
+bound to the connector's address: change the address and the app asks you to disconnect and
+sign in again. The agent renews its access from that refresh token and keeps a renewed one
+on its data volume. Every address the server calls for this (the service's metadata,
+registration, token and revocation endpoints) must be https and public, checked again at
+each connection, whatever the service's metadata says.
+
+**Disconnect** revokes the refresh token where the service offers revocation, and removes
+the connector; where it doesn't, the row says so, and you remove the access from the
+service's "connected apps" page.
 
 ## Services documented here
 

@@ -117,6 +117,26 @@ has that fingerprint and pins it in `~/.claude/handoff-runs/trusted`, a file it 
 runner's own documentation is the skill's `SKILL.md` in claude-code-kit; this project does
 not change the runner.
 
+**Asking from the app.** Settings > Features > Handoffs that run by themselves lists your
+computers (each one whose key is in `machines/`) and whether each runs what the hub signs.
+The app can only ask: "Ask mac" writes a plain handoff note for that computer (never a run,
+so nothing runs it), which its handoff skill lists at the next session, and the app shows
+"Waiting for approval on mac". On the Mac, the note gives the one line to run there:
+
+```bash
+bash ~/.claude/skills/handoff/handoff.sh trust lineup SHA256:… && bash ~/.claude/skills/handoff/handoff.sh sign <id> && bash ~/.claude/skills/handoff/handoff.sh done <id>
+```
+
+It trusts the hub's key, signs the request with the Mac's own key and closes it; the app
+then shows "Approved on mac". `handoff.sh cancel <id>` refuses. The app reads "approved"
+only from that signature, checked against the key the Mac published, over a request that
+names the hub's current fingerprint, so neither a phone nor the server can make it: the
+trust itself is the pin in `~/.claude/handoff-runs/trusted`, on the Mac only. The handoff
+routes refuse to reply to, edit, launch or close a request (`409 trust_request`); the app
+withdraws one still waiting. A new hub key makes an earlier yes `outdated`: ask again. The
+computer side is the runner of claude-code-kit as it is (`trust`, `sign`, `done`, `cancel`):
+there is no pane to approve in yet, only this line.
+
 **What the hub signs, and what it never does.**
 
 - A note written in the app with `run` (`now`, or a time to come) and the computer it is for;
@@ -153,7 +173,8 @@ the `lineup` line from its `~/.claude/handoff-runs/trusted`.
 among the optional features (`handoff_signing`, Settings > Features) so you can see
 whether it is on, but cannot switch it (`PUT /features/handoff_signing` answers `400`),
 and a `features.json` that names it changes nothing: a paired phone never gets to make the
-hub sign notes that run on your computers.
+hub sign notes that run on your computers, nor a computer run them (see "Asking from the
+app").
 
 **From the chat.** With `HUB_SIGNING` and `NOTES_WRITE`, the assistant's `create_handoff`
 takes `machine` and `run_now` ("run it on the Mac now"), signed with the same key as
