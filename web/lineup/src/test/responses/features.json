@@ -643,6 +643,72 @@
       "doc": "browser.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
+      "name": "password_fill",
+      "label": "Connexions depuis tes mots de passe",
+      "setting": "BROWSER_PASSWORD_FILL",
+      "on": false,
+      "default": true,
+      "served": false,
+      "switchable": false,
+      "missing": "Il faut le navigateur à distance (BROWSER_CDP_HOST) : lancez l'assistant de configuration sur le serveur (python scripts/setup.py).",
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Le remplissage auto de ton téléphone tape une connexion sur le site affiché.",
+      "group": "web_browser",
+      "group_label": "Le web",
+      "doc": "browser.md"
+    },
+    {
+      "configure": {
+        "what": "Un compte Bitwarden ou Vaultwarden dédié, sa clé d'API et son mot de passe.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
+      "name": "vault_bitwarden",
+      "label": "Coffre Bitwarden pour les connexions",
+      "setting": "BITWARDEN_ENABLED",
+      "on": false,
+      "default": false,
+      "served": false,
+      "switchable": true,
+      "missing": null,
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Se connecte depuis un coffre Bitwarden ou Vaultwarden dédié, caché à l'assistant.",
+      "group": "web_browser",
+      "group_label": "Le web",
+      "doc": "browser.md"
+    },
+    {
+      "configure": {
+        "what": "Un compte de service 1Password qui lit un coffre dédié.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
+      "name": "vault_onepassword",
+      "label": "Coffre 1Password pour les connexions",
+      "setting": "ONEPASSWORD_ENABLED",
+      "on": false,
+      "default": false,
+      "served": false,
+      "switchable": true,
+      "missing": null,
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Se connecte depuis un coffre 1Password dédié, en lecture seule, caché à l'assistant.",
+      "group": "web_browser",
+      "group_label": "Le web",
+      "doc": "browser.md"
+    },
+    {
       "configure": {
         "what": "Un bot créé avec @BotFather et ton identifiant de discussion.",
         "configured": false,

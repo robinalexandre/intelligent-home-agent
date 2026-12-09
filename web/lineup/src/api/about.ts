@@ -37,6 +37,8 @@ export const FEATURES = [
   'main_channels',
   // Réglages › Comptes (docs/hub-api.md §28): absent from a hub that predates it.
   'accounts',
+  // A login filled into the remote browser's page from the user's passwords: absent before.
+  'password_fill',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

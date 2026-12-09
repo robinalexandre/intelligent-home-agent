@@ -4,7 +4,8 @@
  * each with its own line and one clear state (on, off, to connect, set on each phone). A switch holds for every device; the app reads `/about` again
  * right after, so what was turned off leaves the sidebar, Aujourd’hui and the palette at once.
  * Where the server's warden runs WhatsApp and the remote browser (deploy/hostinger.yml), their
- * rows also link WhatsApp (its QR code) and open the browser's page. Where root's supervisor adds
+ * rows also link WhatsApp (its QR code) and open the browser's page; the browser's row also fills
+ * a login there from the user's passwords (PasswordFillDialog). Where root's supervisor adds
  * a container or a part of the image (§2.9), the row offers "Add to the server": confirmed first,
  * then its progress under the row until the server answers again.
  */
@@ -25,7 +26,9 @@ import {
 import { commonCopy } from '../../shared/copy';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
-import { browserDoor, whatsappLink } from '../../api/services';
+import { browserDoor, loginField, whatsappLink, type LoginField } from '../../api/services';
+import { offers } from '../../shared/assistant';
+import { PasswordFillDialog } from './PasswordFillDialog';
 import { Icon } from '../../design/Icon';
 import { refreshAbout } from '../../shared/AboutProvider';
 import { localValue } from '../../shared/localValue';
@@ -113,6 +116,7 @@ function BrowserDoorRow() {
       <button type="button" className="button button--plain" onClick={() => void open()}>
         {copy.browserOpen}
       </button>
+      {offers('password_fill') ? <FillLoginButton /> : null}
       <p className="t-footnote t-secondary">{copy.browserFooter}</p>
     </div>
   );
@@ -133,6 +137,45 @@ export function ServerJobRow({ job, restarting }: { job: ServerJob | null; resta
       {job?.final ? null : <progress className="feature-server-job__bar" max={SERVER_STEPS.length - 1} value={step} aria-label={text} />}
       {failed && job?.reason_text ? <p className="t-footnote t-secondary">{job.reason_text}</p> : null}
     </div>
+  );
+}
+
+/**
+ * Asks the hub which field the remote page has focused; a login field opens the sheet on that
+ * page's site, anything else says to tap the field first. A hub without the route hides it.
+ */
+function FillLoginButton() {
+  const toast = useToast();
+  const [hidden, setHidden] = useState(false);
+  const [field, setField] = useState<(LoginField & { origin: string }) | null>(null);
+  if (hidden) return null;
+  const start = async () => {
+    try {
+      const found = await loginField(hub);
+      if (found.in_frame) toast.show({ text: copy.fill.inFrame });
+      else if (found.field && found.origin) setField({ ...found, origin: found.origin });
+      else toast.show({ text: copy.fill.tapField });
+    } catch (error) {
+      if (isHubError(error, 'not_found')) setHidden(true);
+      else toast.show({ text: copy.browserFailed });
+    }
+  };
+  return (
+    <>
+      <button type="button" className="button button--plain" onClick={() => void start()}>
+        {copy.fill.action}
+      </button>
+      {field ? (
+        <PasswordFillDialog
+          field={field}
+          onClose={() => setField(null)}
+          onFilled={() => {
+            setField(null);
+            toast.show({ text: copy.fill.filled });
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

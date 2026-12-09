@@ -643,6 +643,72 @@
       "doc": "browser.md"
     },
     {
+      "configure": null,
+      "not_in_app": null,
+      "name": "password_fill",
+      "label": "Logins from your passwords",
+      "setting": "BROWSER_PASSWORD_FILL",
+      "on": false,
+      "default": true,
+      "served": false,
+      "switchable": false,
+      "missing": "Needs the remote browser (BROWSER_CDP_HOST): run the setup wizard on the server (python scripts/setup.py).",
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Your phone's AutoFill types a login into the remote browser, on the site shown.",
+      "group": "web_browser",
+      "group_label": "The web",
+      "doc": "browser.md"
+    },
+    {
+      "configure": {
+        "what": "A dedicated Bitwarden or Vaultwarden account, its API key and password.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
+      "name": "vault_bitwarden",
+      "label": "Bitwarden vault for logins",
+      "setting": "BITWARDEN_ENABLED",
+      "on": false,
+      "default": false,
+      "served": false,
+      "switchable": true,
+      "missing": null,
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Signs in from a dedicated Bitwarden or Vaultwarden vault, unseen by the assistant.",
+      "group": "web_browser",
+      "group_label": "The web",
+      "doc": "browser.md"
+    },
+    {
+      "configure": {
+        "what": "A 1Password service account that reads one dedicated vault.",
+        "configured": false,
+        "available": true,
+        "test": true,
+        "applies": "restart"
+      },
+      "not_in_app": null,
+      "name": "vault_onepassword",
+      "label": "1Password vault for logins",
+      "setting": "ONEPASSWORD_ENABLED",
+      "on": false,
+      "default": false,
+      "served": false,
+      "switchable": true,
+      "missing": null,
+      "restart_needed": false,
+      "set_in": "app",
+      "description": "Signs in from one dedicated 1Password vault, read-only, unseen by the assistant.",
+      "group": "web_browser",
+      "group_label": "The web",
+      "doc": "browser.md"
+    },
+    {
       "configure": {
         "what": "A bot from @BotFather and your chat ID.",
         "configured": false,
