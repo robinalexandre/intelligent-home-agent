@@ -460,6 +460,19 @@ GROUPS: tuple[Group, ...] = (
                 doc="meals.md",
             ),
             Item(
+                "goals",
+                _l(
+                    "Goals and activity",
+                    "Objectifs et activité",
+                    "Objetivos y actividad",
+                    "目标与活动",
+                ),
+                hub=("goals",),
+                on={"GOALS_ENABLED": "true"},
+                wizard="goals",
+                doc="goals.md",
+            ),
+            Item(
                 "workouts",
                 _l(
                     "Withings: weight, sleep, workouts",

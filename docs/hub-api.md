@@ -3826,3 +3826,43 @@ Repo = {
   listed ones. A host with no account is not filtered, unless the user removed its account.
 - **Paths.** `owner/name` on GitHub, the project's full path on GitLab
   (`group/sub/name`), `org/project/repository` on Azure DevOps.
+
+## 30. Goals and activity
+
+The long-term goals the user sets and this week at a glance (`hub_goals.py` over
+`goals.py`; [goals.md](goals.md)).
+
+- **Feature detection.** `goals` in `GET /about`'s `features`. An app that does not find
+  it hides the view; with the feature off (`PUT /features/goals`) every route below answers
+  `404`. An older app never calls them.
+- **Progress** is computed on each read from the sessions, the daily activity, the
+  measures and the food journal the server already holds; nothing is stored but the goals.
+  A figure no source gives is `null` and its goal is `unknown`.
+- `metrics` says, per metric, its `unit`, whether it is a `body` target (no period) and
+  whether a source `available` now can measure it: an app offers only those.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /goals` | | `{"goals": [Goal], "metrics": {name: {"unit", "body", "available"}}, "periods": ["week", "month", "year"]}` |
+| `POST /goals` | `{"metric", "period"?, "target", "label"?}`; `Idempotency-Key` | `201 {"goal": Goal}`. `period` is required except for `weight_kg` and `fat_percent`, which take none; their `start` is the latest reading. `422` with its `field` for a wrong value, at most 20 goals |
+| `PUT /goals/{id}` | `{"target"?, "period"?, "label"?}` | `{"goal": Goal}`; the metric never changes. `404`, `422` |
+| `DELETE /goals/{id}` | | `204`; `404` |
+| `GET /activity` | | `{"week": Week, "goals": [Goal], "metrics", "periods"}` |
+
+```json
+Goal = {
+  "id": "g0123456789ab", "metric": "sessions", "period": "week" | "month" | "year" | null,
+  "target": 3, "label": "Sport" | null, "start": 80.0 | null, "created_at": "...Z",
+  "progress": {
+    "value": 1 | null, "target": 3, "unit": "sessions", "fraction": 0.333 | null,
+    "status": "done" | "on_track" | "behind" | "unknown",
+    "period": {"first": "2026-12-07", "last": "2026-12-13"} | null, "elapsed": 0.43,
+    "mention": false
+  }
+}
+Week = {
+  "first": "2026-12-07", "last": "2026-12-13", "today": "2026-12-09", "sessions": 2 | null,
+  "days": [{"date", "future": bool, "sessions": 1 | null, "minutes": 45 | null,
+            "steps": 9000 | null, "active_minutes": 35 | null}]   // Monday to Sunday
+}
+```

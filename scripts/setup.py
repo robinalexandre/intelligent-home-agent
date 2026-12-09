@@ -984,6 +984,13 @@ def ask_meals(p: Prompter, env: dict[str, str]) -> None:
     turn_on(env, "meals")
 
 
+def ask_goals(p: Prompter, env: dict[str, str]) -> None:
+    with_hub(p, env)
+    p.say("  Goals and activity: a few long-term goals with progress rings, and the week's")
+    p.say("  activity at a glance in the app (docs/goals.md).")
+    turn_on(env, "goals")
+
+
 def ask_watches(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Watches: a search or a price followed across sites, told only when something")
     p.say("  changes; 'any site' needs the web search, the Watches screen the hub")
@@ -1759,6 +1766,7 @@ GROUPS = [
         ["DREAMS_ENABLED", "DREAMS_AT", "DREAMS_LEAVE_OUT", "FORESIGHT_ENABLED"],
     ),
     ("Guides (docs/guides.md)", ["GUIDES_ENABLED"]),
+    ("Goals and activity (docs/goals.md)", ["GOALS_ENABLED"]),
     ("Food journal (docs/meals.md)", ["MEALS_ENABLED"]),
     ("Watches (docs/watches.md)", ["WATCHES_ENABLED"]),
     (
@@ -1932,6 +1940,7 @@ FEATURES = {
     "sentinel": "the home sentinel: motion while away, batteries, a new device; alerts only",
     "guides": "workout programmes, recipes and step-by-step guides, in the Lineup app",
     "meals": "the food journal, in the Lineup app",
+    "goals": "long-term goals and the week's activity, in the Lineup app",
     "health": "weigh-ins, activity, sleep and workouts from Withings",
     "outdoor": "outdoor activities: wind, surf, weather windows, alerts",
     "location": "where you are, from the Lineup app on your phone; the home checked as you leave",
@@ -1956,7 +1965,7 @@ MENU = [
     ("mail_calendar", ["mail", "calendar", "apple"]),
     ("files", ["drives", "documents"]),
     ("home_car", ["devices", "home-assistant", "sentinel"]),
-    ("health_outdoors", ["guides", "meals", "health", "outdoor"]),
+    ("health_outdoors", ["guides", "meals", "goals", "health", "outdoor"]),
     ("places", ["location"]),
     ("work_code", ["github", "dev", "sessions", "signing", "wake", "jobs", "hosting"]),
     ("money", ["investments", "startups"]),
@@ -1992,6 +2001,7 @@ ASK_ORDER = [
     "autonomy",
     "guides",
     "meals",
+    "goals",
     "location",
     "dev",
     "sessions",
@@ -2163,6 +2173,7 @@ def ask_features(
         "sentinel": lambda: ask_sentinel(p, env),
         "guides": lambda: ask_guides(p, env),
         "meals": lambda: ask_meals(p, env),
+        "goals": lambda: ask_goals(p, env),
         "watches": lambda: ask_watches(p, env),
         "health": lambda: ask_health(p, env),
         "outdoor": outdoor,

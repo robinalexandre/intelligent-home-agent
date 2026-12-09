@@ -162,6 +162,10 @@ class Strings:
     reminder_create_summary: str
     reminder_update_summary: str
     reminder_complete_summary: str
+    goal_set_summary: str
+    goal_delete_summary: str
+    goal_periods: dict[str, str]
+    goal_metrics: dict[str, str]
     reminder_named: str
     reminder_in_list: str
     reminder_in_minutes: str
@@ -826,6 +830,17 @@ LANGUAGES: dict[str, Strings] = {
         reminder_create_summary='Create the reminder "{title}"{where}{when}{notes}',
         reminder_update_summary="Change the reminder {reminder}: {what}",
         reminder_complete_summary="Tick the reminder {reminder}",
+        goal_set_summary="Set the goal: {goal}",
+        goal_delete_summary="Delete the goal: {goal}",
+        goal_periods={"week": "a week", "month": "a month", "year": "a year"},
+        goal_metrics={
+            "sessions": "{target} sport sessions {period}",
+            "steps": "{target} steps a day, averaged over {period}",
+            "active_minutes": "{target} active minutes {period}",
+            "meal_days": "meals noted {target} days {period}",
+            "weight_kg": "reach {target} kg",
+            "fat_percent": "reach {target} % body fat",
+        },
         reminder_named='"{title}" ({list})',
         reminder_in_list=" in {list}",
         reminder_in_minutes="{minutes} min after your go",
@@ -1398,6 +1413,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Food journal",
                 "the meals you noted in Lineup, their estimates and the day's balance",
             ),
+            "goals": (
+                "Goals",
+                "your long-term goals, where each stands, and this week's activity",
+            ),
             "watches": (
                 "Watches",
                 "a search or a price followed across sites, told only when something changes",
@@ -1868,6 +1887,17 @@ LANGUAGES: dict[str, Strings] = {
         reminder_create_summary="Créer le rappel « {title} »{where}{when}{notes}",
         reminder_update_summary="Modifier le rappel {reminder} : {what}",
         reminder_complete_summary="Cocher le rappel {reminder}",
+        goal_set_summary="Fixer l'objectif : {goal}",
+        goal_delete_summary="Supprimer l'objectif : {goal}",
+        goal_periods={"week": "par semaine", "month": "par mois", "year": "par an"},
+        goal_metrics={
+            "sessions": "{target} séances de sport {period}",
+            "steps": "{target} pas par jour, en moyenne {period}",
+            "active_minutes": "{target} minutes actives {period}",
+            "meal_days": "repas notés {target} jours {period}",
+            "weight_kg": "atteindre {target} kg",
+            "fat_percent": "atteindre {target} % de masse grasse",
+        },
         reminder_named="« {title} » ({list})",
         reminder_in_list=" dans {list}",
         reminder_in_minutes="{minutes} min après ton accord",
@@ -2489,6 +2519,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Journal des repas",
                 "les repas notés dans Lineup, leurs estimations et l'équilibre de la journée",
             ),
+            "goals": (
+                "Objectifs",
+                "tes objectifs à long terme, où en est chacun, et l'activité de la semaine",
+            ),
             "watches": (
                 "Veilles",
                 "une recherche ou un prix suivi sur plusieurs sites, dit seulement quand ça bouge",
@@ -2953,6 +2987,17 @@ LANGUAGES: dict[str, Strings] = {
         reminder_create_summary="Crear el recordatorio «{title}»{where}{when}{notes}",
         reminder_update_summary="Cambiar el recordatorio {reminder}: {what}",
         reminder_complete_summary="Marcar como hecho el recordatorio {reminder}",
+        goal_set_summary="Fijar el objetivo: {goal}",
+        goal_delete_summary="Eliminar el objetivo: {goal}",
+        goal_periods={"week": "a la semana", "month": "al mes", "year": "al año"},
+        goal_metrics={
+            "sessions": "{target} sesiones de deporte {period}",
+            "steps": "{target} pasos al día, de media {period}",
+            "active_minutes": "{target} minutos activos {period}",
+            "meal_days": "comidas anotadas {target} días {period}",
+            "weight_kg": "llegar a {target} kg",
+            "fat_percent": "llegar a {target} % de grasa corporal",
+        },
         reminder_named="«{title}» ({list})",
         reminder_in_list=" en {list}",
         reminder_in_minutes="{minutes} min después de tu aprobación",
@@ -3562,6 +3607,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Diario de comidas",
                 "las comidas que has anotado en Lineup, sus estimaciones y el balance del día",
             ),
+            "goals": (
+                "Objetivos",
+                "tus objetivos a largo plazo, cómo va cada uno y la actividad de la semana",
+            ),
             "watches": (
                 "Seguimientos",
                 "una búsqueda o un precio seguido en varios sitios, avisado solo cuando cambia",
@@ -4015,6 +4064,17 @@ LANGUAGES: dict[str, Strings] = {
         reminder_create_summary="创建提醒“{title}”{where}{when}{notes}",
         reminder_update_summary="修改提醒 {reminder}：{what}",
         reminder_complete_summary="勾选完成提醒 {reminder}",
+        goal_set_summary="设定目标：{goal}",
+        goal_delete_summary="删除目标：{goal}",
+        goal_periods={"week": "每周", "month": "每月", "year": "每年"},
+        goal_metrics={
+            "sessions": "{period}{target}次运动",
+            "steps": "每天{target}步，{period}平均",
+            "active_minutes": "{period}{target}分钟活动",
+            "meal_days": "{period}有{target}天记录饮食",
+            "weight_kg": "达到{target}公斤",
+            "fat_percent": "体脂率达到{target}%",
+        },
         reminder_named="“{title}”（{list}）",
         reminder_in_list="，列表 {list}",
         reminder_in_minutes="你同意后 {minutes} 分钟",
@@ -4551,6 +4611,10 @@ LANGUAGES: dict[str, Strings] = {
             "meals": (
                 "饮食日志",
                 "你在 Lineup 中记下的餐食、它们的估算和当天的均衡情况",
+            ),
+            "goals": (
+                "目标",
+                "你的长期目标、每个目标的进度，以及本周的活动",
             ),
             "watches": (
                 "关注",

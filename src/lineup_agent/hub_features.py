@@ -477,6 +477,29 @@ FEATURES: tuple[Feature, ...] = (
         paths=("/meals", "/meal-photos"),
     ),
     Feature(
+        "goals",
+        "GOALS_ENABLED",
+        {
+            "en": "Goals and activity",
+            "fr": "Objectifs et activité",
+            "es": "Objetivos y actividad",
+            "zh": "目标与活动",
+        },
+        _wizard(
+            "Needs GOALS_ENABLED",
+            "Il faut GOALS_ENABLED",
+            "Necesita GOALS_ENABLED",
+            "需要 GOALS_ENABLED",
+        ),
+        _about(
+            "A few long-term goals, and this week's activity at a glance.",
+            "Quelques objectifs à long terme, et ton activité de la semaine en un coup d'œil.",
+            "Unos pocos objetivos a largo plazo y tu actividad de la semana de un vistazo.",
+            "几个长期目标，以及一眼看清的本周活动。",
+        ),
+        paths=("/goals", "/activity"),
+    ),
+    Feature(
         "watches",
         "WATCHES_ENABLED",
         {"en": "Watches", "fr": "Veilles", "es": "Seguimientos", "zh": "关注"},
@@ -1666,6 +1689,50 @@ def opt_in_meals(settings: Settings, now: datetime | None = None) -> bool | None
                 "meals noted" if kept else "no meal noted",
                 RECENT_MEALS_DAYS,
             )
+    hub.mkdir(mode=0o700, parents=True, exist_ok=True)
+    marker.write_text(iso(now) + "\n", encoding="utf-8")
+    return kept
+
+
+# Goals and the activity view are opt-in as well, decided once from the user's data: on when
+# sport or activity data exists (a session logged in the last RECENT_SPORT_DAYS days, or
+# Withings connected), off otherwise. ``.env`` turning it on, or a switch from the app,
+# is never overridden.
+RECENT_SPORT_DAYS = 30
+GOALS_OPT_IN_FILE = "goals-opt-in"
+GOALS_OPT_IN_BY = "goals-opt-in"
+
+
+def opt_in_goals(settings: Settings, now: datetime | None = None) -> bool | None:
+    """Writes the goals' choice in ``features.json`` once. Returns the choice written,
+    ``None`` when nothing changed."""
+    if not settings.hub_enabled:
+        return None
+    hub = Path(settings.hub_path)
+    marker = hub / GOALS_OPT_IN_FILE
+    if marker.exists():
+        return None
+    now = now or datetime.now(UTC)
+    kept: bool | None = None
+    path = hub / FEATURES_FILE
+    try:
+        written = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        written = {}
+    except (OSError, ValueError):
+        return None
+    if isinstance(written, dict) and "goals" not in written and not settings.goals_enabled:
+        kept = bool(settings.withings_client_id)
+        if not kept and settings.guides_enabled:
+            from lineup_agent.guides import GuideStore
+
+            since = (now - timedelta(days=RECENT_SPORT_DAYS)).date().isoformat()
+            store = GuideStore(Path(settings.guides_path), settings.timezone)
+            kept = bool(store.logs_between(since, now.date().isoformat()))
+        FeatureSwitches(path, settings).set("goals", kept, GOALS_OPT_IN_BY)
+        log.info(
+            "Goals %s: %s", "turned on" if kept else "left off", "sport data" if kept else "none"
+        )
     hub.mkdir(mode=0o700, parents=True, exist_ok=True)
     marker.write_text(iso(now) + "\n", encoding="utf-8")
     return kept

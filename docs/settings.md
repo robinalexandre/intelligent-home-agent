@@ -426,6 +426,15 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `GUIDES_ENABLED` | `false` | Workout programmes, recipes and step-by-step guides the assistant writes, followed in Lineup (`HUB_ENABLED`), and the sessions logged there. |
 | `GUIDES_DIR` | `DATA_DIR/guides` | Where the guides, the logged sessions, the trash and the guides' images are kept. |
 
+### Goals and activity
+
+[goals.md](goals.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `GOALS_ENABLED` | `false` | Long-term goals and the Activity view in Lineup (`HUB_ENABLED`), measured against the sessions, activity, measures and meals already read. Turned on once by itself when sport data exists, unless set. |
+| `GOALS_DIR` | `DATA_DIR/goals` | Where the goals are kept. |
+
 ### Food journal
 
 [meals.md](meals.md).

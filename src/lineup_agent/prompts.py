@@ -991,6 +991,15 @@ def _guides(t: set[str]) -> list[str]:
             "with estimate_meal. Then answer as you would have anyway, with a word that it is "
             "in the journal."
         )
+    if "get_goals" in t:
+        lines.append(
+            "- Goals: get_goals gives the long-term goals the user set in Lineup and where "
+            "each stands. In the briefing, say one short line only about the goals in "
+            "to_mention (one that is behind, or just reached), never when nothing is, and "
+            "never a goal whose status is unknown; never a weight or body-fat goal unless "
+            "it is done. Otherwise only when they ask. A goal is set (set_goal) or deleted "
+            "(delete_goal) only when they ask for it, with the figures they gave."
+        )
     return lines
 
 

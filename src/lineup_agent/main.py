@@ -92,6 +92,7 @@ from lineup_agent.feature_settings import (
 )
 from lineup_agent.followups import FollowUps, build_follow_up_tools, follow_up_request
 from lineup_agent.foresight import Foresight, ForesightBook, Profile
+from lineup_agent.goals import GoalSources, GoalStore
 from lineup_agent.guides import GuideStore
 from lineup_agent.ha_client import HomeAssistantClient
 from lineup_agent.home_devices import (
@@ -116,12 +117,19 @@ from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
 from lineup_agent.hub_dreams import router as hub_dreams_router
 from lineup_agent.hub_feature_settings import router as hub_feature_settings_router
-from lineup_agent.hub_features import open_features, opt_in_meals, switches, with_choices
+from lineup_agent.hub_features import (
+    open_features,
+    opt_in_goals,
+    opt_in_meals,
+    switches,
+    with_choices,
+)
 from lineup_agent.hub_features import router as hub_features_router
 from lineup_agent.hub_followups import router as hub_followups_router
 from lineup_agent.hub_github import open_github
 from lineup_agent.hub_github import router as hub_github_router
 from lineup_agent.hub_github_sync import open_github_sync
+from lineup_agent.hub_goals import router as hub_goals_router
 from lineup_agent.hub_guides import router as hub_guides_router
 from lineup_agent.hub_handoff_trust import router as hub_handoff_trust_router
 from lineup_agent.hub_kb import open_kb
@@ -261,6 +269,7 @@ from lineup_agent.tools import (
     build_find_my_tools,
     build_general_tools,
     build_github_tools,
+    build_goal_tools,
     build_guide_tools,
     build_home_assistant_tools,
     build_knowledge_tools,
@@ -685,6 +694,7 @@ def build_registry(
             Path(settings.data_dir) / "withings.json",
         )
         withings = Withings(http, auth)
+        registry.withings = withings
         if settings.withings_login_link and settings.public_url:
             registry.withings_login = WithingsLogin(
                 auth, settings.withings_client_id, settings.public_url
@@ -1092,6 +1102,16 @@ def build_registry(
         )
         workout_sources.append(GuideLogWorkouts(registry.guides))
     registry.extend(build_workout_tools(settings.timezone, workout_sources))
+    # Long-term goals and the week's activity (docs/goals.md), measured against the same
+    # sources; the hub serves the same store (hub_goals.py).
+    registry.goal_sources = GoalSources(
+        settings.timezone,
+        workout_sources,
+        getattr(registry, "withings", None),
+        lambda: getattr(registry, "meals", None),
+    )
+    registry.goals = GoalStore(Path(settings.goals_path)) if settings.goals_enabled else None
+    registry.extend(build_goal_tools(registry.goals, registry.goal_sources, settings.language))
     # Searches and prices followed across sites (docs/watches.md); the hub serves the same
     # watches (hub_watches.py).
     registry.watches = build_watches(settings, http, llm, registry.connectors)
@@ -3168,6 +3188,7 @@ def start_hub(
     app.state.mail_outbox = getattr(registry, "mail_outbox", None)
     serve_guides(app, getattr(registry, "guides", None))
     serve_meals(app, getattr(registry, "meals", None))
+    serve_goals(app, getattr(registry, "goals", None), getattr(registry, "goal_sources", None))
     serve_watches(app, getattr(registry, "watches", None))
     # What runs, for GET /hub/v1/about: it lists what of it the user did not turn off
     # (hub_features.py), so the app offers only the screens served here. The overview
@@ -3175,7 +3196,7 @@ def start_hub(
     features = {"settings", "overview"} | ({"push"} if app.state.hub_push.enabled else set())
     features |= {
         name
-        for name in ("autonomy", "followups", "sentinel", "guides", "meals", "watches")
+        for name in ("autonomy", "followups", "sentinel", "guides", "meals", "watches", "goals")
         if getattr(app.state, name) is not None
     }
     if app.state.folder_suggestions is not None:
@@ -3249,6 +3270,18 @@ def serve_meals(app: FastAPI, store: MealStore | None) -> None:
         app.state.hub_push.watch_meals(store)
 
 
+def serve_goals(app: FastAPI, store: GoalStore | None, sources: GoalSources | None) -> None:
+    """The goals the hub serves, measured against the sources the registry holds; a change
+    refreshes the apps."""
+    app.state.goals = store
+    app.state.goal_sources = sources
+    if store is not None:
+        loop, push = asyncio.get_running_loop(), app.state.hub_push
+        store.on_changed.append(
+            lambda: loop.call_soon_threadsafe(push.refresh_devices, {"goals"}, [])
+        )
+
+
 def serve_watches(app: FastAPI, runner: WatchRunner | None) -> None:
     """The watches the hub serves; a run that changed one refreshes the apps."""
     app.state.watches = runner
@@ -3303,6 +3336,16 @@ def live_switches(
             # Off: no meal push (the day's advice) until it is on again.
             push.meals = app.state.meals if on else None
         return (getattr(registry, "meals", None) is not None) == on
+
+    def goals(on: bool) -> bool:
+        if on and app.state.goals is None:
+            serve_goals(
+                app,
+                GoalStore(Path(settings.goals_path)),
+                getattr(registry, "goal_sources", None),
+            )
+            app.state.hub_features.add("goals")
+        return (getattr(registry, "goals", None) is not None) == on
 
     def watches(on: bool) -> bool:
         runner = app.state.watches
@@ -3363,6 +3406,7 @@ def live_switches(
     return {
         "guides": guides,
         "meals": meals,
+        "goals": goals,
         "watches": watches,
         "autonomy": autonomy,
         "mail_folders": mail_folders,
@@ -4153,6 +4197,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # features they switched there (hub_features.py), win over .env.
     env = with_app_settings(base)
     opt_in_meals(env)
+    opt_in_goals(env)
     settings = with_choices(env)
     ha = None
     if settings.ha_token:
@@ -4493,6 +4538,7 @@ app.include_router(self_update_router)
 app.include_router(server_bricks_router)
 app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
+app.include_router(hub_goals_router)
 app.include_router(hub_watches_router)
 app.include_router(hub_location_router)
 app.include_router(hub_passkeys_router)

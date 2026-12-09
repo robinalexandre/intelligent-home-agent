@@ -1127,6 +1127,14 @@ class Settings(BaseSettings):
     # Where they are kept (guides, logs, their images). Empty: DATA_DIR/guides.
     guides_dir: str = ""
 
+    # --- Goals and the activity view (docs/goals.md) --------------------------------------
+    # A few long-term goals (sessions, steps, a weight...) over a week, a month or a year,
+    # measured against the sessions, activity, measures and meals already read. Off: no goal
+    # tool or route.
+    goals_enabled: bool = False
+    # Where they are kept. Empty: DATA_DIR/goals.
+    goals_dir: str = ""
+
     # --- The food journal (docs/meals.md) -------------------------------------------------
     # Meals noted in Lineup (a photo, a few words), estimated by the model, with the day's
     # totals against the targets and a word on its balance. Off: no meal tool or route.
@@ -1594,6 +1602,11 @@ class Settings(BaseSettings):
     def guides_path(self) -> str:
         """Where the guides are kept: GUIDES_DIR, else DATA_DIR/guides."""
         return self.guides_dir or str(Path(self.data_dir) / "guides")
+
+    @property
+    def goals_path(self) -> str:
+        """Where the goals are kept: GOALS_DIR, else DATA_DIR/goals."""
+        return self.goals_dir or str(Path(self.data_dir) / "goals")
 
     @property
     def meals_path(self) -> str:
