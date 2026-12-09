@@ -1,6 +1,6 @@
 ---
 source: docs/watches.md
-source-sha256: c9acc306f1a46b440177f38a9822e4c1adf9a01d75b941f1ea9d102d0138e8d6
+source-sha256: 11710e52877d08195a162b213db5a5cb69bd8100508694221d24221eecc77716
 ---
 
 # Veilles
@@ -107,9 +107,11 @@ dépensés ce mois-ci par chaque veille.
   un message la nomme de façon neutre au lieu de la citer.
 - **Les règles de marquage s'appliquent.** `list_watches` et `watch_offers` renvoient les
   mots d'autres personnes : une demande qui les a lus est marquée comme après une recherche
-  web, donc une écriture qui suit attend votre accord. Le message d'une veille, envoyé par le
-  code en dehors d'une demande, compte dans la discussion de l'app comme ayant lu les mots
-  d'autres personnes.
+  web, donc une écriture qui suit attend votre accord. Le message d'une veille part comme
+  celui d'une demande qui a lu des pages web : les discussions le marquent comme les mots
+  d'autres personnes, donc une écriture demandée juste après attend encore votre accord. Les
+  mots des sites y sont ramenés à une ligne simple (sans caractères de contrôle, crochets ni
+  guillemets), et un lien est montré en entier ou pas du tout.
 - **Adresses publiques seulement** : les pages sont récupérées comme `open_web_page` les
   récupère, chaque redirection vérifiée ; un flux est lu sans jamais développer d'entités.
 

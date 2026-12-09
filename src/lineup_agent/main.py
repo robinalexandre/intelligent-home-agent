@@ -2278,6 +2278,23 @@ async def tell_where(app: FastAPI, title: str, text: str, without_position: str)
         await app.state.ntfy.send(title, without_position)
 
 
+async def tell_from_web(app: FastAPI, title: str, text: str) -> None:
+    """A line of the code's that quotes web content (a watch's offers): sent as a request
+    that read public web pages would send it, so a chat marks it as others' words and a
+    write asked right after it still waits for the user's go."""
+    told = ToolContext(Conversation(id="watches"))
+    told.web_read = True
+    told.read_floor = "others"
+    token = request_context.set(told)
+    try:
+        if await main_chats(app).send(text):
+            return
+    finally:
+        request_context.reset(token)
+    if app.state.ntfy is not None:
+        await app.state.ntfy.send(title, text)
+
+
 def lost_phone_watch(app: FastAPI, location: HubLocation | None) -> LostPhoneWatch | None:
     """The lost-phone watch, with the hub and a location store (hub_lost_phone.py)."""
     settings: Settings = app.state.settings
@@ -2820,7 +2837,7 @@ def start_watches(app: FastAPI, runner: WatchRunner | None) -> asyncio.Task | No
 
     async def send(text: str) -> bool:
         try:
-            await tell_user(app, title, text)
+            await tell_from_web(app, title, text)
         except (NotifyError, httpx.HTTPError) as exc:
             # Not said: kept, tried again on the next round.
             log.warning("Watch message not sent: %s", exc)

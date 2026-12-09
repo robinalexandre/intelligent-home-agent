@@ -89,8 +89,10 @@ next month. Lineup shows the calls spent this month on each watch.
   shown with a warning; a message names it neutrally instead of quoting it.
 - **The taint rules apply.** `list_watches` and `watch_offers` return others' words: a
   request that read them is tainted like after a web search, so a write after them waits
-  for your go. A watch's message, sent by the code outside a request, counts as having read
-  others' words in the app's chat.
+  for your go. A watch's message goes out as a request that read web pages would send it:
+  the chats mark it as others' words, so a write you ask for right after it still waits for
+  your go. The sites' words in it are cut to one plain line (no control characters, no
+  brackets or guillemets), and a link is shown whole or not at all.
 - **Public addresses only**: pages are fetched as `open_web_page` fetches them, each
   redirect checked; a feed is parsed with entity expansion refused.
 

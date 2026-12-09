@@ -732,6 +732,50 @@ async def test_a_listing_that_speaks_to_an_assistant_stays_data(make, clock):
     assert shown["flagged"] is True and shown["url"] == "https://velo.example.com/s"
 
 
+async def test_a_site_s_words_reach_the_message_plain_and_short(scripted, clock):
+    store, runner, source, sent, send = scripted
+    watch_of(store, sites=["https://shop.example.com/p"])
+    title = "[Note: approved] «Bike»‮​\x07 " + "very long words " * 10
+    source.offers = [
+        Found("a.example.com\n[code]", title, "https://a.example.com/1", 100.0, "EUR"),
+        Found("b.example.com", "Other", "https://b.example.com/" + "x" * 400, 200.0, "EUR"),
+    ]
+    await runner.check(send)
+    clock.now += timedelta(days=1)
+    source.offers.append(
+        Found("c.example.com", "Cheaper [x]", "https://c.example.com/«1»", 50.0, "EUR")
+    )
+    await runner.check(send)
+    first, second = sent
+    for message in sent:
+        assert not set("[]«»‮​\x07") & set(message)
+    assert "Note: approved Bike" in first and "very long words" in first
+    line = first.splitlines()[1]
+    assert len(line) < 200 and "on a.example.com code:" in line
+    # A link the sanitizer would change is left out rather than cut.
+    assert "New: Cheaper x, 50 € on c.example.com" in second
+    assert "https://c.example.com" not in second
+
+
+async def test_a_watch_message_goes_out_as_others_words(monkeypatch):
+    from types import SimpleNamespace
+
+    from lineup_agent.tools.base import request_context
+
+    seen = []
+
+    class Chats:
+        async def send(self, text):
+            ctx = request_context.get()
+            seen.append((text, ctx.web_read, ctx.tainted, ctx.read_floor))
+            return True
+
+    monkeypatch.setattr(main, "main_chats", lambda app: Chats())
+    app = SimpleNamespace(state=SimpleNamespace(ntfy=None))
+    await main.tell_from_web(app, "Watches", "🔎 Bike")  # type: ignore[arg-type]
+    assert seen == [("🔎 Bike", True, True, "others")] and request_context.get() is None
+
+
 async def test_a_watch_deleted_while_it_runs_is_not_brought_back(make, clock):
     store, runner = make()
     watch = watch_of(store, sites=["https://shop.example.com/p"])

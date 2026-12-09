@@ -37,6 +37,8 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
+from lineup_agent.chat_session import plain as chat_plain
+from lineup_agent.hub_prs import plain as hub_plain
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import Tool, ToolContext, ToolError, describe_whole
 from lineup_agent.watch_sites import (
@@ -150,6 +152,12 @@ def similar(a: frozenset[str], b: frozenset[str]) -> float:
 
 def contained(a: frozenset[str], b: frozenset[str]) -> bool:
     return bool(a and b) and len(a & b) / min(len(a), len(b)) >= SAME_CONTAINED
+
+
+def shown(text: Any, limit: int) -> str:
+    """A site's words in the code's own message: one line, no control or format
+    characters, no brackets or guillemets that could pass for the code's notes, cut short."""
+    return chat_plain(hub_plain(text, limit))
 
 
 def money(price: float | None, currency: str) -> str:
@@ -820,12 +828,12 @@ class WatchRunner:
         """An offer in a message: its title cut short (or a neutral one when its words
         speak to an assistant), its price, its site and its link."""
         title = offer["title"] if not offer.get("flagged") else self._s.watch_flagged_title
-        title = title if len(title) <= 70 else title[:69].rstrip() + "…"
         return {
-            "title": title,
+            "title": shown(title, 70),
             "price": money(offer.get("price"), offer.get("currency") or ""),
-            "site": offer["site"],
-            "url": offer["url"],
+            "site": shown(offer["site"], 60),
+            # A link is shown whole or not at all: a cut one would lead elsewhere.
+            "url": offer["url"] if shown(offer["url"], 300) == offer["url"] else "",
         }
 
     def message(self, watch: dict[str, Any], lines: list[str]) -> str:
