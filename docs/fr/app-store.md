@@ -438,13 +438,26 @@ batterie pleine), et gardées sur la branche
 | Plateforme | Taille | Demandé | Fichiers |
 |---|---|---|---|
 | iPhone 6,9" | 1320 × 2868 portrait | Oui, de 1 à 10 ; les iPhone plus petits les reprennent | `iphone-6.9/<langue>/01-today.png` … `07-places.png` (7) |
+| iPhone Duo | 2853 × 2007, l'écran intérieur en paysage | Facultatif jusqu'en avril 2027, puis demandé pour les builds faits avec le SDK iOS 27.1 ou plus récent ; avec elles, la fiche affiche le badge « Made for iPhone Duo » | `iphone-duo/<langue>/01-today.png` … `07-session.png` (7) |
 | iPad | | Non : l'app est pour iPhone seulement | |
 | Mac | 2560 × 1600 | Oui, pour la plateforme Mac | `mac/<langue>/01-today.png` … `05-knowledge.png` (5) |
 
 L'ordre sur la fiche : Aujourd'hui, une pull request, Pro, Perso, les repas, le savoir, les
-lieux ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir. Le
-français est là aujourd'hui ; les images anglaises viennent du même script une fois que
-l'app parle anglais (`LINEUP_SHOT_LANGUAGE=en`).
+lieux ; sur l'iPhone Duo : Aujourd'hui à côté d'un handoff, une pull request à côté de sa
+liste, l'assistant à côté de son portrait, les repas, le savoir, un programme d'entraînement,
+une session de code ; sur le Mac : Aujourd'hui, une pull request, le sport, les repas, le savoir.
+Chaque série existe en français et en anglais (`LINEUP_SHOT_LANGUAGE=en` ;
+`LINEUP_SHOT_SETS=iphone`, `duo` ou `mac` ne prend qu'une série).
+
+Les images du Duo montrent le téléphone ouvert tenu en paysage, où une liste et son élément
+sont côte à côte. App Store Connect prend aussi l'écran extérieur (1398 × 2034) et l'écran
+intérieur en portrait (2007 × 2853), mais ce sont la mise en page iPhone à une colonne. Aucune
+commande n'ouvre le simulateur : le script place l'app dans une session redimensionnable à la
+taille de l'écran intérieur (890 × 626 pt) et met l'image aux pixels de l'écran intérieur ;
+elle n'a pas de barre d'état
+([ARCHITECTURE §9.3](../../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
+Les tailles sont dans les [spécifications des captures](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+d'Apple.
 
 ## Dans App Store Connect, pas à pas
 
@@ -465,8 +478,8 @@ l'app parle anglais (`LINEUP_SHOT_LANGUAGE=en`).
    fonctionnement de l'app (plus haut).
 6. **La version (1.0)** : pour le français, l'anglais, l'espagnol et le chinois, le texte
    promotionnel, la description, les mots-clés, l'URL d'assistance, les nouveautés ; les
-   captures de l'iPhone 6,9" ; puis **Build** › choisissez le build Xcode Cloud ;
-   Informations pour la revue : pas de connexion, le contact, les notes.
+   captures de l'iPhone 6,9" et de l'iPhone Duo ; puis **Build** › choisissez le build Xcode
+   Cloud ; Informations pour la revue : pas de connexion, le contact, les notes.
 7. **Publication** : « Publier manuellement cette version », la première fois.
 8. **Ajouter pour la revue**, puis **Soumettre**. La première revue prend en général d'un
    jour à quelques jours ; une question arrive dans les messages d'App Store Connect

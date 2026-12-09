@@ -10,7 +10,8 @@ import os
 /// - `-HubSheet <name>`: starts with a sheet or cover presented (`Sheet` below).
 /// - `-HubFeature <name>`: opens a feature's root (`today`, `dev`, `reminders`… as in `Feature`).
 /// - `-HubTab today|assistant|pro|perso|search`: the iPhone tab, or the Mac sidebar's matching item;
-///   `places` opens Lieux, in Perso on iPhone (as `-HubRoute hub://places`).
+///   `places` opens Lieux, in Perso on iPhone (as `-HubRoute hub://places`). With `-HubRoute` to
+///   an item, the iPhone opens the item from that tab, as a tap on its row would.
 /// - `-HubFeaturesOff dev,kb,…`: features the mock hub serves as turned off (`HubFeature`'s
 ///   raw values), as a hub whose `/about` leaves them out.
 struct LaunchOptions: Equatable {
@@ -114,6 +115,9 @@ struct LaunchOptions: Equatable {
         if let feature { open(feature, in: router) }
         if case .route(let route) = link {
             switch route {
+            case _ where tab != nil && router.layout == .tabs && route.presentation == .push && !route.isList:
+                // An item with a tab: opened from that tab's root, as a tap on its row would.
+                router.open(route)
             case .guide, .reminders(.detail): Task { await model.reveal(route) }
             default: router.reveal(route)
             }

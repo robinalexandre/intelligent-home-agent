@@ -17,7 +17,7 @@ for your own devices or TestFlight needs none of this: see ARCHITECTURE §0 and 
 | `check_metadata.py` | Checks every locale folder it finds against Apple's limits, the keywords against the name, French spacing for `fr` locales, the words of `forbidden_words.txt` (plus a gitignored `forbidden_words.local.txt` for names you would rather not commit), and that docs/app-store.md shows the files as they are. `--release` also fails on a `{{PLACEHOLDER}}` left in the texts. Run by CI (`tests/test_store_metadata.py`) |
 | `forbidden_words.txt` | Third-party marks and draft words that must not reach the store |
 | `privacy-labels.md` | The App Privacy answers, and why |
-| `screenshots.sh`, `pick_mac_shots.py` | Take the iPhone 6.9" and Mac screenshots on sample data, headless |
+| `screenshots.sh`, `pick_mac_shots.py` | Take the iPhone 6.9", iPhone Duo and Mac screenshots on sample data, headless |
 
 The two pages the store links to are pages of the project's site: the privacy policy
 ([docs/privacy.md](../../docs/privacy.md)) and the support page
@@ -73,10 +73,11 @@ The Mac app has the same bundle id as the iPhone app, so it is one purchase for 
 ### Screenshots
 
 `sh apple/AppStore/screenshots.sh` takes the iPhone 6.9" pictures (1320 × 2868, iPhone 18
-Pro Max simulator) and the Mac ones (from the Mac snapshot tests), on the demo data, into
+Pro Max simulator), the iPhone Duo ones (2853 × 2007, the unfolded phone in landscape, iPhone
+Duo simulator) and the Mac ones (from the Mac snapshot tests), on the demo data, into
 `apple/build/appstore-screenshots/` (gitignored). `LINEUP_SHOT_LANGUAGE=en` takes them in
-English once the app speaks it. No iPad: the app is iPhone only
-(`TARGETED_DEVICE_FAMILY: "1"`).
+English; `LINEUP_SHOT_SETS=duo` (or `iphone`, `mac`, several with spaces) takes only those.
+No iPad: the app is iPhone only (`TARGETED_DEVICE_FAMILY: "1"`).
 
 ## The release build in Xcode Cloud
 

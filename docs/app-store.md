@@ -420,13 +420,24 @@ battery), and kept on the branch
 | Platform | Size | Needed | Files |
 |---|---|---|---|
 | iPhone 6.9" | 1320 × 2868 portrait | Yes, 1 to 10; smaller iPhones reuse them | `iphone-6.9/<language>/01-today.png` … `07-places.png` (7) |
+| iPhone Duo | 2853 × 2007, the inner display in landscape | Optional until April 2027, then required for builds made with the iOS 27.1 SDK or later; with them the store page shows the "Made for iPhone Duo" badge | `iphone-duo/<language>/01-today.png` … `07-session.png` (7) |
 | iPad | | No: the app is iPhone only | |
 | Mac | 2560 × 1600 | Yes, for the Mac platform | `mac/<language>/01-today.png` … `05-knowledge.png` (5) |
 
 The order on the store page: Today, a pull request, Work, Personal, meals, knowledge,
-places; on the Mac: Today, a pull request, sport, meals, knowledge. French is there today;
-English pictures come from the same script once the app speaks English
-(`LINEUP_SHOT_LANGUAGE=en`).
+places; on the iPhone Duo: Today beside a handoff, a pull request beside its list, the
+assistant beside its portrait, meals, knowledge, a workout programme, a coding session; on the
+Mac: Today, a pull request, sport, meals, knowledge. Each set is in French and English
+(`LINEUP_SHOT_LANGUAGE=en`; `LINEUP_SHOT_SETS=iphone`, `duo` or `mac` takes one set only).
+
+The Duo pictures show the unfolded phone held in landscape, where a list and its item sit
+side by side. App Store Connect also takes the cover display (1398 × 2034) and the inner one in
+portrait (2007 × 2853), but those are the single-column iPhone layout. No command unfolds the
+simulator, so the script moves the app to a resizable session of the inner display's size
+(890 × 626 pt) and scales the picture to the inner display's pixels; it has no status bar
+([ARCHITECTURE §9.3](../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
+Apple's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
+list the sizes.
 
 ## In App Store Connect, step by step
 
@@ -443,9 +454,9 @@ English pictures come from the same script once the app speaks English
 5. **App Privacy**: privacy policy URL, then "Yes, we collect data": Identifiers › Device
    ID, not linked, not tracking, App Functionality (above).
 6. **The version (1.0)**: for French, English, Spanish and Chinese, the promotional text,
-   description, keywords, support URL, what's new; the screenshots of the 6.9" iPhone;
-   then **Build** › pick the Xcode Cloud build; App Review Information: no sign-in,
-   contact, the notes.
+   description, keywords, support URL, what's new; the screenshots of the 6.9" iPhone and of
+   the iPhone Duo; then **Build** › pick the Xcode Cloud build; App Review Information: no
+   sign-in, contact, the notes.
 7. **Release**: "Manually release this version", the first time.
 8. **Add for Review**, then **Submit**. The first review usually takes from a day to a few
    days; a question comes back in App Store Connect's messages (Resolution Center).
