@@ -76,6 +76,9 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "main-channels": MainChannels.self,
     // GET /features and GET /to-connect of a hub with notes, push and a few features off.
     "features": FeatureList.self,
+    "feature-settings-telegram": FeatureSheetAnswer.self,
+    "feature-settings-home-assistant": FeatureSheetAnswer.self,
+    "feature-settings-connectors": FeatureSheetAnswer.self,
     // A hub that serves its features without letting the app switch them, and predates the groups.
     "features-compat": FeatureList.self,
     "to-connect": ToConnectList.self,

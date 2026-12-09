@@ -93,19 +93,128 @@ extension MockServer {
     /// `GET /features`, `PUT /features/{name}` (hub-api.md §2.5). Demo mode shows everything:
     /// every feature is on, and a switch answers as the hub would without hiding anything.
     func featuresRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
-        let features = Self.demoFeatures
+        let features = Self.demoFeatures.map { db.featureStates[$0.name] ?? $0 }
         switch (request.method, parts.count) {
         case ("GET", 1):
-            return spoken(.json(FeatureList(features: features)))
+            let needed = features.contains { $0.restartNeeded }
+            return spoken(.json(FeatureList(features: features, restart: FeatureRestart(available: true, needed: needed))))
         case ("PUT", 2):
             guard var feature = features.first(where: { $0.name == parts[1] }) else { throw .notFound }
             feature.on = try request.decode(FeatureSwitch.self).on
-            feature.served = feature.on
+            feature.served = feature.on && !feature.restartNeeded
+            db.featureStates[feature.name] = feature
             return spoken(.json(FeatureAnswer(feature: feature)))
+        case (_, 3) where parts[2] == "settings" || parts[2] == "test":
+            guard let sheet = db.featureSheets[parts[1]], let feature = features.first(where: { $0.name == parts[1] })
+            else { throw .notFound }
+            return try featureSheetRoute(request, feature: feature, sheet: sheet, test: parts[2] == "test")
         default:
             throw .notFound
         }
     }
+
+    /// `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test` (hub-api.md §2.8): the
+    /// hub's checks that a demo can show (a required field, an address the server never calls),
+    /// a secret kept as "set" and never served again.
+    private func featureSheetRoute(
+        _ request: MockRequest, feature: FeatureState, sheet: FeatureSheet, test: Bool
+    ) throws(APIError) -> MockResponse {
+        switch (request.method, test) {
+        case ("GET", false):
+            return spoken(.json(FeatureSheetAnswer(settings: sheet)))
+        case ("PUT", false):
+            let change = try request.decode(FeatureSheetChange.self)
+            try Self.check(change, sheet: sheet)
+            var updated = sheet
+            for index in updated.fields.indices {
+                let key = updated.fields[index].key
+                if change.remove.contains(key) {
+                    updated.fields[index].set = updated.fields[index].kind == .secret ? false : nil
+                    updated.fields[index].value = updated.fields[index].kind == .secret ? nil : .null
+                    updated.fields[index].from = nil
+                } else if let value = change.values[key] {
+                    if updated.fields[index].kind == .secret {
+                        updated.fields[index].set = true
+                    } else {
+                        updated.fields[index].value = value
+                    }
+                    updated.fields[index].from = "app"
+                }
+            }
+            updated.configured = updated.fields.allSatisfy { field in
+                guard field.required else { return true }
+                return field.kind == .secret ? field.set == true : !SheetDraft.isBlank(field.value)
+            }
+            db.featureSheets[feature.name] = updated
+            var state = feature
+            state.configure?.configured = updated.configured
+            if updated.configured {
+                state.missing = nil
+                state.switchable = true
+                state.restartNeeded = updated.applies != .live
+            }
+            db.featureStates[feature.name] = state
+            return spoken(.json(FeatureSheetSaved(feature: state, settings: updated)))
+        case ("POST", true):
+            let values = try request.decode(FeatureTestRequest.self).values
+            try Self.check(FeatureSheetChange(values: values), sheet: sheet)
+            return .json(FeatureTestResult(ok: true, message: Self.mockWords["ok"]?[HubLanguage.code] ?? "It works."))
+        default:
+            throw .notFound
+        }
+    }
+
+    /// What the hub refuses that a demo can show: a required field blanked, an address on the
+    /// server itself.
+    static func check(_ change: FeatureSheetChange, sheet: FeatureSheet) throws(APIError) {
+        for field in sheet.fields {
+            if field.required, change.remove.contains(field.key) {
+                throw .invalid(field: field.key, detail: mockWords["required"]?[HubLanguage.code] ?? "This is needed.")
+            }
+            guard let value = change.values[field.key] else { continue }
+            if field.required, SheetDraft.isBlank(value) {
+                throw .invalid(field: field.key, detail: mockWords["required"]?[HubLanguage.code] ?? "This is needed.")
+            }
+            if field.kind == .url, case .string(let text) = value {
+                let host = URLComponents(string: text)?.host ?? ""
+                guard text.hasPrefix("http://") || text.hasPrefix("https://"), !host.isEmpty else {
+                    throw .invalid(field: field.key, detail: mockWords["url"]?[HubLanguage.code] ?? "")
+                }
+                if ["localhost", "127.0.0.1", "169.254.169.254"].contains(host) {
+                    let words = mockWords["refused"]?[HubLanguage.code] ?? "{host}"
+                    throw .invalid(field: field.key, detail: words.replacingOccurrences(of: "{host}", with: host))
+                }
+            }
+        }
+    }
+
+    /// The hub's sentences the demo says, in its four languages (feature_settings.py).
+    static let mockWords: [String: [String: String]] = [
+        "ok": ["en": "It works.", "fr": "Ça marche.", "es": "Funciona.", "zh": "连接正常。"],
+        "required": ["en": "This is needed.", "fr": "Ce champ est nécessaire.", "es": "Este campo es necesario.", "zh": "此项必填。"],
+        "url": [
+            "en": "An address starting with https:// (or http:// on your home network).",
+            "fr": "Une adresse qui commence par https:// (ou http:// sur ton réseau local).",
+            "es": "Una dirección que empiece por https:// (o http:// en tu red local).",
+            "zh": "请输入以 https:// 开头的地址（家庭网络内可用 http://）。",
+        ],
+        "refused": [
+            "en": "{host} is an address the server never calls (its own, or the cloud's).",
+            "fr": "{host} est une adresse que le serveur n'appelle jamais (la sienne, ou celle du cloud).",
+            "es": "{host} es una dirección a la que el servidor nunca llama (la suya o la de la nube).",
+            "zh": "服务器从不调用 {host}（它自己的或云服务的地址）。",
+        ],
+    ]
+
+    /// The sheets the demo has (Fixtures "feature-settings-*"); the other features show none.
+    static let demoSheets: [String: FeatureSheet] = {
+        var sheets: [String: FeatureSheet] = [:]
+        for name in ["telegram", "home_assistant", "connectors"] {
+            let fixture = "feature-settings-" + name.replacingOccurrences(of: "_", with: "-")
+            if let sheet = try? Fixtures.decode(FeatureSheetAnswer.self, from: fixture).settings { sheets[name] = sheet }
+        }
+        return sheets
+    }()
 
     /// `GET /main-channels`, `PUT /main-channels`: the hub's checks, at least one main chat and
     /// only configured ones.
@@ -158,8 +267,15 @@ extension MockServer {
     static let demoFeatures: [FeatureState] = {
         let list = (try? Fixtures.decode(FeatureList.self, from: "features"))?.features ?? []
         return list.map { feature in
-            guard feature.feature != nil else { return feature }
             var copy = feature
+            // A Configure action only where the demo has the sheet to open.
+            if demoSheets[feature.name] == nil { copy.configure = nil }
+            // The demo starts with nothing waiting for a restart: a saved sheet brings the banner.
+            if copy.restartNeeded {
+                copy.restartNeeded = false
+                copy.served = copy.on
+            }
+            guard feature.feature != nil else { return copy }
             copy.on = true
             copy.served = true
             copy.switchable = true

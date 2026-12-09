@@ -284,6 +284,8 @@ public actor HubClient: HubClientProtocol {
         request.httpMethod = descriptor.method.rawValue
         request.setValue(descriptor.accept ?? "application/json", forHTTPHeaderField: "Accept")
         request.setValue(configuration.userAgent, forHTTPHeaderField: "User-Agent")
+        // The server's error sentences (`detail`) in the app's language, not the phone's.
+        request.setValue(HubLanguage.code, forHTTPHeaderField: "Accept-Language")
         if descriptor.requiresAuth {
             guard let token = await token(), !token.isEmpty else { throw .notPaired }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

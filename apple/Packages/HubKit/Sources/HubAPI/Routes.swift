@@ -79,6 +79,28 @@ public enum Routes {
         public static func toConnect() -> Endpoint<ToConnectList> {
             .get("/to-connect", query: [QueryItem("lang", HubLanguage.code)])
         }
+
+        /// A feature's Configure sheet (§2.8, API level 5).
+        public static func settings(_ name: String) -> Endpoint<FeatureSheetAnswer> {
+            .get("/features/\(segment(name))/settings", query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// Sets what changed in the sheet; a secret is sent once, never read back.
+        public static func saveSettings(_ name: String, _ change: FeatureSheetChange) -> Endpoint<FeatureSheetSaved> {
+            .send(.put, "/features/\(segment(name))/settings", body: change, query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// Tries the connection with what the sheet holds, not saved yet.
+        public static func test(_ name: String, values: [String: JSONValue]) -> Endpoint<FeatureTestResult> {
+            .send(
+                .post, "/features/\(segment(name))/test", body: FeatureTestRequest(values: values),
+                query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(30))
+        }
+
+        /// Restarts the server, for what waits for its next start (`202`).
+        public static func restart() -> Endpoint<RestartAnswer> {
+            .send(.post, "/restart", body: [String: String](), query: [QueryItem("lang", HubLanguage.code)])
+        }
     }
 
     /// Where the assistant writes by itself and asks its questions (hub-api.md, main channels).

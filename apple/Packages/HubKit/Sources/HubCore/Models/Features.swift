@@ -26,6 +26,11 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
     public var groupLabel: String?
     /// Its page under docs/ (`meals.md`).
     public var doc: String?
+    /// Its Configure sheet (hub-api.md §2.8); `nil` from a hub below API level 5, or for a
+    /// feature with nothing to set.
+    public var configure: FeatureConfigure?
+    /// Why the app cannot turn it on, when it cannot (API level 5).
+    public var notInApp: String?
 
     public var id: String { name }
 
@@ -35,8 +40,11 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
     public init(
         name: String, label: String, setting: String = "", on: Bool, isDefaultOn: Bool = true, served: Bool,
         switchable: Bool, missing: String? = nil, restartNeeded: Bool = false, setIn: SetIn? = nil,
-        summary: String? = nil, group: String? = nil, groupLabel: String? = nil, doc: String? = nil
+        summary: String? = nil, group: String? = nil, groupLabel: String? = nil, doc: String? = nil,
+        configure: FeatureConfigure? = nil, notInApp: String? = nil
     ) {
+        self.configure = configure
+        self.notInApp = notInApp
         self.name = name
         self.label = label
         self.setting = setting
@@ -54,7 +62,8 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case name, label, setting, on, served, switchable, missing, group, doc
+        case name, label, setting, on, served, switchable, missing, group, doc, configure
+        case notInApp = "not_in_app"
         case isDefaultOn = "default"
         case restartNeeded = "restart_needed"
         case setIn = "set_in"
@@ -87,9 +96,27 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
         return on ? .on : .off
     }
 
-    /// A switch only where the app may change it.
+    /// A Configure action on the row: the hub describes a sheet the app may fill here.
+    public var hasConfigure: Bool {
+        configure?.available == true && kind != .onEachDevice
+    }
+
+    /// Off and not set up yet: its switch opens the sheet, saved it turns the feature on.
+    public var needsSetup: Bool {
+        hasConfigure && configure?.configured == false && !on
+    }
+
+    /// A switch only where the app may change it, or set it up first.
     public var hasSwitch: Bool {
-        switchable && (kind == .on || kind == .off)
+        (switchable && (kind == .on || kind == .off)) || hasConfigure
+    }
+
+    /// The line under the name when something is missing: what the sheet asks for, why the app
+    /// cannot turn it on, or what to do on the server.
+    public var neededLine: String? {
+        if hasConfigure, configure?.configured == false, let what = configure?.what, !what.isEmpty { return what }
+        if let notInApp, !notInApp.isEmpty { return notInApp }
+        return missing
     }
 
     /// Set only in the server's settings: said under its state.
@@ -116,9 +143,13 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
 
 public struct FeatureList: Codable, Hashable, Sendable {
     public var features: [FeatureState]
+    /// Whether a change waits for the server's next start, and whether the app may restart it
+    /// (API level 5); `nil` from an older hub.
+    public var restart: FeatureRestart?
 
-    public init(features: [FeatureState]) {
+    public init(features: [FeatureState], restart: FeatureRestart? = nil) {
         self.features = features
+        self.restart = restart
     }
 
     /// The setup's groups, in its order (`src/lineup_agent/feature_groups.py`).
@@ -187,7 +218,7 @@ public enum FeatureSearch {
         guard !words.isEmpty else { return true }
         let haystack = fold(
             [feature.label, feature.name.replacingOccurrences(of: "_", with: " "), feature.summary, feature.missing,
-             feature.groupLabel]
+             feature.groupLabel, feature.configure?.what]
                 .compactMap { $0 }
                 .joined(separator: " "))
         return words.allSatisfy { haystack.contains($0) }

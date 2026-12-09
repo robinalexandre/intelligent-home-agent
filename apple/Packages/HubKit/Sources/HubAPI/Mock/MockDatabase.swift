@@ -87,6 +87,10 @@ struct MockDatabase: Sendable {
     var notesSource: SourceFreshness
     var counter = 0
     var chat = MockChat()
+    /// The Configure sheets the demo serves (Fixtures "feature-settings-*"), as the user changed them.
+    var featureSheets: [String: FeatureSheet] = MockServer.demoSheets
+    /// The features switched or set up in this run, over the fixture's.
+    var featureStates: [String: FeatureState] = [:]
     /// The app and WhatsApp set up and main, Telegram not set up.
     var mainChannels = MainChannels(
         channels: [
