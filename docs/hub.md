@@ -331,6 +331,14 @@ changes finish at the server's next start (the assistant's own tools for the mea
 guides): the app says so ([hub-api.md](hub-api.md#25-optional-features),
 [§2.8](hub-api.md#28-a-features-settings)).
 
+On the remote browser's row, **Fill from my passwords** types a login into the page you see
+there: tap the site's login field in the browser first, then let your phone's AutoFill fill
+the sheet, which names the site. The server types it only if the page is still on that site,
+never into a frame, and keeps nothing; a Bitwarden or 1Password vault turned on in the same
+screen adds a **Fill from** button that sends no password through the phone
+([browser.md](browser.md#logins-from-your-phones-passwords),
+[hub-api.md §2.9](hub-api.md#29-logins-filled-in-the-remote-browser)).
+
 ## Push notifications
 
 `HUB_PUSH` picks how pushes leave. Unset (the default), the hub uses your own APNs key

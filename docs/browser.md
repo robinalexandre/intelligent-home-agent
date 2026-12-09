@@ -4,9 +4,9 @@
 |---|---|
 | **What it does** | A real Chrome next to the agent: you log into a site in it from a link, the agent then opens pages, clicks and downloads there. Optionally, pages as seen from another country through a VPN subscription, and sites that refuse a server reached through that VPN or your home connection. |
 | **What you need** | Docker, some 700 MB of memory, and a way to reach the browser's page: Caddy or Traefik on your own domain (behind a login page), or Tailscale. A VPN subscription for the other-country part; a Linux machine at home on your tailnet, or a proxy you run at home, for the home connection. |
-| **Settings** | `BROWSER_PUBLIC_URL`, `BROWSER_GATE`, `BROWSER_DOMAIN`, the `AUTH_` settings, `VPN_SERVICE_PROVIDER`, `BROWSER_VPN_SITES`, `BROWSER_HOME_SITES`; the wizard's `browser` item. All of them: [settings.md](settings.md#remote-browser). |
+| **Settings** | `BROWSER_PUBLIC_URL`, `BROWSER_GATE`, `BROWSER_DOMAIN`, the `AUTH_` settings, `VPN_SERVICE_PROVIDER`, `BROWSER_VPN_SITES`, `BROWSER_HOME_SITES`, `BROWSER_PASSWORD_FILL`, the `BITWARDEN_` and `ONEPASSWORD_` settings; the wizard's `browser` item. All of them: [settings.md](settings.md#remote-browser). |
 | **Check it works** | `scripts/browser-check.sh` says Chrome answers the agent, and where the home sites go out; `browser_open` is in the startup log's tools (the log says why not otherwise); ask it to open a page that needs JavaScript, then to log you into a site. |
-| **Verified** | Run against the real service: the agent's code (Google Chrome stable driven through Patchright, the human-paced clicks and typing, the tab take-over, the robot-check handling, sites through the VPN and through a Tailscale exit node at home, the relay, profile and home scripts), behind Traefik on the host network, in an earlier setup. Here: the Compose files merged with `docker compose config`, the filtering proxy's files parsed by the real Squid image; none was started ([below](#if-it-doesnt-start)). A proxy of your own at home (`BROWSER_HOME_PROXY`) was never run. |
+| **Verified** | Run against the real service: the agent's code (Google Chrome stable driven through Patchright, the human-paced clicks and typing, the tab take-over, the robot-check handling, sites through the VPN and through a Tailscale exit node at home, the relay, profile and home scripts), behind Traefik on the host network, in an earlier setup. Here: the Compose files merged with `docker compose config`, the filtering proxy's files parsed by the real Squid image; none was started ([below](#if-it-doesnt-start)). A proxy of your own at home (`BROWSER_HOME_PROXY`) was never run. Filling logins was tested against a stand-in page and recorded vault answers (a Bitwarden vault encrypted here the way Bitwarden encrypts one, 1Password's SDK replaced by a fake): never against real Chrome, a real Bitwarden or Vaultwarden server or a real 1Password account; nor the session restore policy against the Chrome image. |
 
 Optional, Docker only. A real Chrome runs next to the agent. You log into a site in it from
 a link (your password never goes through the agent), the session stays in Chrome's profile,
@@ -79,6 +79,108 @@ in it):
   their buttons, and A− / A+ zoom the site itself, as the page can't be pinched. The
   helper speaks English or French, as the phone's browser does.
 
+## Logins from your phone's passwords
+
+On by default (`BROWSER_PASSWORD_FILL`). You don't type a password into the remote page:
+tap the site's login or password field in the browser's page, then **Fill from my
+passwords** in Lineup (Settings > Features > Remote browser, or the button of the browser
+opened inside the app on an iPhone, iPad or Mac).
+
+1. The app asks the server which field the page you see has focused
+   (`GET /hub/v1/browser/login-field`), and opens a sheet that says **You're signing in to
+   leclerc.fr**, with the page's full origin under it.
+2. The sheet has a real login field and a real password field, marked as such for the
+   system. Your phone's AutoFill offers the logins it holds, from Apple Passwords,
+   1Password, Bitwarden or any AutoFill provider, behind Face ID or Touch ID; a browser and
+   its password manager extension do the same in Lineup on the web. Neither iOS nor a
+   browser lets an app say which site the login is for: the AutoFill bar suggests the
+   logins saved for Lineup itself, and its key icon lets you search for the site's. The
+   sheet names the site so you pick the right one.
+3. **Fill** sends the two values once, over the app's own authenticated connection to your
+   server (`POST /hub/v1/browser/fill`), with the origin the sheet showed. The app empties
+   its fields at once, whatever the answer.
+4. On the server, the filler (`src/lineup_agent/password_fill.py`), not the model, checks
+   **at that moment** that the tab you see is still on exactly that origin, and that the
+   focused field is in the page itself, not in a frame. Then it sets the two values on the
+   form's login and password fields of the page, as values of those elements (not as
+   keystrokes a page could send elsewhere), and overwrites its copy. You press the site's
+   own button to sign in.
+
+Refused, with nothing typed: the page moved to another origin between the sheet and the
+fill (`origin_changed`), the focused field sits in a frame (`in_frame`: a login form
+inside another site's frame is the classic way to catch one), or no login field is focused
+(`no_field`).
+
+What it never does: keep the values (no file, no log line, not even on an error; the
+request's bytes are overwritten once read), show them in an answer, or let the model ask
+for a fill. Only a paired app reaches these routes, on your tap; the agent has no tool for
+them, so a page or a mail it read can't trigger one.
+
+Apple Passwords has no server API: the phone's AutoFill is the way to use it here, and
+the recommended one for every password manager, since your vault never leaves your phone.
+
+## Logins from a password vault
+
+Off by default, for logins the assistant fills by itself in a plan you approved. Turn one on
+in Settings > Features (**Bitwarden vault for logins**, **1Password vault for logins**) and
+fill its sheet, or set it in `.env`.
+
+**Use a dedicated vault that holds only the logins Lineup may use.** Never point it at your
+everyday vault: whoever takes over the server could read every login in it.
+
+| | Bitwarden or Vaultwarden | 1Password |
+|---|---|---|
+| What to create | a dedicated account (a second free account, or a member of your organization) that sees only one collection with those logins | a vault with those logins, and a [service account](https://developer.1password.com/docs/service-accounts/) that may read that vault only |
+| What the server keeps | the account's personal API key (Account settings > Security > Keys > View API key) and its master password | the service account's token and the vault's ID |
+| Settings | `BITWARDEN_ENABLED`, `BITWARDEN_URL` (`https://vault.bitwarden.com`, `https://vault.bitwarden.eu` or your Vaultwarden's address), `BITWARDEN_EMAIL`, `BITWARDEN_CLIENT_ID`, `BITWARDEN_CLIENT_SECRET`, `BITWARDEN_PASSWORD`, optionally `BITWARDEN_COLLECTION` | `ONEPASSWORD_ENABLED`, `ONEPASSWORD_TOKEN`, `ONEPASSWORD_VAULT` |
+| Image | `EXTRAS` with `bitwarden` | `EXTRAS` with `onepassword` (1Password's official SDK) |
+
+How a login is found and filled:
+
+- Only by the filler, by the **exact registrable domain** of the page's top-level address
+  at the moment it fills (`www.leclerc.fr` and `leclerc.fr` match `leclerc.fr`;
+  `leclerc.fr.example.com` and `leclerc-fr.com` don't). The domain comes from the public
+  suffix list, so two shops on `myshopify.com` are two sites. A login whose address is set
+  to never match (Bitwarden) is skipped.
+- Bitwarden: the server signs in with the API key and decrypts the vault itself with the
+  account's password, as Bitwarden's own apps do (its key derivation, the account key, the
+  organization's key); it keeps nothing decrypted after the fill. 1Password: read-only calls
+  of the SDK (list the vault's items, read one).
+- Several logins for the site: nothing is filled (`several_logins`); keep one, or fill it
+  from your phone.
+- On your tap: **Fill from Bitwarden** (or 1Password) in the same sheet sends only the
+  origin (`POST /hub/v1/browser/vault-fill`); the values never reach your phone.
+- By the assistant: `browser_sign_in`, only in a plan you approved that names the site, and
+  only while the request read nothing but that site's pages (the same rule as clicking).
+  It learns `filled` or `no_login_for_this_site`, never the login. The login name may then
+  show in a capture of the page, as the site prints it; the password never does.
+
+## What each way protects against
+
+| Threat | Fill from the phone | A vault on the server |
+|---|---|---|
+| A page or a mail asking the assistant to reveal or send a password (prompt injection) | The model has no way to ask for a fill and never sees a value | The model only gets `filled` or `no login`; values never enter its context, a tool result or the journal |
+| A look-alike site (`leclerc-fr.com`) | You see its name in the sheet; your password manager doesn't offer the real site's login there | Exact registrable domain only: a look-alike has no login |
+| A page moving to another site after the sheet opened | Origin checked at fill time: refused | The same |
+| A login form in a frame of another site | Refused (`in_frame`); values only go into the page's own fields | The same |
+| A stolen app token | Can type text into the remote page; reads nothing back | Can fill the vault's logins into the remote browser, which that token could already open (Settings > Features > Open the browser) |
+| A compromised server | Holds no password: only the session cookies already in the profile | Holds the vault's key and password: **only the dedicated vault is exposed**, hence a vault with nothing else |
+
+## Sessions that last
+
+A login is typed once per site, then kept as long as the site keeps it:
+
+- Chrome's profile, cookies and all, lives in the `browser_profile` volume
+  (`/config/chrome-profile`), so it survives Chrome closing (the image's watchdog starts it
+  again), a restart of the container, `scripts/update.sh` and a new image.
+- Chrome restores its last session at start (`RestoreOnStartup` in
+  `compose/browser/chrome-policies.json`), which also keeps the cookies a site sets without
+  an end date, those of a login where you didn't tick "remember me"; nothing is cleared on
+  exit.
+- What still ends a session: the site's own limit (hours for banks and administrations),
+  logging out in the browser's page, or deleting the volume (`docker compose down -v`,
+  never needed for an update).
+
 ## Robot checks, and what a check sees
 
 The agent never solves a robot check. A page that shows one (DataDome's, Cloudflare's or
@@ -128,7 +230,10 @@ still blocks the browser after you passed its check, it is judging the address: 
 ## Guards
 
 - **Your passwords stay yours.** The agent never types into a password field and is told
-  never to ask for one. You log in yourself, in the browser's page.
+  never to ask for one. You log in yourself, in the browser's page, typing the login or
+  letting Lineup fill it from your phone's passwords or, if you turn one on, from a
+  dedicated vault ([below](#logins-from-your-phones-passwords)). A page snapshot never shows
+  a password field's value, nor a value filled that way.
 - **Acting needs a clean request.** On any site, clicking and typing work as long as the
   request read nothing but pages of that same site (a site you logged into groups its
   subdomains). After reading an email, a file, a search answer or another site, they are

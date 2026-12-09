@@ -699,6 +699,39 @@ hands back what the browser came back with (`src/lineup_agent/connector_sign_in.
   never a code, a state or a token.
 - `scripts/mcp_login.py` still prints an entry for `.env`, for a server without the app.
 
+### 2.11 Logins filled in the remote browser
+
+The app's **Fill from my passwords** sheet ([browser.md](browser.md#logins-from-your-phones-passwords)):
+the phone's AutoFill gives a login, the server types it into the page the user sees in the
+remote browser. An `app` token only (native or web); the model has no tool for these routes.
+The app looks for `password_fill` in `GET /about`'s `features` (fill from the phone), and
+for `vaults` in the answer below (a server-side vault the user turned on: the features
+`vault_bitwarden`, `vault_onepassword`); an older hub has neither and answers `404`.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /browser/login-field` | | `{"field": "username" \| "password" \| null, "origin": "https://www.example.com" \| null, "site": "example.com" \| null, "in_frame": bool, "vaults": ["bitwarden", "onepassword"]}` |
+| `POST /browser/fill` | `{"origin": "<the origin the sheet showed>", "username"?: "…", "password"?: "…"}` | `{"status": "filled", "filled": ["username", "password"]}` |
+| `POST /browser/vault-fill` | `{"origin": "…"}` | `{"status": "filled", "filled": [...], "vault": "bitwarden"}` |
+
+- `login-field` reads the tab the user sees (visible and focused) in the browser's page:
+  the kind of its focused field (`null`: none, or not a login field), the page's top-level
+  origin and its registrable domain (`site`, what the sheet names), and whether the focus
+  sits in a frame. `404` when no remote browser runs, or neither fill is on.
+- `fill`: at least one value, each text on one line, at most 1024 characters. The server
+  checks **when it types** that the tab is still on exactly `origin` and that the focus is
+  in the page itself, then sets the values on the form's login and password fields of the
+  top-level document. The values are never stored, logged or echoed, the body's bytes are
+  overwritten once read, and an error names a field, never a value. `404` while
+  `password_fill` is off.
+- `vault-fill` sends no value: the server looks the login up in its vaults by the exact
+  registrable domain of the page's top-level address at that moment, then fills it as
+  above. `404 no_vault` when no vault is on.
+- Refusals, nothing typed: `409 origin_changed` (the page is on another origin than
+  `origin`), `409 in_frame`, `409 no_field` (no login field focused), `409 busy` (the
+  assistant is using the browser; try again), `409 no_login` and `409 several_logins`
+  (vault), `422 invalid` with `field`.
+
 ## 3. The `space` field
 
 Every item carries `"space": "pro" | "perso"`, decided by the user's rule set. By default
@@ -2245,6 +2278,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `DELETE /devices/{id}` | `app` | §2.3 |
 | `GET /features`, `PUT /features/{name}` | `app` | §2.5 |
 | `GET /whatsapp/link`, `POST /browser/door` | `app` | §2.5 |
+| `GET /browser/login-field`, `POST /browser/fill`, `POST /browser/vault-fill` | `app` | §2.9 |
 | `GET /to-connect` | `app` | §2.6 |
 | `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | `app` | §2.8 |
 | `GET`/`POST /server/bricks`, `POST /server/restart` (API level 6) | `app` | §2.9 |

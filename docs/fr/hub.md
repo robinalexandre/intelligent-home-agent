@@ -372,6 +372,15 @@ prochain démarrage du serveur (les propres outils de l'assistant pour les repas
 guides) : l'app le dit ([hub-api.md](../hub-api.md#25-optional-features),
 [§2.8](../hub-api.md#28-a-features-settings)).
 
+Sur la ligne du navigateur à distance, **Remplir depuis mes mots de passe** tape une connexion
+dans la page que vous y voyez : touchez d'abord le champ de connexion du site dans le
+navigateur, puis laissez le remplissage automatique de votre téléphone remplir la feuille,
+qui nomme le site. Le serveur ne la tape que si la page est toujours sur ce site, jamais dans
+un cadre, et ne garde rien ; un coffre Bitwarden ou 1Password activé dans le même écran
+ajoute un bouton **Remplir depuis** qui ne fait passer aucun mot de passe par le téléphone
+([browser.md](../browser.md#logins-from-your-phones-passwords),
+[hub-api.md §2.9](../hub-api.md#29-logins-filled-in-the-remote-browser)).
+
 ## Notifications push
 
 `HUB_PUSH` choisit par où partent les push. Non renseigné (par défaut), le hub prend votre

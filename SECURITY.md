@@ -75,6 +75,11 @@ of each feature's own rules and links to their pages; the tool flags behind them
 - Self-running handoffs ([docs/hub.md](docs/hub.md#handoffs-that-run-by-themselves)): a
   phone or the server alone making a computer run what the hub signs, or making the app show
   a computer's approval that computer's own key did not sign.
+- Logins filled in the remote browser ([docs/browser.md](docs/browser.md#what-each-way-protects-against)):
+  a value typed on another origin than the one the user was shown, or into a frame; a
+  login's value reaching the model, a tool result, the journal or a log; a fill started by
+  anything but the user's tap in the app or, for a vault, a plan the user approved for that
+  site; a vault login matched to another registrable domain.
 - The site (`site/`) and the shared-link page sending a visitor somewhere it should not.
 
 ## Out of scope
