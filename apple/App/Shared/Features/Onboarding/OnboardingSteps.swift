@@ -161,7 +161,7 @@ struct WelcomeStep: View {
                        detail: OnboardingCopy.string("onboarding.welcome.tagline"), showsMark: true) {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 feature("chevron.left.forwardslash.chevron.right", tint: .hub.tint, "onboarding.welcome.pro")
-                feature("figure.run", tint: .hub.domainSport, "onboarding.welcome.perso")
+                feature("house", tint: .hub.domainSport, "onboarding.welcome.perso")
                 feature("arrow.triangle.2.circlepath", tint: .hub.domainGuides, "onboarding.welcome.sync")
             }
         } actions: {
@@ -817,7 +817,7 @@ struct ScopeChoice: View {
         switch scope {
         case .all: "square.grid.2x2"
         case .pro: "chevron.left.forwardslash.chevron.right"
-        case .perso: "figure.run"
+        case .perso: "house"
         }
     }
 

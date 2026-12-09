@@ -46,7 +46,7 @@ struct RootTabView: View {
             }
 
             if shown.contains(.perso) {
-                Tab(ShellCopy.tab(.perso), systemImage: "figure.run", value: Router.Tab.perso) {
+                Tab(ShellCopy.tab(.perso), systemImage: "house", value: Router.Tab.perso) {
                     TabPanes(tab: .perso) { HubScreen(space: .perso) }
                 }
             }

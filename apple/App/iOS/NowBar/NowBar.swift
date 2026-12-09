@@ -217,7 +217,7 @@ struct NowBarDemoHarness: View {
         TabView(selection: $tab) {
             Tab(Feature.today.title, systemImage: "tray.full", value: Router.Tab.today) { placeholder(.today) }
             Tab(ShellCopy.hub(.pro), systemImage: "chevron.left.forwardslash.chevron.right", value: Router.Tab.pro) { placeholder(.dev) }
-            Tab(ShellCopy.hub(.perso), systemImage: "figure.run", value: Router.Tab.perso) {
+            Tab(ShellCopy.hub(.perso), systemImage: "house", value: Router.Tab.perso) {
                 NavigationStack {
                     RecipesRootView(route: .list(kind: .recipe))
                         .navigationDestination(for: Route.self) { RouteView(route: $0) }
