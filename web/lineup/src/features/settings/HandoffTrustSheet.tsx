@@ -1,5 +1,5 @@
 /**
- * Which computers run by themselves the handoffs the hub signs (docs/hub-api.md §6.2, level 6).
+ * Which computers run by themselves the handoffs the hub signs (docs/hub-api.md §6.2, level 7).
  * The app can only ask: each request shows up in its computer's handoff list, and that computer
  * alone approves it. There is no Approve button anywhere in the app, on purpose, and no shell
  * line from the server is ever shown (`trustCommands`).

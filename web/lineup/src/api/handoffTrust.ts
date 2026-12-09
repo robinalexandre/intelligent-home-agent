@@ -1,5 +1,5 @@
 /**
- * Asking a computer to run by itself what the hub signs (docs/hub-api.md §6.2, API level 6).
+ * Asking a computer to run by itself what the hub signs (docs/hub-api.md §6.2, API level 7).
  * The app can only ask: only that computer approves, with a line run there.
  */
 
@@ -29,7 +29,7 @@ export interface HandoffTrust {
   computers: TrustComputer[];
 }
 
-export const TRUST_LEVEL = 6;
+export const TRUST_LEVEL = 7;
 
 export function handoffTrustQuery(client: HubClient) {
   return queryOptions({

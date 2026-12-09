@@ -4,8 +4,8 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// What the connectors' sheet may do besides its fields (hub-api.md §2.9): sign a service in,
-/// disconnect one. Set by the Configure sheet of `connectors` on a hub of level 6; the snapshots
+/// What the connectors' sheet may do besides its fields (hub-api.md §2.10): sign a service in,
+/// disconnect one. Set by the Configure sheet of `connectors` on a hub of level 7; the snapshots
 /// draw the form without it.
 struct ConnectorActions {
     /// Nil where this build cannot catch the service's answer (a link host of the hub's own):

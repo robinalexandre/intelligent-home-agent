@@ -93,7 +93,7 @@ struct MockDatabase: Sendable {
     var featureStates: [String: FeatureState] = [:]
     /// The part the demo's supervisor is adding (§2.9), a step further at each read.
     var serverJob: ServerJob?
-    /// The connectors' sign-ins started and not finished, by their state (hub-api.md §2.9).
+    /// The connectors' sign-ins started and not finished, by their state (hub-api.md §2.10).
     var connectorSignIns: [String: ConnectorSignInStart] = [:]
     /// The computers asked to run what the hub signs (Fixtures "handoff-trust").
     var handoffTrust: HandoffTrust = MockServer.demoTrust

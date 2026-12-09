@@ -34,7 +34,7 @@ struct FeatureConfigureSheet: View {
         var id: String { name }
     }
 
-    /// The connectors' sign-in and Disconnect, on a hub that has them (API level 6).
+    /// The connectors' sign-in and Disconnect, on a hub that has them (API level 7).
     private var connectorActions: ConnectorActions? {
         guard feature.name == "connectors", model.capabilities.about?.asksComputers == true else { return nil }
         let link = ConnectorSignIn.redirectURI(linkHost: DeepLink.linkHost, pairedHost: model.pairing.host ?? "hub.example.com")

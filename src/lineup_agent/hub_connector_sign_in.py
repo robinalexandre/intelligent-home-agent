@@ -1,4 +1,4 @@
-"""A connector signed in from the Lineup app (docs/hub-api.md §2.9, over
+"""A connector signed in from the Lineup app (docs/hub-api.md §2.10, over
 connector_sign_in.py): start the service's browser sign-in, finish it with the code the
 browser came back with, disconnect.
 

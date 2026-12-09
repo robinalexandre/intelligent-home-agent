@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ABOUT = { assistant_name: 'Sam', languages: ['fr'], features: ['devices', 'settings'], api_level: 6 };
+const ABOUT = { assistant_name: 'Sam', languages: ['fr'], features: ['devices', 'settings'], api_level: 7 };
 const list = features as unknown as FeatureList;
 const byName = (name: string) => list.features.find((f) => f.name === name) as FeatureState;
 const AUTHORIZE = 'https://auth.bank.example/authorize?response_type=code&client_id=c-1&state=s';
@@ -310,9 +310,9 @@ describe('asking a computer to run the handoffs the hub signs', () => {
     expect(sheet.textContent).not.toContain('evil.example');
   });
 
-  it('is not offered by a hub below level 6, nor while signing is off', async () => {
+  it('is not offered by a hub below level 7, nor while signing is off', async () => {
     signIn();
-    mockFetch({ 'GET /hub/v1/about': { body: { ...ABOUT, api_level: 5 } }, 'GET /hub/v1/features': { body: withSigning } });
+    mockFetch({ 'GET /hub/v1/about': { body: { ...ABOUT, api_level: 6 } }, 'GET /hub/v1/features': { body: withSigning } });
     renderApp('/settings/features');
     await userEvent.click(await screen.findByRole('button', { name: /Travail et code/ }));
     const row = document.querySelector('[data-testid="feature-handoff_signing"]') as HTMLElement;

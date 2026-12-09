@@ -1,7 +1,7 @@
 import Foundation
 
 /// A connector signed in from the app, as an item of the connectors' sheet says it
-/// (`"signed_in"`, hub-api.md §2.9): who, since when, and whether the service revokes it. The
+/// (`"signed_in"`, hub-api.md §2.10): who, since when, and whether the service revokes it. The
 /// sign-in itself (its tokens) never leaves the server.
 public struct ConnectorSignedIn: Codable, Hashable, Sendable {
     public static let key = "signed_in"

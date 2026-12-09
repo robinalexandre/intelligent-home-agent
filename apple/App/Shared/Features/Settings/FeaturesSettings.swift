@@ -19,7 +19,7 @@ struct FeaturesSettings: View {
     @State private var restart: FeatureRestart?
     @State private var configuring: Configuring?
     @State private var confirmRestart = false
-    /// Ordinateurs: the computers asked to run what the hub signs (API level 6).
+    /// Ordinateurs: the computers asked to run what the hub signs (API level 7).
     @State private var askingComputers = false
     @State private var toConnect: [ToConnect] = []
     @State private var error: APIError?

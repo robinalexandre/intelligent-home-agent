@@ -113,7 +113,7 @@ public enum Routes {
         }
     }
 
-    /// A connector signed in from the app (§2.9, API level 6): the server runs the service's
+    /// A connector signed in from the app (§2.10, API level 7): the server runs the service's
     /// login and keeps the tokens; the app opens the page and hands back what came back.
     public enum Connectors {
         public static func startSignIn(_ start: ConnectorSignInStart) -> Endpoint<ConnectorSignInStarted> {
@@ -133,7 +133,7 @@ public enum Routes {
         }
     }
 
-    /// Asking a computer to run what the hub signs (§6.2, API level 6). Only the computer
+    /// Asking a computer to run what the hub signs (§6.2, API level 7). Only the computer
     /// approves; the app asks, reads, and withdraws what still waits.
     public enum HandoffTrust {
         public static func get() -> Endpoint<HubCore.HandoffTrust> {

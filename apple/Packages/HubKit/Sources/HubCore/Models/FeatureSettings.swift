@@ -120,8 +120,8 @@ public struct SheetField: Codable, Hashable, Sendable, Identifiable {
     public var fields: [SheetField]
     /// A sign-in made on another screen of the app (`accounts`).
     public var target: String?
-    /// A list of connectors whose items the server signs in from the app (hub-api.md §2.9, API
-    /// level 6): each item then says `signed_in`.
+    /// A list of connectors whose items the server signs in from the app (hub-api.md §2.10, API
+    /// level 7): each item then says `signed_in`.
     public var offersSignIn: Bool
 
     public var id: String { key }

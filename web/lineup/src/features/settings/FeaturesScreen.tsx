@@ -228,7 +228,7 @@ function FeatureControl({ feature, onTurn }: { feature: FeatureState; onTurn: (o
   );
 }
 
-/** Level 6, signing on: the computers asked to run what the hub signs (only they approve). */
+/** Level 7, signing on: the computers asked to run what the hub signs (only they approve). */
 function hasComputers(feature: FeatureState): boolean {
   return feature.name === 'handoff_signing' && feature.on && apiLevel() >= TRUST_LEVEL;
 }

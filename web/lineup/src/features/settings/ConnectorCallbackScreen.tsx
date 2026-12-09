@@ -1,5 +1,5 @@
 /**
- * Where a service sends the browser back after a connector's sign-in (docs/hub-api.md §2.9):
+ * Where a service sends the browser back after a connector's sign-in (docs/hub-api.md §2.10):
  * `/lineup/connectors/callback?code=…&state=…`. The query is read once and dropped from the
  * address at once; the code and the state go to the hub in a POST body, never in a URL again.
  * The tab that started the sign-in hears how it ended through a `BroadcastChannel`.

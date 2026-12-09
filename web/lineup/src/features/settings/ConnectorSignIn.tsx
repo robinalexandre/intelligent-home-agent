@@ -1,5 +1,5 @@
 /**
- * A connector signed in from the web app (docs/hub-api.md §2.9): a small form whose answer is
+ * A connector signed in from the web app (docs/hub-api.md §2.10): a small form whose answer is
  * the service's login page, opened in a new tab; the tab comes back to the callback page
  * (`ConnectorCallbackScreen`), which tells this tab through a `BroadcastChannel`. The app has
  * `Cross-Origin-Opener-Policy: same-origin`, so the tab that opened the login never talks

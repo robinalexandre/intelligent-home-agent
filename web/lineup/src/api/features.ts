@@ -173,7 +173,7 @@ export interface SettingField {
   key_field?: string;
   /** A sign-in made on another screen of the app (`accounts`). */
   target?: string;
-  /** `objects` (API level 6): its items may be signed in from the app (§2.9, the connectors). */
+  /** `objects` (API level 7): its items may be signed in from the app (§2.10, the connectors). */
   sign_in?: boolean;
 }
 

@@ -1,4 +1,4 @@
-"""A connector signed in from the Lineup app (docs/hub-api.md §2.9): the MCP authorization flow
+"""A connector signed in from the Lineup app (docs/hub-api.md §2.10): the MCP authorization flow
 the server drives, against a recorded service (tests/fixtures/connector_oauth): discovery,
 registration, PKCE, the single-use state, the tokens kept bound to the connector's address,
 their renewal and their revocation, and every address the server calls guarded."""

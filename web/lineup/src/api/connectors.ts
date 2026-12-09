@@ -1,5 +1,5 @@
 /**
- * A connector signed in from the app (docs/hub-api.md §2.9): the server runs the service's
+ * A connector signed in from the app (docs/hub-api.md §2.10): the server runs the service's
  * browser sign-in (OAuth 2.1 with PKCE) and keeps the tokens; the web app only opens the login
  * page and hands back, in a POST body, what the browser came back with.
  */

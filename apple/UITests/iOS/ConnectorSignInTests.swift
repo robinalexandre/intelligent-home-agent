@@ -1,6 +1,6 @@
 import XCTest
 
-/// On the demo hub (API level 6): a connector signed in from the app reads "Connecté en tant que …"
+/// On the demo hub (API level 7): a connector signed in from the app reads "Connecté en tant que …"
 /// with Déconnecter, a service signs in from a short form (the demo's service takes any code,
 /// no page opens), and the computers asked to run what the hub signs say where each one stands;
 /// the app only asks.

@@ -3,7 +3,7 @@ import HubCore
 import HubFixtures
 
 extension MockServer {
-    /// `POST /features/connectors/sign-in`, `…/complete`, `DELETE …/{name}` (hub-api.md §2.9):
+    /// `POST /features/connectors/sign-in`, `…/complete`, `DELETE …/{name}` (hub-api.md §2.10):
     /// the demo's service takes any code and signs in as alex@example.com; nothing is opened.
     func connectorSignInRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
         // parts: ["features", "connectors", "sign-in", …]

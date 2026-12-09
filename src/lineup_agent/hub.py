@@ -49,7 +49,7 @@ ROUTE = "/hub/v1"
 # What an app may rely on, in GET /about (docs/compat.md): raised when a release adds what a
 # client checks for before calling it; never lowered. A server that leaves it out is level 0
 # (1.3.0 and before).
-API_LEVEL = 6
+API_LEVEL = 7
 # The machine name of an app device that has none (an iPhone): the ``from`` of the notes
 # it writes, and who it is when a note says which machine it waits for.
 APP_AUTHOR = "iphone"

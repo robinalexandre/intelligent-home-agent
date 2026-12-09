@@ -5,7 +5,7 @@ import Testing
 
 @testable import HubAPI
 
-@Suite("A connector signed in from the app, and the computers asked (hub-api.md §2.9, §6.2)")
+@Suite("A connector signed in from the app, and the computers asked (hub-api.md §2.10, §6.2)")
 struct ConnectorSignInTests {
     @Test("The connectors' sheet offers the sign-in and says who each one is signed in as")
     func sheet() throws {
@@ -14,7 +14,7 @@ struct ConnectorSignInTests {
         #expect(servers.offersSignIn)
         let item = try #require(servers.value?.items.first)
         #expect(ConnectorSignedIn(item: item) == ConnectorSignedIn(account: "alex@example.com", at: "2026-12-09T09:12:00Z", revocable: true))
-        // A hub before level 6 says nothing: no sign-in offered, no item signed in.
+        // A hub before level 7 says nothing: no sign-in offered, no item signed in.
         let telegram = try Fixtures.decode(FeatureSheetAnswer.self, from: "feature-settings-telegram").settings
         #expect(telegram.fields.allSatisfy { !$0.offersSignIn })
         #expect(ConnectorSignedIn(item: .object(["name": .string("bank")])) == nil)

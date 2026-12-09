@@ -326,7 +326,7 @@ private let nullable: [String: Set<String>] = [
     // An assistant request's, and a computer's request to run what the hub signs (§6.2).
     "request": ["finished_at", "requested_at", "requested_by", "closed_at"],
     "computers": ["request"],
-    // A connector signed in from the app (§2.9).
+    // A connector signed in from the app (§2.10).
     "signed_in": ["account", "at"],
     "stays": ["accuracy_m", "zone", "address"],
     // The portrait and the dreams (§21, §22).

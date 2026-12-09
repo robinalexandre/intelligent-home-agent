@@ -83,7 +83,7 @@ export const PAGES = {
   mailSend: 'settings/mail-send',
   accounts: 'settings/accounts',
   features: 'settings/features',
-  /** Where a service sends the browser back after a connector's sign-in (docs/hub-api.md §2.9). */
+  /** Where a service sends the browser back after a connector's sign-in (docs/hub-api.md §2.10). */
   connectorsCallback: 'connectors/callback',
   /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §29). */
   followedRepos: 'settings/repos',

@@ -1,7 +1,7 @@
 import Foundation
 import HubCore
 
-/// A connector's browser sign-in as the Apple app runs it (hub-api.md §2.9): where the service
+/// A connector's browser sign-in as the Apple app runs it (hub-api.md §2.10): where the service
 /// sends the browser back, and what came back. The PKCE verifier stays on the server; the app
 /// only checks the state it saw in the login page's address before handing anything over.
 public enum ConnectorSignIn {

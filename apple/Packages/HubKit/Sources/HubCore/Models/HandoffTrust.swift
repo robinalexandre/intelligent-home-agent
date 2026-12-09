@@ -1,7 +1,7 @@
 import Foundation
 
 /// Which computers run by themselves the handoffs the hub signs (`GET /handoff-trust`,
-/// hub-api.md §6.2, API level 6). The app can only ask a computer: that computer alone says yes,
+/// hub-api.md §6.2, API level 7). The app can only ask a computer: that computer alone says yes,
 /// there, with its own key. Nothing in the app approves.
 public struct HandoffTrust: Codable, Hashable, Sendable {
     public var signer: String
@@ -142,6 +142,6 @@ public struct TrustAsk: Codable, Hashable, Sendable {
 }
 
 extension HubAbout {
-    /// The hub signs connectors in and asks computers from the app (docs/compat.md, level 6).
-    public var asksComputers: Bool { level >= 6 }
+    /// The hub signs connectors in and asks computers from the app (docs/compat.md, level 7).
+    public var asksComputers: Bool { level >= 7 }
 }

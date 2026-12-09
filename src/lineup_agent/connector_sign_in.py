@@ -1,4 +1,4 @@
-"""A connector's browser sign-in, made from the Lineup app (docs/connectors.md, hub-api.md §2.9):
+"""A connector's browser sign-in, made from the Lineup app (docs/connectors.md, hub-api.md §2.10):
 the MCP authorization flow, OAuth 2.1 with PKCE, driven by the server.
 
 1. The app asks the server to start (``SignIns.start``). The server finds the service's login
