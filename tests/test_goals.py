@@ -225,6 +225,24 @@ def test_the_week_has_seven_days_and_no_invented_figures():
 # --- The assistant's tools ---------------------------------------------------------------------
 
 
+def test_the_approval_text_shows_the_real_goal_and_the_change(tmp_path):
+    store = GoalStore(tmp_path)
+    tools = {t.name: t for t in build_goal_tools(store, sources(), "en")}
+    fields = validate_goal({"metric": "sessions", "period": "week", "target": 3, "label": "Chill"})
+    gid = store.add(fields)["id"]
+    new = run(tools["set_goal"].describe({"metric": "sessions", "period": "week", "target": 2}))
+    assert "2 sport sessions a week" in new and "Chill" not in new
+    update = run(tools["set_goal"].describe({"id": gid, "target": 5}))
+    assert '3 sport sessions a week ("Chill") → 5 sport sessions a week ("Chill")' in update
+    assert '3 sport sessions a week ("Chill")' in run(tools["delete_goal"].describe({"id": gid}))
+    for name, args in (
+        ("set_goal", {"id": "g000000000000", "target": 5}),
+        ("delete_goal", {"id": "g000000000000"}),
+    ):
+        with pytest.raises(ToolError):
+            run(tools[name].describe(args))
+
+
 def test_the_tools(tmp_path):
     store, src = GoalStore(tmp_path), sources(withings=FakeWithings(weight=78.0))
     tools = {t.name: t for t in build_goal_tools(store, src, "fr")}

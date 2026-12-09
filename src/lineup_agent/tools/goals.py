@@ -27,11 +27,10 @@ def build_goal_tools(
     words = strings(language)
 
     def text(goal: dict[str, Any]) -> str:
-        if goal.get("label"):
-            return str(goal["label"])
         target = f"{goal['target']:g}"
         period = words.goal_periods.get(goal.get("period") or "", "")
-        return words.goal_metrics[goal["metric"]].format(target=target, period=period).strip()
+        built = words.goal_metrics[goal["metric"]].format(target=target, period=period).strip()
+        return f'{built} ("{goal["label"]}")' if goal.get("label") else built
 
     async def get_goals(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         ctx.account_read = True
@@ -71,12 +70,18 @@ def build_goal_tools(
         return {"result": "deleted"}
 
     async def describe_set(args: dict[str, Any]) -> str:
-        goal = store.get(str(args.get("id") or "")) or {}
+        goal_id = str(args.get("id") or "")
+        current = store.get(goal_id) if goal_id else None
+        if goal_id and current is None:
+            raise ToolError(f"No goal {goal_id}: get_goals gives the ids.")
         try:
-            goal = {**goal, **validate_goal(args, goal or None)}
+            new = {**(current or {}), **validate_goal(args, current)}
         except GoalError as exc:
             raise ToolError(str(exc)) from exc
-        return words.goal_set_summary.format(goal=text(goal))
+        shown = text(new)
+        if current is not None:
+            shown = f"{text(current)} → {shown}"
+        return words.goal_set_summary.format(goal=shown)
 
     async def describe_delete(args: dict[str, Any]) -> str:
         goal = store.get(str(args.get("id") or ""))
