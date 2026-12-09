@@ -1,6 +1,7 @@
 import email
 import imaplib
 import re
+import ssl
 import threading
 import time
 from contextlib import nullcontext
@@ -1038,8 +1039,10 @@ class BusyImap:
     logins = 0
     closed = 0
 
-    def __init__(self, host, port, timeout=None):
-        pass
+    contexts: list = []
+
+    def __init__(self, host, port, timeout=None, ssl_context=None):
+        BusyImap.contexts.append(ssl_context)
 
     def login(self, user, password):
         BusyImap.logins += 1
@@ -1074,6 +1077,14 @@ def test_a_full_server_is_tried_again_after_a_short_wait(busy_imap, monkeypatch)
         assert isinstance(imap, BusyImap)
     assert BusyImap.logins == 3
     assert BusyImap.closed == 3  # the two refused connections and the one used
+
+
+def test_imap_checks_the_servers_certificate_and_name(busy_imap, monkeypatch):
+    monkeypatch.setattr(BusyImap, "contexts", [])
+    with busy_imap._session():
+        pass
+    (context,) = BusyImap.contexts
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname is True
 
 
 def test_a_server_still_full_is_reported(busy_imap, monkeypatch):

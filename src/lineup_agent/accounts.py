@@ -65,6 +65,7 @@ from lineup_agent.tools.calendar import (
 from lineup_agent.tools.calendar_google import GoogleCalendar
 from lineup_agent.tools.calendar_microsoft import GraphCalendar
 from lineup_agent.tools.contacts import CardDavBirthdays
+from lineup_agent.tools.mail import open_imap
 
 log = logging.getLogger(__name__)
 
@@ -1597,7 +1598,7 @@ def _check_imap(imap: dict[str, Any], username: str, password: str) -> None:
     import imaplib
 
     try:
-        client = imaplib.IMAP4_SSL(imap["host"], int(imap.get("port") or 993), timeout=15)
+        client = open_imap(imap["host"], int(imap.get("port") or 993), 15)
     except OSError as exc:
         raise AccountError(502, "upstream", "The mail server did not answer.") from exc
     try:

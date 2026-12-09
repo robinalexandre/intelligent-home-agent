@@ -4,6 +4,7 @@ pause, removal, the live agenda and mailboxes, and the tools rebuilt without a r
 import base64
 import imaplib
 import json
+import ssl
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -321,7 +322,28 @@ async def test_the_mail_watch_signs_in_with_xoauth2():
     assert sent[-1] == b"\r\n"
 
 
-# --- Secrets ---------------------------------------------------------------------------------------
+def test_the_password_check_logs_in_over_verified_tls_only(monkeypatch):
+    from lineup_agent import accounts as accounts_module
+
+    opened: list = []
+
+    class Imap:
+        def __init__(self, host, port, timeout=None, ssl_context=None):
+            opened.append(ssl_context)
+
+        def login(self, user, password):
+            return "OK", [b""]
+
+        def logout(self):
+            return None
+
+    monkeypatch.setattr("lineup_agent.tools.mail.imaplib.IMAP4_SSL", Imap)
+    accounts_module._check_imap({"host": "imap.example.com", "port": 993}, "jo", "pw")
+    (context,) = opened
+    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname is True
+
+
+# --- Secrets ----------------------------------------------------------------------------------
 
 
 def test_what_the_app_is_shown_never_holds_a_secret(tmp_path):

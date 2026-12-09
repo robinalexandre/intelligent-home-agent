@@ -109,7 +109,7 @@ and refuse your normal password over IMAP.
 | iCloud Mail | `imap.mail.me.com` | [account.apple.com](https://account.apple.com) > Sign-In and Security > App-Specific Passwords. Two-factor authentication must be on. | The username is your iCloud Mail address, or only the part before the `@` when the full address is refused; in that case set `address` so drafts carry the right From. The same password works for the calendar and the contacts. |
 | Gmail | `imap.gmail.com` | [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). 2-Step Verification must be on. | Not available on accounts in the Advanced Protection Program, and a Google Workspace administrator can turn app passwords off. |
 | Fastmail | `imap.fastmail.com` | Settings > Privacy & Security > App passwords > New app password, with access to mail (and to calendars and contacts to use them too). | |
-| Another provider or your own server | its IMAP host | An app password where the provider has them, else the account's password. | Port 993 with TLS only: STARTTLS on port 143 is not supported. |
+| Another provider or your own server | its IMAP host | An app password where the provider has them, else the account's password. | Port 993 with TLS only: STARTTLS on port 143 is not supported. The server's certificate and name are always checked (a self-signed certificate is refused). |
 | Outlook.com, Microsoft 365 | `outlook.office365.com` | None: they only take OAuth. Add the account in Lineup's Accounts, which signs in with Microsoft ([accounts.md](accounts.md#microsoft)). | Logs in with XOAUTH2. |
 
 ### What differs between providers, and how it is handled
