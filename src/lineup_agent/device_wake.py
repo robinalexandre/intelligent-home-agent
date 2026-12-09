@@ -14,16 +14,19 @@ One way per computer (``config.WakeDevice``):
   through ``HOME_PROXY_URL`` from elsewhere.
 
 The agent tells the computer woke when it answers on ``port``. With the wake service set up
-there (scripts/wake_service.sh), it also tells it how long to stay awake, behind a token,
-and the service runs what it was set up with (the notes' sync, which starts the runs due
-there). Only addresses of the home network are ever called, and only those the user set:
-the model names a computer, never an address.
+there (scripts/wake_service.py), it also tells it how long to stay awake, and the service
+runs what it was set up with (the notes' sync, which starts the runs due there). The token
+never travels: the service sends a fresh nonce, the agent answers
+HMAC-SHA256(token, nonce + minutes), so a recorded exchange can't be played again. Only
+addresses of the home network are ever called, and only those the user set: the model
+names a computer, never an address.
 """
 
 from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import logging
 import re
 import socket
@@ -35,7 +38,7 @@ from zoneinfo import ZoneInfo
 
 from lineup_agent.config import LIMITED_BROADCAST, WakeDevice, home_address_refused
 from lineup_agent.tools.apple_media import open_tunnel
-from lineup_agent.tools.mcp_client import Unavailable
+from lineup_agent.tools.mcp_client import Unavailable, Unreachable
 
 if TYPE_CHECKING:
     from lineup_agent.hub_cache import Change, HubCache
@@ -58,6 +61,8 @@ WAITING = frozenset({"", "queued"})
 WOL_PORT = 9
 _STAMP = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d")
 _REPLY = re.compile(r"^- (\d{4}-\d\d-\d\d \d\d:\d\d) · ", re.MULTILINE)
+# The wake service's first line: a fresh nonce of 32 random bytes, in hex.
+_CHALLENGE = re.compile(r"challenge ([0-9a-f]{64})")
 
 Stream = tuple[asyncio.StreamReader, asyncio.StreamWriter]
 Connector = Callable[[str, int], Awaitable[Stream]]
@@ -73,6 +78,13 @@ class WakeError(Exception):
 
 class WakeRefused(WakeError):
     """The computer's wake service answered, and not with a yes (a wrong token)."""
+
+
+def wake_proof(token: str, nonce: str, minutes: int) -> str:
+    """What answers the wake service's challenge: HMAC-SHA256 of the nonce then the minutes
+    (in decimal), keyed by the token. scripts/wake_service.py checks the same."""
+    message = f"{nonce}{minutes}".encode()
+    return hmac.new(token.encode(), message, hashlib.sha256).hexdigest()
 
 
 def magic_packet(mac: str) -> bytes:
@@ -209,8 +221,20 @@ class DeviceWaker:
         except (OSError, TimeoutError):
             return None
         try:
+            first = await asyncio.wait_for(reader.readline(), STEP_SECONDS)
+            challenge = first.decode(errors="replace").strip()
+            if not challenge:
+                return None
+            if (match := _CHALLENGE.fullmatch(challenge)) is None:
+                # A wake service from before the challenge waits for the token in clear,
+                # which is never sent: it must be set up again on the computer.
+                raise WakeRefused(
+                    "the wake service sends no challenge: run scripts/wake_service_setup.sh "
+                    "again on the computer"
+                )
             token = self.device.wake_token.get_secret_value()
-            writer.write(f"{token} {minutes}\n".encode())
+            proof = wake_proof(token, match.group(1), minutes)
+            writer.write(f"{proof} {minutes}\n".encode())
             await writer.drain()
             line = await asyncio.wait_for(reader.readline(), STEP_SECONDS)
         except (OSError, TimeoutError):
@@ -363,7 +387,12 @@ class HandoffWakes:
 
 class WakingClient:
     """An MCP client whose server runs on a computer at home (the private bridge): a call
-    that finds it unreachable wakes that computer and is tried once more."""
+    that finds it unreachable wakes that computer and is tried once more.
+
+    A tool's call is tried again only when it provably never left (``Unreachable``: no
+    connection was made), since a write that reached the server before it failed must not
+    run twice; any other failure is said as it is. Listing the tools reads only, so it is
+    tried again after any failure to reach the server."""
 
     def __init__(self, client: Any, waker: DeviceWaker) -> None:
         self._client = client
@@ -377,17 +406,19 @@ class WakingClient:
             log.warning("Waking %s for %s failed: %s", self._waker.name, self.label, exc)
             return False
 
-    async def _again(self, call: Callable[[], Awaitable[Any]]) -> Any:
+    async def _again(
+        self, call: Callable[[], Awaitable[Any]], retried: type[Unavailable] = Unreachable
+    ) -> Any:
         try:
             return await call()
-        except Unavailable:
+        except retried:
             if not await self._woken():
                 raise
             log.info("Woke %s for %s", self._waker.name, self.label)
             return await call()
 
     async def list_tools(self) -> list[dict[str, Any]]:
-        return await self._again(self._client.list_tools)
+        return await self._again(self._client.list_tools, Unavailable)
 
     async def call(self, name: str, arguments: dict[str, Any]) -> str:
         return await self._again(lambda: self._client.call(name, arguments))

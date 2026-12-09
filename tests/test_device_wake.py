@@ -1,15 +1,19 @@
 """Waking the user's computers at home (device_wake.py, tools/wake.py,
-scripts/wake_service.sh). No real socket: the home network is a fake."""
+scripts/wake_service.py). No real socket: the home network is a fake."""
 
 import asyncio
 import os
+import re
+import secrets
 import shutil
 import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import httpx
 import pytest
 from pydantic import ValidationError
 
@@ -26,11 +30,12 @@ from lineup_agent.device_wake import (
     magic_packet,
     proxy_connector,
     waits_since,
+    wake_proof,
 )
 from lineup_agent.hub_cache import CachedFile, Change
 from lineup_agent.main import with_waiting
 from lineup_agent.tools import ToolContext, ToolError, ToolRegistry, build_proposal_tools
-from lineup_agent.tools.mcp_client import Unavailable
+from lineup_agent.tools.mcp_client import MCPClient, NoAuth, Unavailable, Unreachable
 from lineup_agent.tools.wake import build_wake_tools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,14 +50,20 @@ def device(**fields) -> WakeDevice:
 
 
 class Writer:
-    def __init__(self, home: "Home") -> None:
+    """The wake service's side of one connection: it sent a nonce, checks the proof."""
+
+    def __init__(self, home: "Home", nonce: str = "") -> None:
         self.home = home
+        self.nonce = nonce
 
     def write(self, data: bytes) -> None:
         line = data.decode().strip()
-        self.home.asked.append(line)
-        token, _, minutes = line.partition(" ")
-        self.home.answer.feed_data(f"awake {minutes}\n".encode() if token == TOKEN else b"denied\n")
+        self.home.wire.append(line)
+        proof, _, minutes = line.partition(" ")
+        good = proof == wake_proof(self.home.token, self.nonce, int(minutes))
+        if good:
+            self.home.asked.append(minutes)
+        self.home.answer.feed_data(f"awake {minutes}\n".encode() if good else b"denied\n")
         self.home.answer.feed_eof()
 
     async def drain(self) -> None:
@@ -66,13 +77,19 @@ class Home:
     """The home network as the agent sees it: one computer on 192.168.1.50, its SSH port
     and its wake service, asleep until a packet or a knock wakes it."""
 
-    def __init__(self, asleep: bool = False, wakes: bool = True, service: bool = True) -> None:
+    def __init__(
+        self, asleep: bool = False, wakes: bool = True, service: bool = True, token: str = TOKEN
+    ) -> None:
         self.asleep = asleep
         self.wakes = wakes
         self.service = service
+        self.token = token
         self.knocks = 0
         self.packets: list[tuple[str, int, bytes]] = []
+        # The minutes of each wake the service accepted, and every line the agent sent.
         self.asked: list[str] = []
+        self.wire: list[str] = []
+        self.nonces: list[str] = []
         self.answer = asyncio.StreamReader()
 
     async def send(self, address: str, port: int, data: bytes) -> None:
@@ -91,8 +108,11 @@ class Home:
             return asyncio.StreamReader(), Writer(self)
         if self.asleep or not self.service:
             raise OSError("refused")
+        nonce = secrets.token_hex(32)
+        self.nonces.append(nonce)
         self.answer = asyncio.StreamReader()
-        return self.answer, Writer(self)
+        self.answer.feed_data(f"challenge {nonce}\n".encode())
+        return self.answer, Writer(self, nonce)
 
 
 def waker(home: Home, dev: WakeDevice | None = None, **kwargs) -> DeviceWaker:
@@ -182,7 +202,10 @@ async def test_an_awake_computer_with_the_service_is_asked_at_once():
     home = Home()
     dev = device(host=HOST, wake_port=8932, wake_token=TOKEN)
     assert await waker(home, dev).wake(20) == "awake"
-    assert home.asked == [f"{TOKEN} 20"] and home.packets == []
+    assert home.asked == ["20"] and home.packets == []
+    # The token never travels: only a proof bound to that connection's nonce.
+    assert TOKEN not in " ".join(home.wire)
+    assert home.wire == [f"{wake_proof(TOKEN, home.nonces[0], 20)} 20"]
 
 
 async def test_an_asleep_computer_gets_the_packet_then_is_asked():
@@ -190,7 +213,33 @@ async def test_an_asleep_computer_gets_the_packet_then_is_asked():
     dev = device(host=HOST, wake_port=8932, wake_token=TOKEN, broadcast="192.168.1.255")
     assert await waker(home, dev).wake() == "awake"
     assert home.packets == [("192.168.1.255", 9, magic_packet(MAC))]
-    assert home.asked == [f"{TOKEN} 15"]
+    assert home.asked == ["15"]
+
+
+async def test_a_recorded_answer_is_worth_nothing_on_the_next_connection():
+    home = Home()
+    dev = device(host=HOST, wake_port=8932, wake_token=TOKEN)
+    await waker(home, dev).wake(20)
+    recorded = home.wire[0]
+    _, writer = await home.connect(HOST, 8932)
+    writer.write(f"{recorded}\n".encode())
+    assert await home.answer.readline() == b"challenge " + home.nonces[1].encode() + b"\n"
+    assert await home.answer.readline() == b"denied\n"
+    assert home.asked == ["20"]
+
+
+async def test_a_wake_service_without_a_challenge_must_be_set_up_again():
+    class OldHome(Home):
+        async def connect(self, host, port):
+            reader = asyncio.StreamReader()
+            reader.feed_data(b"denied\n")
+            return reader, Writer(self)
+
+    dev = device(host=HOST, wake_port=8932, wake_token=TOKEN)
+    home = OldHome()
+    with pytest.raises(WakeRefused, match="wake_service_setup"):
+        await waker(home, dev).wake()
+    assert home.wire == []
 
 
 async def test_without_the_service_the_port_answering_says_it_woke():
@@ -209,7 +258,7 @@ async def test_a_mac_behind_a_sleep_proxy_is_knocked_awake():
     home = Home(asleep=True)
     dev = WakeDevice(name="mac", method="sleep_proxy", host=HOST, wake_port=8932, wake_token=TOKEN)
     assert await waker(home, dev).wake(30) == "awake"
-    assert home.packets == [] and home.knocks == 2 and home.asked == [f"{TOKEN} 30"]
+    assert home.packets == [] and home.knocks == 2 and home.asked == ["30"]
 
 
 async def test_minutes_are_kept_within_bounds():
@@ -217,7 +266,7 @@ async def test_minutes_are_kept_within_bounds():
     dev = device(host=HOST, wake_port=8932, wake_token=TOKEN)
     await waker(home, dev).wake(10_000)
     await waker(home, dev).wake(0)
-    assert home.asked == [f"{TOKEN} 240", f"{TOKEN} 1"]
+    assert home.asked == ["240", "1"]
 
 
 async def test_a_wrong_token_is_an_error_not_a_sleeping_computer():
@@ -429,14 +478,15 @@ async def test_a_failed_wake_is_logged_and_never_stops_the_watch(caplog):
 class Bridge:
     label = "my computer's browser"
 
-    def __init__(self, down: int) -> None:
+    def __init__(self, down: int, failure: type[Unavailable] = Unreachable) -> None:
         self.down = down
+        self.failure = failure
         self.calls = 0
 
     async def call(self, name, arguments):
         self.calls += 1
         if self.calls <= self.down:
-            raise Unavailable("my computer's browser unavailable: ConnectError")
+            raise self.failure("my computer's browser unavailable: ConnectError")
         return "page"
 
     async def list_tools(self):
@@ -448,6 +498,42 @@ async def test_an_unreachable_bridge_wakes_its_computer_and_tries_once_more():
     client = WakingClient(Bridge(down=1), desk)
     assert await client.call("browser_navigate", {"url": "https://shop.example"}) == "page"
     assert desk.minutes == [15]
+
+
+async def test_a_call_that_may_have_reached_the_server_is_never_sent_twice():
+    """A read timeout or a 5xx: the write may have run there, so it is not repeated."""
+    desk = FakeWaker(connector="bridge")
+    bridge = Bridge(down=1, failure=Unavailable)
+    client = WakingClient(bridge, desk)
+    with pytest.raises(Unavailable):
+        await client.call("browser_click", {"ref": "e1"})
+    assert bridge.calls == 1 and desk.minutes == []
+
+    # Listing the tools only reads: tried again after the wake.
+    bridge = Bridge(down=1, failure=Unavailable)
+    assert await WakingClient(bridge, desk).list_tools() == "page"
+    assert bridge.calls == 2 and desk.minutes == [15]
+
+
+@pytest.mark.parametrize(
+    ("raised", "unreachable"),
+    [
+        (httpx.ConnectError("refused"), True),
+        (httpx.ConnectTimeout("slow"), True),
+        (httpx.ProxyError("proxy said no"), True),
+        (httpx.ReadTimeout("no answer"), False),
+        (httpx.RemoteProtocolError("cut"), False),
+    ],
+)
+async def test_only_a_request_that_never_left_is_unreachable(raised, unreachable):
+    def fail(request):
+        raise raised
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(fail)) as http:
+        client = MCPClient(http, NoAuth(), "http://192.168.1.50:8931/mcp", "bridge")
+        with pytest.raises(Unavailable) as error:
+            await client.call("browser_click", {})
+    assert isinstance(error.value, Unreachable) is unreachable
 
 
 async def test_a_bridge_still_down_after_the_wake_says_so():
@@ -508,8 +594,9 @@ async def test_after_a_read_waking_waits_for_the_users_go(ctx):
 # --- The computer's side -----------------------------------------------------------------
 
 
-def run_service(home: Path, line: str) -> subprocess.CompletedProcess:
-    """scripts/wake_service.sh as the system runs it: the connection on stdin and stdout."""
+def run_service(home: Path, answer) -> tuple[str, str]:
+    """scripts/wake_service.py as the system runs it, the connection on stdin and stdout:
+    its challenge, then ``answer(nonce)`` sent back; what it said first, then after."""
     bin_dir = home / "bin"
     bin_dir.mkdir(exist_ok=True)
     fake = bin_dir / "caffeinate"
@@ -517,15 +604,18 @@ def run_service(home: Path, line: str) -> subprocess.CompletedProcess:
     fake.chmod(0o755)
     env = {**os.environ, "HOME": str(home), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
     env.pop("WAKE_LOG", None)
-    return subprocess.run(  # noqa: S603 - the repository's own script
-        [BASH or "bash", str(ROOT / "scripts" / "wake_service.sh")],
-        input=line,
-        capture_output=True,
+    service = subprocess.Popen(  # noqa: S603 - the repository's own script
+        [sys.executable, str(ROOT / "scripts" / "wake_service.py")],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
         text=True,
         env=env,
-        timeout=10,
-        check=False,
     )
+    assert service.stdin is not None and service.stdout is not None
+    challenge = service.stdout.readline()
+    nonce = challenge.removeprefix("challenge ").strip()
+    rest, _ = service.communicate(answer(nonce), timeout=10)
+    return challenge, rest
 
 
 @pytest.fixture
@@ -545,29 +635,52 @@ def wait_for(path: Path) -> str:
     raise AssertionError(f"{path} never came")
 
 
-BASH = shutil.which("bash")
-needs_bash = pytest.mark.skipif(BASH is None, reason="needs bash")
+needs_posix = pytest.mark.skipif(
+    shutil.which("bash") is None or os.name != "posix", reason="a POSIX shell for the fakes"
+)
 
 
-@needs_bash
+def answered(minutes: int, token: str = TOKEN, end: str = "\n"):
+    return lambda nonce: f"{wake_proof(token, nonce, minutes)} {minutes}{end}"
+
+
+@needs_posix
 def test_the_service_keeps_the_computer_awake_and_runs_its_command(computer):
-    done = run_service(computer, f"{TOKEN} 20\r\n")
-    assert done.stdout == "awake 20\n"
+    challenge, rest = run_service(computer, answered(20, end="\r\n"))
+    assert re.fullmatch(r"challenge [0-9a-f]{64}\n", challenge)
+    assert rest == "awake 20\n"
     assert wait_for(computer / "caffeinated").split() == ["-ims", "-t", "1200"]
     assert wait_for(computer / "synced").split() == ["synced"]
 
 
-@needs_bash
-@pytest.mark.parametrize("line", ["nope 20\n", "\n", f"{TOKEN}x 5\n", ""])
-def test_the_service_refuses_any_other_token(computer, line):
-    done = run_service(computer, line)
-    assert done.stdout == "denied\n"
+@needs_posix
+@pytest.mark.parametrize(
+    "answer",
+    [
+        answered(20, token="nope"),
+        lambda nonce: f"{TOKEN} 20\n",
+        lambda nonce: f"{wake_proof(TOKEN, nonce, 20)} 30\n",
+        lambda nonce: f"{wake_proof(TOKEN, '0' * 64, 20)} 20\n",
+        lambda nonce: "\n",
+        lambda nonce: "",
+    ],
+)
+def test_the_service_refuses_anything_but_the_proof_of_its_own_nonce(computer, answer):
+    _, rest = run_service(computer, answer)
+    assert rest == "denied\n"
     assert not (computer / "caffeinated").exists()
     log = computer / ".config" / "intelligent-home-agent" / "wake.log"
-    assert "wrong token" in log.read_text()
+    assert "wrong proof" in log.read_text()
 
 
-@needs_bash
+@needs_posix
 def test_the_service_keeps_minutes_within_bounds(computer):
-    assert run_service(computer, f"{TOKEN} 9999\n").stdout == "awake 240\n"
-    assert run_service(computer, f"{TOKEN} soon\n").stdout == "awake 15\n"
+    assert run_service(computer, answered(9999))[1] == "awake 240\n"
+    assert run_service(computer, answered(0))[1] == "awake 1\n"
+
+
+@needs_posix
+def test_each_connection_gets_a_fresh_nonce(computer):
+    first, _ = run_service(computer, answered(5))
+    second, _ = run_service(computer, answered(5))
+    assert first != second

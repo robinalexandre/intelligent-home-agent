@@ -28,7 +28,11 @@ The computer must allow it: Wake-on-LAN on in its firmware and on its network ca
 sh scripts/wake_service_setup.sh --then '<the command that syncs your notes>'
 ```
 
-(macOS: a LaunchAgent; Linux: a systemd user socket; Windows is not covered.) It listens on port 8932 (`WAKE_PORT` to change it) while you are logged in, writes a token to `~/.config/intelligent-home-agent/wake-token`, and prints what to add to the computer's entry: `wake_port` and `wake_token`. On a wake it checks the token, keeps the computer awake the minutes asked (`caffeinate` on macOS, `systemd-inhibit` on Linux, 240 at most), answers, then runs the `--then` command: the sync of your notes, which starts the handoff runs due there. A wrong token gets `denied` and the agent says so.
+(macOS: a LaunchAgent; Linux: a systemd user socket; both run `scripts/wake_service.py` with Python 3.9 or later; Windows is not covered.) It listens on port 8932 (`WAKE_PORT` to change it) while you are logged in, on one address only: the computer's address on the home network by default, or the one `--address` gives (its tailnet address, to reach it over Tailscale). It writes a token to `~/.config/intelligent-home-agent/wake-token` and prints what to add to the computer's entry: `host`, `wake_port` and `wake_token`.
+
+On each connection the service sends a fresh random nonce; the agent answers with HMAC-SHA256 of the nonce and the minutes, keyed by the token, and the service checks it in constant time. The token itself never crosses the network, and an answer someone recorded is worth nothing against the next nonce. A good answer keeps the computer awake the minutes asked (`caffeinate` on macOS, `systemd-inhibit` on Linux, 240 at most), then runs the `--then` command: the sync of your notes, which starts the handoff runs due there. Anything else gets `denied` and the agent says so.
+
+**Updating from the first wake service.** A service set up before the challenge (`wake-service.sh`) waited for the token in clear; the agent no longer sends it, and says "the wake service sends no challenge". Run `sh scripts/wake_service_setup.sh` once more on that computer: it keeps the token, replaces the service and binds it to one address.
 
 ## Settings
 
@@ -40,7 +44,7 @@ WAKE_DEVICES=[{"name":"desktop","label":"the desktop","machine":"desktop","metho
 - `machine`: its name in the handoff notes' `for:` (its file in the notes repository's `machines/` folder); `name` when empty.
 - `mac` (for `wol` and `home_assistant`), `broadcast` (the home network's broadcast address; `255.255.255.255` when empty).
 - `host` and `port`: needed for `sleep_proxy`, optional otherwise.
-- `connector`: the `MCP_SERVERS` name of a connector that runs on this computer (the private bridge): a call that finds it unreachable wakes the computer and is tried once more. Watches that read sites on your computer (`WATCHES_COMPUTER`) go through it too.
+- `connector`: the `MCP_SERVERS` name of a connector that runs on this computer (the private bridge): a call that could not connect wakes the computer and is tried once more. Only a call that provably never left is tried again (the connection or the proxy refused, no answer to connect): one that may have reached the server (it timed out while waiting, the server failed) is never sent twice, as it may have been a write, and the error is said as it is. Watches that read sites on your computer (`WATCHES_COMPUTER`) go through it too.
 
 Addresses only, never names, and only the home network's: `host` and `broadcast` must be private addresses (RFC 1918, unique local); a public, loopback, link-local (the cloud's metadata address) or reserved one is refused when the settings load, and again before each connection.
 

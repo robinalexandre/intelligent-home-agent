@@ -127,6 +127,16 @@ class Unavailable(ToolError):
     """The server can't be reached or fails on its side, as opposed to refusing a call."""
 
 
+class Unreachable(Unavailable):
+    """No connection to the server was made: the request provably never left, so trying it
+    again repeats nothing (a write included)."""
+
+
+# Failures before a byte of the request reached the server: the connection, the proxy's
+# CONNECT, or a pool with no free connection.
+_NEVER_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.ProxyError, httpx.PoolTimeout)
+
+
 def _message(resp: httpx.Response, request_id: int, label: str) -> dict[str, Any]:
     """A JSON-RPC reply, sent either as plain JSON or as server-sent events."""
     if "text/event-stream" not in resp.headers.get("content-type", ""):
@@ -176,6 +186,8 @@ class MCPClient:
             resp = await self._http.post(
                 self._url, json=payload, headers=headers, timeout=self._timeout
             )
+        except _NEVER_SENT as exc:
+            raise Unreachable(f"{self.label} unavailable: {type(exc).__name__}") from exc
         except httpx.HTTPError as exc:
             raise Unavailable(f"{self.label} unavailable: {type(exc).__name__}") from exc
         if resp.status_code >= 500:
