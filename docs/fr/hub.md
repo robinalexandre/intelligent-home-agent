@@ -242,8 +242,11 @@ pas envoyé.
 la barre des menus ([hub-api.md](../hub-api.md#5-overview)) : ce qui vous attend (passations en
 attente, rappels arrivés à échéance et, avec l'activité de dev allumée, pull requests,
 exécutions en échec et demandes de relecture), ce qui tourne, ce qui est nouveau, les rappels
-et tâches encore à venir aujourd'hui, les repas du jour, la dernière séance de sport et les
-dernières sessions de code. Elle est construite à partir de ce que sert ce hub : une fonction
+et tâches encore à venir aujourd'hui, les repas du jour, la dernière séance de sport, les
+séances prévues et les dernières sessions de code. La prochaine séance n'apparaît sur
+Aujourd'hui qu'autour d'une séance prévue dans Sport (de deux heures avant jusqu'à la fin de
+ce jour-là, [guides.md](guides.md#séances-prévues)) ; sans rien de prévu, elle se lance depuis
+Sport. Elle est construite à partir de ce que sert ce hub : une fonction
 éteinte laisse sa partie vide, le reste s'affiche. Une fonction ajoutée plus tard apporte ses
 propres éléments en ajoutant une fonction à `app.state.hub_overview_extras`
 (`hub_overview.OverviewExtra`).
