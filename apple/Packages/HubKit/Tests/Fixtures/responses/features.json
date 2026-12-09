@@ -178,7 +178,14 @@
       "description": "Tes notes, cherchées et dessinées en carte.",
       "group": "learns",
       "group_label": "Ce qu'il apprend de vous",
-      "doc": "knowledge.md"
+      "doc": "knowledge.md",
+      "server_add": {
+        "kind": "brick",
+        "name": "kb",
+        "label": "la base de connaissances",
+        "download_mb": 900,
+        "confirm": "Cela ajoute la base de connaissances à ton serveur : environ 900 Mo à télécharger, puis le serveur redémarre (quelques minutes). S'il ne répond pas ensuite, tout revient comme avant."
+      }
     },
     {
       "configure": null,
@@ -532,7 +539,14 @@
       "description": "Une photo prise à l'instant par une caméra, avec une ligne qui la décrit.",
       "group": "home_car",
       "group_label": "Maison et voiture",
-      "doc": "home-devices.md"
+      "doc": "home-devices.md",
+      "server_add": {
+        "kind": "extra",
+        "name": "video",
+        "label": "la vidéo des caméras",
+        "download_mb": 300,
+        "confirm": "Cela ajoute la vidéo des caméras à ton serveur : environ 300 Mo à télécharger, puis le serveur redémarre (quelques minutes). S'il ne répond pas ensuite, tout revient comme avant."
+      }
     },
     {
       "configure": {

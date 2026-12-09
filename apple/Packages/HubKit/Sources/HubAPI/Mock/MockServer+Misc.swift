@@ -247,6 +247,64 @@ extension MockServer {
         }
     }
 
+    /// `GET`/`POST /server/bricks` (hub-api.md §2.9): the demo's supervisor adds what a row
+    /// offers, one step further at each read (preparing, downloading, starting, checking, done),
+    /// then the row reads as set up.
+    func serverPartsRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
+        guard parts.count == 2, parts[1] == "bricks" else { throw .notFound }
+        let features = Self.demoFeatures.map { db.featureStates[$0.name] ?? $0 }
+        switch request.method {
+        case "GET":
+            if var job = db.serverJob, !job.isFinal {
+                let order: [ServerJob.State] = [.preparing, .pulling, .starting, .checking, .done]
+                let next = order[min((order.firstIndex(of: job.state) ?? 0) + 1, order.count - 1)]
+                job.state = next
+                job.stateLabel = Self.serverWords(next)
+                job.isFinal = next.isFinal
+                job.steps.append(next.rawValue)
+                db.serverJob = job
+                if next == .done, var feature = features.first(where: { $0.serverAdd.map(job.isFor) == true }) {
+                    feature.serverAdd = nil
+                    feature.notInApp = nil
+                    feature.configure?.available = true
+                    db.featureStates[feature.name] = feature
+                }
+            }
+            let items = features.compactMap { feature in
+                feature.serverAdd.map { ServerParts.Item(part: $0, on: false, features: [feature.name]) }
+            }
+            return .json(ServerParts(mode: "supervisor", available: true, items: items, job: db.serverJob))
+        case "POST":
+            let asked = try request.decode(ServerPartRequest.self)
+            guard asked.confirmed else {
+                throw .invalid(field: "confirmed", detail: "Confirm first: the app shows what it adds and downloads.")
+            }
+            guard let part = features.compactMap(\.serverAdd).first(where: { $0.kind.rawValue == asked.kind && $0.name == asked.name })
+            else { throw .invalid(field: "name", detail: "name is one of the parts GET /server/bricks lists.") }
+            let job = ServerJob(
+                id: "job-\(db.counter)", kind: part.kind.rawValue, name: part.name, label: part.label, state: .preparing,
+                stateLabel: Self.serverWords(.preparing), steps: ["preparing"])
+            db.serverJob = job
+            return .json(ServerJobAnswer(job: job), status: 202)
+        default:
+            throw .notFound
+        }
+    }
+
+    /// The supervisor's steps as the hub says them (server_bricks.py, STATE_WORDS).
+    static func serverWords(_ state: ServerJob.State) -> String {
+        let words: [ServerJob.State: [String: String]] = [
+            .preparing: ["en": "Getting ready", "fr": "Préparation", "es": "Preparando", "zh": "准备中"],
+            .pulling: ["en": "Downloading", "fr": "Téléchargement", "es": "Descargando", "zh": "下载中"],
+            .starting: ["en": "Starting", "fr": "Démarrage", "es": "Iniciando", "zh": "启动中"],
+            .checking: [
+                "en": "Checking it answers", "fr": "Vérification qu'il répond", "es": "Comprobando que responde", "zh": "检查是否响应",
+            ],
+            .done: ["en": "Done", "fr": "Terminé", "es": "Hecho", "zh": "完成"],
+        ]
+        return words[state]?[HubLanguage.code] ?? words[state]?["en"] ?? state.rawValue
+    }
+
     /// `GET /to-connect`: what the hub's fixture leaves to connect (mail, calendar, drives).
     func toConnectRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
         guard request.method == "GET", parts.count == 1 else { throw .notFound }
@@ -281,6 +339,7 @@ extension MockServer {
             copy.switchable = true
             copy.missing = nil
             copy.restartNeeded = false
+            copy.serverAdd = nil
             return copy
         }
     }()

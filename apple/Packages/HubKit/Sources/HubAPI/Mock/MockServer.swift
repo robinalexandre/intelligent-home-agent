@@ -131,6 +131,7 @@ public actor MockServer: HubTransport {
         case "restart":
             guard request.method == "POST", parts.count == 1 else { throw .notFound }
             return .json(RestartAnswer(), status: 202)
+        case "server": return try serverPartsRoute(request, parts: parts)
         case "main-channels": return try mainChannelsRoute(request, parts: parts)
         case "location": return try locationRoute(request, parts: parts, ifMatch: ifMatch)
         case "followups": return try followUpsRoute(request, parts: parts)

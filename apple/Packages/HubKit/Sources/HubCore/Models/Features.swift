@@ -31,6 +31,9 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
     public var configure: FeatureConfigure?
     /// Why the app cannot turn it on, when it cannot (API level 5).
     public var notInApp: String?
+    /// What root's supervisor adds to the server for it, when it may (§2.9, API level 6): an
+    /// "Add to the server" on the row. `nil` from an older hub or where nothing may be added.
+    public var serverAdd: ServerAdd?
 
     public var id: String { name }
 
@@ -41,10 +44,11 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
         name: String, label: String, setting: String = "", on: Bool, isDefaultOn: Bool = true, served: Bool,
         switchable: Bool, missing: String? = nil, restartNeeded: Bool = false, setIn: SetIn? = nil,
         summary: String? = nil, group: String? = nil, groupLabel: String? = nil, doc: String? = nil,
-        configure: FeatureConfigure? = nil, notInApp: String? = nil
+        configure: FeatureConfigure? = nil, notInApp: String? = nil, serverAdd: ServerAdd? = nil
     ) {
         self.configure = configure
         self.notInApp = notInApp
+        self.serverAdd = serverAdd
         self.name = name
         self.label = label
         self.setting = setting
@@ -69,7 +73,34 @@ public struct FeatureState: Codable, Hashable, Sendable, Identifiable {
         case setIn = "set_in"
         case summary = "description"
         case groupLabel = "group_label"
+        case serverAdd = "server_add"
     }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decode(String.self, forKey: .name)
+        label = try container.decode(String.self, forKey: .label)
+        setting = try container.decode(String.self, forKey: .setting)
+        on = try container.decode(Bool.self, forKey: .on)
+        isDefaultOn = try container.decode(Bool.self, forKey: .isDefaultOn)
+        served = try container.decode(Bool.self, forKey: .served)
+        switchable = try container.decode(Bool.self, forKey: .switchable)
+        missing = try container.decodeIfPresent(String.self, forKey: .missing)
+        restartNeeded = try container.decode(Bool.self, forKey: .restartNeeded)
+        setIn = try container.decodeIfPresent(SetIn.self, forKey: .setIn)
+        summary = try container.decodeIfPresent(String.self, forKey: .summary)
+        group = try container.decodeIfPresent(String.self, forKey: .group)
+        groupLabel = try container.decodeIfPresent(String.self, forKey: .groupLabel)
+        doc = try container.decodeIfPresent(String.self, forKey: .doc)
+        configure = try container.decodeIfPresent(FeatureConfigure.self, forKey: .configure)
+        notInApp = try container.decodeIfPresent(String.self, forKey: .notInApp)
+        // Newer than level 5: a shape this app does not know leaves the row as it was.
+        serverAdd = try? container.decodeIfPresent(ServerAdd.self, forKey: .serverAdd)
+    }
+
+    /// "Add to the server" on the row: a part the supervisor may add here, of a kind this app
+    /// knows.
+    public var canAddToServer: Bool { serverAdd?.isAskable == true }
 
     public enum SetIn: String, LenientEnum {
         /// The list of Réglages › Fonctionnalités, when `switchable`.

@@ -91,6 +91,8 @@ struct MockDatabase: Sendable {
     var featureSheets: [String: FeatureSheet] = MockServer.demoSheets
     /// The features switched or set up in this run, over the fixture's.
     var featureStates: [String: FeatureState] = [:]
+    /// The part the demo's supervisor is adding (§2.9), a step further at each read.
+    var serverJob: ServerJob?
     /// The app and WhatsApp set up and main, Telegram not set up.
     var mainChannels = MainChannels(
         channels: [

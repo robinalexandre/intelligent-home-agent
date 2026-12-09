@@ -82,6 +82,7 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     // A hub that serves its features without letting the app switch them, and predates the groups.
     "features-compat": FeatureList.self,
     "to-connect": ToConnectList.self,
+    "server-bricks": ServerParts.self,
     "refresh": RefreshResponse.self,
     "overview": Overview.self,
     "overview-pro": Overview.self,

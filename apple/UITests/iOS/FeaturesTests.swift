@@ -182,6 +182,38 @@ final class FeaturesTests: XCTestCase {
         snapshot("iphone-validation")
     }
 
+    /// The cameras' video is not in the server's image: "Ajouter au serveur" asks first, saying
+    /// what it adds and downloads, and once confirmed the row follows the supervisor's steps until
+    /// the part is in.
+    func testAPartIsAddedToTheServerOnlyOnceConfirmed() {
+        let app = launch(open: "home_car")
+        XCTAssertTrue(app.staticTexts["3 choses à connecter"].waitForExistence(timeout: 15), app.debugDescription)
+        // A row's identifier names its buttons too: the button is found by what it says.
+        let add = app.buttons["Ajouter au serveur : Photos des caméras"].firstMatch
+        reveal(add, in: app)
+        // Room under the row for its progress.
+        app.swipeUp(velocity: .slow)
+        if !add.isHittable { app.swipeDown(velocity: .slow) }
+        add.tap()
+
+        XCTAssertTrue(app.staticTexts["Ajouter au serveur ?"].waitForExistence(timeout: 5), app.debugDescription)
+        let message = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "environ 300 Mo à télécharger")).firstMatch
+        XCTAssertTrue(message.exists, app.debugDescription)
+        XCTAssertTrue(message.label.contains("le serveur redémarre"), message.label)
+        // Nothing is asked of the server before the confirmation.
+        XCTAssertFalse(app.descendants(matching: .any)["server-job.cameras"].exists)
+        snapshot("iphone-server-add-confirm")
+        app.buttons["Ajouter"].firstMatch.tap()
+
+        let progress = app.descendants(matching: .any)["server-job.cameras"].firstMatch
+        XCTAssertTrue(progress.waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(progress.label.contains("Sur le serveur"), progress.label)
+        XCTAssertFalse(add.exists)
+        snapshot("iphone-server-add-progress")
+        let done = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Terminé")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 20), app.debugDescription)
+    }
+
     func testPushOpensTheNotificationSettings() {
         let app = launch(open: "talk")
         XCTAssertTrue(app.staticTexts["3 choses à connecter"].waitForExistence(timeout: 15), app.debugDescription)

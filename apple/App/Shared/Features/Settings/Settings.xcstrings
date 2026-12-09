@@ -16041,6 +16041,78 @@
         }
       }
     },
+    "settings.features.server_add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add to the server" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir al servidor" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter au serveur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加到服务器" } }
+      }
+    },
+    "settings.features.server_add_for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add to the server: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir al servidor: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter au serveur : %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加到服务器：%@" } }
+      }
+    },
+    "settings.features.server_add.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add to the server?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Añadir al servidor?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter au serveur ?" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "要添加到服务器吗？" } }
+      }
+    },
+    "settings.features.server_add.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加" } }
+      }
+    },
+    "settings.features.server_add.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On the server" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "En el servidor" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sur le serveur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器上" } }
+      }
+    },
+    "settings.features.server_add.restarting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The server is restarting…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "El servidor se está reiniciando…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le serveur redémarre…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器正在重启…" } }
+      }
+    },
+    "settings.features.server_add.done %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%@: added to the server" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%@: añadido al servidor" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%@ : ajouté au serveur" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%@：已添加到服务器" } }
+      }
+    },
+    "settings.features.server_add.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The server could not add it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "El servidor no pudo añadirlo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le serveur n’a pas pu l’ajouter." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器无法添加。" } }
+      }
+    },
     "settings.configure.restart_banner" : {
       "extractionState" : "manual",
       "localizations" : {

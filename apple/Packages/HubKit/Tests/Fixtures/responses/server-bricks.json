@@ -1,0 +1,53 @@
+{
+  "mode": "supervisor",
+  "available": true,
+  "items": [
+    {
+      "kind": "brick",
+      "name": "kb",
+      "label": "la base de connaissances",
+      "on": false,
+      "addable": true,
+      "download_mb": 900,
+      "confirm": "Cela ajoute la base de connaissances à ton serveur : environ 900 Mo à télécharger, puis le serveur redémarre (quelques minutes). S'il ne répond pas ensuite, tout revient comme avant.",
+      "features": ["kb"]
+    },
+    {
+      "kind": "brick",
+      "name": "whatsapp",
+      "label": "la passerelle WhatsApp",
+      "on": true,
+      "addable": true,
+      "download_mb": 1100,
+      "confirm": "Cela retire la passerelle WhatsApp de ton serveur ; ce qu'il gardait reste. Le serveur redémarre.",
+      "features": ["whatsapp"]
+    },
+    {
+      "kind": "extra",
+      "name": "video",
+      "label": "la vidéo des caméras",
+      "on": false,
+      "addable": true,
+      "download_mb": 300,
+      "confirm": "Cela ajoute la vidéo des caméras à ton serveur : environ 300 Mo à télécharger, puis le serveur redémarre (quelques minutes). S'il ne répond pas ensuite, tout revient comme avant.",
+      "features": ["cameras"]
+    }
+  ],
+  "job": {
+    "id": "5f2c0e1a9b7d3c41",
+    "kind": "extra",
+    "name": "voice",
+    "label": "la reconnaissance vocale",
+    "on": true,
+    "state": "rolled_back",
+    "state_label": "Remis comme avant",
+    "final": true,
+    "reason": "unhealthy",
+    "reason_text": "Le serveur n'a pas répondu après le changement.",
+    "steps": ["preparing", "pulling", "starting", "checking", "rolled_back"],
+    "started_at": "2026-12-09T09:00:00Z",
+    "at": "2026-12-09T09:04:12Z"
+  },
+  "busy": false,
+  "manual": null
+}

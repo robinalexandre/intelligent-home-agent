@@ -101,6 +101,16 @@ public enum Routes {
         public static func restart() -> Endpoint<RestartAnswer> {
             .send(.post, "/restart", body: [String: String](), query: [QueryItem("lang", HubLanguage.code)])
         }
+
+        /// What root's supervisor may add to this server, and its last job (§2.9, level 6).
+        public static func serverParts() -> Endpoint<ServerParts> {
+            .get("/server/bricks", query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// Adds one part from the list, once the owner confirmed (`202` with the job).
+        public static func addServerPart(_ part: ServerAdd) -> Endpoint<ServerJobAnswer> {
+            .send(.post, "/server/bricks", body: ServerPartRequest(part), query: [QueryItem("lang", HubLanguage.code)])
+        }
     }
 
     /// Where the assistant writes by itself and asks its questions (hub-api.md, main channels).
