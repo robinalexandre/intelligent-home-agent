@@ -1,0 +1,39 @@
+{
+  "_comment": "Find My's device list (pyicloud's device.data) a few seconds after a locate: the user's iPhone some 3 km from home, their laptop left at home.",
+  "devices": [
+    {
+      "id": "phone-1",
+      "name": "Sam's iPhone",
+      "deviceDisplayName": "iPhone 15",
+      "deviceStatus": "200",
+      "batteryLevel": 0.69,
+      "batteryStatus": "NotCharging",
+      "lowPowerMode": false,
+      "location": {
+        "latitude": 45.021,
+        "longitude": 5.034,
+        "horizontalAccuracy": 35,
+        "positionType": "GPS",
+        "isOld": false,
+        "timeStamp": 1794658470000
+      }
+    },
+    {
+      "id": "mac-1",
+      "name": "Sam's MacBook Pro",
+      "deviceDisplayName": "MacBook Pro 14\"",
+      "deviceStatus": "200",
+      "batteryLevel": 0.92,
+      "batteryStatus": "Charging",
+      "lowPowerMode": false,
+      "location": {
+        "latitude": 45.0002,
+        "longitude": 5.0001,
+        "horizontalAccuracy": 30,
+        "positionType": "Wifi",
+        "isOld": false,
+        "timeStamp": 1794658470000
+      }
+    }
+  ]
+}

@@ -6,10 +6,13 @@ more ways are off by default: Lineup telling the hub that the phone left the hom
 (``zone_crossed``, hub_location.py, with ``DEPARTURE_ON_LEAVING_HOME``), and, as a fallback,
 the user's phone off the home Wi-Fi for ``DEPARTURE_WIFI_MINUTES``, read on the router
 (``look_at_wifi``, tools/router.py's ``who_is_home``), in the daytime only: a sleeping phone
-drops the Wi-Fi too. With either on, one departure gives one check, however many of them
-see it: the next one waits until the phone is back on the home Wi-Fi or, without a phone to
-watch, until ``SAME_DEPARTURE`` has passed. Lineup's places show the check as a task of home
-that can only be turned off (``set_enabled``, kept across restarts with the departure).
+drops the Wi-Fi too. So does a phone whose Wi-Fi was turned off at home: when the agent can
+know where the phone is (Lineup's positions, Find My), the Wi-Fi alone is never enough, a
+fresh position must place it away from home (``Whereabouts``). With either on, one
+departure gives one check, however many of them see it: the next one waits until the phone
+is back on the home Wi-Fi or, without a phone to watch, until ``SAME_DEPARTURE`` has passed.
+Lineup's places show the check as a task of home that can only be turned off
+(``set_enabled``, kept across restarts with the departure).
 
 The code reads the devices through the agent's own tools, whichever are set up, and writes
 every word of the message itself; no model is involved. Directly driven devices come
@@ -47,13 +50,17 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from lineup_agent.conversations import Conversation
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import ToolContext, ToolError, ToolRegistry
 from lineup_agent.tools.car import captured
+from lineup_agent.tools.find_my import AT_HOME_METERS, DeviceSource, distance_m
+
+if TYPE_CHECKING:
+    from lineup_agent.hub_location import HubLocation
 
 log = logging.getLogger(__name__)
 
@@ -74,6 +81,15 @@ BACK_HOME_AFTER = timedelta(minutes=10)
 SAME_DEPARTURE = timedelta(minutes=30)
 # The router unreadable this long in the Wi-Fi hours: departures off the Wi-Fi go unseen.
 OUTAGE_MINUTES = 30
+# A position or zone crossing this old says nothing of now, unless it came after the phone
+# left the Wi-Fi.
+FRESH_FIX = timedelta(minutes=15)
+# While the Wi-Fi alone says the user left, where the phone is gets asked again this often.
+LOCATE_AGAIN_AFTER = timedelta(minutes=10)
+# A position vaguer than this says neither home nor away.
+VAGUE_FIX_M = 1000
+HOME, AWAY, UNKNOWN = "home", "away", "unknown"
+KINDS = ("enter", "exit")
 
 
 @dataclass
@@ -95,6 +111,108 @@ class Report:
     actions: list[dict[str, Any]] = field(default_factory=list)
 
 
+class Whereabouts:
+    """Where the phone is, to confirm a departure the Wi-Fi alone suggests: a phone with its
+    Wi-Fi turned off at home drops off the router too. Read from Lineup (its last position
+    and its home zone crossings) and from Find My (the user's own iPhones, located afresh).
+    The freshest word wins; a position near the home's edge, too vague, too old or not to be
+    had (Find My waiting for its login) never counts as away."""
+
+    def __init__(
+        self,
+        *,
+        home: Callable[[], tuple[float, float] | None] = lambda: None,
+        location: HubLocation | None = None,
+        find_my: DeviceSource | None = None,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._home = home
+        self._location = location
+        self._find_my = find_my
+        self._clock = clock
+
+    @property
+    def enabled(self) -> bool:
+        """A way to know where the phone is: Find My, or Lineup sharing its position."""
+        if self._zone() is None:
+            return False
+        return self._find_my is not None or self._lineup_shares()
+
+    def _lineup_shares(self) -> bool:
+        return self._location is not None and self._location.store.read().last is not None
+
+    def _zone(self) -> tuple[float, float, float] | None:
+        """The home's centre and radius: Lineup's home zone, else the home's coordinates."""
+        if self._location is not None:
+            zone = next((z for z in self._location.zones() if z.get("home")), None)
+            if zone is not None:
+                return float(zone["latitude"]), float(zone["longitude"]), float(zone["radius_m"])
+        where = self._home()
+        return None if where is None else (where[0], where[1], AT_HOME_METERS)
+
+    def _place(self, zone: tuple[float, float, float], fix: tuple[Any, Any, Any]) -> str:
+        try:
+            here = (float(fix[0]), float(fix[1]))
+            accuracy = float(fix[2] or 0)
+        except (TypeError, ValueError):
+            return UNKNOWN
+        if accuracy > VAGUE_FIX_M:
+            return UNKNOWN
+        latitude, longitude, radius = zone
+        return AWAY if distance_m(here, (latitude, longitude)) > radius + accuracy else HOME
+
+    async def where(self, since: datetime) -> str:
+        """HOME, AWAY or UNKNOWN, from what was learnt since ``since`` (the phone leaving the
+        Wi-Fi) or lately. Never raises: a source that fails says nothing."""
+        zone = self._zone()
+        if zone is None:
+            return UNKNOWN
+        words = self._lineup(zone) + await self._located(zone)
+        now = self._clock()
+        fresh = [(at, said) for at, said in words if at >= since or now - at <= FRESH_FIX]
+        if not fresh:
+            return UNKNOWN
+        # The latest word; at the same instant, home before away.
+        return max(fresh, key=lambda word: (word[0], word[1] == HOME))[1]
+
+    def _lineup(self, zone: tuple[float, float, float]) -> list[tuple[datetime, str]]:
+        if self._location is None:
+            return []
+        kept = self._location.store.read()
+        words: list[tuple[datetime, str]] = []
+        last = kept.last or {}
+        at = _parse(last.get("recorded_at"))
+        place = self._place(
+            zone, (last.get("latitude"), last.get("longitude"), last.get("accuracy_m"))
+        )
+        if at is not None and place != UNKNOWN:
+            words.append((at, place))
+        for move in kept.transitions or []:
+            at = _parse(move.get("at"))
+            if move.get("home") is True and at is not None and move.get("kind") in KINDS:
+                words.append((at, AWAY if move["kind"] == "exit" else HOME))
+        return words
+
+    async def _located(self, zone: tuple[float, float, float]) -> list[tuple[datetime, str]]:
+        if self._find_my is None or getattr(self._find_my, "login_needed", False):
+            return []
+        try:
+            devices = await self._find_my.devices()
+        except Exception as exc:
+            log.warning("Departure: Find My could not locate the phone: %s", exc)
+            return []
+        words = []
+        for device in devices:
+            if device.owner is not None or not device.model.startswith("iPhone"):
+                continue
+            if device.located_at is None:
+                continue
+            place = self._place(zone, (device.latitude, device.longitude, device.accuracy_m))
+            if place != UNKNOWN:
+                words.append((device.located_at, place))
+        return words
+
+
 class Departure:
     def __init__(
         self,
@@ -109,6 +227,7 @@ class Departure:
         wifi_device: str = "",
         wifi_minutes: int = 0,
         wifi_hours: tuple[int, int] = (8, 22),
+        whereabouts: Whereabouts | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         sleep: Callable[[float], Awaitable[Any]] = asyncio.sleep,
     ) -> None:
@@ -117,7 +236,8 @@ class Departure:
         let go of it. state_file: where the departure under way and Lineup's switch are
         kept; on_leaving_home: Lineup leaving the home zone is a departure; wifi_device,
         wifi_minutes, wifi_hours: the phone off the home Wi-Fi that long, between those
-        hours, is one too (0 minutes: off)."""
+        hours, is one too (0 minutes: off), once ``whereabouts``, when it knows where the
+        phone is, places it away from home."""
         self._tools = tools
         self._s = strings(language)
         self._tv = tv_name
@@ -128,6 +248,9 @@ class Departure:
         self._device = wifi_device.strip()
         self._wifi_seconds = wifi_minutes * 60
         self._wifi_hours = wifi_hours
+        self._where = whereabouts
+        # When the phone's place was last asked, for this time off the Wi-Fi.
+        self._located_at: datetime | None = None
         self._clock = clock
         self._sleep = sleep
         # Leaving the car, in memory: a restart during the wait loses that one check.
@@ -241,6 +364,7 @@ class Departure:
         now = self._clock()
         if row.get("connected"):
             self._seen_home = True
+            self._located_at = None
             away_since = _parse(self.state["away_since"])
             # On the Wi-Fi well after the departure: came back, or never really left.
             if away_since and now >= away_since + BACK_HOME_AFTER:
@@ -257,7 +381,28 @@ class Departure:
             or not self.in_wifi_hours()
         ):
             return False
+        if not await self._located_away(last_seen):
+            return False
         return self.departed("wifi")
+
+    async def _located_away(self, off_wifi_since: datetime) -> bool:
+        """Off the Wi-Fi alone is no departure when the phone's place can be known: it must
+        be placed away from home. Without a way to know it, the Wi-Fi decides alone."""
+        if self._where is None or not self._where.enabled:
+            return True
+        now = self._clock()
+        if self._located_at is not None and now - self._located_at < LOCATE_AGAIN_AFTER:
+            return False
+        self._located_at = now
+        where = await self._where.where(off_wifi_since)
+        if where == AWAY:
+            return True
+        log.info(
+            "Departure (wifi): off the Wi-Fi since %s, but %s: no departure yet",
+            off_wifi_since.isoformat(timespec="minutes"),
+            "the phone is home" if where == HOME else "no fresh position says where it is",
+        )
+        return False
 
     async def watch(
         self,

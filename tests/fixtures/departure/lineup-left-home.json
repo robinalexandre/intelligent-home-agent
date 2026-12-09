@@ -1,0 +1,31 @@
+{
+  "_comment": "The hub's location file (hub_location.py): the phone crossed out of the home zone after it left the Wi-Fi, and its last position is a kilometre away.",
+  "last": {
+    "latitude": 45.008,
+    "longitude": 5.012,
+    "accuracy_m": 48.0,
+    "recorded_at": "2026-11-14T12:06:40Z",
+    "received_at": "2026-11-14T12:06:42Z",
+    "source": "significant",
+    "device": "d_app1"
+  },
+  "transitions": [
+    {
+      "zone": "home",
+      "name": "Home",
+      "home": true,
+      "kind": "exit",
+      "at": "2026-11-14T12:05:02Z",
+      "device": "d_app1"
+    },
+    {
+      "zone": "home",
+      "name": "Home",
+      "home": true,
+      "kind": "enter",
+      "at": "2026-11-14T08:40:12Z",
+      "device": "d_app1"
+    }
+  ],
+  "phones": {}
+}

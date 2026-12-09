@@ -1,0 +1,57 @@
+{
+  "_comment": "Find My's device list (pyicloud's device.data) a few seconds after a locate: the user's iPhone at home with its Wi-Fi off, their laptop out with someone else, a family member's iPhone away.",
+  "devices": [
+    {
+      "id": "phone-1",
+      "name": "Sam's iPhone",
+      "deviceDisplayName": "iPhone 15",
+      "deviceStatus": "200",
+      "batteryLevel": 0.71,
+      "batteryStatus": "NotCharging",
+      "lowPowerMode": false,
+      "location": {
+        "latitude": 45.00031,
+        "longitude": 5.00012,
+        "horizontalAccuracy": 12.4,
+        "positionType": "GPS",
+        "isOld": false,
+        "timeStamp": 1794658470000
+      }
+    },
+    {
+      "id": "mac-1",
+      "name": "Sam's MacBook Pro",
+      "deviceDisplayName": "MacBook Pro 14\"",
+      "deviceStatus": "201",
+      "batteryLevel": 0.4,
+      "batteryStatus": "NotCharging",
+      "lowPowerMode": false,
+      "location": {
+        "latitude": 45.03,
+        "longitude": 5.04,
+        "horizontalAccuracy": 65,
+        "positionType": "Wifi",
+        "isOld": true,
+        "timeStamp": 1794646931000
+      }
+    },
+    {
+      "id": "jo-1",
+      "name": "Jo's iPhone",
+      "deviceDisplayName": "iPhone 14",
+      "deviceStatus": "200",
+      "batteryLevel": 0.55,
+      "batteryStatus": "NotCharging",
+      "lowPowerMode": false,
+      "prsId": "prs-jo",
+      "location": {
+        "latitude": 45.06,
+        "longitude": 5.09,
+        "horizontalAccuracy": 20,
+        "positionType": "GPS",
+        "isOld": false,
+        "timeStamp": 1794658470000
+      }
+    }
+  ]
+}

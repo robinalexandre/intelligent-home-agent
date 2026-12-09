@@ -598,7 +598,13 @@ The agent can also notice by itself that you left, two ways, both off by default
   for when nothing else called. It is looked at every `DEPARTURE_WIFI_POLL_SECONDS` (2
   minutes), only between `DEPARTURE_WIFI_FROM_HOUR` and `DEPARTURE_WIFI_TO_HOUR` (8 to 22
   h), since a sleeping phone drops the Wi-Fi too, and only once the phone was seen on the
-  Wi-Fi since the agent started. A Livebox that does not answer is asked once more a
+  Wi-Fi since the agent started. A phone whose Wi-Fi you turned off at home drops off the
+  router too, so when the agent can tell where the phone is ([Lineup sharing its
+  position](location.md) or [Find My](apple.md), your own iPhones), the Wi-Fi alone is never enough: a
+  position from after the phone left the Wi-Fi (or from the last 15 minutes) must place it
+  out of the home zone. A position at home, too vague, too old or not to be had (Find My
+  waiting for its login) is no departure; the agent asks again every 10 minutes while the
+  phone stays off the Wi-Fi. A Livebox that does not answer is asked once more a
   second later; out of reach for 30 minutes in those hours, the agent tells you once that
   this fallback is paused, and once more when the router answers again.
 

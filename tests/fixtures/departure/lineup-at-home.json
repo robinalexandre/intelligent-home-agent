@@ -1,0 +1,24 @@
+{
+  "_comment": "The hub's location file (hub_location.py): Lineup's last position, sent after the phone left the Wi-Fi, inside the home zone it entered this morning.",
+  "last": {
+    "latitude": 45.00018,
+    "longitude": 4.99991,
+    "accuracy_m": 16.0,
+    "recorded_at": "2026-11-14T12:08:03Z",
+    "received_at": "2026-11-14T12:08:05Z",
+    "source": "significant",
+    "device": "d_app1",
+    "tracking": "light"
+  },
+  "transitions": [
+    {
+      "zone": "home",
+      "name": "Home",
+      "home": true,
+      "kind": "enter",
+      "at": "2026-11-14T08:40:12Z",
+      "device": "d_app1"
+    }
+  ],
+  "phones": {"d_app1": {"tracking": "light", "since": "2026-11-10T07:00:00Z"}}
+}

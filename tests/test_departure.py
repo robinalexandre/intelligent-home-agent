@@ -1,13 +1,25 @@
 import asyncio
+import json
 import logging
+import shutil
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 from lineup_agent.conversations import Conversation
-from lineup_agent.departure import NOTE, OUTAGE_MINUTES, SAME_DEPARTURE, Departure, record
+from lineup_agent.departure import (
+    NOTE,
+    OUTAGE_MINUTES,
+    SAME_DEPARTURE,
+    Departure,
+    Whereabouts,
+    record,
+)
+from lineup_agent.hub_location import HubLocation, LocationStore
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import Tool, ToolContext, ToolError, ToolRegistry
+from lineup_agent.tools.find_my import device_from
 from lineup_agent.tools.proposals import build_proposal_tools
 
 
@@ -468,6 +480,153 @@ async def test_the_watch_tells_each_departure_once(tmp_path, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         await departure.watch(tell, 120)
     assert told == [MIDDAY + timedelta(minutes=30)]
+
+
+# --- Off the Wi-Fi, but where is the phone? -------------------------------------------------
+
+FIXTURES = Path(__file__).parent / "fixtures" / "departure"
+HOME_SPOT = (45.0, 5.0)
+HOME_ZONE = {
+    "id": "home",
+    "name": "Home",
+    "latitude": HOME_SPOT[0],
+    "longitude": HOME_SPOT[1],
+    "radius_m": 120,
+    "home": True,
+}
+# The phone left the Wi-Fi at 11:50; 20 minutes later, at 12:15, the Wi-Fi alone says gone.
+OFF_WIFI = "2026-11-14T11:50+00:00"
+GONE = MIDDAY + timedelta(minutes=15)
+
+
+class RecordedFindMy:
+    """Find My answering with a recorded device list, or wanting its login (the 450)."""
+
+    def __init__(self, fixture: str | None):
+        self.fixture = fixture
+        self.login_needed = fixture is None
+        self.asked = 0
+
+    async def devices(self):
+        self.asked += 1
+        if self.fixture is None:
+            raise ToolError("Find My wants the login again")
+        data = json.loads((FIXTURES / self.fixture).read_text())
+        members = {"prs-jo": {"firstName": "Jo"}}
+        return [device_from(d, True, members) for d in data["devices"]]
+
+
+def lineup(tmp_path, fixture: str | None) -> HubLocation:
+    file = tmp_path / "location.json"
+    if fixture is not None:
+        shutil.copy(FIXTURES / fixture, file)
+    return HubLocation(LocationStore(file), zones=lambda: [dict(HOME_ZONE)])
+
+
+def located(home, tmp_path, *, find_my=None, lineup_file=None, with_lineup=True):
+    where = Whereabouts(
+        home=lambda: HOME_SPOT,
+        location=lineup(tmp_path, lineup_file) if with_lineup else None,
+        find_my=find_my,
+        clock=lambda: home.now,
+    )
+    return Departure(
+        home.registry(),
+        state_file=tmp_path / "departure.json",
+        wifi_device=PHONE,
+        wifi_minutes=20,
+        whereabouts=where,
+        clock=lambda: home.now,
+    )
+
+
+async def off_the_wifi(home, departure):
+    """Seen home, then off the Wi-Fi since OFF_WIFI; the look at GONE: a departure or not."""
+    assert not await departure.look_at_wifi()
+    home.off_wifi(OFF_WIFI)
+    home.now = GONE
+    return await departure.look_at_wifi()
+
+
+async def test_off_the_wifi_but_located_at_home_is_no_departure(tmp_path):
+    home, find_my = Watched(), RecordedFindMy("find-my-at-home.json")
+    departure = located(home, tmp_path, find_my=find_my, with_lineup=False)
+    assert not await off_the_wifi(home, departure)
+    assert not departure.away and find_my.asked == 1
+    # Still off the Wi-Fi and still home an hour on: still nothing said.
+    for minutes in range(10, 70, 10):
+        home.now = GONE + timedelta(minutes=minutes)
+        assert not await departure.look_at_wifi()
+    assert not departure.away
+
+
+async def test_off_the_wifi_and_located_away_is_a_departure(tmp_path):
+    home, find_my = Watched(), RecordedFindMy("find-my-away.json")
+    departure = located(home, tmp_path, find_my=find_my, with_lineup=False)
+    assert await off_the_wifi(home, departure)
+    assert departure.away
+
+
+async def test_off_the_wifi_without_a_fix_is_no_departure_yet(tmp_path):
+    home, find_my = Watched(), RecordedFindMy(None)
+    departure = located(home, tmp_path, find_my=find_my, with_lineup=False)
+    # Find My waits for its login: unknown is not away, and it is not even asked.
+    assert not await off_the_wifi(home, departure)
+    assert not departure.away and find_my.asked == 0
+    # Logged in again but failing: still unknown.
+    find_my.login_needed = False
+    home.now = GONE + timedelta(minutes=10)
+    assert not await departure.look_at_wifi()
+    assert find_my.asked == 1 and not departure.away
+    # A fix that places the phone away, at the next look allowed: the departure is told.
+    find_my.fixture = "find-my-away.json"
+    home.now = GONE + timedelta(minutes=15)
+    assert not await departure.look_at_wifi()  # asked 5 minutes ago: not again yet
+    home.now = GONE + timedelta(minutes=20)
+    assert await departure.look_at_wifi()
+
+
+async def test_lineup_at_home_after_the_wifi_dropped_is_no_departure(tmp_path):
+    home = Watched()
+    departure = located(home, tmp_path, lineup_file="lineup-at-home.json")
+    assert not await off_the_wifi(home, departure)
+
+
+async def test_lineup_leaving_the_home_zone_after_the_wifi_dropped_is_a_departure(tmp_path):
+    home = Watched()
+    departure = located(home, tmp_path, lineup_file="lineup-left-home.json")
+    assert await off_the_wifi(home, departure)
+
+
+async def test_a_lineup_position_from_before_the_wifi_dropped_says_nothing(tmp_path):
+    home = Watched()
+    departure = located(home, tmp_path, lineup_file="lineup-stale.json")
+    assert not await off_the_wifi(home, departure)
+    # Find My, fresh, says where the phone is.
+    home, find_my = Watched(), RecordedFindMy("find-my-away.json")
+    departure = located(home, tmp_path, find_my=find_my, lineup_file="lineup-stale.json")
+    assert await off_the_wifi(home, departure)
+
+
+async def test_the_freshest_word_wins(tmp_path):
+    # Lineup placed the phone home at 12:08, Find My away at 12:14.
+    home = Watched()
+    find_my = RecordedFindMy("find-my-away.json")
+    departure = located(home, tmp_path, find_my=find_my, lineup_file="lineup-at-home.json")
+    assert await off_the_wifi(home, departure)
+
+
+async def test_without_a_way_to_locate_the_wifi_decides_after_its_grace(tmp_path):
+    # Lineup's sharing on but no position ever sent, and no Find My: the Wi-Fi alone, as
+    # before, after its minutes.
+    home = Watched()
+    departure = located(home, tmp_path, lineup_file=None)
+    assert not await departure.look_at_wifi()
+    home.off_wifi(OFF_WIFI)
+    home.now = MIDDAY + timedelta(minutes=5)
+    assert not await departure.look_at_wifi()
+    home.now = GONE
+    assert await departure.look_at_wifi()
 
 
 class Outage:

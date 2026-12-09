@@ -1,6 +1,6 @@
 ---
 source: docs/home-devices.md
-source-sha256: ded3adefca433d4c7d10c2c4feeca4c05f5e9de83891afbb13c6f2f7476dba8d
+source-sha256: f62587da19d5fd613dc82d0d355d89fd9eb2e3a4322c1207e1fb34582944e42e
 ---
 
 # La maison : vos appareils en direct, ou par Home Assistant
@@ -661,7 +661,15 @@ L'agent peut aussi remarquer tout seul que vous êtes parti, de deux façons, to
   `DEPARTURE_WIFI_POLL_SECONDS` (2 minutes), seulement entre `DEPARTURE_WIFI_FROM_HOUR` et
   `DEPARTURE_WIFI_TO_HOUR` (de 8 h à 22 h), car un téléphone en veille lâche aussi le Wi-Fi,
   et seulement une fois que le téléphone a été vu sur le Wi-Fi depuis le démarrage de
-  l'agent. Une Livebox qui ne répond pas est interrogée une fois de plus une seconde après ;
+  l'agent. Un téléphone dont vous avez coupé le Wi-Fi à la maison disparaît aussi de la
+  box : quand l'agent peut savoir où est le téléphone ([Lineup qui partage sa
+  position](location.md) ou [Localiser](apple.md), vos propres iPhone), le Wi-Fi seul ne
+  suffit jamais. Il faut une position prise après la sortie du Wi-Fi (ou dans les 15
+  dernières minutes) qui place le téléphone hors de la zone de la maison. Une position à la
+  maison, trop vague, trop ancienne ou impossible à obtenir (Localiser qui attend sa
+  connexion) n'est pas un départ ; l'agent redemande toutes les 10 minutes tant que le
+  téléphone reste hors du Wi-Fi. Une Livebox qui ne répond pas est interrogée une fois de
+  plus une seconde après ;
   injoignable pendant 30 minutes dans ces heures-là, l'agent vous dit une fois que ce
   secours est en pause, et une fois encore quand la box répond de nouveau.
 

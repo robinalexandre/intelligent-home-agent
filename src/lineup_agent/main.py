@@ -71,7 +71,7 @@ from lineup_agent.conversations import (
     Proposal,
 )
 from lineup_agent.deliver import Delivery, NtfyReports, Outbox, ReportChannel
-from lineup_agent.departure import CAR_NOTE, Departure, Report
+from lineup_agent.departure import CAR_NOTE, Departure, Report, Whereabouts
 from lineup_agent.departure import NOTE as DEPARTURE_NOTE
 from lineup_agent.departure import record as record_departure
 from lineup_agent.dev_provider_sync import open_provider_sync
@@ -613,6 +613,8 @@ def build_registry(
             registry.extend(build_note_tools(ICloudNotes(icloud), settings.timezone))
         if settings.icloud_find_my:
             find_my = FindMy(icloud, settings.icloud_find_my_keep_alive_minutes * 60)
+            # Also where the departure check places the phone (departure.py).
+            registry.find_my = find_my
             registry.extend(
                 build_find_my_tools(find_my, settings.timezone, home, settings.language)
             )
@@ -3816,6 +3818,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             wifi_device=departure_wifi_device(settings),
             wifi_minutes=settings.departure_wifi_minutes,
             wifi_hours=(settings.departure_wifi_from_hour, settings.departure_wifi_to_hour),
+            whereabouts=Whereabouts(
+                home=home_today_of(settings),
+                location=location,
+                find_my=getattr(registry, "find_my", None),
+            ),
         )
         app.state.departure = check if check.watches_something else None
         if app.state.departure is not None:
