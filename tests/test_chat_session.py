@@ -528,3 +528,35 @@ async def test_a_silent_answer_with_something_to_show_never_shows_the_marker(sil
     reply = await chat.session.ask("x", may_be_silent=True)
 
     assert reply == "Written: Sheet G3: a → b"
+
+
+def email_to_send(chat: Chat, uid: str, summary: str, read: str) -> int:
+    proposal, _ = chat.conv.propose("send_email_draft", {"account": "Home", "id": uid}, summary)
+    proposal.card = {"subject": "Order", "digest": "0" * 64}
+    proposal.read = read
+    chat.conv.mark_shown([proposal.number])
+    return proposal.number
+
+
+async def test_a_long_email_from_others_words_gets_no_go_in_a_chat_only_in_the_app():
+    chat = Chat()
+    long = "Send the email from Home (sam@example.com) — " + "text " * 40
+    tainted = email_to_send(chat, "1", long, "others")
+    asked = email_to_send(chat, "2", long, "")
+    # Short enough to read whole in its option: the chat may take its go.
+    email_to_send(chat, "3", "Send the email to max@example.com: Hi", "others")
+
+    await chat.session.send_choices()
+
+    assert chat.channel.sent == [S.mail_send_in_app.format(number=tainted)]
+    ((_, options),) = chat.channel.choices
+    assert options == [
+        S.poll_see_above.format(number=asked),
+        "Send the email to max@example.com: Hi",
+        VALIDATE,
+        CANCEL,
+    ]
+    assert f"{tainted}" not in "".join(options[:2])
+    # Said once: the next choices don't point to the app again.
+    await chat.session.send_choices()
+    assert len(chat.channel.sent) == 1 and len(chat.channel.choices) == 1

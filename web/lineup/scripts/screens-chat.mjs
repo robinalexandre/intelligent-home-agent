@@ -194,5 +194,16 @@ export const CHAT_SCREENS = [
     narrow: true,
     act: (page) => page.evaluate(() => document.querySelector('.proposal-card')?.scrollIntoView({ block: 'start' })),
   },
+  {
+    // Written from what others wrote: Envoyer works once the whole text was unfolded.
+    name: 'chat-send-unfolded',
+    path: '/lineup/chat',
+    variant: 'email',
+    narrow: true,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Afficher plus' }).click();
+      await page.evaluate(() => document.querySelector('.email-proposal__actions')?.scrollIntoView({ block: 'end' }));
+    },
+  },
   { name: 'chat-send-undo', path: '/lineup/chat', variant: 'email-undo', narrow: true },
 ];

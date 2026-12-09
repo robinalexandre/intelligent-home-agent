@@ -68,6 +68,10 @@ export function EmailProposal({ item, email, onDecide }: EmailProposalProps) {
   const now = useNow(held ? 500 : 60_000);
   const left = held ? Math.ceil((until.getTime() - now.getTime()) / 1000) : 0;
   const open = item.status === 'pending' && !item.hold && known === null;
+  // Written from what others wrote: Send waits until the whole text was unfolded once.
+  const [readWhole, setReadWhole] = useState(false);
+  const unfoldHintId = useId();
+  const mustUnfold = item.read !== 'none' && foldsText(email) && !readWhole;
 
   async function decide(decision: Decision) {
     if (busy) return;
@@ -121,11 +125,17 @@ export function EmailProposal({ item, email, onDecide }: EmailProposalProps) {
           </span>
         ) : null}
       </header>
-      <EmailView email={email} />
+      <EmailView email={email} onUnfold={() => setReadWhole(true)} />
       {open ? (
         <>
           <div className="email-proposal__actions">
-            <button type="button" className="button button--primary" onClick={() => void decide('approve')} disabled={busy !== null}>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void decide('approve')}
+              disabled={busy !== null || mustUnfold}
+              aria-describedby={mustUnfold ? unfoldHintId : undefined}
+            >
               {busy === 'approve' ? <Icon name="running" size={14} /> : <Icon name="paperplane" size={14} />}
               {chatCopy.email.send}
             </button>
@@ -138,6 +148,11 @@ export function EmailProposal({ item, email, onDecide }: EmailProposalProps) {
               {chatCopy.email.dontSend}
             </button>
           </div>
+          {mustUnfold ? (
+            <p id={unfoldHintId} className="email-proposal__hint t-caption">
+              {chatCopy.email.unfoldFirst}
+            </p>
+          ) : null}
           <p className="email-proposal__hint t-caption">{chatCopy.email.oneTap}</p>
         </>
       ) : (
@@ -213,11 +228,16 @@ function EmailState({
   );
 }
 
+/** Whether the card folds the text behind "Tout afficher". */
+export function foldsText(email: EmailPreview): boolean {
+  return email.preview.split('\n').length > PREVIEW_LINES || email.preview.length > PREVIEW_CHARS;
+}
+
 /** The email as it will go: who, the subject, the start of its text and its files. */
-export function EmailView({ email }: { email: EmailPreview }) {
+export function EmailView({ email, onUnfold }: { email: EmailPreview; onUnfold?: () => void }) {
   const [unfolded, setUnfolded] = useState(false);
   const textId = useId();
-  const long = email.preview.split('\n').length > PREVIEW_LINES || email.preview.length > PREVIEW_CHARS;
+  const long = foldsText(email);
   const rows: [string, string][] = [
     [chatCopy.email.from, email.from],
     ...(email.to.length ? ([[chatCopy.email.to, email.to.join(', ')]] as [string, string][]) : []),
@@ -252,7 +272,10 @@ export function EmailView({ email }: { email: EmailPreview }) {
           className="button button--plain email-view__more t-footnote"
           aria-expanded={unfolded}
           aria-controls={textId}
-          onClick={() => setUnfolded((value) => !value)}
+          onClick={() => {
+            if (!unfolded) onUnfold?.();
+            setUnfolded((value) => !value);
+          }}
         >
           {unfolded ? chatCopy.email.less : chatCopy.email.more}
         </button>

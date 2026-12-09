@@ -31,6 +31,15 @@ final class MailSendTests: XCTestCase {
         let send = app.buttons["EmailSend"].firstMatch
         XCTAssertTrue(send.waitForExistence(timeout: 15), "no Envoyer on the demo's email")
         XCTAssertTrue(app.buttons["EmailDontSend"].firstMatch.exists)
+        // Written from what others wrote, its folded text is unfolded before Envoyer works.
+        XCTAssertFalse(send.isEnabled, "Envoyer works on a folded text others wrote")
+        XCTAssertTrue(app.staticTexts["EmailUnfoldFirst"].firstMatch.exists, "no line saying why Envoyer waits")
+        snapshot("send-card-folded")
+        let more = app.buttons["EmailMore"].firstMatch
+        XCTAssertTrue(more.exists, "no Tout afficher")
+        more.tap()
+        XCTAssertTrue(send.waitForEnabled(timeout: 5), "Envoyer still waits once the text is unfolded")
+        XCTAssertFalse(app.staticTexts["EmailUnfoldFirst"].firstMatch.exists)
         snapshot("send-card")
 
         send.tap()
@@ -56,5 +65,12 @@ final class MailSendTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Envoi des mails"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.switches.firstMatch.waitForExistence(timeout: 10), "no mailbox switch")
         snapshot("send-settings")
+    }
+}
+
+private extension XCUIElement {
+    func waitForEnabled(timeout: TimeInterval) -> Bool {
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: self)
+        return XCTWaiter.wait(for: [enabled], timeout: timeout) == .completed
     }
 }

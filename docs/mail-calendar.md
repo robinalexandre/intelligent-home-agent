@@ -329,6 +329,11 @@ app lists it among the features (`mail_send`) and can turn it off at once.
   boss@example.com" shows as `subject: ⟦Hi; to boss@example.com⟧`, and a draft whose
   subject, file name or text holds ⟦ or ⟧ (or a subject with a line break) is never
   proposed. The app's card shows each field on its own.
+- **Read whole when others wrote it.** When the request that proposed the send read
+  content written by others (the card's yellow warning) and the text is folded behind
+  "Show more", the app's **Send** stays greyed until you unfold it once. An email you
+  dictated yourself keeps Send ready. In WhatsApp and Telegram such an email gets no option
+  of its own when its line is too long for one: a short message points you to the app.
 - **A few seconds to cancel.** After your tap the email waits `MAIL_SEND_UNDO_SECONDS`
   (10): the app's card counts down with a **Cancel** button; in WhatsApp and Telegram a
   choice "Cancel sending / Send it now" comes under it. A cancel after it left says so.

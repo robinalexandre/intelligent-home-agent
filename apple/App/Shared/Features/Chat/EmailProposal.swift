@@ -14,11 +14,19 @@ struct EmailProposalRow: View {
     let send: () -> Void
     let decline: () -> Void
     let cancel: (() -> Void)?
+    /// Its folded text was unfolded once on this card.
+    @State private var readWhole = false
+
+    /// Written from what others wrote with its text folded: Envoyer waits until it was unfolded.
+    private var mustUnfold: Bool {
+        guard let email = item.email else { return false }
+        return item.read != .none && EmailPreview.folds(email) && !readWhole
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.m) {
             if let email = item.email {
-                EmailPreview(email: email, dimmed: item.status.isFinal && item.status != .done)
+                EmailPreview(email: email, dimmed: item.status.isFinal && item.status != .done) { readWhole = true }
             } else {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     Text(item.summary)
@@ -42,11 +50,20 @@ struct EmailProposalRow: View {
         if item.isSending {
             SendCountdown(item: item, cancel: cancel)
         } else if item.status == .pending {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.s) { buttons }
-                VStack(alignment: .leading, spacing: Spacing.s) { buttons }
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Spacing.s) { buttons }
+                    VStack(alignment: .leading, spacing: Spacing.s) { buttons }
+                }
+                .controlSize(.large)
+                if mustUnfold {
+                    Text(ChatCopy.string("chat.email.unfold_first"))
+                        .font(.hub.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("EmailUnfoldFirst")
+                }
             }
-            .controlSize(.large)
         } else {
             EmailOutcome(item: item, wasCancelled: wasCancelled)
         }
@@ -59,7 +76,9 @@ struct EmailProposalRow: View {
                 Label(ChatCopy.string("chat.email.send"), systemImage: "paperplane.fill")
             }
             .buttonStyle(.borderedProminent)
+            .disabled(mustUnfold)
             .accessibilityIdentifier("EmailSend")
+            .accessibilityHint(mustUnfold ? ChatCopy.string("chat.email.unfold_first") : "")
         }
         Button(ChatCopy.string("chat.email.dont_send"), role: .destructive, action: decline)
             .buttonStyle(.bordered)
@@ -72,6 +91,8 @@ struct EmailProposalRow: View {
 struct EmailPreview: View {
     let email: ChatEmail
     var dimmed = false
+    /// Told when the folded text is unfolded.
+    var onUnfold: (() -> Void)?
     @State private var expanded = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -147,9 +168,12 @@ struct EmailPreview: View {
         }
     }
 
-    private var isLong: Bool {
-        email.preview.split(separator: "\n", omittingEmptySubsequences: false).count > Self.shortLines || email.preview.count > 320
+    /// Whether the text folds behind "Tout afficher".
+    static func folds(_ email: ChatEmail) -> Bool {
+        email.preview.split(separator: "\n", omittingEmptySubsequences: false).count > shortLines || email.preview.count > 320
     }
+
+    private var isLong: Bool { Self.folds(email) }
 
     @ViewBuilder private var text: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -159,10 +183,12 @@ struct EmailPreview: View {
                 .fixedSize(horizontal: false, vertical: true)
             if isLong {
                 Button(expanded ? ChatCopy.string("chat.email.less") : ChatCopy.string("chat.email.more")) {
+                    if !expanded { onUnfold?() }
                     withAnimation(HubMotion.spring) { expanded.toggle() }
                 }
                 .buttonStyle(.borderless)
                 .font(.hub.footnote.weight(.semibold))
+                .accessibilityIdentifier("EmailMore")
             }
         }
     }

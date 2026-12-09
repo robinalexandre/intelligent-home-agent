@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: e6b9e463a9da18a533066dcf70c0615f3c0337a7cd1a4e2cdba8e458fc9fa6de
+source-sha256: 7c13e260696cb3ca32aa8cc34a102838c3272db7b7ea250611d8e03903c7c7aa
 ---
 
 # Mails, agenda et contacts
@@ -375,6 +375,12 @@ l'éteindre aussitôt.
   `subject: ⟦Hi; to boss@example.com⟧`, et un brouillon dont l'objet, un nom de fichier
   ou le texte contient ⟦ ou ⟧ (ou un objet avec un saut de ligne) n'est jamais proposé.
   La carte de l'app montre chaque champ à part.
+- **Lu en entier quand d'autres l'ont écrit.** Quand la demande qui a proposé l'envoi a lu
+  un contenu écrit par d'autres (l'avertissement jaune de la carte) et que le texte est
+  replié derrière « Afficher plus », le bouton **Envoyer** de l'app reste grisé tant que
+  vous ne l'avez pas déplié une fois. Un mail que vous avez dicté vous-même garde Envoyer
+  prêt. Dans WhatsApp et Telegram, un tel mail n'a pas d'option à lui quand sa ligne est
+  trop longue pour en tenir une : un court message vous renvoie vers l'app.
 - **Quelques secondes pour annuler.** Après votre geste, le mail attend
   `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
   **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer

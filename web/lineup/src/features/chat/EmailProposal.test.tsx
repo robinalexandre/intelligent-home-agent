@@ -58,6 +58,7 @@ function open(items: CardItem[] = card().items, routes: MockRoutes = {}) {
 }
 
 const emailRegion = () => screen.findByRole('region', { name: 'E-mail à envoyer : Commande 1042 à la librairie' });
+const unfold = (email: HTMLElement) => userEvent.click(within(email).getByRole('button', { name: 'Afficher plus' }));
 const outcome = (fields: Record<string, unknown>) => ({
   body: { outcome: { thread: 'lineup', done: [], failed: [], declined: [], message: null, ...fields } },
 });
@@ -107,6 +108,7 @@ describe('an email to send in the card', () => {
       }),
     });
     const email = await emailRegion();
+    await unfold(email);
     await userEvent.click(within(email).getByRole('button', { name: 'Envoyer' }));
     await waitFor(() => expect(calls.some((c) => c.path === '/hub/v1/chat/proposals/approve')).toBe(true));
     expect(calls.find((c) => c.path === '/hub/v1/chat/proposals/approve')!.body).toEqual({
@@ -117,6 +119,38 @@ describe('an email to send in the card', () => {
     expect(within(email).queryByRole('button', { name: 'Envoyer' })).toBeNull();
   });
 
+  it('waits for the whole text to be unfolded once when the email comes from what others wrote', async () => {
+    const { calls } = open(undefined, { 'POST /hub/v1/chat/proposals/approve': outcome({}) });
+    const email = await emailRegion();
+    const send = within(email).getByRole('button', { name: 'Envoyer' });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAccessibleDescription(/Affiche tout l’e-mail avant de l’envoyer/);
+    await unfold(email);
+    expect(send).toBeEnabled();
+    expect(within(email).queryByText(/Affiche tout l’e-mail/)).toBeNull();
+    // Folded again, it stays allowed: the text was read whole once.
+    await userEvent.click(within(email).getByRole('button', { name: 'Afficher moins' }));
+    expect(send).toBeEnabled();
+    await userEvent.click(send);
+    await waitFor(() => expect(calls.some((c) => c.path === '/hub/v1/chat/proposals/approve')).toBe(true));
+  });
+
+  it('keeps Send open on a folded text the user asked for themselves, or a short one', async () => {
+    open([{ ...mailItem(), read: 'none' }]);
+    const asked = await emailRegion();
+    expect(within(asked).getByRole('button', { name: 'Afficher plus' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(asked).getByRole('button', { name: 'Envoyer' })).toBeEnabled();
+    expect(within(asked).queryByText(/Affiche tout l’e-mail/)).toBeNull();
+  });
+
+  it('keeps Send open on a short text from what others wrote: nothing is folded', async () => {
+    const short = { ...(mailItem().email as Record<string, unknown>), preview: 'Bonjour Max,\n\nÀ jeudi.' };
+    open([{ ...mailItem(), email: short }]);
+    const email = await emailRegion();
+    expect(within(email).queryByRole('button', { name: 'Afficher plus' })).toBeNull();
+    expect(within(email).getByRole('button', { name: 'Envoyer' })).toBeEnabled();
+  });
+
   it('shows the hub’s refusal of this one email', async () => {
     open(undefined, {
       'POST /hub/v1/chat/proposals/approve': outcome({
@@ -124,6 +158,7 @@ describe('an email to send in the card', () => {
       }),
     });
     const email = await emailRegion();
+    await unfold(email);
     await userEvent.click(within(email).getByRole('button', { name: 'Envoyer' }));
     expect(await within(email).findByRole('alert')).toHaveTextContent('Sending is off for this mailbox.');
     expect(within(email).getByRole('button', { name: 'Envoyer' })).toBeEnabled();

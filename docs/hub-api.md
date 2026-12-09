@@ -3085,7 +3085,10 @@ Send = {
   Nothing in it is cut: a draft that can't be shown whole (more than 50 recipients, a
   text over 2000 characters, an HTML version whose text differs from the plain one, a
   part that is neither the text nor a file) is never proposed. Show every field whole
-  (the text may fold behind a "show more").
+  (the text may fold behind a "show more"). When the item's `read` is not `none` and the
+  text is folded, keep Send disabled, with a line saying why, until the text was unfolded
+  once. A chat (WhatsApp, Telegram) gives such an email no option when its line is too
+  long for one, and points to the app instead.
 - **Turned off.** Turning sending off (the feature, or a mailbox's switch) cancels every
   send of it still held; one already leaving goes on. The cancel route answers whatever
   a mailbox's switch says.

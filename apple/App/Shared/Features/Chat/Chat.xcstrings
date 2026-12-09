@@ -2959,6 +2959,35 @@
         }
       }
     },
+    "chat.email.unfold_first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the whole email before sending it: it comes from content written by others."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra todo el correo antes de enviarlo: viene de un contenido escrito por otros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche tout le mail avant de l’envoyer : il vient d’un contenu écrit par d’autres."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送前请先显示整封邮件：它来自别人写的内容。"
+          }
+        }
+      }
+    },
     "chat.email.unseen" : {
       "extractionState" : "manual",
       "localizations" : {
