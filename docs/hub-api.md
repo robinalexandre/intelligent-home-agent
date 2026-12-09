@@ -2349,7 +2349,7 @@ route answers `404 not_found` while it is off.
 | `POST /chat/turns/{id}/cancel` | | `{"turn": Turn}`; `200` also when it ended already |
 | `GET /chat/events?after=<seq>` | `Accept: text/event-stream`, `Last-Event-ID` | The event stream (§20.4) |
 | `GET /chat/proposals?thread=lineup\|whatsapp\|telegram\|all` | | `{"proposals": [Proposal]}`: what waits for the user's go, oldest first (`lineup` by default) |
-| `POST /chat/proposals/approve` | `{"thread": "lineup", "items": [{"number": 3, "rev": "…"}]}`, `Idempotency-Key`. An item with an `email` card also carries `"email": "<the card's digest>"`, sent only by an app that drew that card (§26) | `200 {"outcome": Outcome}`. `409 card_unseen` when an email item lacks its card's digest (an older app, or a card it could not draw): nothing runs |
+| `POST /chat/proposals/approve` | `{"thread": "lineup", "items": [{"number": 3, "rev": "…"}]}`, `Idempotency-Key`. An item with an `email` card also carries `"email": "<the card's digest>"`, sent only by an app that drew that card (§27) | `200 {"outcome": Outcome}`. `409 card_unseen` when an email item lacks its card's digest (an older app, or a card it could not draw): nothing runs |
 | `POST /chat/proposals/decline` | the same | `200 {"outcome": Outcome}` |
 | `POST /chat/choices/{id}` | `{"selected": [string]}` | `202 {"turn": Turn}` |
 | `GET /chat/files/{sha256}` | | The file, `Cache-Control: private, max-age=31536000, immutable` |

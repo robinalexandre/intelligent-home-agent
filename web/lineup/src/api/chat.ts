@@ -81,7 +81,7 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
  * field the digest covers is read strictly: one missing or of another shape (a cc that is not a
  * list, a file without its type or size, no digest) and there is no card, since a field shown
  * empty would be approved unseen. Such an item is never approved here (`isEmailItem`), only
- * declined (docs/hub-api.md §26). Only the count may be missing: the lists shown give it.
+ * declined (docs/hub-api.md §27). Only the count may be missing: the lists shown give it.
  */
 export function emailOf(item: Pick<CardItem, 'email'>): EmailPreview | null {
   const raw = item.email;
