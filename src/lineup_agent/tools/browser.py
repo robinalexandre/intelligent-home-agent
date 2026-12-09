@@ -230,7 +230,9 @@ _PAGE_HELPERS_JS = """
       (id) => (document.getElementById(id) || {}).innerText || '').join(' '));
     const inner = el.querySelector(
       '[aria-label], [title], img[alt], svg title');
-    const value = /^(checkbox|radio)$/.test(el.type) ? '' : el.value;
+    // Never a password's value, nor one the user's passwords filled (password_fill.py).
+    const filled = window.__lineupFilled && window.__lineupFilled.has(el);
+    const value = /^(checkbox|radio|password)$/.test(el.type) || filled ? '' : el.value;
     return clean(el.innerText) || clean(value) || clean(el.getAttribute('aria-label')) ||
       named || clean(el.title) || clean(el.placeholder) ||
       clean(el.getAttribute('alt')) ||

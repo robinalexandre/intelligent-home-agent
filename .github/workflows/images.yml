@@ -94,7 +94,7 @@ jobs:
             file: Dockerfile
             suffix: -full
             build-args: |
-              EXTRAS=documents,subscription,voice,video,icloud,browser,devices,curation,investments
+              EXTRAS=documents,subscription,voice,video,icloud,browser,devices,curation,investments,bitwarden,onepassword
               SYSTEM_PACKAGES=adb
             title: Lineup agent, every optional part
             license: AGPL-3.0-only

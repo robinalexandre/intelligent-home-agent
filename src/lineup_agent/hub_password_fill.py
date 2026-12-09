@@ -1,0 +1,123 @@
+"""The Lineup app fills a login in the remote browser (password_fill.py, docs/hub-api.md
+§2.10): it asks which field the page the user sees has focused, then sends the login its
+AutoFill gave, or asks the server's vault to fill it.
+
+- Only a paired app calls these routes, on the user's tap: the model has no tool that
+  reaches them, so a page or a mail it read cannot ask for a fill.
+- The values come once, in the body, and go nowhere else: never logged (not even on an
+  error), never stored, never in an answer; the body's bytes are overwritten once parsed.
+- The origin the sheet showed comes back with them, and the filler types only if the page
+  is still on exactly that origin, into the page itself and never into a frame.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from fastapi import APIRouter, Request, Response
+
+from lineup_agent.hub import ROUTE, AppDevice, HubError, bad_request, invalid, not_found, respond
+from lineup_agent.password_fill import Filler, FillRefused, check_value
+
+router = APIRouter(prefix=ROUTE, include_in_schema=False)
+
+BODY_LIMIT = 8 * 1024
+
+
+def filler_of(request: Request) -> Filler:
+    """The agent's filler, which build_agent keeps with its tools (registry.password_filler)."""
+    tools = getattr(getattr(request.app.state, "agent", None), "tools", None)
+    filler = getattr(tools, "password_filler", None)
+    if not isinstance(filler, Filler):
+        raise not_found("The remote browser is not running on this server.")
+    return filler
+
+
+async def _body(request: Request) -> dict[str, Any]:
+    """The JSON body, its raw bytes overwritten once parsed. Errors name no value."""
+    raw = bytearray()
+    async for chunk in request.stream():
+        raw += chunk
+        if len(raw) > BODY_LIMIT:
+            raw[:] = bytes(len(raw))
+            raise HubError(413, "too_large", f"The body is over {BODY_LIMIT} bytes.")
+    try:
+        body = json.loads(bytes(raw)) if raw.strip() else {}
+    except ValueError:
+        body = None
+    finally:
+        raw[:] = bytes(len(raw))
+    if not isinstance(body, dict):
+        raise bad_request("The body must be a JSON object.")
+    return body
+
+
+def _origin(body: dict[str, Any]) -> str:
+    origin = body.get("origin")
+    if not isinstance(origin, str) or not origin.startswith(("https://", "http://")):
+        raise invalid("origin", "origin is the address the sheet showed, as https://host.")
+    return origin
+
+
+def _refused(exc: FillRefused) -> HubError:
+    status = 404 if exc.code == "no_vault" else 409
+    return HubError(status, exc.code, exc.detail)
+
+
+@router.get("/browser/login-field")
+async def login_field(request: Request, me: AppDevice) -> Response:
+    """The focused field of the page the user sees in the remote browser."""
+    filler = filler_of(request)
+    if not filler.phone and not filler.vaults:
+        raise not_found("Filling logins is turned off on this server.")
+    try:
+        found = await filler.focused()
+    except FillRefused as exc:
+        raise _refused(exc) from None
+    found["vaults"] = [vault.name for vault in filler.vaults]
+    return respond(request, found)
+
+
+@router.post("/browser/fill")
+async def fill(request: Request, me: AppDevice) -> Response:
+    """Types the login the app's AutoFill gave, on the origin the user was shown."""
+    filler = filler_of(request)
+    if not filler.phone:
+        raise not_found("Filling logins from the app is turned off on this server.")
+    body = await _body(request)
+    try:
+        origin = _origin(body)
+        username = password = None
+        try:
+            username = check_value(body.get("username"), "username")
+            password = check_value(body.get("password"), "password")
+        except ValueError as exc:
+            if username is not None:
+                username.wipe()
+            raise invalid(
+                str(exc), f"{exc} must be text on one line, at most 1024 characters."
+            ) from None
+        if username is None and password is None:
+            raise invalid("password", "Send a username, a password or both.")
+        try:
+            filled = await filler.fill(origin, username, password)
+        except FillRefused as exc:
+            raise _refused(exc) from None
+    finally:
+        body.clear()
+    return respond(request, {"status": "filled", "filled": filled})
+
+
+@router.post("/browser/vault-fill")
+async def vault_fill(request: Request, me: AppDevice) -> Response:
+    """Types the login the server's vault holds for the page's site."""
+    filler = filler_of(request)
+    if not filler.vaults:
+        raise not_found("No password vault is set up on this server.")
+    origin = _origin(await _body(request))
+    try:
+        vault, filled = await filler.fill_from_vault(origin)
+    except FillRefused as exc:
+        raise _refused(exc) from None
+    return respond(request, {"status": "filled", "filled": filled, "vault": vault})

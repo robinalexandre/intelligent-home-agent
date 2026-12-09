@@ -430,6 +430,8 @@ _BOUND: dict[str, tuple[str, ...]] = {
     "HUE_APP_KEY": ("HUE_BRIDGE_URL",),
     "HOSTING_API_TOKEN": ("HOSTING_PROVIDER",),
     "token": ("url",),
+    "BITWARDEN_CLIENT_SECRET": ("BITWARDEN_URL",),
+    "BITWARDEN_PASSWORD": ("BITWARDEN_URL", "BITWARDEN_EMAIL"),
 }
 
 # What a connector signed in from the app keeps in MCP_SERVERS besides the sheet's fields
@@ -742,6 +744,50 @@ async def _test_nuki(values: Values, network: Network) -> TestResult:
         "https://api.nuki.io/smartlock",
         headers={"Authorization": f"Bearer {token}"},
     )
+
+
+def _vault_failed(service: str, reason: str) -> TestResult:
+    if "401" in reason or "400" in reason or "check" in reason:
+        return _failed(service, 401)
+    if "unreachable" in reason:
+        return _unreachable(service)
+    return _failed(service)
+
+
+async def _test_bitwarden(values: Values, network: Network) -> TestResult:
+    """Signs in and decrypts the vault's keys, as a fill would; reads no login."""
+    from lineup_agent.vaults import BitwardenVault, VaultError
+
+    vault = BitwardenVault(
+        _plain(values.get("bitwarden_url")),
+        _plain(values.get("bitwarden_email")),
+        _plain(values.get("bitwarden_client_id")),
+        _plain(values.get("bitwarden_client_secret")),
+        _plain(values.get("bitwarden_password")),
+        http=network.client(lan=True),
+    )
+    try:
+        await vault.logins("")
+    except SettingError as exc:
+        return TestResult(False, {lang: exc.text(lang) for lang in ("en", "fr", "es", "zh")})
+    except (VaultError, ValueError, KeyError, TypeError) as exc:
+        return _vault_failed("Bitwarden", str(exc))
+    return TestResult(True, _OK)
+
+
+async def _test_onepassword(values: Values, network: Network) -> TestResult:
+    """Lists the vault's items with the token, as a fill would; reads no login."""
+    from lineup_agent.vaults import OnePasswordVault
+
+    vault = OnePasswordVault(
+        _plain(values.get("onepassword_token")), _plain(values.get("onepassword_vault"))
+    )
+    try:
+        await vault.logins("")
+    except Exception as exc:  # noqa: BLE001 - the SDK raises its own errors, named in none
+        log.info("1Password test failed: %s", type(exc).__name__)
+        return _failed("1Password", 401)
+    return TestResult(True, _OK)
 
 
 # --- The features' settings --------------------------------------------------------------------
@@ -1472,6 +1518,162 @@ CONFIGS: dict[str, Config] = {
             "该服务的 MCP 服务器地址，以及其 API 令牌或登录。",
         ),
         test=_test_connectors,
+    ),
+    "vault_bitwarden": Config(
+        (
+            Field(
+                "BITWARDEN_URL",
+                "url",
+                _l("Server", "Serveur", "Servidor", "服务器"),
+                _l(
+                    "https://vault.bitwarden.com, https://vault.bitwarden.eu or your "
+                    "Vaultwarden's address.",
+                    "https://vault.bitwarden.com, https://vault.bitwarden.eu ou l'adresse de ton "
+                    "Vaultwarden.",
+                    "https://vault.bitwarden.com, https://vault.bitwarden.eu o la dirección de tu "
+                    "Vaultwarden.",
+                    "https://vault.bitwarden.com、https://vault.bitwarden.eu "
+                    "或你的 Vaultwarden 地址。",
+                ),
+                required=True,
+                lan=True,
+                placeholder="https://vault.bitwarden.com",
+            ),
+            Field(
+                "BITWARDEN_EMAIL",
+                "text",
+                _l("Account email", "E-mail du compte", "Correo de la cuenta", "账户邮箱"),
+                _l(
+                    "A dedicated account that holds only the logins the assistant may use.",
+                    "Un compte dédié qui ne contient que les connexions que l'assistant peut "
+                    "utiliser.",
+                    "Una cuenta dedicada que solo guarda los inicios de sesión que el asistente "
+                    "puede usar.",
+                    "一个专用账户，只存放助手可以使用的登录信息。",
+                ),
+                required=True,
+                placeholder="lineup@example.com",
+                pattern=r"[^@\s]{1,64}@[^@\s]{1,190}",
+            ),
+            Field(
+                "BITWARDEN_CLIENT_ID",
+                "text",
+                _l(
+                    "API key: client_id",
+                    "Clé d'API : client_id",
+                    "Clave de API: client_id",
+                    "API 密钥：client_id",
+                ),
+                _l(
+                    "Account settings > Security > Keys > View API key.",
+                    "Paramètres du compte > Sécurité > Clés > Voir la clé d'API.",
+                    "Configuración de la cuenta > Seguridad > Claves > Ver clave de API.",
+                    "账户设置 > 安全 > 密钥 > 查看 API 密钥。",
+                ),
+                required=True,
+                placeholder="user.00000000-0000-0000-0000-000000000000",
+                pattern=r"user\.[0-9A-Fa-f-]{36}",
+            ),
+            _secret(
+                "BITWARDEN_CLIENT_SECRET",
+                _l(
+                    "API key: client_secret",
+                    "Clé d'API : client_secret",
+                    "Clave de API: client_secret",
+                    "API 密钥：client_secret",
+                ),
+                required=True,
+            ),
+            _secret(
+                "BITWARDEN_PASSWORD",
+                _l(
+                    "Account master password",
+                    "Mot de passe principal du compte",
+                    "Contraseña maestra de la cuenta",
+                    "账户主密码",
+                ),
+                required=True,
+                help=_l(
+                    "Decrypts the vault on your server, only when a login is filled; never shown "
+                    "again.",
+                    "Déchiffre le coffre sur ton serveur, seulement quand une connexion est "
+                    "remplie ; jamais réaffiché.",
+                    "Descifra la bóveda en tu servidor, solo al rellenar un inicio de sesión; no "
+                    "se vuelve a mostrar.",
+                    "仅在填写登录信息时在你的服务器上解密密码库；不会再次显示。",
+                ),
+            ),
+            Field(
+                "BITWARDEN_COLLECTION",
+                "text",
+                _l(
+                    "Collection ID (optional)",
+                    "ID de la collection (facultatif)",
+                    "ID de la colección (opcional)",
+                    "集合 ID（可选）",
+                ),
+                _l(
+                    "Only the logins of this collection.",
+                    "Seulement les connexions de cette collection.",
+                    "Solo los inicios de sesión de esta colección.",
+                    "只使用此集合中的登录信息。",
+                ),
+                pattern=r"[0-9A-Fa-f-]{36}",
+            ),
+        ),
+        _l(
+            "A dedicated Bitwarden or Vaultwarden account, its API key and password.",
+            "Un compte Bitwarden ou Vaultwarden dédié, sa clé d'API et son mot de passe.",
+            "Una cuenta dedicada de Bitwarden o Vaultwarden, su clave de API y su contraseña.",
+            "一个专用的 Bitwarden 或 Vaultwarden 账户、其 API 密钥和密码。",
+        ),
+        test=_test_bitwarden,
+        module="argon2",
+        extra="bitwarden",
+    ),
+    "vault_onepassword": Config(
+        (
+            _secret(
+                "ONEPASSWORD_TOKEN",
+                _l(
+                    "Service account token",
+                    "Jeton du compte de service",
+                    "Token de la cuenta de servicio",
+                    "服务账户令牌",
+                ),
+                required=True,
+                help=_l(
+                    "A service account that may read one vault only, the one below.",
+                    "Un compte de service qui ne peut lire qu'un seul coffre, celui ci-dessous.",
+                    "Una cuenta de servicio que solo puede leer una bóveda, la de abajo.",
+                    "一个只能读取一个密码库（即下面这个）的服务账户。",
+                ),
+            ),
+            Field(
+                "ONEPASSWORD_VAULT",
+                "text",
+                _l("Vault ID", "ID du coffre", "ID de la bóveda", "密码库 ID"),
+                _l(
+                    "A dedicated vault holding only the logins the assistant may use.",
+                    "Un coffre dédié qui ne contient que les connexions que l'assistant peut "
+                    "utiliser.",
+                    "Una bóveda dedicada que solo guarda los inicios de sesión que el asistente "
+                    "puede usar.",
+                    "一个专用密码库，只存放助手可以使用的登录信息。",
+                ),
+                required=True,
+                pattern=r"[a-z0-9]{26}",
+            ),
+        ),
+        _l(
+            "A 1Password service account that reads one dedicated vault.",
+            "Un compte de service 1Password qui lit un coffre dédié.",
+            "Una cuenta de servicio de 1Password que lee una bóveda dedicada.",
+            "一个读取专用密码库的 1Password 服务账户。",
+        ),
+        test=_test_onepassword,
+        module="onepassword",
+        extra="onepassword",
     ),
 }
 

@@ -137,6 +137,7 @@ from lineup_agent.hub_meals import router as hub_meals_router
 from lineup_agent.hub_notes import router as hub_notes_router
 from lineup_agent.hub_overview import router as hub_overview_router
 from lineup_agent.hub_passkeys import router as hub_passkeys_router
+from lineup_agent.hub_password_fill import router as hub_password_fill_router
 from lineup_agent.hub_portrait import router as hub_portrait_router
 from lineup_agent.hub_push import PushCenter
 from lineup_agent.hub_push import router as hub_push_router
@@ -194,6 +195,7 @@ from lineup_agent.main_channels import router as main_channels_router
 from lineup_agent.meals import MealStore, llm_meal_adviser, llm_meal_estimator
 from lineup_agent.notes_folder import FolderNotes, FolderReader
 from lineup_agent.notify import NotifyError, Ntfy
+from lineup_agent.password_fill import Filler
 from lineup_agent.pet_alerts import PetAlerts
 from lineup_agent.progress import Tracker
 from lineup_agent.prompts import PromptConfig
@@ -272,6 +274,7 @@ from lineup_agent.tools import (
     build_surf_tools,
     build_travel_tools,
     build_turned_down_tools,
+    build_vault_fill_tools,
     build_weather_tools,
     build_web_page_tools,
     build_web_tools,
@@ -365,6 +368,7 @@ from lineup_agent.tools.workouts import (
 )
 from lineup_agent.transcription import Transcriber, shared_transcriber
 from lineup_agent.transcription import available as voice_available
+from lineup_agent.vaults import build_vaults
 from lineup_agent.watch_sites import Ebay, Page, Reader, SearchUrls, ebay_marketplace
 from lineup_agent.watches import Sources, WatchRunner, WatchStore, build_watch_tools
 from lineup_agent.whatsapp import Waha, WhatsAppChannel
@@ -962,6 +966,14 @@ def build_registry(
     )
     browser = build_browser(settings, http, registry.browser_door)
     registry.extend(build_browser_tools(browser))
+    # Logins typed from the user's own passwords: the app's AutoFill sheet, and the vaults
+    # the user turned on (password_fill.py, vaults.py); the model never sees one.
+    registry.password_filler = (
+        Filler(browser, build_vaults(settings), phone=settings.browser_password_fill)
+        if browser is not None
+        else None
+    )
+    registry.extend(build_vault_fill_tools(browser, registry.password_filler))
     if browser is not None and browser.vpn is not None:
         # gluetun connects as it starts: the VPN is stopped whenever nothing browses abroad.
         registry.jobs.append(browser.keep_vpn_off)
@@ -2945,6 +2957,10 @@ def start_hub(
         features |= {"sessions"}
     if app.state.hub_pr_snapshot is not None:
         features |= {"dev"}
+    filler = getattr(registry, "password_filler", None)
+    if isinstance(filler, Filler):
+        features |= {"password_fill"} if filler.phone else set()
+        features |= {f"vault_{vault.name}" for vault in filler.vaults}
     # The knowledge map: a proxy to the kb container (hub_kb.py, compose/kb.yml).
     token = kb_store.kb_token(settings) if settings.kb_url else None
     if open_kb(app, http, settings.kb_url, token, settings.hub_path) is not None:
@@ -4186,6 +4202,7 @@ app.include_router(hub_chat_router)
 app.include_router(hub_kb_router)
 app.include_router(hub_whatsapp_router)
 app.include_router(hub_browser_door_router)
+app.include_router(hub_password_fill_router)
 app.include_router(hub_push_router)
 app.include_router(hub_autonomy_router)
 app.include_router(hub_followups_router)

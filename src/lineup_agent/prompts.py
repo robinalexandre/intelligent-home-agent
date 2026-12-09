@@ -516,6 +516,14 @@ def _daily_help(cfg: PromptConfig) -> str:
             "confirmation): browser_open it, then browser_screenshot with a file_name; do "
             "it before reading emails or drafts, which close the web to the request."
         )
+        if "browser_sign_in" in t:
+            lines.append(
+                "- In a plan the user approved for a site, a login page there is filled from "
+                "the user's password vault with browser_sign_in (you never see the login), "
+                "then submitted with browser_click. Anywhere else, or when it answers "
+                "no_login_for_this_site, the user fills it from the Lineup app (Fill from my "
+                "passwords) and tells you once it's done."
+            )
         if cfg.browser_abroad:
             lines.append(
                 "- Prices that depend on where the visitor is (flights, hotels, car rentals, "

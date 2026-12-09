@@ -33,6 +33,9 @@ dependencies = [
     # The knowledge base's notes kept on this server, a git repository the agent commits
     # to without a git program (kb_store.py).
     "dulwich>=1.2",
+    # The registrable domain of a page (shop.co.uk, not co.uk) a login is filled on, from
+    # the public suffix list the package bundles: no download (password_fill.py).
+    "tldextract>=5.3",
 ]
 
 [project.optional-dependencies]
@@ -94,6 +97,13 @@ investments = ["pytr==0.4.10"]
 # releases as Playwright; below 1.65, the last line known to drive the Chrome image pinned
 # there: a newer release may speak a protocol that image lacks.
 browser = ["patchright>=1.55,<1.65"]
+# Logins filled in the remote browser from a Bitwarden or Vaultwarden vault (vaults.py,
+# docs/browser.md): the vault decrypted on the server as Bitwarden's apps do (PBKDF2 or
+# Argon2id, AES-CBC with HMAC, RSA-OAEP for an organization's key).
+bitwarden = ["cryptography>=42", "argon2-cffi>=23.1"]
+# The same from one 1Password vault, through 1Password's official SDK and a service account
+# (a native library of some 20 MB, hence an extra of its own).
+onepassword = ["onepassword-sdk>=0.3"]
 # Claude on a Claude subscription instead of the API (ENGINE=subscription,
 # docs/subscription.md): Claude Code through the Agent SDK. The agent runs the Claude Code
 # it installs at its first start (engine_cli.py, pinned to the version this SDK was
@@ -135,6 +145,8 @@ dev = [
     "androidtvremote2==0.3.3",
     "pyatv==0.18.0",
     "srptools==1.0.1",
+    # The bitwarden extra, so the vault's decryption is tested (an Argon2id account too).
+    "argon2-cffi>=23.1",
     # The investments extra, so the read-only guard is tested on pytr's real client.
     "pytr==0.4.10",
     # The documents extra, so its tests run (the PDF ones skip without Pango).

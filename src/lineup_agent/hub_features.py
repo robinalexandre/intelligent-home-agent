@@ -44,6 +44,7 @@ from lineup_agent.hub import (
 from lineup_agent.hub_messages import localize
 from lineup_agent.hub_store import iso
 from lineup_agent.service_switches import ServiceSwitches
+from lineup_agent.vaults import bitwarden_ready, onepassword_ready
 
 log = logging.getLogger(__name__)
 
@@ -1046,6 +1047,78 @@ FEATURES: tuple[Feature, ...] = (
             "el servidor; en una instalación de un clic, su interruptor está aquí.",
             "浏览器是与助手并行运行的容器（compose/browser.yml），需在服务器上添加；一键安装时开关就在这里。",
         ),
+    ),
+    Feature(
+        "password_fill",
+        "BROWSER_PASSWORD_FILL",
+        {
+            "en": "Logins from your passwords",
+            "fr": "Connexions depuis tes mots de passe",
+            "es": "Inicios de sesión con tus contraseñas",
+            "zh": "用你的密码登录",
+        },
+        _wizard(
+            "Needs the remote browser (BROWSER_CDP_HOST)",
+            "Il faut le navigateur à distance (BROWSER_CDP_HOST)",
+            "Necesita el navegador remoto (BROWSER_CDP_HOST)",
+            "需要远程浏览器（BROWSER_CDP_HOST）",
+        ),
+        _about(
+            "Your phone's AutoFill types a login into the remote browser, on the site shown.",
+            "Le remplissage auto de ton téléphone tape une connexion sur le site affiché.",
+            "El autorrelleno del teléfono escribe un inicio de sesión en el sitio mostrado.",
+            "手机的自动填充把登录信息填进远程浏览器，只填在显示的网站上。",
+        ),
+        paths=("browser/fill",),
+        requires=lambda s: bool(s.browser_cdp_host),
+    ),
+    Feature(
+        "vault_bitwarden",
+        "BITWARDEN_ENABLED",
+        {
+            "en": "Bitwarden vault for logins",
+            "fr": "Coffre Bitwarden pour les connexions",
+            "es": "Bóveda de Bitwarden para iniciar sesión",
+            "zh": "用于登录的 Bitwarden 密码库",
+        },
+        _wizard(
+            "Needs the remote browser and a dedicated Bitwarden account",
+            "Il faut le navigateur à distance et un compte Bitwarden dédié",
+            "Necesita el navegador remoto y una cuenta de Bitwarden dedicada",
+            "需要远程浏览器和一个专用的 Bitwarden 账户",
+        ),
+        _about(
+            "Signs in from a dedicated Bitwarden or Vaultwarden vault, unseen by the assistant.",
+            "Se connecte depuis un coffre Bitwarden ou Vaultwarden dédié, caché à l'assistant.",
+            "Inicia sesión desde una bóveda dedicada de Bitwarden o Vaultwarden, oculta al "
+            "asistente.",
+            "浏览器从专用的 Bitwarden 或 Vaultwarden 密码库登录，助手看不到任何内容。",
+        ),
+        requires=lambda s: bool(s.browser_cdp_host) and bitwarden_ready(s),
+    ),
+    Feature(
+        "vault_onepassword",
+        "ONEPASSWORD_ENABLED",
+        {
+            "en": "1Password vault for logins",
+            "fr": "Coffre 1Password pour les connexions",
+            "es": "Bóveda de 1Password para iniciar sesión",
+            "zh": "用于登录的 1Password 密码库",
+        },
+        _wizard(
+            "Needs the remote browser and a 1Password service account",
+            "Il faut le navigateur à distance et un compte de service 1Password",
+            "Necesita el navegador remoto y una cuenta de servicio de 1Password",
+            "需要远程浏览器和一个 1Password 服务账户",
+        ),
+        _about(
+            "Signs in from one dedicated 1Password vault, read-only, unseen by the assistant.",
+            "Se connecte depuis un coffre 1Password dédié, en lecture seule, caché à l'assistant.",
+            "Inicia sesión desde una bóveda dedicada de 1Password, solo lectura, oculta al "
+            "asistente.",
+            "浏览器从一个专用的 1Password 密码库只读登录，助手看不到任何内容。",
+        ),
+        requires=lambda s: bool(s.browser_cdp_host) and onepassword_ready(s),
     ),
     Feature(
         "whatsapp",

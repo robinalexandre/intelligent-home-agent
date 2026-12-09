@@ -730,6 +730,26 @@ class Settings(BaseSettings):
     # The filtering proxy (host:port), where the agent wakes its home parent up once the
     # home connection answers (tools/home_exit.py); set by compose/browser.yml.
     browser_home_filter_proxy: str | None = None
+    # Logins filled from the user's own passwords (password_fill.py): the Lineup app's sheet
+    # offers the phone's AutoFill (Apple Passwords, 1Password, Bitwarden...) and types the
+    # login into the remote page's focused field, only on the origin the user was shown.
+    browser_password_fill: bool = True
+    # Server-side vaults the filler (never the model) looks a login up in, by the page's
+    # exact registrable domain. Off by default; keep a dedicated vault with only the logins
+    # the assistant may use (docs/browser.md#logins-from-a-password-vault).
+    # Bitwarden or Vaultwarden: a dedicated account's personal API key and its password.
+    bitwarden_enabled: bool = False
+    bitwarden_url: str = "https://vault.bitwarden.com"
+    bitwarden_email: str | None = None
+    bitwarden_client_id: str | None = None
+    bitwarden_client_secret: SecretStr | None = None
+    bitwarden_password: SecretStr | None = None
+    # Only the logins of this collection (its id), when the account sees more.
+    bitwarden_collection: str | None = None
+    # 1Password: a service account token that reads one dedicated vault (its id).
+    onepassword_enabled: bool = False
+    onepassword_token: SecretStr | None = None
+    onepassword_vault: str | None = None
 
     # --- Calendar (CalDAV) -------------------------------------------------------------
     caldav_url: str | None = None

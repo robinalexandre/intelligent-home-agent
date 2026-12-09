@@ -50,6 +50,7 @@ from lineup_agent.tools.trade_republic import TradeRepublic, build_trade_republi
 from lineup_agent.tools.travel import Router, build_travel_tools
 from lineup_agent.tools.turned_down import TurnedDown, build_turned_down_tools
 from lineup_agent.tools.unlock_codes import UnlockCodes
+from lineup_agent.tools.vault_fill import build_vault_fill_tools
 from lineup_agent.tools.weather import OpenMeteo, build_weather_tools, build_wind_tools
 from lineup_agent.tools.web import (
     build_engine_web_tools,
@@ -168,6 +169,7 @@ __all__ = [
     "build_trade_republic_tools",
     "build_travel_tools",
     "build_turned_down_tools",
+    "build_vault_fill_tools",
     "build_weather_tools",
     "build_web_page_tools",
     "build_web_tools",

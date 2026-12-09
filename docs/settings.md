@@ -492,6 +492,13 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `BROWSER_HOME_PROXY` | set by `compose/browser-home.yml` | The home connection: an HTTP proxy whose connections leave from home (`http://host:port`), yours if you run one. |
 | `BROWSER_HOME_EXIT_NODE`, `BROWSER_HOME_TS_AUTHKEY`, `BROWSER_HOME_TS_HOSTNAME` *(Compose)* | unset, unset, `agent-browser` | With `compose/browser-home.yml`: the exit node at home (its `100.x.y.z` address), an auth key for the stack's own node, and that node's name. |
 | `BROWSER_HOME_FILTER_PROXY` | set by `compose/browser.yml` | Where the agent wakes the filtering proxy's home parent up once home answers. |
+| `BROWSER_PASSWORD_FILL` | `true` | The Lineup app's **Fill from my passwords**: your phone's AutoFill types a login into the remote browser, on the site the sheet showed ([browser.md](browser.md#logins-from-your-phones-passwords)). |
+| `BITWARDEN_ENABLED` | `false` | Logins filled from a dedicated Bitwarden or Vaultwarden vault ([browser.md](browser.md#logins-from-a-password-vault)). Needs the `bitwarden` extra. |
+| `BITWARDEN_URL`, `BITWARDEN_EMAIL` | `https://vault.bitwarden.com`, unset | The server (`https://vault.bitwarden.eu`, or your Vaultwarden's address) and the dedicated account's email. |
+| `BITWARDEN_CLIENT_ID`, `BITWARDEN_CLIENT_SECRET`, `BITWARDEN_PASSWORD` | unset | That account's personal API key and its master password, which decrypts the vault on the server. |
+| `BITWARDEN_COLLECTION` | unset | Only the logins of this collection (its ID). |
+| `ONEPASSWORD_ENABLED` | `false` | Logins filled from one dedicated 1Password vault ([browser.md](browser.md#logins-from-a-password-vault)). Needs the `onepassword` extra. |
+| `ONEPASSWORD_TOKEN`, `ONEPASSWORD_VAULT` | unset | A service account token that reads that vault only, and the vault's ID. |
 
 ### Coding jobs and nightly review
 

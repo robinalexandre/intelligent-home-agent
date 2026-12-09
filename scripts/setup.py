@@ -74,6 +74,8 @@ PUBLISHED_EXTRAS = {"documents", "subscription", "browser"}
 FULL_EXTRAS = {
     *PUBLISHED_EXTRAS,
     *("voice", "video", "icloud", "browser", "devices", "curation", "investments"),
+    # The password vaults the remote browser's logins may come from (vaults.py).
+    *("bitwarden", "onepassword"),
     # Parts of "devices", which the image has whole.
     *("petkit", "android-tv", "apple"),
 }

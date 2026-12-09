@@ -60,7 +60,7 @@ DOMAINS: dict[str, tuple[str, ...]] = {
     "parcels": ("tools.deliveries",),
     "travel": ("tools.travel",),
     "web": ("tools.web", "tools.web_pages", "tools.data_gouv"),
-    "browser": ("tools.browser",),
+    "browser": ("tools.browser", "tools.vault_fill"),
     "investigations": ("tools.osint",),
     "calculations": ("tools.code_runner",),
     "images": ("tools.illustrations", "tools.generation"),

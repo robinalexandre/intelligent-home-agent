@@ -1,0 +1,744 @@
+"""Logins filled in the remote browser (password_fill.py, vaults.py, hub_password_fill.py,
+tools/vault_fill.py, docs/browser.md): only on the origin the user was shown, checked when
+typing; never into a frame; the values never in a log, an answer, a tool result or the
+transcript; the vaults off by default, matched by exact registrable domain, read through
+recorded answers only."""
+
+import asyncio
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+
+import httpx
+import pytest
+import respx
+from fastapi.testclient import TestClient
+
+from lineup_agent import main, password_fill
+from lineup_agent.config import Settings, get_settings
+from lineup_agent.conversations import Conversation
+from lineup_agent.password_fill import (
+    Filler,
+    FillRefused,
+    Secret,
+    VaultLogin,
+    origin_of,
+    registrable,
+)
+from lineup_agent.tools.base import ToolContext, ToolError, ToolRegistry
+from lineup_agent.tools.browser import _SNAPSHOT_JS
+from lineup_agent.tools.vault_fill import build_vault_fill_tools
+from lineup_agent.vaults import BitwardenVault, OnePasswordVault, build_vaults
+from tests import test_hub_features
+from tests.test_hub_guides import BASE
+
+USER = "sam@example.com"
+PASSWORD = "Tr0ub4dor&3-not-real"
+FIXTURES = Path(__file__).parent / "fixtures" / "vaults"
+SHOP = "https://www.shop.example.com"
+
+env = pytest.fixture(test_hub_features.env.__wrapped__, name="env")
+
+
+# --- A stand-in for a page of the remote browser ------------------------------------------------
+
+
+class FakeElement:
+    def __init__(self, page: "FakePage", kind: str) -> None:
+        self.page, self.kind = page, kind
+
+    async def fill(self, value: str, **_: object) -> None:
+        if self.page.navigate_while_typing:
+            self.page.url = "https://evil.example.net/"
+            raise RuntimeError(f"Element is not attached to the DOM: fill({value!r})")
+        self.page.values[self.kind] = value
+
+    async def evaluate(self, script: str, arg=None) -> None:
+        self.page.marked.add(self.kind)
+
+
+class FakeHandle:
+    def __init__(self, element: FakeElement | None) -> None:
+        self.element = element
+
+    def as_element(self) -> FakeElement | None:
+        return self.element
+
+    async def dispose(self) -> None:
+        pass
+
+
+class FakePage:
+    """A page whose focused field and fields the test sets; the scripts are told apart by
+    what they are, and answer as the real ones do."""
+
+    def __init__(self, url: str = f"{SHOP}/login", focus: str | None = "username") -> None:
+        self.url = url
+        self.focus = focus
+        self.in_frame = False
+        self.fields = {"username", "password"}
+        self.values: dict[str, str] = {}
+        self.marked: set[str] = set()
+        self.visible = True
+        self.navigate_while_typing = False
+
+    def is_closed(self) -> bool:
+        return False
+
+    async def evaluate(self, script: str, arg=None):
+        assert script == password_fill._FOCUS_JS
+        return {
+            "origin": origin_of(self.url),
+            "visible": self.visible,
+            "focused": self.visible,
+            "in_frame": self.in_frame,
+            "field": None if self.in_frame else self.focus,
+        }
+
+    async def evaluate_handle(self, script: str, arg=None) -> FakeHandle:
+        assert script == password_fill._TARGET_JS
+        if origin_of(self.url) != arg["expect"] or self.in_frame:
+            return FakeHandle(None)
+        want = arg["want"]
+        return FakeHandle(FakeElement(self, want) if want in self.fields else None)
+
+
+class FakeBrowser:
+    def __init__(self, *pages: FakePage) -> None:
+        self.pages = list(pages)
+        self.lock = asyncio.Lock()
+        self.checked: list[str] = []
+
+    async def open_pages(self):
+        return self.pages
+
+    async def page(self):
+        return self.pages[0]
+
+    def check_action(self, ctx: ToolContext, url: str) -> None:
+        from lineup_agent.tools.browser import RemoteBrowser
+
+        self.checked.append(url)
+        RemoteBrowser.check_action(SimpleNamespace(site_of=lambda h: registrable(h) or h), ctx, url)
+
+
+class FakeVault:
+    name = "bitwarden"
+    label = "Bitwarden"
+
+    def __init__(self, logins: dict[str, list[tuple[str, str]]]) -> None:
+        self.logins_by_site = logins
+        self.asked: list[str] = []
+
+    async def logins(self, site: str) -> list[VaultLogin]:
+        self.asked.append(site)
+        return [
+            VaultLogin(site, Secret(user), Secret(password))
+            for user, password in self.logins_by_site.get(site, [])
+        ]
+
+
+# --- The filler ---------------------------------------------------------------------------------
+
+
+def test_the_site_is_the_registrable_domain_from_the_public_suffix_list():
+    assert registrable("www.leclerc.fr") == "leclerc.fr"
+    assert registrable("a.b.bank.co.uk") == "bank.co.uk"
+    assert registrable("x.github.io") == "x.github.io"
+    assert registrable("leclerc.fr.example.com") == "example.com"
+    assert registrable("192.0.2.10") == "" and registrable("localhost") == ""
+    assert origin_of("https://www.shop.example.com:443/login?next=/") == SHOP
+    assert origin_of("http://shop.example.com:8080/") == "http://shop.example.com:8080"
+    assert origin_of("about:blank") == "" and origin_of("chrome-error://x") == ""
+
+
+async def test_the_focused_field_of_the_page_the_user_sees():
+    hidden, shown = FakePage("https://other.example.org/"), FakePage()
+    hidden.visible = False
+    filler = Filler(FakeBrowser(hidden, shown))
+
+    found = await filler.focused()
+
+    assert found == {
+        "field": "username",
+        "origin": SHOP,
+        "site": "example.com",
+        "in_frame": False,
+    }
+
+
+async def test_a_login_is_typed_on_the_origin_shown_and_wiped():
+    page = FakePage()
+    user, secret = Secret(USER), Secret(PASSWORD)
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, user, secret)
+
+    assert filled == ["username", "password"]
+    assert page.values == {"username": USER, "password": PASSWORD}
+    # The snapshot hides what was filled (tools/browser.py reads the same mark).
+    assert page.marked == {"username", "password"}
+    assert user.reveal() == "" and secret.reveal() == "" and "Tr0ub" not in repr(secret)
+
+
+async def test_a_page_that_moved_between_the_sheet_and_the_fill_gets_nothing():
+    page = FakePage()
+    filler = Filler(FakeBrowser(page))
+    shown = await filler.focused()
+    # The user tapped Fill after the page went to another site.
+    page.url = "https://evil.example.net/login"
+    secret = Secret(PASSWORD)
+
+    with pytest.raises(FillRefused) as refused:
+        await filler.fill(shown["origin"], None, secret)
+
+    assert refused.value.code == "origin_changed"
+    assert page.values == {} and secret.reveal() == ""
+
+
+async def test_the_same_site_on_another_origin_is_another_origin():
+    page = FakePage("https://login.example.com/")
+    with pytest.raises(FillRefused) as refused:
+        await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), None)
+    assert refused.value.code == "origin_changed" and page.values == {}
+
+
+async def test_a_field_inside_a_frame_is_refused():
+    page = FakePage()
+    page.in_frame = True
+    filler = Filler(FakeBrowser(page))
+
+    assert (await filler.focused())["in_frame"] is True
+    with pytest.raises(FillRefused) as refused:
+        await filler.fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert refused.value.code == "in_frame" and page.values == {}
+
+
+async def test_a_page_leaving_while_typing_is_refused_without_saying_the_value(caplog):
+    page = FakePage()
+    page.navigate_while_typing = True
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(FillRefused) as refused:
+        await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert refused.value.code == "origin_changed"
+    assert USER not in caplog.text and PASSWORD not in caplog.text
+    assert USER not in str(refused.value) and refused.value.__cause__ is None
+
+
+async def test_no_login_field_is_said():
+    page = FakePage(focus=None)
+    page.fields = set()
+    with pytest.raises(FillRefused) as refused:
+        await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+    assert refused.value.code == "no_field"
+
+
+async def test_a_two_step_login_fills_what_the_page_shows():
+    page = FakePage()
+    page.fields = {"username"}
+    assert await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD)) == [
+        "username"
+    ]
+
+
+async def test_the_vault_is_asked_for_the_page_s_exact_site_and_fills_it():
+    page = FakePage()
+    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+
+    name, filled = await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
+
+    assert (name, filled) == ("bitwarden", ["username", "password"])
+    assert vault.asked == ["example.com"]
+    assert page.values == {"username": USER, "password": PASSWORD}
+
+
+async def test_the_vault_answers_no_login_and_several_logins_without_filling():
+    page = FakePage()
+    filler = Filler(FakeBrowser(page), [FakeVault({})])
+    with pytest.raises(FillRefused) as none:
+        await filler.fill_from_vault(SHOP)
+    two = Filler(FakeBrowser(page), [FakeVault({"example.com": [(USER, "a"), ("jo", "b")]})])
+    with pytest.raises(FillRefused) as several:
+        await two.fill_from_vault(SHOP)
+    assert (none.value.code, several.value.code) == ("no_login", "several_logins")
+    assert page.values == {}
+
+
+async def test_the_vault_is_not_asked_once_the_page_moved():
+    page = FakePage("https://evil.example.net/")
+    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+    with pytest.raises(FillRefused) as refused:
+        await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
+    assert refused.value.code == "origin_changed" and vault.asked == []
+
+
+async def test_a_busy_browser_is_said(monkeypatch):
+    monkeypatch.setattr(password_fill, "LOCK_SECONDS", 0.01)
+    browser = FakeBrowser(FakePage())
+    await browser.lock.acquire()
+    with pytest.raises(FillRefused) as refused:
+        await Filler(browser).fill(SHOP, Secret(USER), None)
+    assert refused.value.code == "busy"
+
+
+# --- The scripts, in a real Chromium when one is installed --------------------------------------
+
+LOGIN_PAGE = """<html><body>
+<form><input id="u" name="email" type="email"><input id="p" type="password">
+<button>Sign in</button></form>
+<iframe src="https://frame.example.org/form"></iframe>
+</body></html>"""
+FRAME = '<html><body><input id="fu" name="login"><input type="password"></body></html>'
+
+
+@pytest.fixture
+async def real():
+    async_api = pytest.importorskip("patchright.async_api")
+    async with async_api.async_playwright() as playwright:
+        try:
+            chromium = await playwright.chromium.launch()
+        except Exception as exc:
+            pytest.skip(f"no Chromium to run the page scripts: {exc}")
+        page = await chromium.new_page()
+
+        async def serve(route):
+            url = route.request.url
+            body = FRAME if "frame.example.org" in url else LOGIN_PAGE
+            await route.fulfill(status=200, content_type="text/html", body=body)
+
+        await page.route("**/*", serve)
+        await page.goto(f"{SHOP}/login")
+        yield page
+        await chromium.close()
+
+
+async def test_real_page_fills_the_form_and_the_snapshot_never_shows_it(real):
+    await real.focus("#u")
+    filler = Filler(FakeBrowser(real))
+    found = await filler.focused()
+    assert found["field"] == "username" and found["origin"] == SHOP
+
+    filled = await filler.fill(found["origin"], Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username", "password"]
+    assert await real.input_value("#u") == USER and await real.input_value("#p") == PASSWORD
+    snap = json.dumps(await real.evaluate(_SNAPSHOT_JS, {"max": 50, "mark": "data-agent-x"}))
+    assert USER not in snap and PASSWORD not in snap
+
+
+async def test_real_page_focus_in_a_frame_is_refused(real):
+    frame = real.frames[1]
+    await frame.focus("#fu")
+    filler = Filler(FakeBrowser(real))
+    found = await filler.focused()
+    assert found["in_frame"] is True and found["field"] is None
+
+    with pytest.raises(FillRefused) as refused:
+        await filler.fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert refused.value.code == "in_frame"
+    assert await frame.input_value("#fu") == "" and await real.input_value("#u") == ""
+
+
+async def test_real_page_that_moved_on_gets_nothing(real):
+    await real.focus("#p")
+    shown = await Filler(FakeBrowser(real)).focused()
+    assert shown["field"] == "password"
+    await real.goto("https://evil.example.net/login")
+    await real.focus("#p")
+
+    with pytest.raises(FillRefused) as refused:
+        await Filler(FakeBrowser(real)).fill(shown["origin"], None, Secret(PASSWORD))
+
+    assert refused.value.code == "origin_changed" and await real.input_value("#p") == ""
+
+
+# --- The hub's routes ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def hub(env):
+    with TestClient(main.app) as client:
+        test_hub_features._app(client)
+        page = FakePage()
+        vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+        filler = Filler(FakeBrowser(page), [vault])
+        main.app.state.agent = SimpleNamespace(tools=SimpleNamespace(password_filler=filler))
+        yield SimpleNamespace(client=client, page=page, filler=filler, vault=vault)
+
+
+def test_the_app_reads_the_focused_field_and_the_vaults(hub):
+    answer = hub.client.get(f"{BASE}/browser/login-field")
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {
+        "field": "username",
+        "origin": SHOP,
+        "site": "example.com",
+        "in_frame": False,
+        "vaults": ["bitwarden"],
+    }
+
+
+def test_the_app_fills_and_the_values_go_nowhere_else(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    body = {"origin": SHOP, "username": USER, "password": PASSWORD}
+
+    answer = hub.client.post(f"{BASE}/browser/fill", json=body)
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"status": "filled", "filled": ["username", "password"]}
+    assert hub.page.values == {"username": USER, "password": PASSWORD}
+    assert USER not in answer.text and PASSWORD not in answer.text
+    assert USER not in caplog.text and PASSWORD not in caplog.text
+
+
+def test_a_moved_page_a_frame_and_bad_values_are_refused_without_the_values(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    hub.page.url = "https://evil.example.net/"
+    moved = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "password": PASSWORD})
+    hub.page.url = f"{SHOP}/login"
+    hub.page.in_frame = True
+    framed = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "password": PASSWORD})
+    hub.page.in_frame = False
+    long = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "password": "x" * 2000})
+    lines = hub.client.post(
+        f"{BASE}/browser/fill", json={"origin": SHOP, "username": USER, "password": "a\nb"}
+    )
+    empty = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP})
+    no_origin = hub.client.post(f"{BASE}/browser/fill", json={"password": PASSWORD})
+
+    assert (moved.status_code, moved.json()["code"]) == (409, "origin_changed")
+    assert (framed.status_code, framed.json()["code"]) == (409, "in_frame")
+    assert (long.status_code, long.json()["field"]) == (422, "password")
+    assert (lines.status_code, lines.json()["field"]) == (422, "password")
+    assert empty.status_code == 422 and no_origin.json()["field"] == "origin"
+    assert hub.page.values == {}
+    for answer in (moved, framed, long, lines, empty, no_origin):
+        assert PASSWORD not in answer.text and USER not in answer.text
+    assert PASSWORD not in caplog.text and USER not in caplog.text
+
+
+def test_the_vault_fills_on_the_app_s_tap_with_no_value_through_the_phone(hub):
+    answer = hub.client.post(f"{BASE}/browser/vault-fill", json={"origin": SHOP})
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {
+        "status": "filled",
+        "filled": ["username", "password"],
+        "vault": "bitwarden",
+    }
+    assert USER not in answer.text and PASSWORD not in answer.text
+    hub.vault.logins_by_site.clear()
+    none = hub.client.post(f"{BASE}/browser/vault-fill", json={"origin": SHOP})
+    assert (none.status_code, none.json()["code"]) == (409, "no_login")
+
+
+def test_only_a_paired_app_reaches_the_routes(hub):
+    bare = {"Authorization": ""}
+    assert hub.client.get(f"{BASE}/browser/login-field", headers=bare).status_code == 401
+    body = {"origin": SHOP, "password": PASSWORD}
+    assert hub.client.post(f"{BASE}/browser/fill", json=body, headers=bare).status_code == 401
+    assert hub.page.values == {}
+
+
+def test_without_a_remote_browser_or_with_the_feature_off_the_routes_answer_404(hub):
+    hub.filler.phone = False
+    assert hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP}).status_code == 404
+    hub.filler.vaults = []
+    assert hub.client.get(f"{BASE}/browser/login-field").status_code == 404
+    assert hub.client.post(f"{BASE}/browser/vault-fill", json={"origin": SHOP}).status_code == 404
+    main.app.state.agent = SimpleNamespace(tools=SimpleNamespace())
+    assert hub.client.get(f"{BASE}/browser/login-field").status_code == 404
+
+
+# --- The assistant's tool -----------------------------------------------------------------------
+
+
+def registry_with(page: FakePage, vault: FakeVault) -> ToolRegistry:
+    browser = FakeBrowser(page)
+    return ToolRegistry(build_vault_fill_tools(browser, Filler(browser, [vault])))
+
+
+async def test_the_tool_is_there_only_with_a_vault():
+    browser = FakeBrowser(FakePage())
+    assert build_vault_fill_tools(browser, Filler(browser, [])) == []
+    assert build_vault_fill_tools(None, None) == []
+
+
+async def test_the_assistant_signs_in_within_an_approved_plan_and_never_sees_the_login():
+    page = FakePage()
+    registry = registry_with(page, FakeVault({"example.com": [(USER, PASSWORD)]}))
+    conversation = Conversation(id="plan", turn=1)
+    ctx = ToolContext(conversation=conversation, approved_plan=f"Sign in at {SHOP}/login")
+    ctx.read_page("www.shop.example.com")
+
+    result = await registry.run("browser_sign_in", {}, ctx)
+
+    assert result["status"] == "filled"
+    assert page.values == {"username": USER, "password": PASSWORD}
+    seen = json.dumps(result) + json.dumps(conversation.messages, default=str)
+    assert USER not in seen and PASSWORD not in seen
+
+
+async def test_no_login_for_the_site_is_all_the_assistant_learns():
+    registry = registry_with(FakePage(), FakeVault({"other.example.org": [(USER, PASSWORD)]}))
+    ctx = ToolContext(conversation=Conversation(id="p", turn=1), approved_plan=f"Open {SHOP}")
+    result = await registry.run("browser_sign_in", {}, ctx)
+    assert result["status"] == "no_login_for_this_site" and PASSWORD not in json.dumps(result)
+
+
+@pytest.mark.parametrize(
+    "plan, taint",
+    [
+        ("", None),  # the user's own request: they fill it from the app
+        ("Sign in at https://other.example.org/", None),  # a plan for another site
+        (f"Sign in at {SHOP}", "private_read"),  # a mail was read in the request
+        (f"Sign in at {SHOP}", "web_read"),
+        (f"Sign in at {SHOP}", "hostile_read"),
+        (f"Sign in at {SHOP}", "other_site"),
+    ],
+)
+async def test_a_tainted_request_or_one_without_a_plan_for_the_site_cannot_fill(plan, taint):
+    page = FakePage()
+    vault = FakeVault({"example.com": [(USER, PASSWORD)]})
+    registry = registry_with(page, vault)
+    ctx = ToolContext(conversation=Conversation(id="t", turn=1), approved_plan=plan)
+    if taint == "other_site":
+        ctx.read_page("news.example.org")
+    elif taint:
+        setattr(ctx, taint, True)
+
+    with pytest.raises(ToolError):
+        await registry.run("browser_sign_in", {}, ctx)
+
+    assert page.values == {} and vault.asked == []
+
+
+# --- The vaults ---------------------------------------------------------------------------------
+
+BW_EMAIL = "lineup@example.com"
+BW_PASSWORD = "correct horse battery staple"
+COLLECTION = "7d3e0c5e-0000-4000-8000-00000000c001"
+
+
+def recorded(name: str) -> dict:
+    data = json.loads((FIXTURES / name).read_text())
+    data.pop("_comment", None)
+    return data
+
+
+def bitwarden(collection: str | None = None, password: str = BW_PASSWORD) -> BitwardenVault:
+    return BitwardenVault(
+        "https://vault.example.com",
+        BW_EMAIL,
+        "user.00000000-0000-0000-0000-000000000001",
+        "client-secret-not-real",
+        password,
+        collection=collection,
+        http=httpx.AsyncClient(),
+    )
+
+
+def serve_bitwarden(router: respx.MockRouter, kind: str = "") -> respx.Route:
+    token = router.post("https://vault.example.com/identity/connect/token").respond(
+        json=recorded(f"bitwarden{kind}-token.json")
+    )
+    router.get("https://vault.example.com/api/sync").respond(
+        json=recorded(f"bitwarden{kind}-sync.json")
+    )
+    return token
+
+
+@pytest.mark.parametrize("kind", ["", "-argon2"])
+async def test_bitwarden_finds_the_login_of_the_exact_site_only(kind):
+    with respx.mock(assert_all_called=False) as router:
+        token = serve_bitwarden(router, kind)
+        vault = bitwarden()
+        leclerc = await vault.logins("leclerc.fr")
+        lookalike = await vault.logins("leclerc-fr.com")
+        never = await vault.logins("example.org")
+        shop = await vault.logins("example.com")
+
+    assert [(x.title, x.username.reveal(), x.password.reveal()) for x in leclerc] == [
+        ("Leclerc", "sam@example.com", "leclerc-pass-1")
+    ]
+    # The look-alike is its own site; a login set to never match and a deleted one are skipped.
+    assert [x.title for x in lookalike] == ["Look-alike"] and never == []
+    # An organization's login, with a key of its own.
+    assert [(x.title, x.password.reveal()) for x in shop] == [("Shop", "shop-pass-2")]
+    sent = dict(httpx.QueryParams(token.calls[0].request.content.decode()))
+    assert sent["grant_type"] == "client_credentials" and sent["scope"] == "api"
+
+
+async def test_bitwarden_reads_one_collection_when_told():
+    with respx.mock(assert_all_called=False) as router:
+        serve_bitwarden(router)
+        assert [x.title for x in await bitwarden(COLLECTION).logins("example.com")] == ["Shop"]
+        assert await bitwarden(COLLECTION).logins("example.net") == []
+        assert await bitwarden(COLLECTION).logins("leclerc.fr") == []
+
+
+async def test_bitwarden_with_a_wrong_password_reads_nothing():
+    from lineup_agent.vaults import VaultError
+
+    with respx.mock(assert_all_called=False) as router:
+        serve_bitwarden(router)
+        with pytest.raises(VaultError) as failed:
+            await bitwarden(password="hunter2-not-it").logins("leclerc.fr")
+    assert "hunter2" not in str(failed.value)
+
+
+async def test_bitwarden_cloud_addresses():
+    vault = BitwardenVault("https://vault.bitwarden.eu", "a@example.com", "id", "s", "p")
+    assert (vault.api, vault.identity) == (
+        "https://api.bitwarden.eu",
+        "https://identity.bitwarden.eu",
+    )
+    assert "secret" not in repr(vault) and "p" not in repr(vault).split("(")[0]
+
+
+def onepassword_client(items: list[dict]):
+    """1Password SDK's client as its answers look in onepassword-sdk 0.5 (ItemOverview, Item,
+    ItemField, Website; categories and field types are enums with a value)."""
+
+    def enum(value: str) -> SimpleNamespace:
+        return SimpleNamespace(value=value)
+
+    def overview(item):
+        websites = [
+            SimpleNamespace(url=u, label="website", autofill_behavior="AnywhereOnWebsite")
+            for u in item["urls"]
+        ]
+        return SimpleNamespace(
+            id=item["id"],
+            title=item["title"],
+            category=enum(item["category"]),
+            vault_id="v",
+            websites=websites,
+            state=enum(item.get("state", "active")),
+        )
+
+    def full(item):
+        fields = [
+            SimpleNamespace(
+                id="username", title="username", field_type=enum("Text"), value=item["user"]
+            ),
+            SimpleNamespace(
+                id="password",
+                title="password",
+                field_type=enum("Concealed"),
+                value=item["password"],
+            ),
+        ]
+        return SimpleNamespace(
+            id=item["id"], title=item["title"], fields=fields, websites=overview(item).websites
+        )
+
+    calls: list[tuple] = []
+
+    class Items:
+        async def list(self, vault_id):
+            calls.append(("list", vault_id))
+            return [overview(i) for i in items]
+
+        async def get(self, vault_id, item_id):
+            calls.append(("get", vault_id, item_id))
+            return full(next(i for i in items if i["id"] == item_id))
+
+    client = SimpleNamespace(items=Items())
+
+    async def make(token: str):
+        calls.append(("authenticate", "token" if token else ""))
+        return client
+
+    return make, calls
+
+
+async def test_onepassword_reads_one_vault_and_gets_only_the_matching_item():
+    make, calls = onepassword_client(
+        [
+            {
+                "id": "i1",
+                "title": "Leclerc",
+                "category": "Login",
+                "urls": ["https://www.leclerc.fr/"],
+                "user": USER,
+                "password": PASSWORD,
+            },
+            {
+                "id": "i2",
+                "title": "Look-alike",
+                "category": "Login",
+                "urls": ["https://leclerc-fr.com"],
+                "user": "x",
+                "password": "y",
+            },
+            {
+                "id": "i3",
+                "title": "Card",
+                "category": "CreditCard",
+                "urls": ["https://www.leclerc.fr/"],
+                "user": "",
+                "password": "",
+            },
+            {
+                "id": "i4",
+                "title": "Old Leclerc",
+                "category": "Login",
+                "state": "archived",
+                "urls": ["https://www.leclerc.fr/"],
+                "user": "old",
+                "password": "old",
+            },
+        ]
+    )
+    vault = OnePasswordVault("ops_not_real", "abcdefghijklmnopqrstuvwxyz", client=make)
+
+    found = await vault.logins("leclerc.fr")
+
+    assert [(x.title, x.username.reveal(), x.password.reveal()) for x in found] == [
+        ("Leclerc", USER, PASSWORD)
+    ]
+    assert ("get", "abcdefghijklmnopqrstuvwxyz", "i1") in calls
+    assert not any(c[0] == "get" and c[2] != "i1" for c in calls)
+    # Only reads: authenticate, list and get.
+    assert {c[0] for c in calls} == {"authenticate", "list", "get"}
+
+
+def test_vaults_are_off_by_default_and_need_their_settings(monkeypatch):
+    for name in ("BITWARDEN_ENABLED", "ONEPASSWORD_ENABLED", "BROWSER_PASSWORD_FILL"):
+        monkeypatch.delenv(name, raising=False)
+    defaults = Settings(_env_file=None, agent_api_token="t", llm_api_key="sk-test")
+    assert defaults.bitwarden_enabled is False and defaults.onepassword_enabled is False
+    assert defaults.browser_password_fill is True
+    assert build_vaults(defaults) == []
+    half = defaults.model_copy(
+        update={"bitwarden_enabled": True, "bitwarden_email": "a@example.com"}
+    )
+    assert build_vaults(half) == []
+    on = half.model_copy(
+        update={
+            "bitwarden_client_id": "user.x",
+            "bitwarden_client_secret": "s",
+            "bitwarden_password": "p",
+            "onepassword_enabled": True,
+            "onepassword_token": "ops_x",
+            "onepassword_vault": "v",
+        }
+    )
+    assert [v.name for v in build_vaults(on)] == ["bitwarden", "onepassword"]
+
+
+def test_the_features_list_the_vaults_off_and_the_phone_fill(env, monkeypatch):
+    monkeypatch.setenv("BROWSER_CDP_HOST", "browser")
+    get_settings.cache_clear()
+    with TestClient(main.app) as client:
+        test_hub_features._app(client)
+        rows = test_hub_features.features(client)
+    for name in ("password_fill", "vault_bitwarden", "vault_onepassword"):
+        assert rows[name]["group"] == "web_browser"
+    assert rows["vault_bitwarden"]["on"] is False and rows["vault_onepassword"]["on"] is False
+    assert rows["vault_bitwarden"]["configure"]["configured"] is False
+    assert rows["password_fill"]["default"] is True
