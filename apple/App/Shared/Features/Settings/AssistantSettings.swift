@@ -55,6 +55,7 @@ enum AssistantScreen: CaseIterable {
     case followUps
     case sentinel
     case approvals
+    case mailSend
 
     var route: SettingsRoute {
         switch self {
@@ -63,6 +64,7 @@ enum AssistantScreen: CaseIterable {
         case .followUps: .followUps
         case .sentinel: .sentinel
         case .approvals: .approvals
+        case .mailSend: .mailSend
         }
     }
 
@@ -80,6 +82,7 @@ enum AssistantScreen: CaseIterable {
         case .followUps: SettingsCopy.string("settings.followups.title")
         case .sentinel: SettingsCopy.string("settings.sentinel.title")
         case .approvals: SettingsCopy.string("settings.approvals.title")
+        case .mailSend: SettingsCopy.string("settings.mailsend.title")
         }
     }
 
@@ -90,6 +93,7 @@ enum AssistantScreen: CaseIterable {
         case .followUps: "arrowshape.turn.up.left.fill"
         case .sentinel: "shield.lefthalf.filled"
         case .approvals: "checkmark.seal.fill"
+        case .mailSend: "paperplane.fill"
         }
     }
 
@@ -100,6 +104,7 @@ enum AssistantScreen: CaseIterable {
         case .followUps: SettingsCopy.string("settings.assistant.followups.footer")
         case .sentinel: SettingsCopy.string("settings.assistant.sentinel.footer")
         case .approvals: SettingsCopy.string("settings.assistant.approvals.footer")
+        case .mailSend: SettingsCopy.string("settings.assistant.mailsend.footer")
         }
     }
 }
@@ -125,6 +130,7 @@ struct AssistantErrorRow: View {
         case .server(409, "closed"?, _): SettingsCopy.string("settings.assistant.error.closed")
         case .server(409, "too_many"?, _): SettingsCopy.string("settings.assistant.error.too_many")
         case .server(503, "storage"?, _): SettingsCopy.string("settings.assistant.error.storage")
+        case .server(409, "cannot_send"?, _): SettingsCopy.string("settings.mailsend.cannot_send")
         case .invalid: SettingsCopy.string("settings.assistant.error.invalid")
         default: nil
         }

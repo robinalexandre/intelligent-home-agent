@@ -53,7 +53,7 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | Rêves (`hub://dreams`): each night named in words, last night first: its dream, its proposal, what it learned about the user (Retenir or Pas besoin) and the idea of the morning; Utile or Pas utile (it only steers the next nights), or turn into a reminder; answering is optional | here only; hub-driven: listed while the hub serves `dreams` (§22). Not in the earlier build: there the dream came in the briefing only |
 | Recherche and the Mac palette | same; a feature off on the hub leaves them |
 | Feature off screen ("Coupée sur ton hub", "Rallumer") | here only |
-| Discussion: the in-app chat (thread, proposals card, choices, voice notes, what waits in WhatsApp or Telegram) | here only (hub-driven: only while the hub serves `chat`); on iPhone it opens the assistant's tab. The chat's title opens the assistant's card (portrait, dreams, follow-ups, sentinel, approvals, each with a live one-line summary, and Siri on Apple), with a dot when something waits; the screens stay in Réglages and, on Mac, under the assistant's sidebar item. The web app has the same card at `/assistant` (no Siri row) |
+| Discussion: the in-app chat (thread, proposals card, choices, voice notes, what waits in WhatsApp or Telegram); an email to send shows on the card as it will go (from, to, Cc, Bcc, subject, text, files) with its own Envoyer and Ne pas envoyer, never in a selection, then the seconds to cancel and Annuler l’envoi | here only (hub-driven: only while the hub serves `chat`; emails only from a hub with `mail_send`); on iPhone it opens the assistant's tab. The chat's title opens the assistant's card (portrait, dreams, follow-ups, sentinel, approvals, each with a live one-line summary, and Siri on Apple), with a dot when something waits; the screens stay in Réglages and, on Mac, under the assistant's sidebar item. The web app has the same card at `/assistant` (no Siri row) |
 
 ## 3. Settings (Réglages)
 
@@ -65,6 +65,7 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | Séances, Journal alimentaire, Sessions | same |
 | Assistant: Relances, Sentinelle, Autorisations | hub-driven: the section takes `assistant_name` |
 | Assistant: Portrait, Rêves | here only, hub-driven (`portrait`, `dreams` in `GET /about`) |
+| Assistant: Envoi des mails (each mailbox's switch, off by default and greyed with the hub's reason where it cannot send; the limits, sends an hour and seconds to cancel; the sends of the last days with where their copy and draft went) | here only, hub-driven (`mail_send` in `GET /about`) |
 | Assistant: Discussion principale (the main chats: where the assistant writes by itself and asks its questions, several at once, at least one) | here only, hub-driven (`main_channels` in `GET /about`, `GET/PUT /main-channels`; hidden with one chat set up). The web app has it in Réglages, above the assistant's screens |
 | Sécurité (Pro lock, Face ID) | same |
 | Appareils (devices, position sharing, pair another device) | same |

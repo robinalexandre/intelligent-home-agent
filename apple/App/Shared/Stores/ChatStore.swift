@@ -183,7 +183,7 @@ final class ChatStore {
         live = .polling
         while !Task.isCancelled {
             await pollOnce()
-            let busy = state.working || !outgoing.filter({ $0.failed == nil }).isEmpty
+            let busy = state.working || !outgoing.filter({ $0.failed == nil }).isEmpty || hasSendsUnderWay
             try? await Task.sleep(for: busy ? .seconds(2) : .seconds(15))
         }
     }
@@ -327,9 +327,66 @@ final class ChatStore {
             let number = card.items[item].number
             card.items[item].status = !approved ? .declined : failed.contains(number) ? .failed : .done
             if let error = outcome.failed.first(where: { $0.number == number })?.error { card.items[item].note = error }
+            // An email approved is held a few seconds before it goes: running until the hub says.
+            if approved, card.items[item].sendsEmail, let done = outcome.done.first(where: { $0.number == number }) {
+                card.items[item].status = .running
+                card.items[item].note = done.note
+                card.items[item].hold = done.hold ?? card.items[item].hold
+                card.items[item].undoUntil = done.undoUntil ?? card.items[item].undoUntil
+            }
         }
         if card.items.allSatisfy(\.status.isFinal) { card.mark = .done }
         messages[index] = card
+    }
+
+    // MARK: Sending emails
+
+    enum CancelAnswer: Sendable {
+        case cancelled
+        /// The seconds were over: the email went.
+        case tooLate
+        case failed(APIError)
+    }
+
+    /// Sends cancelled from this device, by card and number: said as cancelled, never as failed.
+    private(set) var cancelledSends: Set<String> = []
+
+    static func sendKey(card: String, number: Int) -> String { "\(card)#\(number)" }
+
+    /// An email held after its tap: nothing goes out.
+    func cancelSend(_ item: ChatItem, on card: ChatMessage) async -> CancelAnswer {
+        guard let hold = item.hold else { return .tooLate }
+        let key = Self.sendKey(card: card.id, number: item.number)
+        guard !answering.contains(key) else { return .cancelled }
+        answering.insert(key)
+        defer { answering.remove(key) }
+        do {
+            _ = try await client.send(Routes.MailSend.cancel(hold: hold))
+            cancelledSends.insert(key)
+            if let index = messages.firstIndex(where: { $0.id == card.id }),
+                let position = messages[index].items.firstIndex(where: { $0.number == item.number })
+            {
+                var updated = messages[index]
+                updated.items[position].status = .failed
+                updated.items[position].note = nil
+                updated.items[position].hold = nil
+                updated.items[position].undoUntil = nil
+                if updated.items.allSatisfy(\.status.isFinal) { updated.mark = .done }
+                messages[index] = updated
+            }
+            nudge()
+            return .cancelled
+        } catch {
+            nudge()
+            if case .server(409, "too_late"?, _) = error { return .tooLate }
+            failures += 1
+            return .failed(error)
+        }
+    }
+
+    /// Something of the thread moves by itself soon: an email held, or on its way.
+    var hasSendsUnderWay: Bool {
+        messages.contains { message in message.items.contains(where: \.isSending) }
     }
 
     /// What waits in another chat (WhatsApp, Telegram), answered from the app.

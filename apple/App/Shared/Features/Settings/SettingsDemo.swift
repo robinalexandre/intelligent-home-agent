@@ -43,6 +43,7 @@ enum SettingsDemo {
         case "sentinel": return .sentinel
         case "approvals": return .approvals
         case "mails": return .mailsHome
+        case "mailsend": return .mailSend
         case "portrait": return .portrait
         case "dreams": return .dreams
         default: return SettingsRoute.Section(rawValue: raw).map { .section($0) }

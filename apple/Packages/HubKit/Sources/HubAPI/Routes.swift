@@ -784,6 +784,24 @@ extension Routes {
             .send(.post, "/watches/\(segment(id))/seen", body: [String: String]())
         }
     }
+
+    /// Sending emails (`mail_send`): the mailboxes' switches, the sends, and the cancel of a send
+    /// held after its tap. The send itself is a proposal approved alone (`Routes.Chat.approve`).
+    public enum MailSend {
+        public static func accounts() -> Endpoint<MailSendAccounts> { .get("/mail/send/accounts") }
+
+        /// Off by default; `409 cannot_send` for a mailbox with no way to send.
+        public static func setSend(_ account: String, _ on: Bool) -> Endpoint<MailSendAccountResponse> {
+            .send(.put, "/mail/send/accounts/\(segment(account))", body: MailSendSwitch(send: on))
+        }
+
+        public static func activity() -> Endpoint<MailSendActivity> { .get("/mail/send/activity") }
+
+        /// Nothing is sent; `409 too_late` once it went.
+        public static func cancel(hold id: String) -> Endpoint<MailSendHoldResponse> {
+            .send(.post, "/mail/send/holds/\(segment(id))/cancel", body: [String: String]())
+        }
+    }
 }
 
 // What the assistant learned about the user (§21) and what it thought about at night (§22).

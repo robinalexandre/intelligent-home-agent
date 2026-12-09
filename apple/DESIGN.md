@@ -1749,6 +1749,20 @@ red border, "Contenu suspect" and a warning haptic on confirm. Words typed in th
 approve anything: only these buttons do. A changed card (`409 proposal_changed`) reloads
 and says so. A question with options (`choice`): one tap answers, or tick then "Envoyer".
 
+**An email to send (`mail_send`).** An action that sends one of the user's drafts shows the
+email exactly as it will go, in an inset block: "Mail à envoyer · <mailbox>", De, then À, Cc
+and Cci when there are any with every address on its own line (never folded nor cut), "4
+destinataires", the subject in semibold, the whole text with its line breaks (folded after
+six lines behind "Tout afficher"), and one row per file (name, then type and size). Every word of it is
+plain text. It has its own "Envoyer" (prominent) and "Ne pas envoyer", acting on that email
+alone: it never gets a checkbox, "Tout accepter" and a selection skip it, and a card that
+also holds other actions says "Un mail part seulement avec son propre bouton Envoyer." above
+their buttons. After the tap, no dialog: "Envoi dans 8 s" counts down beside "Annuler
+l'envoi" (red, prominent) while the hub holds it; then "Envoi…", then "Envoyé", "Pas envoyé"
+with the hub's reason, or "Annulé : rien n'a été envoyé." A cancel too late says "Trop tard :
+le mail est déjà parti." An email whose preview this build cannot read shows its sentence
+and "Pas d'aperçu de ce mail ici", still with its own buttons.
+
 **Voice.** Shown when `voice.transcription` is on. Hold the microphone to talk, release to
 send; slide up to the lock to keep talking hands-free, then send or bin; slide left to
 cancel; a tap starts a hands-free note (on the Mac, a click). Pulsing dot, timer, live
@@ -1838,7 +1852,7 @@ sentence.
 | **Séance** | Sons, Voix (voice and rate), Haptique, "Sons même en mode silencieux", "Garder l'écran allumé", "Préparation : 10 s" (read-only), Live Activity |
 | **Journal alimentaire** | Targets, read-only: "100 à 125 g · 2 300 à 2 500 kcal, réglées côté serveur" |
 | **Sessions** | "Afficher les automatisations" default; upload state per computer ("mac : envoyé il y a 5 min") |
-| **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser" |
+| **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser". "Envoi des mails" (while the hub serves `mail_send`): "L'assistant envoie un mail seulement après que tu as touché Envoyer sur ce mail précis…", one switch per mailbox (off by default; greyed with the hub's `why` where it cannot send), "10 mails par heure au plus · 10 s pour annuler après ta touche", then the sends of the last 30 days (subject, recipients, Envoyé / Pas envoyé / Annulé, the mailbox, when, the files, where the copy and the draft went) |
 | **Sécurité** | "Verrouiller l'espace Pro avec Face ID" (off; Touch ID on Mac). This device's name. "Cet ordinateur est : mac / windows / aucun" (Mac only; used for "À toi") |
 | **Appareils** | Paired devices with last seen and "Révoquer"; "Appairer un appareil"; uploader tokens listed apart as "Envoi des sessions · mac, windows" |
 | **Données** | "En attente d'envoi (2)" (the outbox: each item with "Réessayer" and "Abandonner"), cache size, "Vider le cache", sources and their freshness |

@@ -152,20 +152,21 @@ struct ChatTests {
     @Test("Approving names number and rev: a stale rev runs nothing, a good one runs only those")
     func approve() async throws {
         let mock = fixedMock()
-        let waiting = try await mock.send(Routes.Chat.proposals()).proposals
-        #expect(waiting.count == 3)
+        let all = try await mock.send(Routes.Chat.proposals()).proposals
+        let waiting = all.filter { !$0.sendsEmail }
+        #expect(waiting.count == 3 && all.count == 4)
         var stale = ChatProposalSelection(waiting)
         stale.items[0].rev = "000000000000"
         await #expect(throws: APIError.server(status: 409, code: "proposal_changed", detail: "These actions changed: choose again.")) {
             _ = try await mock.send(Routes.Chat.approve(stale))
         }
-        #expect(try await mock.send(Routes.Chat.proposals()).proposals.count == 3)
+        #expect(try await mock.send(Routes.Chat.proposals()).proposals.count == 4)
 
         let outcome = try await mock.send(Routes.Chat.approve(ChatProposalSelection(Array(waiting.prefix(2))))).outcome
         #expect(outcome.done.map(\.number) == [1, 2] && outcome.message?.kind == .result)
         let declined = try await mock.send(Routes.Chat.decline(ChatProposalSelection([waiting[2]]))).outcome
         #expect(declined.declined == [3])
-        #expect(try await mock.send(Routes.Chat.proposals()).proposals.isEmpty)
+        #expect(try await mock.send(Routes.Chat.proposals()).proposals.map(\.number) == [4])
         let card = try #require(try await mock.send(Routes.Chat.messages()).messages.first { $0.kind == .proposals })
         #expect(card.items.map(\.status) == [.done, .done, .declined] && card.mark == .done)
         await #expect(throws: APIError.server(status: 409, code: "proposal_changed", detail: "These actions changed: choose again.")) {

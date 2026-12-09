@@ -48,6 +48,11 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "watch-coffee": WatchResponse.self,
     "watch-hotel": WatchResponse.self,
     "watch-car": WatchResponse.self,
+    // Written by hand from the mail_send contract (hub_mail_send.py): the mailboxes, the sends,
+    // and an email waiting for its own tap, approved and held.
+    "mail-send-accounts": MailSendAccounts.self,
+    "mail-send-activity": MailSendActivity.self,
+    "chat-proposals-email": ChatProposalsResponse.self,
     // Written by hand from the portrait and the dreams of docs/hub-api.md §21, §22
     // (hub_portrait.py, hub_dreams.py).
     "portrait": PortraitPage.self,
@@ -305,9 +310,13 @@ private let nullable: [String: Set<String>] = [
     "turn": ["reply", "started_at", "finished_at"],
     "choice": ["answered"],
     "message": ["transcript", "turn", "device", "reply_to", "mark", "choice"],
-    "items": ["note"],
+    "items": ["note", "email", "hold", "undo_until"],
     "done": ["note"],
-    "proposals": ["message"],
+    "proposals": ["message", "email", "hold", "undo_until"],
+    // Sending emails (`mail_send`).
+    "accounts": ["why"],
+    "sends": ["at", "error", "sent_copy", "draft"],
+    "attachments": ["size"],
 ]
 
 private func withNulls(_ value: JSONValue, under parent: String? = nil) -> JSONValue {

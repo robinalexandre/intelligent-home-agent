@@ -9,7 +9,7 @@ final class AssistantCardTests: XCTestCase {
     /// Each row's identifier on the card, and the title of the screen it opens.
     private let screens = [
         ("portrait", "Portrait"), ("dreams", "Rêves"), ("followUps", "Relances"), ("sentinel", "Sentinelle"),
-        ("approvals", "Autorisations"),
+        ("approvals", "Autorisations"), ("mailSend", "Envoi des mails"),
     ]
     private let cardTitle = "Fiche d’Assistant"
 

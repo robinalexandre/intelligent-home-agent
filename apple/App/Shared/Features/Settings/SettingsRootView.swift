@@ -51,6 +51,8 @@ struct SettingsRootView: View {
             PlacesSettings(isHome: true)
         case .mailsHome:
             MailAutomationsScreen()
+        case .mailSend:
+            MailSendSettings()
         }
     }
 }
@@ -281,7 +283,7 @@ struct SettingsWindow: View {
         case .outbox: .data
         case .places, .placesHome: .devices
         case .followUps, .sentinel, .approvals, .portrait, .portraitFacts, .portraitGuesses, .dreams, .assistantCard, .assistantHome,
-            .mailsHome:
+            .mailsHome, .mailSend:
             .assistant
         case .root: nil
         }

@@ -142,7 +142,7 @@ extension Place {
         case .sport, .recipes, .guides: [.guides]
         case .meals: [.meals]
         case .tasks: [.tasks]
-        case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy]
+        case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy, .mailSend]
         case .places: [.location]
         case .mails: [.mailAutomations]
         case .watches: [.watches]
@@ -187,6 +187,7 @@ extension SettingsRoute {
         case .dreams: [.dreams]
         case .places, .placesHome: [.location]
         case .mailsHome: [.mailAutomations]
+        case .mailSend: [.mailSend]
         case .section(let section): section.feature.map { [$0] } ?? []
         default: []
         }

@@ -59,6 +59,8 @@ struct MockDatabase: Sendable {
     static let watchFixtures = ["watch", "watch-flights", "watch-flat", "watch-coffee", "watch-hotel", "watch-car"]
     /// The "now" the watches' fixtures were written at (the server's demo world).
     static let watchFixturesNow = Instant.parse("2026-12-09T09:00:00Z") ?? Date(timeIntervalSince1970: 0)
+    /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
+    var mailSend = MockMailSend()
     /// What the assistant learned about the user (§21) and its nights (§22).
     var portrait = PortraitPage()
     var dreams: DreamsPage
@@ -127,6 +129,8 @@ struct MockDatabase: Sendable {
         let watchPage = loadWatches("watches", as: WatchesPage.self)
         watchSites = watchPage?.sites ?? []
         watchLimits = watchPage?.limits ?? WatchLimits()
+        mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
+        mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
         portrait = load(empty ? "portrait-empty" : "portrait", as: PortraitPage.self) ?? PortraitPage()
         dreams = load(empty ? "dreams-empty" : "dreams", as: DreamsPage.self)
             ?? DreamsPage(today: LocalDay(clock.today) ?? LocalDay(year: 2026, month: 11, day: 26))
@@ -158,6 +162,7 @@ struct MockDatabase: Sendable {
             autonomy.declined = []
             mailRules = MailRulesPage()
             mailActivity = MailActivityPage()
+            mailSend.activity = MailSendActivity()
             return
         }
 
@@ -188,6 +193,7 @@ struct MockDatabase: Sendable {
         seedChat { name in
             (try? Fixtures.data(name)).flatMap { String(data: $0, encoding: .utf8) }.map { Data(clock.shift(json: $0).utf8) }
         }
+        seedEmailToSend()
     }
 
     /// Moving the fixtures shifts local stamps by whole days, so at 08:00 today's 15:02 handoff and
@@ -218,6 +224,7 @@ struct MockDatabase: Sendable {
         finishAdvice()
         finishAssistantRequests()
         finishChatTurns()
+        finishHeldSends()
     }
 
     /// A fresh `rev`, a fresh id: stable across runs so tests can rely on them.

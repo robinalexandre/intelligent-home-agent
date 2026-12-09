@@ -1538,6 +1538,35 @@
         }
       }
     },
+    "settings.assistant.mailsend.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The emails it sends, each only after your tap on it, mailbox by mailbox."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los correos que envía, cada uno solo después de que lo toques, buzón por buzón."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mails qu’il envoie, chacun seulement après ta touche, boîte par boîte."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它发送的邮件：每封都要你先点按，可按邮箱分别设置。"
+          }
+        }
+      }
+    },
     "settings.assistant.sentinel.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6415,6 +6444,716 @@
         }
       }
     },
+    "settings.mailsend.accounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send from"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar desde"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer depuis"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送邮箱"
+          }
+        }
+      }
+    },
+    "settings.mailsend.accounts.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No mailbox on your hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún buzón en tu hub."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune boîte mail sur ton hub."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 hub 上没有邮箱。"
+          }
+        }
+      }
+    },
+    "settings.mailsend.activity %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sends of the last %lld days"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envíos de los últimos %lld días"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envois des %lld derniers jours"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近 %lld 天的发送"
+          }
+        }
+      }
+    },
+    "settings.mailsend.activity.empty" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No email sent yet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se ha enviado ningún correo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mail envoyé pour l’instant."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有发送过邮件。"
+          }
+        }
+      }
+    },
+    "settings.mailsend.attachments %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld attachment"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld attachments"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld adjunto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld adjuntos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pièce jointe"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pièces jointes"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 个附件"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "settings.mailsend.bcc %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bcc %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CCO %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cci %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密送：%@"
+          }
+        }
+      }
+    },
+    "settings.mailsend.cc %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CC %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cc %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "抄送：%@"
+          }
+        }
+      }
+    },
+    "settings.mailsend.cannot_send" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This mailbox can’t send emails."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este buzón no puede enviar correos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette boîte ne peut pas envoyer de mails."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个邮箱无法发送邮件。"
+          }
+        }
+      }
+    },
+    "settings.mailsend.copy.by_provider" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy kept by the provider"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia guardada por el proveedor"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie gardée par la messagerie"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "副本由邮件服务商保存"
+          }
+        }
+      }
+    },
+    "settings.mailsend.copy.not_saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No copy in Sent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin copia en Enviados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de copie dans Envoyés"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“已发送”中没有副本"
+          }
+        }
+      }
+    },
+    "settings.mailsend.copy.saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy in Sent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia en Enviados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie dans Envoyés"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "副本在“已发送”中"
+          }
+        }
+      }
+    },
+    "settings.mailsend.draft.in_trash" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft moved to the trash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrador en la papelera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brouillon mis à la corbeille"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "草稿已移到废纸篓"
+          }
+        }
+      }
+    },
+    "settings.mailsend.draft.kept" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draft kept"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrador conservado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brouillon gardé"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "草稿已保留"
+          }
+        }
+      }
+    },
+    "settings.mailsend.intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The assistant sends an email only after you tap Send on that exact email. Each email needs its own tap; nothing is ever sent by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El asistente envía un correo solo después de que toques Enviar en ese correo concreto. Cada correo necesita su propio toque; nunca se envía nada por sí solo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’assistant envoie un mail seulement après que tu as touché Envoyer sur ce mail précis. Chaque mail demande sa propre touche ; rien ne part jamais tout seul."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有在你对某封邮件点了“发送”之后，助手才会发送这封邮件。每封邮件都需要你单独点一次；任何邮件都不会自动发出。"
+          }
+        }
+      }
+    },
+    "settings.mailsend.limits %lld %lld" : {
+      "comment" : "Under the mailboxes: the sends an hour at most, then the seconds to cancel after the tap.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "At most %1$lld emails an hour · %2$lld s to cancel after your tap"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como máximo %1$lld correos por hora · %2$lld s para cancelar después de tocar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld mails par heure au plus · %2$lld s pour annuler après ta touche"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每小时最多 %1$lld 封邮件 · 点按后 %2$lld 秒内可取消"
+          }
+        }
+      }
+    },
+    "settings.mailsend.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending emails is off on your hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El envío de correos está desactivado en tu hub."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’envoi des mails est coupé sur ton hub."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 hub 上已关闭邮件发送。"
+          }
+        }
+      }
+    },
+    "settings.mailsend.status.cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annulé"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
+          }
+        }
+      }
+    },
+    "settings.mailsend.status.failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No enviado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas envoyé"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未发送"
+          }
+        }
+      }
+    },
+    "settings.mailsend.status.held" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About to go"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A punto de salir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur le point de partir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即将发出"
+          }
+        }
+      }
+    },
+    "settings.mailsend.status.sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已发送"
+          }
+        }
+      }
+    },
+    "settings.mailsend.status.unknown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorded"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registrado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistré"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记录"
+          }
+        }
+      }
+    },
+    "settings.mailsend.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending emails"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envío de correos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi des mails"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发送邮件"
+          }
+        }
+      }
+    },
+    "settings.mailsend.to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收件人：%@"
+          }
+        }
+      }
+    },
     "settings.main_channels.footer %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10520,82 +11259,262 @@
     "settings.devices.location.regular" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Regular tracking" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Seguimiento regular" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Suivi régulier" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "定期跟踪" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular tracking"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguimiento regular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi régulier"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定期跟踪"
+          }
+        }
       }
     },
     "settings.devices.location.regular.detail" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "A position about every 100 m, even with Lineup closed: your short trips in the history, and a recent last position if you lose your phone. Uses more battery." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Una posición cada 100 m aproximadamente, incluso con Lineup cerrada: tus trayectos cortos en el historial, y una última posición reciente si pierdes el teléfono. Consume más batería." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Une position tous les 100 m environ, même Lineup fermée : tes trajets courts dans l’historique, et une dernière position récente si tu perds ton téléphone. Consomme plus de batterie." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "大约每 100 米记录一个位置，即使 Lineup 已关闭：历史记录中会有你的短途行程，丢失手机时也有最近的最后位置。更耗电。" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A position about every 100 m, even with Lineup closed: your short trips in the history, and a recent last position if you lose your phone. Uses more battery."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una posición cada 100 m aproximadamente, incluso con Lineup cerrada: tus trayectos cortos en el historial, y una última posición reciente si pierdes el teléfono. Consume más batería."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une position tous les 100 m environ, même Lineup fermée : tes trajets courts dans l’historique, et une dernière position récente si tu perds ton téléphone. Consomme plus de batterie."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大约每 100 米记录一个位置，即使 Lineup 已关闭：历史记录中会有你的短途行程，丢失手机时也有最近的最后位置。更耗电。"
+          }
+        }
       }
     },
     "settings.positions.lastknown" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last known position" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Última posición conocida" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dernière position connue" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "最后已知位置" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last known position"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última posición conocida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernière position connue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最后已知位置"
+          }
+        }
       }
     },
     "settings.positions.battery %lld" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "battery %lld%%" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "batería %lld %%" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "batterie %lld %%" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "电量 %lld%%" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "battery %lld%%"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "batería %lld %%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "batterie %lld %%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电量 %lld%%"
+          }
+        }
       }
     },
     "settings.positions.move" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "On the way" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "En camino" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "En déplacement" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "途中" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the way"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En camino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En déplacement"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "途中"
+          }
+        }
       }
     },
     "settings.positions.lostphone" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lost phone" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Teléfono perdido" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Téléphone perdu" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "手机丢失" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lost phone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teléfono perdido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléphone perdu"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手机丢失"
+          }
+        }
       }
     },
     "settings.positions.lostphone.never" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Never" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nunca" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jamais" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "从不" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nunca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jamais"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从不"
+          }
+        }
       }
     },
     "settings.positions.lostphone.hours %lld" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "After %lld h without news" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tras %lld h sin noticias" } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Après %lld h sans nouvelles" } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "%lld 小时无消息后" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After %lld h without news"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras %lld h sin noticias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après %lld h sans nouvelles"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 小时无消息后"
+          }
+        }
       }
     },
     "settings.positions.lostphone.footer" : {
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "With regular tracking on, if your iPhone sends nothing for this long, the assistant tells you once, in your main chats, with its last known position, outside the quiet hours. Apple’s Find My is still the way to make it ring or lock it." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Con el seguimiento regular activado, si tu iPhone no envía nada durante este tiempo, el asistente te avisa una vez, en tus chats principales, con su última posición conocida, fuera de las horas de silencio. Buscar de Apple sigue siendo la forma de hacerlo sonar o bloquearlo." } },
-        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Avec le suivi régulier activé, si ton iPhone n’envoie plus rien pendant ce temps, l’assistant te prévient une fois, sur tes discussions principales, avec sa dernière position connue, hors des heures calmes. Localiser d’Apple reste le moyen de le faire sonner ou de le verrouiller." } },
-        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "开启定期跟踪后，如果你的 iPhone 在这段时间内没有发送任何内容，助手会在安静时段之外，在你的主要聊天中提醒你一次，并附上它的最后已知位置。要让它响铃或锁定，仍需使用 Apple 的“查找”。" } }
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With regular tracking on, if your iPhone sends nothing for this long, the assistant tells you once, in your main chats, with its last known position, outside the quiet hours. Apple’s Find My is still the way to make it ring or lock it."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el seguimiento regular activado, si tu iPhone no envía nada durante este tiempo, el asistente te avisa una vez, en tus chats principales, con su última posición conocida, fuera de las horas de silencio. Buscar de Apple sigue siendo la forma de hacerlo sonar o bloquearlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec le suivi régulier activé, si ton iPhone n’envoie plus rien pendant ce temps, l’assistant te prévient une fois, sur tes discussions principales, avec sa dernière position connue, hors des heures calmes. Localiser d’Apple reste le moyen de le faire sonner ou de le verrouiller."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启定期跟踪后，如果你的 iPhone 在这段时间内没有发送任何内容，助手会在安静时段之外，在你的主要聊天中提醒你一次，并附上它的最后已知位置。要让它响铃或锁定，仍需使用 Apple 的“查找”。"
+          }
+        }
       }
     },
     "settings.positions.last" : {

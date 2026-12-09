@@ -16,6 +16,7 @@ final class AssistantCardStore {
     private(set) var sentinel: SentinelOverview?
     private(set) var devices: [NetworkDevice]?
     private(set) var autonomy: AutonomyOverview?
+    private(set) var mailSend: MailSendAccounts?
 
     @ObservationIgnored private let repository: Repository
 
@@ -31,12 +32,14 @@ final class AssistantCardStore {
         async let sentinel = Self.read(offered.contains(.sentinel)) { try await client.send(Routes.Sentinel.overview()) }
         async let devices = Self.read(offered.contains(.sentinel)) { try await client.send(Routes.Sentinel.devices()) }
         async let autonomy = Self.read(offered.contains(.approvals)) { try await client.send(Routes.Autonomy.overview()) }
+        async let mailSend = Self.read(offered.contains(.mailSend)) { try await client.send(Routes.MailSend.accounts()) }
         self.portrait = await portrait
         self.dreams = await dreams
         self.followUps = await followUps?.followups
         self.sentinel = await sentinel
         self.devices = await devices?.devices
         self.autonomy = await autonomy
+        self.mailSend = await mailSend
     }
 
     /// A page the card reads only while its feature is served; a failure leaves it unread.
@@ -47,7 +50,8 @@ final class AssistantCardStore {
 
     var digest: AssistantDigest {
         AssistantDigest(
-            portrait: portrait, dreams: dreams, followUps: followUps, sentinel: sentinel, devices: devices, autonomy: autonomy)
+            portrait: portrait, dreams: dreams, followUps: followUps, sentinel: sentinel, devices: devices, autonomy: autonomy,
+            mailSend: mailSend)
     }
 }
 
@@ -65,6 +69,7 @@ struct AssistantDigest {
     var sentinel: SentinelOverview?
     var devices: [NetworkDevice]?
     var autonomy: AutonomyOverview?
+    var mailSend: MailSendAccounts?
 
     func line(_ screen: AssistantScreen) -> AssistantCardLine? {
         switch screen {
@@ -73,7 +78,15 @@ struct AssistantDigest {
         case .followUps: followUpsLine
         case .sentinel: sentinelLine
         case .approvals: approvalsLine
+        case .mailSend: mailSendLine
         }
+    }
+
+    private var mailSendLine: AssistantCardLine? {
+        guard let mailSend else { return nil }
+        let names = mailSend.sending.map(\.name)
+        guard !names.isEmpty else { return AssistantCardLine(text: ChatCopy.string("chat.assistant.mailsend.off")) }
+        return AssistantCardLine(text: ChatCopy.text("chat.assistant.mailsend.on \(names.formatted(.list(type: .and).locale(.hub)))"))
     }
 
     /// Something on the card waits for the user: a portrait to read, last night's thoughts not
@@ -316,6 +329,7 @@ extension AssistantScreen {
         case .followUps: ChatCopy.string("chat.assistant.followups")
         case .sentinel: ChatCopy.string("chat.assistant.sentinel")
         case .approvals: ChatCopy.string("chat.assistant.approvals")
+        case .mailSend: ChatCopy.string("chat.assistant.mailsend")
         }
     }
 }
