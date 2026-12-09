@@ -1,17 +1,18 @@
 {
   "settings": {
     "name": "connectors",
-    "what": "The service's MCP server address and its API token.",
+    "what": "The service's MCP server address, and its API token or a sign-in.",
     "fields": [
       {
         "key": "MCP_SERVERS",
         "kind": "objects",
         "label": "Connectors",
-        "help": "A service with a browser login (Qonto) is added once with scripts/mcp_login.py.",
+        "help": "A service with a browser login (Qonto): use Sign in to a service.",
         "required": true,
         "from": null,
         "value": [],
         "key_field": "name",
+        "sign_in": true,
         "fields": [
           {
             "key": "name",

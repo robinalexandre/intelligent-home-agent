@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { PAGES } from '../../app/links';
 import { ApprovalsScreen } from './ApprovalsScreen';
+import { ConnectorCallbackScreen } from './ConnectorCallbackScreen';
 import { Offered } from './FeatureGate';
 import { FeaturesScreen } from './FeaturesScreen';
 import { FollowUpsScreen } from './FollowUpsScreen';
@@ -11,6 +12,7 @@ import { SettingsScreen } from './SettingsScreen';
 export const settingsRoutes: RouteObject[] = [
   { path: PAGES.settings, element: <SettingsScreen /> },
   { path: PAGES.features, element: <FeaturesScreen /> },
+  { path: PAGES.connectorsCallback, element: <ConnectorCallbackScreen /> },
   {
     path: PAGES.followUps,
     element: (

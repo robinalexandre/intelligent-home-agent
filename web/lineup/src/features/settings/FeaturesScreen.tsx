@@ -47,7 +47,10 @@ import {
   type FeatureKind,
 } from './featureList';
 import { ConfigureSheet } from './ConfigureSheet';
+import { HandoffTrustSheet } from './HandoffTrustSheet';
 import { ConfirmDialog } from '../../design/Dialog';
+import { TRUST_LEVEL } from '../../api/handoffTrust';
+import { apiLevel } from '../../shared/assistant';
 
 export function featureErrorText(error: unknown): string {
   if (isHubError(error) && error.body?.code === 'not_set_up') return copy.notSetUp;
@@ -225,12 +228,18 @@ function FeatureControl({ feature, onTurn }: { feature: FeatureState; onTurn: (o
   );
 }
 
+/** Level 6, signing on: the computers asked to run what the hub signs (only they approve). */
+function hasComputers(feature: FeatureState): boolean {
+  return feature.name === 'handoff_signing' && feature.on && apiLevel() >= TRUST_LEVEL;
+}
+
 function FeatureRow({
   feature,
   onTurn,
   onConfigure,
   onAdd,
   serverJob,
+  onComputers,
 }: {
   feature: FeatureState;
   onTurn: (on: boolean) => void;
@@ -238,6 +247,7 @@ function FeatureRow({
   onAdd: () => void;
   /** This row's part being added on the server, if it is. */
   serverJob?: ReactNode;
+  onComputers: () => void;
 }) {
   const kind = featureKind(feature);
   const note = restartNote(feature);
@@ -265,7 +275,7 @@ function FeatureRow({
       lines={lines}
       trailing={<FeatureControl feature={feature} onTurn={onTurn} />}
       actions={
-        configurable(feature) || (feature.server_add && !serverJob) ? (
+        configurable(feature) || (feature.server_add && !serverJob) || hasComputers(feature) ? (
           <>
             {feature.server_add && !serverJob ? (
               <button
@@ -280,6 +290,10 @@ function FeatureRow({
             {configurable(feature) ? (
               <button type="button" className="button button--plain feature-row__configure" aria-label={copy.configure.actionFor(feature.label)} onClick={onConfigure}>
                 {copy.configure.action}
+              </button>
+            ) : hasComputers(feature) ? (
+              <button type="button" className="button button--plain feature-row__configure" aria-label={copy.trust.actionFor(feature.label)} onClick={onComputers}>
+                {copy.trust.action}
               </button>
             ) : null}
           </>
@@ -418,6 +432,7 @@ export function FeaturesScreen() {
     }
   };
 
+  const [computers, setComputers] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const restart = async () => {
     setConfirmRestart(false);
@@ -523,10 +538,12 @@ export function FeaturesScreen() {
               onConfigure={() => setConfiguring({ feature, turnOn: false })}
               onAdd={() => setAdding(feature)}
               serverJob={jobFeature === feature.name || ended === feature.name ? <ServerJobRow job={job} restarting={parts.isError} /> : undefined}
+              onComputers={() => setComputers(true)}
             />
           ))}
         </FeatureGroupSection>
       ))}
+      {computers ? <HandoffTrustSheet onClose={() => setComputers(false)} /> : null}
       {configuring ? (
         <ConfigureSheet feature={configuring.feature} onClose={() => setConfiguring(null)} onSaved={saved} />
       ) : null}

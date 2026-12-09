@@ -1,0 +1,94 @@
+{
+  "settings": {
+    "name": "connectors",
+    "what": "L'adresse du serveur MCP du service, et son jeton d'API ou une connexion.",
+    "fields": [
+      {
+        "key": "MCP_SERVERS",
+        "kind": "objects",
+        "label": "Connecteurs",
+        "help": "Un service à connexion par navigateur (Qonto) : utilise Se connecter à un service.",
+        "required": true,
+        "from": "app",
+        "value": [
+          {
+            "name": "qonto",
+            "label": "Qonto",
+            "url": "https://mcp.qonto.com/mcp",
+            "token": {
+              "set": false
+            },
+            "writes": "off",
+            "signed_in": {
+              "account": "alex@example.com",
+              "at": "2026-12-09T09:12:00Z",
+              "revocable": true
+            }
+          },
+          {
+            "name": "hosting",
+            "label": "Mon hébergeur",
+            "url": "https://mcp.host.example/mcp",
+            "token": {
+              "set": true
+            },
+            "writes": "confirm",
+            "signed_in": null
+          }
+        ],
+        "key_field": "name",
+        "sign_in": true,
+        "fields": [
+          {
+            "key": "name",
+            "kind": "text",
+            "label": "Nom court",
+            "required": true,
+            "placeholder": "bank"
+          },
+          {
+            "key": "label",
+            "kind": "text",
+            "label": "Affiché comme",
+            "required": false,
+            "placeholder": "Qonto"
+          },
+          {
+            "key": "url",
+            "kind": "url",
+            "label": "Adresse du serveur MCP",
+            "required": true,
+            "placeholder": "https://mcp.example.com/mcp"
+          },
+          {
+            "key": "token",
+            "kind": "secret",
+            "label": "Jeton d'API",
+            "required": false
+          },
+          {
+            "key": "writes",
+            "kind": "choice",
+            "label": "Modifications",
+            "required": false,
+            "choices": [
+              {
+                "value": "off",
+                "label": "Lecture seule"
+              },
+              {
+                "value": "confirm",
+                "label": "Sur mon accord"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "one_of": [],
+    "configured": true,
+    "test": true,
+    "applies": "restart",
+    "available": true
+  }
+}

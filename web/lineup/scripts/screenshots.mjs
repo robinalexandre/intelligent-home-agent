@@ -208,7 +208,7 @@ const SERVER_ADD_API = {
     return { status: 202, body: JSON.stringify({ job: serverJob('preparing', 'Préparation') }) };
   },
 };
-const FEATURES_SCREENS = [
+const SERVER_ADD_SCREENS = [
   {
     name: 'features-server-add',
     path: '/lineup/settings/features',
@@ -228,6 +228,61 @@ const FEATURES_SCREENS = [
       await page.getByTestId('server-job').scrollIntoViewIfNeeded();
     },
   },
+];
+// A connector signed in from the app (§2.10), and the computers asked to run the hub's signed
+// handoffs (§6.2), both from a hub of API level 7 with signing on.
+const LEVEL_7_API = {
+  ...FEATURES_API,
+  'GET /hub/v1/about': () => JSON.stringify({ ...JSON.parse(fixture('about')), api_level: 7 }),
+  'GET /hub/v1/features': () => {
+    const list = JSON.parse(fixture(LANG === 'en' ? 'features-en' : 'features'));
+    list.features = list.features.map((f) => (f.name === 'handoff_signing' ? { ...f, on: true, served: true } : f));
+    return JSON.stringify(list);
+  },
+  'GET /hub/v1/features/connectors/settings': () => fixture('feature-settings-connectors-signed-in'),
+  'GET /hub/v1/handoff-trust': () => fixture('handoff-trust'),
+  'POST /hub/v1/features/connectors/sign-in/complete': () =>
+    JSON.stringify({
+      sign_in: { status: 'connected', name: 'qonto', account: 'alex@example.com' },
+      feature: JSON.parse(fixture('features')).features.find((f) => f.name === 'connectors'),
+      settings: JSON.parse(fixture('feature-settings-connectors-signed-in')).settings,
+    }),
+};
+const openWork = () => window.localStorage.setItem('lineup.features.open-groups.v1', JSON.stringify(['work_code']));
+const openConnectors = (page) => page.getByRole('button', { name: /Configurer Connecteurs/ }).click();
+const SIGN_IN_SCREENS = [
+  { name: 'features-connectors', path: '/lineup/settings/features', api: LEVEL_7_API, init: openGroups, act: openConnectors },
+  {
+    name: 'features-connectors-sign-in',
+    path: '/lineup/settings/features',
+    api: LEVEL_7_API,
+    init: openGroups,
+    act: async (page) => {
+      await openConnectors(page);
+      await page.getByRole('button', { name: 'Se connecter à un service' }).click();
+      await page.getByLabel('Nom court', { exact: true }).last().fill('bank');
+      await page.getByLabel(/Affiché comme/).last().fill('Ma banque');
+      await page.getByLabel('Adresse du serveur MCP').last().fill('https://mcp.bank.example/mcp');
+      await page.getByRole('button', { name: 'Ouvrir la page de connexion' }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    name: 'connectors-callback',
+    path: '/lineup/connectors/callback?code=demo-code&state=demo-state-0123456789abcdef',
+    api: LEVEL_7_API,
+  },
+  {
+    name: 'features-computers',
+    path: '/lineup/settings/features',
+    api: LEVEL_7_API,
+    init: openWork,
+    act: (page) => page.getByRole('button', { name: /Ordinateurs de/ }).click(),
+  },
+];
+
+const FEATURES_SCREENS = [
+  ...SERVER_ADD_SCREENS,
+  ...SIGN_IN_SCREENS,
   { name: 'features', path: '/lineup/settings/features', api: FEATURES_API },
   { name: 'features-open', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups },
   { name: 'features-end', path: '/lineup/settings/features', api: FEATURES_API, init: openGroups, scrollToEnd: true },

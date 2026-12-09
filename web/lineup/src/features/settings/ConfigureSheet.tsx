@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   featureSettingsQuery,
+  featuresQuery,
   saveFeatureSettings,
   testFeatureSettings,
   type FeatureSheet,
@@ -20,9 +21,12 @@ import {
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
 import { PAGES } from '../../app/links';
-import { Dialog, FieldProblem } from '../../design/Dialog';
+import { ConfirmDialog, Dialog, FieldProblem } from '../../design/Dialog';
 import { commonCopy } from '../../shared/copy';
+import { disconnectConnector, signedInOf } from '../../api/connectors';
+import { useToast } from '../../shared/toast';
 import { assistantErrorText } from './AssistantParts';
+import { SignInForm, SignedInLine, useSignInNews } from './ConnectorSignIn';
 import { featuresCopy } from './copy';
 
 type Edits = Record<string, unknown>;
@@ -39,6 +43,11 @@ export function changesOf(sheet: FeatureSheet, edits: Edits, removed: Set<string
     if (!(field.key in edits) || removed.has(field.key)) continue;
     const value = edits[field.key];
     if (field.kind === 'secret' && (value === '' || value === undefined)) continue;
+    if (field.kind === 'objects' && Array.isArray(value)) {
+      // A sign-in stays on the hub: what the sheet shows of it never goes back.
+      values[field.key] = (value as Item[]).map(({ signed_in: _, ...rest }) => rest);
+      continue;
+    }
     values[field.key] = field.kind === 'number' && value !== '' ? Number(value) : value;
   }
   return { values, remove: [...removed] };
@@ -251,20 +260,27 @@ function ListField({
 
 type Item = Record<string, unknown>;
 
-/** A list of small forms (connectors, drives): each one named, removed, or a new one added. */
+/**
+ * A list of small forms (connectors, drives): each one named, removed, or a new one added. Where
+ * the hub signs items in (`sign_in`, the connectors), a signed-in one shows who and a
+ * Disconnect in place of Remove, and a form opens a service's sign-in.
+ */
 function ObjectsField({
   field,
   value,
   onChange,
   problem,
+  onDisconnect,
 }: {
   field: SettingField;
   value: Item[];
   onChange: (value: Item[]) => void;
   problem: string | null;
+  onDisconnect?: (name: string, title: string) => void;
 }) {
   const helpId = useId();
   const [draft, setDraft] = useState<Item | null>(null);
+  const [signingIn, setSigningIn] = useState(false);
   const subs = field.fields ?? [];
   const keyField = field.key_field ?? 'name';
   const title = (item: Item) => String(item.label || item[keyField] || '');
@@ -313,15 +329,27 @@ function ObjectsField({
             {typeof item.url === 'string' || typeof item.remote === 'string' ? (
               <span className="t-footnote t-secondary">{String(item.url ?? item.remote)}</span>
             ) : null}
+            {field.sign_in ? <SignedInLine item={item} /> : null}
           </span>
-          <button
-            type="button"
-            className="button button--plain button--destructive-text"
-            aria-label={copy().removeItem(title(item))}
-            onClick={() => onChange(value.filter((other) => other !== item))}
-          >
-            {copy().remove}
-          </button>
+          {field.sign_in && onDisconnect && signedInOf(item) ? (
+            <button
+              type="button"
+              className="button button--plain button--destructive-text"
+              aria-label={featuresCopy.connectors.disconnectFor(title(item))}
+              onClick={() => onDisconnect(String(item[keyField]), title(item))}
+            >
+              {featuresCopy.connectors.disconnect}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button--plain button--destructive-text"
+              aria-label={copy().removeItem(title(item))}
+              onClick={() => onChange(value.filter((other) => other !== item))}
+            >
+              {copy().remove}
+            </button>
+          )}
         </div>
       ))}
       {draft ? (
@@ -344,11 +372,20 @@ function ObjectsField({
             </button>
           </div>
         </div>
-      ) : (
+      ) : signingIn ? null : (
         <button type="button" className="button button--plain" onClick={() => setDraft({})}>
           {copy().addItem}
         </button>
       )}
+      {field.sign_in && !draft ? (
+        signingIn ? (
+          <SignInForm onCancel={() => setSigningIn(false)} />
+        ) : (
+          <button type="button" className="button button--plain" onClick={() => setSigningIn(true)}>
+            {featuresCopy.connectors.signIn}
+          </button>
+        )
+      ) : null}
       <Help field={field} id={helpId} />
       <FieldProblem text={problem} />
     </div>
@@ -366,11 +403,13 @@ function SettingRow({
   edits,
   setEdit,
   problem,
+  onDisconnect,
 }: {
   field: SettingField;
   edits: Edits;
   setEdit: (key: string, value: unknown) => void;
   problem: string | null;
+  onDisconnect?: (name: string, title: string) => void;
 }) {
   const id = useId();
   const helpId = useId();
@@ -426,6 +465,7 @@ function SettingRow({
           value={field.key in edits ? (edits[field.key] as Item[]) : itemsOf(field)}
           onChange={(v) => setEdit(field.key, v)}
           problem={problem}
+          {...(onDisconnect ? { onDisconnect } : {})}
         />
       );
     case 'text':
@@ -482,7 +522,43 @@ export function ConfigureSheet({
   const [replacing, setReplacing] = useState<Set<string>>(new Set());
   const [problem, setProblem] = useState<Problem | null>(null);
   const [tested, setTested] = useState<{ ok: boolean; message: string } | null>(null);
-  const [working, setWorking] = useState<'save' | 'test' | null>(null);
+  const [working, setWorking] = useState<'save' | 'test' | 'disconnect' | null>(null);
+  const [disconnecting, setDisconnecting] = useState<{ name: string; title: string } | null>(null);
+  const toast = useToast();
+
+  /** A sign-in or a disconnection changed the list on the hub: the sheet reads it again. */
+  const signInChanged = (key: string) => {
+    setEdits(({ [key]: _, ...rest }) => rest);
+    void queryClient.invalidateQueries({ queryKey: featuresQuery(hub).queryKey });
+  };
+  useSignInNews((news) => {
+    const field = sheet.data?.fields.find((f) => f.sign_in);
+    if (!field) return;
+    if (news.status === 'connected') {
+      signInChanged(field.key);
+      setTested({ ok: true, message: featuresCopy.connectors.justConnected(news.name ?? '', news.account) });
+    }
+    void queryClient.invalidateQueries({ queryKey: query.queryKey });
+  });
+
+  const disconnect = async () => {
+    const target = disconnecting;
+    const field = sheet.data?.fields.find((f) => f.sign_in);
+    setDisconnecting(null);
+    if (!target || !field) return;
+    setWorking('disconnect');
+    setProblem(null);
+    try {
+      const answer = await disconnectConnector(hub, target.name);
+      queryClient.setQueryData(query.queryKey, answer.settings);
+      signInChanged(field.key);
+      toast.show({ text: answer.revoked ? featuresCopy.connectors.revoked(target.title) : featuresCopy.connectors.notRevoked(target.title) });
+    } catch (error) {
+      setProblem(problemOf(error));
+    } finally {
+      setWorking(null);
+    }
+  };
 
   const setEdit = (key: string, value: unknown) => {
     setEdits((old) => ({ ...old, [key]: value }));
@@ -596,7 +672,14 @@ export function ConfigureSheet({
                 problem={problem?.field === field.key ? problem.text : null}
               />
             ) : (
-              <SettingRow key={field.key} field={field} edits={edits} setEdit={setEdit} problem={problem?.field === field.key ? problem.text : null} />
+              <SettingRow
+                key={field.key}
+                field={field}
+                edits={edits}
+                setEdit={setEdit}
+                problem={problem?.field === field.key ? problem.text : null}
+                {...(field.sign_in ? { onDisconnect: (name: string, title: string) => setDisconnecting({ name, title }) } : {})}
+              />
             ),
           )}
           {problem && !data.fields.some((f) => f.key === problem.field) ? <FieldProblem text={problem.text} /> : null}
@@ -606,6 +689,16 @@ export function ConfigureSheet({
             </p>
           ) : null}
         </form>
+      ) : null}
+      {disconnecting ? (
+        <ConfirmDialog
+          title={featuresCopy.connectors.disconnectTitle(disconnecting.title)}
+          message={featuresCopy.connectors.disconnectMessage}
+          confirm={featuresCopy.connectors.disconnect}
+          cancel={commonCopy.cancel}
+          onConfirm={() => void disconnect()}
+          onCancel={() => setDisconnecting(null)}
+        />
       ) : null}
     </Dialog>
   );
