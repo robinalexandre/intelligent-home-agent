@@ -23,9 +23,9 @@ router = APIRouter(prefix=ROUTE, include_in_schema=False)
 _HOLD_ID = re.compile(r"\Ah_[0-9a-f]{12}\Z")
 
 
-def _outbox(request: Request) -> MailOutbox:
+def _outbox(request: Request, *, even_off: bool = False) -> MailOutbox:
     found: MailOutbox | None = getattr(request.app.state, "mail_outbox", None)
-    if found is None or not found.enabled:
+    if found is None or not (found.enabled or even_off):
         raise not_found("Sending emails needs a mailbox with write access and an SMTP server.")
     return found
 
@@ -70,7 +70,8 @@ async def send_activity(request: Request, _me: AppDevice) -> Response:
 
 @router.post("/mail/send/holds/{hold_id}/cancel")
 async def cancel_send(hold_id: str, request: Request, me: AppDevice) -> Response:
-    outbox = _outbox(request)
+    # A cancel always answers: turning sending off must never keep one from stopping.
+    outbox = _outbox(request, even_off=True)
     hold = outbox.cancel(hold_id) if _HOLD_ID.fullmatch(hold_id) else None
     if hold is None:
         raise not_found("No such send (or one from before a restart).")

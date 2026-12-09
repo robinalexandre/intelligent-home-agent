@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 947696f89acd9fafe09f49dc9f0f74c82ec238034386b0112f9f277f0fedd891
+source-sha256: 43e5a9211fd98211f29c3832599e86cdae0a423d9084f3900856ea1dd3cfc400
 ---
 
 # Mails, agenda et contacts
@@ -356,10 +356,18 @@ l'éteindre aussitôt.
   rien n'est envoyé, on vous le dit. Ce qui part est ce brouillon, avec seulement sa date
   mise à maintenant, un Message-ID ajouté quand il n'en a pas, et sa ligne Cci retirée des
   en-têtes (ces adresses le reçoivent quand même).
+- **Montré en entier, ou pas du tout.** Chaque destinataire par son adresse seule (un nom
+  affiché pourrait passer pour quelqu'un d'autre) avec leur nombre, le texte entier, le
+  nom, le type et la taille de chaque fichier. Un brouillon qui ne peut pas être montré en
+  entier n'est jamais proposé : plus de 50 destinataires, un texte de plus de 2000
+  caractères, une version HTML qui dit autre chose que le texte, ou une partie qui n'est
+  ni le texte ni un fichier (une image intégrée). Vous les envoyez depuis votre app de
+  mail.
 - **Quelques secondes pour annuler.** Après votre geste, le mail attend
   `MAIL_SEND_UNDO_SECONDS` (10) : la carte de l'app fait le décompte avec un bouton
   **Annuler** ; dans WhatsApp et Telegram, un choix « Annuler l'envoi / Envoyer
-  maintenant » arrive dessous. Une annulation après le départ le dit.
+  maintenant » arrive dessous. Une annulation après le départ le dit. Éteindre l'envoi,
+  pour la boîte ou pour toutes, annule ce qui attend encore.
 - **Une limite.** Au plus `MAIL_SEND_PER_HOUR` (10) mails par heure, tous comptes
   confondus : au-delà, l'assistant garde le brouillon et le dit.
 - **Chaque envoi gardé.** Chaque envoi, annulation ou échec est gardé 30 jours dans

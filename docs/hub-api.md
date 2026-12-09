@@ -3056,9 +3056,10 @@ days, and the cancel of a send still held after the tap.
 Email = {
   "account": "Home",
   "from": "Sam <sam@example.com>",
-  "to": ["Max Carter <max@example.com>"], "cc": ["kim@example.com"], "bcc": [],
+  "to": ["max@example.com"], "cc": ["kim@example.com"], "bcc": [],  // bare addresses, all
+  "recipients": 2,                                    // how many, duplicates counted once
   "subject": "Order 1042 at the bookshop",
-  "preview": "Hello Max,\n\nThe total comes to 120.50.\n\nSam",  // the first 600 characters
+  "preview": "Hello Max,\n\nThe total comes to 120.50.\n\nSam",  // the whole text, 2000 at most
   "attachments": [{"name": "receipt.pdf", "type": "application/pdf", "size": 48213}],
   "digest": "<sha256 of the draft, hex>"
 }
@@ -3080,6 +3081,13 @@ Send = {
   written by the model; `from`, `to`, `subject` and `preview` are someone's words: text
   only. `digest` is the draft's SHA-256 as shown: the server reads the draft again at the
   tap and when it leaves, and sends nothing when it changed (`failed`, with the reason).
+  Nothing in it is cut: a draft that can't be shown whole (more than 50 recipients, a
+  text over 2000 characters, an HTML version whose text differs from the plain one, a
+  part that is neither the text nor a file) is never proposed. Show every field whole
+  (the text may fold behind a "show more").
+- **Turned off.** Turning sending off (the feature, or a mailbox's switch) cancels every
+  send of it still held; one already leaving goes on. The cancel route answers whatever
+  a mailbox's switch says.
 - **The tap.** `POST /chat/proposals/approve` with that item alone (§20.5). Its outcome is
   `done` with a `note` ("sending in 10 s: you can still cancel"), then the card changes
   (`message_changed`): the item gets `hold` and `undo_until`. Show a countdown and a Cancel

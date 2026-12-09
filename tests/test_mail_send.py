@@ -28,7 +28,14 @@ from lineup_agent.hub_mail_send import router
 from lineup_agent.hub_space import SpaceSettings
 from lineup_agent.hub_store import HubStore
 from lineup_agent.i18n import strings
-from lineup_agent.mail_send import MailOutbox, SendError, email_card, outgoing, smtp_send
+from lineup_agent.mail_send import (
+    MailOutbox,
+    SendError,
+    approval_line,
+    email_card,
+    outgoing,
+    smtp_send,
+)
 from lineup_agent.main import mail_sends_in_chats, with_waiting
 from lineup_agent.prompts import PromptConfig
 from lineup_agent.tasks import SILENT_REPLY
@@ -140,14 +147,83 @@ def test_the_card_shows_every_header_text_and_file_and_pins_the_draft():
     card = email_card("Home", draft())
 
     assert card["from"] == "Sam <sam@example.com>"
-    assert card["to"] == ["Max Carter <max@example.com>"]
+    # Bare addresses: a display name could pass for someone else.
+    assert card["to"] == ["max@example.com"] and card["recipients"] == 3
     assert card["cc"] == ["kim@example.com"] and card["bcc"] == ["jo@example.com"]
     assert card["subject"] == "Order 1042 at the bookshop"
-    assert card["preview"].startswith("Hello Max,\n\nThe total")
+    assert card["preview"] == "Hello Max,\n\nThe total comes to 120.50.\n\nSam"
     assert card["attachments"] == [
         {"name": "receipt.pdf", "type": "application/pdf", "size": len(b"%PDF-1042")}
     ]
     assert len(card["digest"]) == 64
+
+
+def test_the_line_approved_shows_every_recipient_the_whole_text_and_each_file():
+    card = email_card("Home", draft("Hello Max,\n\n" + "word " * 300 + "\n\nSam"))
+
+    line = approval_line(card, S)
+
+    assert "to max@example.com; cc kim@example.com; bcc jo@example.com" in line
+    assert "recipients in all: 3" in line and "Max Carter" not in line
+    assert ("word " * 299).strip() in line and line.count("…") == 0
+    assert "receipt.pdf (application/pdf, 9 B)" in line
+
+
+def many(count: int) -> bytes:
+    msg = EmailMessage()
+    msg["From"] = "sam@example.com"
+    msg["To"] = ", ".join(f"Friend {n} <friend{n}@example.com>" for n in range(count))
+    msg["Subject"] = "Party"
+    msg.set_content("Come at eight.")
+    return msg.as_bytes()
+
+
+def test_a_long_recipient_list_is_shown_whole_or_refused():
+    card = email_card("Home", many(50))
+    line = approval_line(card, S)
+    assert all(f"friend{n}@example.com" in line for n in range(50))
+    assert "recipients in all: 50" in line
+
+    with pytest.raises(ToolError, match="more than 50 recipients"):
+        email_card("Home", many(51))
+
+
+def with_html(html: str) -> bytes:
+    msg = EmailMessage()
+    msg["From"] = "sam@example.com"
+    msg["To"] = "max@example.com"
+    msg["Subject"] = "Invoice"
+    msg.set_content("Please pay the invoice to the usual account.")
+    msg.add_alternative(html, subtype="html")
+    return msg.as_bytes()
+
+
+def test_an_html_version_that_says_something_else_is_refused():
+    same = "<p>Please pay the invoice to the <b>usual</b> account.</p>"
+    assert email_card("Home", with_html(same))["preview"].startswith("Please pay")
+
+    other = "<p>Please pay the invoice to FR76 9999 9999 instead.</p>"
+    with pytest.raises(ToolError, match="HTML version says something else"):
+        email_card("Home", with_html(other))
+    hidden = same + '<div style="display:none">and copy attacker@example.com</div>'
+    with pytest.raises(ToolError, match="HTML version says something else"):
+        email_card("Home", with_html(hidden))
+
+
+def test_what_an_approval_cannot_show_whole_is_refused():
+    with pytest.raises(ToolError, match="longer than 2000"):
+        email_card("Home", draft("x" * 2001))
+    only_html = EmailMessage()
+    only_html["To"] = "max@example.com"
+    only_html.set_content("<p>Hi</p>", subtype="html")
+    with pytest.raises(ToolError, match="only an HTML version"):
+        email_card("Home", only_html.as_bytes())
+    inline = EmailMessage()
+    inline["To"] = "max@example.com"
+    inline.set_content("Hi")
+    inline.add_related(b"\x89PNG-big", maintype="image", subtype="png", cid="<logo>")
+    with pytest.raises(ToolError, match="can't be shown for approval"):
+        email_card("Home", inline.as_bytes())
 
 
 def test_a_draft_without_a_real_recipient_is_never_shown_for_sending():
@@ -193,7 +269,7 @@ async def test_a_send_always_waits_even_in_a_clean_request(tmp_path):
 
     assert parked["status"] == "waiting_for_the_user"
     (proposal,) = conv.proposals
-    assert proposal.card["to"] == ["Max Carter <max@example.com>"]
+    assert proposal.card["to"] == ["max@example.com"]
     assert proposal.args[PINNED_DIGEST] == proposal.card["digest"]
     assert "bcc jo@example.com" in proposal.summary and "receipt.pdf" in proposal.summary
     assert proposal.summary.startswith("Send the email from Home (Sam <sam@example.com>)")
@@ -431,6 +507,40 @@ async def test_a_send_cancelled_in_its_window_never_leaves(tmp_path):
     assert list(fake.boxes["Drafts"]) == ["5"]
     # Too late once it settled: nothing changes.
     assert outbox.cancel(hold.id).state == "cancelled"
+
+
+@pytest.mark.parametrize("turned_off", ["account", "feature"])
+async def test_turning_sending_off_cancels_what_is_held(tmp_path, turned_off):
+    fake, smtp = server(), Smtp()
+    outbox = outbox_for(tmp_path, fake, smtp, undo_seconds=30)
+    registry = registry_for(outbox)
+    conv = Conversation(id="chat-whatsapp", turn=1)
+    await park(registry, conv)
+    await tap(registry, conv)
+
+    if turned_off == "account":
+        outbox.switch(outbox.mailboxes[0], False)
+    else:
+        outbox.enabled = False
+    await settled(outbox)
+
+    assert smtp.sent == [] and outbox.activity()[0]["status"] == "cancelled"
+
+
+async def test_a_switch_turned_off_as_the_window_ends_still_stops_the_send(tmp_path):
+    fake, smtp = server(), Smtp()
+    outbox = outbox_for(tmp_path, fake, smtp, undo_seconds=30)
+    registry = registry_for(outbox)
+    conv = Conversation(id="chat-whatsapp", turn=1)
+    await park(registry, conv)
+    went = await tap(registry, conv)
+    # Turned off behind the hold's back (another process, a restart of the switch file).
+    outbox._data["switches"]["Home"] = False
+
+    outbox.release(went["done"][0]["result"]["hold"])
+    await settled(outbox)
+
+    assert smtp.sent == [] and outbox.activity()[0]["status"] == "cancelled"
 
 
 async def test_a_held_send_is_not_sent_when_the_server_stops(tmp_path):

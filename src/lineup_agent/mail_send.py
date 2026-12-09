@@ -42,14 +42,15 @@ from typing import Any
 from lineup_agent.config import MailAccount
 from lineup_agent.i18n import Strings, strings
 from lineup_agent.tools.base import ToolError
-from lineup_agent.tools.mail import ImapMailbox, draft_files, read_message
+from lineup_agent.tools.mail import ImapMailbox, _html_to_text, draft_files
 
 log = logging.getLogger(__name__)
 
 SEND_FILE = "mail-send.json"
 ACTIVITY_DAYS = 30
 HOUR = 3600
-PREVIEW_CHARS = 600
+# What an approval shows whole: more is refused rather than cut.
+MAX_BODY_CHARS = 2000
 MAX_RECIPIENTS = 50
 SMTP_TIMEOUT = 30
 # The holds kept once settled, so a late cancel is told it came too late.
@@ -69,42 +70,116 @@ def _people(value: Any) -> list[tuple[str, str]]:
     return [(name, addr) for name, addr in getaddresses([str(value or "")]) if addr]
 
 
-def _shown(people: list[tuple[str, str]]) -> list[str]:
-    return [f"{' '.join(name.split())} <{addr}>" if name.strip() else addr for name, addr in people]
-
-
 def _one_line(value: Any) -> str:
     return " ".join(str(value or "").split())
 
 
+def _words(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _body(message: EmailMessage) -> str:
+    """The text the user approves, refused when the draft holds anything it can't show
+    whole: a part that is neither its text nor a file, an HTML version that says something
+    else than the text, or a text longer than an approval shows."""
+    plain = message.get_body(preferencelist=("plain",))
+    html = message.get_body(preferencelist=("html",))
+    # A file shown as one: an inline part (a picture in an HTML body) is not.
+    files = [p for p in message.iter_attachments() if p.get_content_disposition() == "attachment"]
+    shown = [p for p in (plain, html, *files) if p is not None]
+    if any(
+        not part.is_multipart() and all(part is not s for s in shown) for part in message.walk()
+    ):
+        raise ToolError(
+            "This draft holds a part that can't be shown for approval (an inline picture, "
+            "an event...): it can't be sent from here. The user sends it from their mail app."
+        )
+    if plain is None:
+        raise ToolError(
+            "This draft has only an HTML version, which can't be shown as it would look: it "
+            "can't be sent from here. Save it as plain text, or the user sends it themselves."
+        )
+    text = "\n".join(line.rstrip() for line in str(plain.get_content()).splitlines()).strip()
+    if html is not None and _words(_html_to_text(str(html.get_content()))) != _words(text):
+        raise ToolError(
+            "This draft's HTML version says something else than its text, so what would be "
+            "approved is not what would be read: it can't be sent from here."
+        )
+    if len(text) > MAX_BODY_CHARS:
+        raise ToolError(
+            f"This draft's text is longer than {MAX_BODY_CHARS} characters, more than an "
+            "approval shows whole: it can't be sent from here. The user sends it themselves."
+        )
+    return text
+
+
+def _size(size: int) -> str:
+    return f"{size} B" if size < 1024 else f"{size / 1024:.0f} KB"
+
+
 def email_card(account: str, raw: bytes) -> dict[str, Any]:
-    """What the user sees and approves of a draft about to be sent, and its digest."""
+    """What the user sees and approves of a draft about to be sent, and its digest: every
+    recipient's bare address (a display name could pass for someone else), the whole text,
+    and each file's name, type and size."""
     message = message_from_bytes(raw, policy=default_policy)
-    to, cc, bcc = (_people(message[h]) for h in ("to", "cc", "bcc"))
-    recipients = [addr for _, addr in (*to, *cc, *bcc)]
+    assert isinstance(message, EmailMessage)
+    to, cc, bcc = ([a for _, a in _people(message[h])] for h in ("to", "cc", "bcc"))
+    recipients = [*to, *cc, *bcc]
     if not recipients:
         raise ToolError("This draft has no recipient: it can't be sent. Add one first.")
     if len(recipients) > MAX_RECIPIENTS:
-        raise ToolError(f"This draft has more than {MAX_RECIPIENTS} recipients: not sent.")
+        raise ToolError(
+            f"This draft has more than {MAX_RECIPIENTS} recipients, more than an approval "
+            "shows whole: it can't be sent from here. The user sends it from their mail app."
+        )
     if bad := [a for a in recipients if not _ADDRESS.fullmatch(a)]:
         raise ToolError(f"These recipients are not email addresses: {bad}. Fix the draft first.")
-    text = read_message(raw)["text"].strip()
-    preview = text[:PREVIEW_CHARS] + ("…" if len(text) > PREVIEW_CHARS else "")
-    assert isinstance(message, EmailMessage)
     return {
         "account": account,
         "from": _one_line(message["from"]),
-        "to": _shown(to),
-        "cc": _shown(cc),
-        "bcc": _shown(bcc),
+        "to": to,
+        "cc": cc,
+        "bcc": bcc,
+        "recipients": len(set(a.casefold() for a in recipients)),
         "subject": _one_line(message["subject"]),
-        "preview": preview,
+        "preview": _body(message),
         "attachments": [
             {"name": f.filename, "type": f.mimetype, "size": len(f.data)}
             for f in draft_files(message)
         ],
         "digest": digest_of(raw),
     }
+
+
+def approval_line(card: dict[str, Any], s: Strings) -> str:
+    """The line a chat shows for the user's go: every address, the count, the whole text
+    (line breaks as ⏎) and each file; nothing cut. Quotes and guillemets of others' words
+    are left out, so none passes for the end of the line."""
+
+    def plain(value: str) -> str:
+        return re.sub(r"[«»‹›\"“”]", "", value)
+
+    card = {
+        **card,
+        "from": plain(card["from"]),
+        "subject": plain(card["subject"]),
+        "preview": plain(card["preview"]),
+        "attachments": [{**a, "name": plain(a["name"])} for a in card["attachments"]],
+    }
+    what = [s.draft_to.format(to=", ".join(card["to"]))]
+    if card["cc"]:
+        what.append(s.draft_cc.format(cc=", ".join(card["cc"])))
+    if card["bcc"]:
+        what.append(s.mail_send_bcc.format(bcc=", ".join(card["bcc"])))
+    what.append(s.mail_send_count.format(count=card["recipients"]))
+    what.append(s.draft_subject.format(subject=card["subject"]))
+    text = " ⏎ ".join(line.strip() for line in card["preview"].splitlines() if line.strip())
+    what.append(s.draft_text.format(text=text))
+    if files := [f"{a['name']} ({a['type']}, {_size(a['size'])})" for a in card["attachments"]]:
+        what.append(s.draft_attach.format(files=", ".join(files)))
+    return s.mail_send_summary.format(
+        account=card["account"], sender=card["from"], what="; ".join(what)
+    )
 
 
 def outgoing(raw: bytes, sender: str) -> tuple[bytes, bytes, list[str]]:
@@ -232,8 +307,7 @@ class MailOutbox:
         self.mailboxes = list(mailboxes)
         self.per_hour = per_hour
         self.undo_seconds = undo_seconds
-        # The app's switch of the whole feature (hub_features.py, main.live_switches).
-        self.enabled = enabled
+        self._enabled = enabled
         self._s = strings(language)
         self._clock = clock
         self._smtp = smtp
@@ -241,6 +315,27 @@ class MailOutbox:
         self.listeners: list[Listener] = []
         self._tasks: set[asyncio.Task[None]] = set()
         self._data = self._load()
+
+    @property
+    def enabled(self) -> bool:
+        """The app's switch of the whole feature (hub_features.py, main.live_switches)."""
+        return self._enabled
+
+    @enabled.setter
+    def enabled(self, on: bool) -> None:
+        self._enabled = on
+        if not on:
+            self._cancel_held(lambda hold: True)
+
+    def _cancel_held(self, which: Callable[[Hold], bool]) -> None:
+        for hold in self.holds.values():
+            if hold.state == "held" and which(hold):
+                hold.cancelled.set()
+
+    def may_leave(self, mailbox: ImapMailbox) -> bool:
+        """Whether a send of this account may still go out now: the feature and the
+        account's switch on, the account still set up."""
+        return self._enabled and mailbox in self.mailboxes and self.is_on(mailbox)
 
     # --- What is kept ------------------------------------------------------------------
 
@@ -308,6 +403,8 @@ class MailOutbox:
             raise ValueError(why)
         self._data["switches"][mailbox.name] = on
         self._save()
+        if not on:
+            self._cancel_held(lambda hold: hold.mailbox is mailbox)
         log.info("Sending %s for the mailbox %s", "on" if on else "off", mailbox.name)
         return self.account_json(mailbox)
 
@@ -418,17 +515,22 @@ class MailOutbox:
         s = self._s
         try:
             await self._wait(hold)
-            if hold.cancelled.is_set():
+            mailbox = hold.mailbox
+            if hold.cancelled.is_set() or not self.may_leave(mailbox):
                 await self._settle(hold, "cancelled")
                 return
-            hold.state = "sending"
-            hold.entry["status"] = "sending"
-            mailbox = hold.mailbox
             raw = await mailbox.draft(hold.uid)
             if digest_of(raw) != hold.digest:
                 await self._settle(hold, "failed", s.mail_send_changed)
                 return
             data, copy, recipients = outgoing(raw, mailbox.address)
+            # Checked again with nothing awaited before the send starts: a cancel or a
+            # switch turned off while the draft was read still stops it.
+            if hold.cancelled.is_set() or not self.may_leave(mailbox):
+                await self._settle(hold, "cancelled")
+                return
+            hold.state = "sending"
+            hold.entry["status"] = "sending"
             refused = await asyncio.to_thread(
                 self._smtp, mailbox.account, mailbox.address, recipients, data, s
             )

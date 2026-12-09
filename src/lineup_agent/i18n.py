@@ -466,6 +466,7 @@ class Strings:
     # it failed, and why an account can't send.
     mail_send_summary: str  # {account} {sender} {what}
     mail_send_bcc: str  # {bcc}
+    mail_send_count: str  # {count}
     mail_send_held: str  # {seconds}
     mail_send_now: str
     mail_send_question: str  # {subject} {to} {seconds}
@@ -1391,6 +1392,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_attach="attach {files}",
         mail_send_summary="Send the email from {account} ({sender}) — {what}",
         mail_send_bcc="bcc {bcc}",
+        mail_send_count="recipients in all: {count}",
         mail_send_held="sending in {seconds} s: you can still cancel",
         mail_send_now="sending now",
         mail_send_question="Sending “{subject}” to {to} in {seconds} s.",
@@ -2413,6 +2415,7 @@ LANGUAGES: dict[str, Strings] = {
         draft_attach="joindre {files}",
         mail_send_summary="Envoyer le mail de {account} ({sender}) — {what}",
         mail_send_bcc="cci {bcc}",
+        mail_send_count="destinataires en tout : {count}",
         mail_send_held="envoi dans {seconds} s : tu peux encore annuler",
         mail_send_now="envoi en cours",
         mail_send_question="J'envoie « {subject} » à {to} dans {seconds} s.",

@@ -601,6 +601,8 @@ FEATURES: tuple[Feature, ...] = (
             "A draft leaves only when you tap Send on that exact email.",
             "Un brouillon ne part que quand tu appuies sur Envoyer pour ce mail précis.",
         ),
+        # Turned off in the app, every send still held is cancelled at once
+        # (MailOutbox.enabled), so its cancel route has nothing left to stop.
         paths=("/mail/send",),
         requires=lambda s: any(a.write and a.smtp_server for a in s.mail_accounts),
     ),

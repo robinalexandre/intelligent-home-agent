@@ -3,7 +3,6 @@ tap on that exact email (mail_send.py, docs/mail-calendar.md#sending-an-email)."
 
 from __future__ import annotations
 
-import re
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -18,11 +17,6 @@ if TYPE_CHECKING:
 
 # A card read when the call was parked serves its one line too, for that long.
 _CARD_SECONDS = 60
-
-
-def _plain(value: Any, length: int) -> str:
-    # Written by others: it can't pass for the end of the line the user approves.
-    return re.sub(r"[«»‹›\"“”]", "", " ".join(str(value or "").split()))[:length]
 
 
 def build_mail_send_tools(outbox: MailOutbox | None, language: str = "en") -> list[Tool]:
@@ -52,29 +46,19 @@ def build_mail_send_tools(outbox: MailOutbox | None, language: str = "en") -> li
         mailbox = account(args.get("account"))
         uid = draft_id(args.get("id"))
         found = mail_send.email_card(mailbox.name, await mailbox.draft(uid))
-        cards[(mailbox.name, uid)] = (time.monotonic(), found)
+        cards[found["digest"]] = (time.monotonic(), found)
+        for old in [d for d, (at, _) in cards.items() if time.monotonic() - at > _CARD_SECONDS]:
+            cards.pop(old, None)
         return found
 
     async def describe(args: dict[str, Any]) -> str:
-        mailbox = account(args.get("account"))
-        uid = draft_id(args.get("id"))
-        kept = cards.get((mailbox.name, uid))
-        found = kept[1] if kept and time.monotonic() - kept[0] < _CARD_SECONDS else None
-        if found is None:
-            found = await card(args)
-        what = [s.draft_to.format(to=_plain(", ".join(found["to"]), 300) or "—")]
-        if found["cc"]:
-            what.append(s.draft_cc.format(cc=_plain(", ".join(found["cc"]), 300)))
-        if found["bcc"]:
-            what.append(s.mail_send_bcc.format(bcc=_plain(", ".join(found["bcc"]), 300)))
-        what.append(s.draft_subject.format(subject=_plain(found["subject"], 120)))
-        text = _plain(found["preview"], 400)
-        what.append(s.draft_text.format(text=f"{text[:150]}{'…' if len(text) > 150 else ''}"))
-        if files := [_plain(a["name"], 100) for a in found["attachments"]]:
-            what.append(s.draft_attach.format(files=", ".join(files)))
-        return s.mail_send_summary.format(
-            account=mailbox.name, sender=_plain(found["from"], 160), what="; ".join(what)
-        )
+        # The line of the very card pinned in the arguments, never of a later version.
+        pinned = str(args.get(PINNED_DIGEST) or "")
+        kept = cards.get(pinned)
+        found = kept[1] if kept else await card(args)
+        if pinned and found["digest"] != pinned:
+            raise ToolError(s.mail_send_changed)
+        return mail_send.approval_line(found, s)
 
     async def send_email_draft(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         if not (ctx.approving and ctx.tapped):
