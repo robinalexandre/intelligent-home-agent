@@ -260,8 +260,13 @@ FeatureState = {
   group and without a line.
 - `set_in`: where the user turns it on and off once it is set up. `app`: this list, when
   `switchable`. `device`: on each device, in the app's notification settings (`push`).
-  `server`: only in the server's `.env` (`handoff_signing`). A hub that predates the field
-  is read as `device` for `push` and `app` otherwise.
+  `server`: only in the server's `.env` (`handoff_signing`, and what the list shows so that
+  it holds every item of the setup though the app cannot set it yet: `telegram`, `ntfy`,
+  `voice_messages`, `icloud`, `drives`, `pictures`, `home_devices`, `home_assistant`,
+  `outdoor`, `place_names`, `departure_check`, `hosting`, `connectors`, `web_pages`,
+  `investigations`). A hub that predates the field is read as `device` for `push` and
+  `app` otherwise. None of these is ever in `GET /about`: no screen of the app depends on
+  them.
 - How the app reads one, in this order: `missing` set, it is still to connect (say
   `missing`, link `doc`); `set_in` `device`, a button to the notification settings;
   `switchable`, a switch on `on`; otherwise its state, on or off, without a switch (a hub

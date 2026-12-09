@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: b2eb7ff45bfe20a9e4988ed347e6abaf33e4bae2de339425390c933638870bb2
+source-sha256: 1e2ab16524015b38f242536563245e54f4e975dee2b4d9ff4efa744b63eaee1d
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -263,10 +263,14 @@ propre à chacun dans `DATA_DIR` et l'emportent sur les réglages du serveur.
 
 ## Éteindre et rallumer des fonctions depuis l'app
 
-Réglages › Fonctionnalités, dans l'app, liste toutes les fonctions en option, rangées dans
-les dix groupes de l'installation, chacune avec une ligne sur ce qu'elle fait et un état :
-activée, désactivée, à connecter (avec ce qui manque et son guide) ou, pour les
-notifications, réglée sur chaque appareil. Ce que vous avez choisi à l'installation sans
+Réglages › Fonctionnalités, dans l'app, liste toutes les fonctions en option, et tout ce que
+propose l'installation (Telegram, les espaces de stockage, les connecteurs, Home
+Assistant…), rangées dans les dix groupes de l'installation, chacune avec une ligne sur ce
+qu'elle fait et un état : activée, désactivée, à connecter (avec ce qui manque et son guide)
+ou, pour les notifications, réglée sur chaque appareil. Les groupes sont repliés au départ,
+chacun avec son nombre de fonctions et combien sont activées ; l'appareil retient ceux que
+vous avez ouverts. Une recherche en haut trouve une fonction par son nom, sa ligne ou son
+groupe, avec ou sans accents, et ouvre les groupes où elle se trouve. Ce que vous avez choisi à l'installation sans
 l'avoir encore connecté vient en premier (« 3 choses à connecter »). En éteindre une la
 cache partout dans l'app (écrans, cartes, widgets, raccourcis) et sur tous les appareils ;
 ses données restent, et la rallumer ramène tout. Une fonction qui est un simple interrupteur

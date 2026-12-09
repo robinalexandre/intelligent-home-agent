@@ -16,9 +16,15 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 PACKAGE = next(p for p in (ROOT / "src").iterdir() if (p / "hub_features.py").is_file())
-# Modules of tools/ with no feature of their own: the package, the registry's rules and the
-# reading of long results. Every other module, helpers included, has a line naming it.
-NOT_FEATURES = {"__init__", "base", "long_results"}
+# Modules of tools/ that are internal only, each with why. Every other module, helpers
+# included, has a line of docs/features.md naming it.
+NOT_FEATURES = {
+    "__init__": "the package: it only exports the factories",
+    "base": "Tool, ToolContext and ToolRegistry: the rules every tool runs under",
+    "long_results": "read_result_part, how the model reads a result too long for one read",
+}
+# The services docs/connectors.md documents: its table's first column.
+CONNECTOR_ROW = re.compile(r"^\| `([a-z0-9_]+)` \|", re.MULTILINE)
 
 
 def _load(name: str, path: Path):
@@ -334,7 +340,13 @@ def test_the_french_page_has_the_same_lines_as_the_english_one():
     en, fr = features("en"), features("fr")
     assert [len(c.features) for c in en.categories] == [len(c.features) for c in fr.categories]
     for a, b in zip(en.features, fr.features, strict=True):
-        assert (a.tools, a.hub, a.href, a.kind) == (b.tools, b.hub, b.href, b.kind), (
+        assert (a.tools, a.hub, a.connectors, a.href, a.kind) == (
+            b.tools,
+            b.hub,
+            b.connectors,
+            b.href,
+            b.kind,
+        ), (
             a.name,
             b.name,
         )
@@ -349,9 +361,21 @@ def test_every_registered_feature_and_tool_module_has_a_line():
     assert registered - lined_hub == set(), "add a line with <!-- hub: … --> to docs/features.md"
     assert lined_hub - registered == set()
     existing = {path.stem for path in (PACKAGE / "tools").glob("*.py")}
-    modules = existing - NOT_FEATURES
+    modules = existing - set(NOT_FEATURES)
     assert modules - lined_tools == set(), "add a line with <!-- tools: … --> to docs/features.md"
     assert lined_tools - existing == set()
+    assert set(NOT_FEATURES) <= existing and not set(NOT_FEATURES) & lined_tools
+    assert all(reason.strip() for reason in NOT_FEATURES.values())
+
+
+def test_every_documented_connector_has_a_line():
+    text = (ROOT / "docs" / "connectors.md").read_text()
+    table = text.split("## Services documented here", 1)[1].split("\n## ", 1)[0]
+    documented = set(CONNECTOR_ROW.findall(table))
+    assert {"qonto", "private_bridge", "data_gouv"} <= documented
+    lined = {name for f in features("en").features for name in f.connectors}
+    assert documented - lined == set(), "add a line with <!-- connectors: … --> to docs/features.md"
+    assert lined - documented == set(), "a line names a connector docs/connectors.md lacks"
 
 
 def test_a_line_that_breaks_the_structure_is_refused():
@@ -360,6 +384,10 @@ def test_a_line_that_breaks_the_structure_is_refused():
         "- **A**: does a. _Built in._ [More](x.md)\n"
     )
     assert docsite.parse_features(good, "en").features[0].built_in
+    named = docsite.parse_features(
+        good.replace("(x.md)", "(x.md) <!-- tools: a; hub: b; connectors: c, d -->"), "en"
+    ).features[0]
+    assert (named.tools, named.hub, named.connectors) == (("a",), ("b",), ("c", "d"))
     for bad in (
         good.replace("_Built in._", "_Built-in._"),
         good.replace("_Built in._", "_Optional._"),

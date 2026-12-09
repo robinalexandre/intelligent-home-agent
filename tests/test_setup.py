@@ -648,9 +648,10 @@ def test_the_menu_is_in_the_setup_pages_groups_and_a_groups_name_picks_all_of_it
     assert sorted(setup.ASK_ORDER) == sorted(setup.FEATURES)
     assert not groups & set(setup.FEATURES)  # a group's name never hides an entry's
     # Every item of the groups is set up by an entry of the menu (but the check before you
-    # leave, on by default and set by hand).
+    # leave, on by default and set by hand, and the connectors: one line of JSON that
+    # scripts/mcp_login.py prints, docs/connectors.md).
     for item in setup.feature_groups.ITEMS.values():
-        assert item.wizard in setup.FEATURES or item.key == "departure", item.key
+        assert item.wizard in setup.FEATURES or item.key in {"departure", "connectors"}, item.key
     # A group's name picks all of it; none picks nothing.
     read, _ = scripted(["mail_calendar, sentinel"])
     picked = setup.Prompter(read, None, lambda _: None).choose(

@@ -66,6 +66,18 @@ Any other bank, a hosting provider or an accounting tool works the same way with
 address and scopes. A service whose MCP server only runs on your own computer (started by a command
 rather than reached at an address) is not supported yet.
 
+## Services documented here
+
+The connectors these docs walk through. Each one has its line in the
+[list of everything Lineup can do](features.md), and a test keeps it so: a service added to
+this table needs its line there, named by its key.
+
+| Key | Service | What it gives | How |
+|---|---|---|---|
+| `qonto` | Qonto | A business bank account: its organization, clients and invoices, read-only with the scopes above. | The example above. |
+| `private_bridge` | The private bridge | A browser on your own computer, for the few sites that refuse a server. | [private-bridge.md](private-bridge.md) |
+| `data_gouv` | data.gouv.fr | France's open data platform, read-only, no login. | Built in, without an `MCP_SERVERS` entry: [web.md](web.md#frances-public-open-data) |
+
 ## What the agent may do
 
 The rules are enforced by the code, whatever the model or a message says:

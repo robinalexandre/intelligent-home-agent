@@ -152,7 +152,8 @@ def test_the_assistants_own_features_are_listed_for_their_switch():
         assert feature.in_app or not feature.paths
         for key in feature.off or {}:
             assert key in Settings.model_fields, key
-        if not feature.in_app and feature.field is None:
+        # One the app may switch says what turning it off sets; one it only shows, not yet.
+        if not feature.in_app and feature.field is None and feature.switch:
             assert feature.off, feature.name
 
 
@@ -313,9 +314,10 @@ def test_the_features_say_where_each_is_switched_and_where_it_belongs(app):
     state = features(app)
     assert state["push"]["set_in"] == "device"
     assert state["handoff_signing"]["set_in"] == "server"
-    assert {
-        f["set_in"] for name, f in state.items() if name not in {"push", "handoff_signing"}
-    } == {"app"}
+    shown = {f.name for f in FEATURES if not f.switch and not f.per_device}
+    assert {"handoff_signing", "telegram", "connectors", "drives"} <= shown
+    assert {state[name]["set_in"] for name in shown} == {"server"}
+    assert {f["set_in"] for name, f in state.items() if name not in {"push", *shown}} == {"app"}
     assert [f["name"] for f in state.values() if f["group"] is None] == []
     assert state["reminders"]["group"] == "work_code" and state["reminders"]["doc"] == "tasks.md"
     assert state["chat"]["group"] == state["requests"]["group"] == "talk"
@@ -440,6 +442,35 @@ def test_handoff_signing_is_set_on_the_server_only(app, env):
     # Even written by hand, features.json neither turns it on nor hides it.
     (env / "hub" / "features.json").write_text(json.dumps({"handoff_signing": True}))
     assert with_choices(Settings()).hub_signing is False
+
+
+def test_the_list_shows_everything_the_setup_offers():
+    """Every item of the setup (feature_groups.ITEMS) has its row in the app's list, so a
+    user finds there whatever they could have turned on at setup."""
+    from lineup_agent import feature_groups
+
+    for item in feature_groups.ITEMS.values():
+        assert item.hub, f"{item.key}: add a Feature to hub_features.FEATURES"
+
+
+def test_what_the_app_only_shows_says_its_state_and_where_it_is_set(app, monkeypatch):
+    monkeypatch.setenv("NTFY_URL", "https://ntfy.example.com/topic")
+    monkeypatch.setenv("WEB_PAGES_ENABLED", "false")
+    get_settings.cache_clear()
+    app.app.state.settings = get_settings()
+    app.app.state.hub_switches.env = get_settings()
+    state = features(app)
+    assert state["ntfy"]["on"] is True and state["ntfy"]["missing"] is None
+    assert state["ntfy"]["switchable"] is False and state["ntfy"]["set_in"] == "server"
+    assert state["ntfy"]["group"] == "talk"
+    assert state["web_pages"]["on"] is False and state["web_pages"]["missing"] is None
+    assert state["connectors"]["on"] is False and "MCP_SERVERS" in state["connectors"]["missing"]
+    assert state["connectors"]["group"] == "money" and state["connectors"]["doc"] == "connectors.md"
+    assert state["telegram"]["missing"] and state["home_devices"]["group"] == "home_car"
+    body = assert_error(app.put(f"{BASE}/features/ntfy", json={"on": False}), 400, "bad_request")
+    assert "on the server (NTFY_URL)" in body["detail"]
+    # Nothing it only shows is listed by GET /about: the app's screens are unchanged.
+    assert not {"ntfy", "web_pages", "connectors", "telegram"} & set(about(app))
 
 
 def test_the_overview_is_always_on_with_the_hub(app):

@@ -338,7 +338,9 @@ _ITEM = re.compile(
     r"(?: \[(?P<more>[^\]]+)\]\((?P<href>[^)\s]+)\))?"
     r"(?: <!-- (?P<keys>[^>]*?) -->)?$"
 )
-_KEYS = re.compile(r"^(tools|hub): ([a-z0-9_]+(?:, [a-z0-9_]+)*)$")
+# What a line names: modules of tools/, features of hub_features.FEATURES, and the services
+# docs/connectors.md documents (its "Services documented here" table).
+_KEYS = re.compile(r"^(tools|hub|connectors): ([a-z0-9_]+(?:, [a-z0-9_]+)*)$")
 _CATEGORY = re.compile(
     r"^<!-- category: (?P<slug>[a-z][a-z0-9-]{0,30})(?:; alt: (?P<alt>[^<>]+))? -->$"
 )
@@ -357,6 +359,7 @@ class Feature:
     href: str
     tools: tuple[str, ...]
     hub: tuple[str, ...]
+    connectors: tuple[str, ...] = ()
 
     @property
     def built_in(self) -> bool:
@@ -388,14 +391,14 @@ class FeaturePage:
 
 
 def _keys(raw: str | None, where: str) -> dict[str, tuple[str, ...]]:
-    keys: dict[str, tuple[str, ...]] = {"tools": (), "hub": ()}
+    keys: dict[str, tuple[str, ...]] = {"tools": (), "hub": (), "connectors": ()}
     for part in (raw or "").split(";"):
         part = part.strip()
         if not part:
             continue
         match = _KEYS.match(part)
         if not match:
-            raise DocsError(f"{where}: keys are 'tools: a, b; hub: c', not {part!r}")
+            raise DocsError(f"{where}: keys are 'tools: a, b; hub: c; connectors: d', not {part!r}")
         keys[match.group(1)] = tuple(match.group(2).split(", "))
     return keys
 
@@ -452,6 +455,7 @@ def parse_features(text: str, lang: str) -> FeaturePage:
                     href=match.group("href") or "",
                     tools=keys["tools"],
                     hub=keys["hub"],
+                    connectors=keys["connectors"],
                 )
             )
         elif line.strip():

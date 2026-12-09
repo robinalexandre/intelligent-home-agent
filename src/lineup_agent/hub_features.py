@@ -8,7 +8,8 @@ setting in ``.env`` is the default; a switch made in the app is kept in
 from the app and answers its routes ``404``; its data stays where it is, so turning it on
 again brings everything back.
 
-A new feature the app checks for adds one ``Feature`` to ``FEATURES``.
+A new feature the app checks for adds one ``Feature`` to ``FEATURES``. So does a new item of
+the setup (``feature_groups.ITEMS``): the app's list shows everything the setup offers.
 """
 
 from __future__ import annotations
@@ -70,8 +71,9 @@ class Feature:
     - ``requires``: for a boolean setting, whether the rest of what it needs is set, so the
       app may turn it on without a new secret.
     - ``switch``: false when the app has its own place for it (push, ``per_device``), or
-      when only the server's ``.env`` may turn it on or off (the hub's handoff signing); the
-      app then only sees it, and ``features.json`` never changes it.
+      when only the server's ``.env`` may turn it on or off (the hub's handoff signing, and
+      for now what the setup offers that the app cannot set yet: Telegram, the drives, the
+      connectors…); the app then only sees it, and ``features.json`` never changes it.
     - ``runs``: for a feature of the assistant (dreams, the car): whether it runs with these
       settings; a switch applies at the server's next start. It is in ``GET /about`` only
       when it has a screen (``paths``, the dreams) and its module serves it.
@@ -1016,6 +1018,371 @@ FEATURES: tuple[Feature, ...] = (
         off={"waha_url": None},
         service="whatsapp",
     ),
+    # Shown only, so the app's list holds everything the setup offers: set in the server's
+    # settings, which the app cannot write yet (switch=False).
+    Feature(
+        "telegram",
+        "TELEGRAM_BOT_TOKEN",
+        {"en": "Telegram", "fr": "Telegram", "es": "Telegram", "zh": "Telegram"},
+        _wizard(
+            "Needs a Telegram bot (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)",
+            "Il faut un bot Telegram (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)",
+            "Necesita un bot de Telegram (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_IDS)",
+            "需要一个 Telegram 机器人（TELEGRAM_BOT_TOKEN、TELEGRAM_CHAT_IDS）",
+        ),
+        _about(
+            "Talk to the assistant through a Telegram bot of your own.",
+            "Parle à l'assistant par ton propre bot Telegram.",
+            "Habla con el asistente a través de tu propio bot de Telegram.",
+            "通过你自己的 Telegram 机器人和助手聊天。",
+        ),
+        runs=lambda s: s.telegram_enabled,
+        switch=False,
+    ),
+    Feature(
+        "ntfy",
+        "NTFY_URL",
+        {
+            "en": "Push notifications (ntfy)",
+            "fr": "Notifications push (ntfy)",
+            "es": "Notificaciones push (ntfy)",
+            "zh": "推送通知（ntfy）",
+        },
+        _wizard(
+            "Needs an ntfy topic (NTFY_URL)",
+            "Il faut un sujet ntfy (NTFY_URL)",
+            "Necesita un tema de ntfy (NTFY_URL)",
+            "需要一个 ntfy 主题（NTFY_URL）",
+        ),
+        _about(
+            "Briefings, reports and alerts pushed to any phone or computer.",
+            "Briefings, comptes rendus et alertes poussés sur tout téléphone ou ordinateur.",
+            "Resúmenes, informes y avisos enviados a cualquier teléfono u ordenador.",
+            "简报、报告和提醒推送到任何手机或电脑。",
+        ),
+        runs=lambda s: bool(s.ntfy_url),
+        switch=False,
+    ),
+    Feature(
+        "voice_messages",
+        "WHISPER_MODEL",
+        {
+            "en": "Voice messages understood",
+            "fr": "Messages vocaux compris",
+            "es": "Entiende los mensajes de voz",
+            "zh": "听懂语音消息",
+        },
+        _wizard(
+            "Needs the voice extra and WHISPER_MODEL",
+            "Il faut l'option voice et WHISPER_MODEL",
+            "Necesita el extra voice y WHISPER_MODEL",
+            "需要 voice 扩展和 WHISPER_MODEL",
+        ),
+        _about(
+            "Talk instead of typing; your voice is turned into text on your server.",
+            "Parle au lieu d'écrire ; ta voix devient du texte sur ton serveur.",
+            "Habla en vez de escribir; tu voz se pasa a texto en tu servidor.",
+            "说话代替打字；你的语音在你自己的服务器上转成文字。",
+        ),
+        runs=lambda s: bool(s.whisper_model),
+        switch=False,
+    ),
+    Feature(
+        "icloud",
+        "ICLOUD_APPLE_ID",
+        {
+            "en": "Apple Reminders, Notes and Find My",
+            "fr": "Rappels, Notes et Localiser d'Apple",
+            "es": "Recordatorios, Notas y Buscar de Apple",
+            "zh": "Apple 提醒事项、备忘录和查找",
+        },
+        _wizard(
+            "Needs an iCloud login (ICLOUD_APPLE_ID)",
+            "Il faut une connexion iCloud (ICLOUD_APPLE_ID)",
+            "Necesita iniciar sesión en iCloud (ICLOUD_APPLE_ID)",
+            "需要登录 iCloud（ICLOUD_APPLE_ID）",
+        ),
+        _about(
+            "Your Apple reminders, notes and devices, through your iCloud login.",
+            "Tes rappels, notes et appareils Apple, par ta connexion iCloud.",
+            "Tus recordatorios, notas y dispositivos de Apple, con tu sesión de iCloud.",
+            "通过你的 iCloud 登录，读取 Apple 提醒事项、备忘录和设备。",
+        ),
+        runs=lambda s: bool(s.icloud_apple_id),
+        switch=False,
+    ),
+    Feature(
+        "drives",
+        "DRIVES",
+        {
+            "en": "Drives",
+            "fr": "Espaces de stockage",
+            "es": "Espacios de almacenamiento",
+            "zh": "云盘和存储",
+        },
+        _wizard(
+            "Needs the drive container and a drive (DRIVES)",
+            "Il faut le conteneur des espaces et un espace (DRIVES)",
+            "Necesita el contenedor de almacenamiento y un espacio (DRIVES)",
+            "需要存储容器和一个存储空间（DRIVES）",
+        ),
+        _about(
+            "Google Drive, iCloud Drive, OneDrive, your NAS: searched, read and filed.",
+            "Google Drive, iCloud Drive, OneDrive, ton NAS : cherchés, lus et rangés.",
+            "Google Drive, iCloud Drive, OneDrive, tu NAS: buscados, leídos y ordenados.",
+            "Google Drive、iCloud 云盘、OneDrive、你的 NAS：搜索、阅读和整理。",
+        ),
+        runs=lambda s: bool(s.drive_url and s.drives),
+        switch=False,
+    ),
+    Feature(
+        "pictures",
+        "GENERATION_GEMINI_API_KEY or GENERATION_OPENAI_API_KEY",
+        {
+            "en": "Pictures and clips made for you",
+            "fr": "Images et clips créés pour toi",
+            "es": "Imágenes y clips hechos para ti",
+            "zh": "为你生成的图片和短片",
+        },
+        _wizard(
+            "Needs a Google or OpenAI key (GENERATION_GEMINI_API_KEY, GENERATION_OPENAI_API_KEY)",
+            "Il faut une clé Google ou OpenAI (GENERATION_GEMINI_API_KEY, "
+            "GENERATION_OPENAI_API_KEY)",
+            "Necesita una clave de Google u OpenAI (GENERATION_GEMINI_API_KEY, "
+            "GENERATION_OPENAI_API_KEY)",
+            "需要 Google 或 OpenAI 密钥（GENERATION_GEMINI_API_KEY、GENERATION_OPENAI_API_KEY）",
+        ),
+        _about(
+            "Pictures and short videos drawn by an AI from what you describe.",
+            "Des images et de courtes vidéos dessinées par une IA d'après ta description.",
+            "Imágenes y vídeos cortos que una IA crea a partir de lo que describes.",
+            "根据你的描述，由 AI 生成图片和短视频。",
+        ),
+        runs=lambda s: bool(s.generation_gemini_api_key or s.generation_openai_api_key),
+        switch=False,
+    ),
+    Feature(
+        "home_devices",
+        "HUE_BRIDGE_URL, NUKI_API_TOKEN, NETATMO_REFRESH_TOKEN…",
+        {
+            "en": "Lights, lock, TV, speaker, pets",
+            "fr": "Lumières, serrure, télé, enceinte, animaux",
+            "es": "Luces, cerradura, tele, altavoz, mascotas",
+            "zh": "灯、门锁、电视、音箱、宠物",
+        },
+        _wizard(
+            "Needs a device set up: Hue, Nuki, Netatmo, PetKit, Devialet, Android TV or Apple TV",
+            "Il faut un appareil configuré : Hue, Nuki, Netatmo, PetKit, Devialet, Android TV "
+            "ou Apple TV",
+            "Necesita un dispositivo configurado: Hue, Nuki, Netatmo, PetKit, Devialet, Android "
+            "TV o Apple TV",
+            "需要配置一台设备：Hue、Nuki、Netatmo、PetKit、Devialet、Android TV 或 Apple TV",
+        ),
+        _about(
+            "Hue, Nuki, Netatmo, PetKit, Devialet and TVs driven directly.",
+            "Hue, Nuki, Netatmo, PetKit, Devialet et les télés pilotés directement.",
+            "Hue, Nuki, Netatmo, PetKit, Devialet y las teles, controlados directamente.",
+            "直接控制 Hue、Nuki、Netatmo、PetKit、Devialet 和电视。",
+        ),
+        runs=lambda s: bool(
+            s.hue_bridge_url
+            or s.nuki_api_token
+            or s.netatmo_refresh_token
+            or s.petkit_username
+            or s.devialet_url
+            or s.android_tv_host
+            or s.apple_devices.strip()
+        ),
+        switch=False,
+    ),
+    Feature(
+        "home_assistant",
+        "HA_TOKEN",
+        {
+            "en": "Home Assistant",
+            "fr": "Home Assistant",
+            "es": "Home Assistant",
+            "zh": "Home Assistant",
+        },
+        _wizard(
+            "Needs a Home Assistant token (HA_URL, HA_TOKEN)",
+            "Il faut un jeton Home Assistant (HA_URL, HA_TOKEN)",
+            "Necesita un token de Home Assistant (HA_URL, HA_TOKEN)",
+            "需要 Home Assistant 令牌（HA_URL、HA_TOKEN）",
+        ),
+        _about(
+            "Whatever your Home Assistant controls, read and driven.",
+            "Tout ce que pilote ton Home Assistant, lu et commandé.",
+            "Todo lo que controla tu Home Assistant, leído y manejado.",
+            "读取和控制你的 Home Assistant 所管理的一切。",
+        ),
+        runs=lambda s: s.ha_token is not None,
+        switch=False,
+    ),
+    Feature(
+        "outdoor",
+        "OUTDOOR_ACTIVITIES",
+        {
+            "en": "Wind, surf and weather windows",
+            "fr": "Vent, surf et créneaux météo",
+            "es": "Viento, surf y ventanas de buen tiempo",
+            "zh": "风、浪和适宜天气时段",
+        },
+        _wizard(
+            "Needs your activities (OUTDOOR_ACTIVITIES) and spots",
+            "Il faut tes activités (OUTDOOR_ACTIVITIES) et tes spots",
+            "Necesita tus actividades (OUTDOOR_ACTIVITIES) y tus spots",
+            "需要你的活动（OUTDOOR_ACTIVITIES）和地点",
+        ),
+        _about(
+            "The wind per spot, the waves per beach, a dry window for a ride.",
+            "Le vent par spot, les vagues par plage, un créneau sec pour une sortie.",
+            "El viento por spot, las olas por playa, una ventana seca para salir.",
+            "每个地点的风、每片海滩的浪，以及适合出行的无雨时段。",
+        ),
+        runs=lambda s: bool(s.outdoor_activities),
+        switch=False,
+    ),
+    Feature(
+        "place_names",
+        "LOCATION_PLACE_NAMES",
+        {
+            "en": "Streets and towns named",
+            "fr": "Rues et villes nommées",
+            "es": "Calles y ciudades con nombre",
+            "zh": "街道和城镇名称",
+        },
+        _wizard(
+            "Needs LOCATION_ENABLED",
+            "Il faut LOCATION_ENABLED",
+            "Necesita LOCATION_ENABLED",
+            "需要 LOCATION_ENABLED",
+        ),
+        _about(
+            "Your position said with its street and town, from OpenStreetMap.",
+            "Ta position dite avec sa rue et sa ville, d'après OpenStreetMap.",
+            "Tu posición dicha con su calle y su ciudad, según OpenStreetMap.",
+            "根据 OpenStreetMap，用街道和城镇说出你的位置。",
+        ),
+        requires=lambda s: s.location_enabled,
+        runs=lambda s: s.location_place_names and s.location_enabled,
+        switch=False,
+    ),
+    Feature(
+        "departure_check",
+        "DEPARTURE_CHECK",
+        {
+            "en": "The check before you leave",
+            "fr": "Le point avant de partir",
+            "es": "La revisión antes de salir",
+            "zh": "出门前检查",
+        },
+        _wizard(
+            "Needs DEPARTURE_CHECK",
+            "Il faut DEPARTURE_CHECK",
+            "Necesita DEPARTURE_CHECK",
+            "需要 DEPARTURE_CHECK",
+        ),
+        _about(
+            "What is still unlocked, on or playing, fixed on your yes.",
+            "Ce qui est encore ouvert, allumé ou en lecture, réglé sur ton accord.",
+            "Lo que sigue abierto, encendido o sonando, resuelto con tu sí.",
+            "还没锁、还开着或还在播放的东西，经你同意后处理。",
+        ),
+        runs=lambda s: s.departure_check,
+        switch=False,
+    ),
+    Feature(
+        "hosting",
+        "HOSTING_API_TOKEN",
+        {"en": "Your servers", "fr": "Tes serveurs", "es": "Tus servidores", "zh": "你的服务器"},
+        _wizard(
+            "Needs a hosting API token (HOSTING_PROVIDER, HOSTING_API_TOKEN)",
+            "Il faut un jeton d'API d'hébergeur (HOSTING_PROVIDER, HOSTING_API_TOKEN)",
+            "Necesita un token de API del proveedor (HOSTING_PROVIDER, HOSTING_API_TOKEN)",
+            "需要托管服务商的 API 令牌（HOSTING_PROVIDER、HOSTING_API_TOKEN）",
+        ),
+        _about(
+            "State, backups and logs of your servers at Hostinger or Hetzner Cloud.",
+            "État, sauvegardes et journaux de tes serveurs chez Hostinger ou Hetzner Cloud.",
+            "Estado, copias y registros de tus servidores en Hostinger o Hetzner Cloud.",
+            "你在 Hostinger 或 Hetzner Cloud 上服务器的状态、备份和日志。",
+        ),
+        runs=lambda s: bool(s.hosting_provider and s.hosting_api_token),
+        switch=False,
+    ),
+    Feature(
+        "connectors",
+        "MCP_SERVERS",
+        {
+            "en": "Connectors (MCP): your bank, your tools",
+            "fr": "Connecteurs (MCP) : ta banque, tes outils",
+            "es": "Conectores (MCP): tu banco, tus herramientas",
+            "zh": "连接器（MCP）：你的银行和工具",
+        },
+        _wizard(
+            "Needs the service's MCP server and a login (MCP_SERVERS)",
+            "Il faut le serveur MCP du service et une connexion (MCP_SERVERS)",
+            "Necesita el servidor MCP del servicio y un inicio de sesión (MCP_SERVERS)",
+            "需要该服务的 MCP 服务器和登录（MCP_SERVERS）",
+        ),
+        _about(
+            "Qonto or any service with an MCP server: read freely, changed on your yes.",
+            "Qonto ou tout service avec un serveur MCP : lu librement, modifié sur ton accord.",
+            "Qonto o cualquier servicio con servidor MCP: se lee libremente, se cambia con tu sí.",
+            "Qonto 或任何有 MCP 服务器的服务：可随意读取，经你同意才修改。",
+        ),
+        runs=lambda s: bool(s.mcp_servers),
+        switch=False,
+    ),
+    Feature(
+        "web_pages",
+        "WEB_PAGES_ENABLED",
+        {
+            "en": "Public web pages read",
+            "fr": "Pages web publiques lues",
+            "es": "Lectura de páginas web públicas",
+            "zh": "阅读公开网页",
+        },
+        _wizard(
+            "Needs WEB_PAGES_ENABLED",
+            "Il faut WEB_PAGES_ENABLED",
+            "Necesita WEB_PAGES_ENABLED",
+            "需要 WEB_PAGES_ENABLED",
+        ),
+        _about(
+            "Public pages and documents read from site to site; hostile pages caught.",
+            "Pages et documents publics lus de site en site ; les pages hostiles repérées.",
+            "Páginas y documentos públicos leídos de sitio en sitio; detecta las hostiles.",
+            "逐站阅读公开网页和文档，并识别恶意页面。",
+        ),
+        runs=lambda s: s.web_pages_enabled,
+        switch=False,
+    ),
+    Feature(
+        "investigations",
+        "INVESTIGATIONS_ENABLED",
+        {
+            "en": "Investigations",
+            "fr": "Enquêtes",
+            "es": "Investigaciones",
+            "zh": "调查",
+        },
+        _wizard(
+            "Needs INVESTIGATIONS_ENABLED",
+            "Il faut INVESTIGATIONS_ENABLED",
+            "Necesita INVESTIGATIONS_ENABLED",
+            "需要 INVESTIGATIONS_ENABLED",
+        ),
+        _about(
+            "A photo's metadata, a reverse image search, a domain's owner and archives.",
+            "Les métadonnées d'une photo, une image retrouvée, un domaine et ses archives.",
+            "Los metadatos de una foto, una búsqueda inversa de imagen, un dominio y su archivo.",
+            "照片的元数据、以图搜图、域名的注册信息和存档。",
+        ),
+        runs=lambda s: s.investigations_enabled,
+        switch=False,
+    ),
 )
 
 BY_NAME: dict[str, Feature] = {feature.name: feature for feature in FEATURES}
@@ -1347,7 +1714,7 @@ async def switch_feature(name: str, request: Request, me: AppDevice) -> Response
         raise invalid("on", "on must be true or false.")
     state = _State(request.app, feature)
     if not feature.switch:
-        where = f"on the server ({feature.setting})" if feature.field else "on each device"
+        where = "on each device" if feature.per_device else f"on the server ({feature.setting})"
         raise bad_request(f"{feature.label['en']} is set {where}, not here.")
     if not state.ready:
         raise HubError(
