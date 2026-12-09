@@ -520,7 +520,7 @@ class AppChat:
             Event(
                 kind="chat.proposal",
                 item_id=f"{thread}-{secrets.token_hex(4)}",
-                space=self._space("\n".join([json.dumps(proposals, default=str), body])),
+                space=self._space("\n".join([*text_leaves(proposals), body])),
                 title=self.assistant_name or "Lineup",
                 body=body,
                 thread="chat",
