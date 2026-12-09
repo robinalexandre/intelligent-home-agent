@@ -460,10 +460,11 @@ class TelegramChannel:
         text = str(message.get("text") or message.get("caption") or "").strip()
         quoted, whose = self._quoted(message)
         forwarded = "forward_origin" in message or "forward_date" in message
+        if forwarded:
+            # Someone else's words, whatever it quotes: data, never a request.
+            whose = "other"
         if forwarded and text:
-            # Someone else's words: data the user wants read, never a request.
             text = forwarded_note("A message", text)
-            whose = whose or "other"
         files = None
         aloud = False
         found = _file_of(message)
@@ -484,7 +485,6 @@ class TelegramChannel:
                     return
                 if forwarded:
                     said = forwarded_note("A voice message", said)
-                    whose = whose or "other"
                 said, aloud = voice_note(said, self._speaker, forwarded)
                 text = said + (f"\n\n{text}" if text else "")
             else:

@@ -111,13 +111,79 @@ def _account(address: str) -> str:
     return address.split("@", 1)[0].split(":", 1)[0]
 
 
+# Envelopes WhatsApp puts around a message (disappearing, view once, a captioned document,
+# an edit): the message itself is inside.
+_WRAPPERS = (
+    "ephemeralMessage",
+    "viewOnceMessage",
+    "viewOnceMessageV2",
+    "viewOnceMessageV2Extension",
+    "documentWithCaptionMessage",
+    "editedMessage",
+)
+
+
+def _raw_message(message: dict[str, Any]) -> dict[str, Any] | None:
+    """The WhatsApp message itself, out of its envelopes: GOWS keeps it in
+    ``_data.Message``, NOWEB in ``_data.message``; None when there is none to read."""
+    data = message.get("_data")
+    raw = (data.get("Message") or data.get("message")) if isinstance(data, dict) else None
+    for _ in range(4):
+        if not isinstance(raw, dict):
+            return None
+        inner = next(
+            (
+                raw[w]["message"]
+                for w in _WRAPPERS
+                if isinstance(raw.get(w), dict) and isinstance(raw[w].get("message"), dict)
+            ),
+            None,
+        )
+        if inner is None:
+            break
+        raw = inner
+    return raw if isinstance(raw, dict) and raw else None
+
+
+def _context_forwarded(context: Any) -> bool:
+    return isinstance(context, dict) and (
+        context.get("isForwarded") is True or bool(context.get("forwardingScore"))
+    )
+
+
 def _forwarded(message: dict[str, Any]) -> bool:
-    """Whether WhatsApp marks the message as forwarded (GOWS keeps it in the raw message)."""
-    raw = ((message.get("_data") or {}).get("Message")) or {}
+    """Whether WhatsApp marks the message as forwarded, as any engine says it: WEBJS at
+    the top of ``_data``, GOWS and NOWEB in the raw message's context."""
+    data = message.get("_data")
+    if isinstance(data, dict) and (data.get("isForwarded") is True or data.get("forwardingScore")):
+        return True
+    raw = _raw_message(message) or {}
     return any(
-        isinstance(part, dict) and (part.get("contextInfo") or {}).get("isForwarded") is True
+        isinstance(part, dict) and _context_forwarded(part.get("contextInfo"))
         for part in raw.values()
     )
+
+
+def _surely_not_forwarded(message: dict[str, Any]) -> bool:
+    """Whether the message is known not to be forwarded: only a shape this code reads
+    says so (WEBJS's flag, or a raw text message without a forwarded context). Anything
+    else, missing details included, is not known: the caller takes the stricter case."""
+    if _forwarded(message):
+        return False
+    data = message.get("_data")
+    if isinstance(data, dict) and "isForwarded" in data:
+        return data["isForwarded"] is False
+    raw = _raw_message(message)
+    if raw is None:
+        return False
+    if isinstance(raw.get("conversation"), str):
+        # A plain text: WhatsApp sends a forwarded one as an extended text with its flag.
+        return True
+    extended = raw.get("extendedTextMessage")
+    if isinstance(extended, dict):
+        context = extended.get("contextInfo")
+        return context is None or (isinstance(context, dict) and not _context_forwarded(context))
+    return False
 
 
 class Waha:
@@ -631,7 +697,7 @@ class WhatsAppChannel:
             and found.get("source") != "api"
             and not found.get("hasMedia")
             and (self._own_number or not body.startswith(self._marker))
-            and not _forwarded(found)
+            and _surely_not_forwarded(found)
         )
 
     async def _sent_by_agent(self, short: str) -> bool:
@@ -670,6 +736,12 @@ class WhatsAppChannel:
             return
         text = (message.get("body") or "").strip()
         quoted, whose = await self._quoted(message)
+        forwarded = _forwarded(message)
+        if forwarded:
+            # Someone else's words, whatever it quotes: data, never a request.
+            whose = "other"
+            if text and not message.get("hasMedia"):
+                text = forwarded_note("A message", text)
         files = None
         aloud = False
         if message.get("hasMedia"):
@@ -690,11 +762,9 @@ class WhatsAppChannel:
                         reply_to=await self._quote_if_followed(message),
                     )
                     return
-                forwarded = _forwarded(message)
                 if forwarded:
                     # Someone else's words: data the user wants heard, never a request.
                     said = forwarded_note("A voice message", said)
-                    whose = whose or "other"
                 said, aloud = voice_note(said, self._speaker, forwarded)
                 text = said + (f"\n\n{text}" if text else "")
             else:

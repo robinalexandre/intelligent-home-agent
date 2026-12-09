@@ -262,8 +262,11 @@ async def test_a_reply_brings_the_message_it_points_at():
             200, json={**message("m0", 90, "My shelf quote"), "_data": forwarded}
         )
     )
+    typed = {"Message": {"conversation": "Book the table"}}
     respx.get(f"{MESSAGES}/m00").mock(
-        return_value=httpx.Response(200, json=message("m00", 91, "Book the table"))
+        return_value=httpx.Response(
+            200, json={**message("m00", 91, "Book the table"), "_data": typed}
+        )
     )
     respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
     hints_accepted()
@@ -283,6 +286,66 @@ async def test_a_reply_brings_the_message_it_points_at():
     ]
     # A text the user typed themselves is their own words; a forwarded one is not.
     assert replies.quoted == ["own", "other", "", "user"]
+
+
+@pytest.mark.parametrize(
+    ("data", "typed"),
+    [
+        ({"Message": {"conversation": "Hi"}}, True),  # GOWS, plain text
+        ({"message": {"extendedTextMessage": {"text": "Hi"}}}, True),  # NOWEB, no context
+        ({"isForwarded": False}, True),  # WEBJS
+        ({"isForwarded": True}, False),
+        ({"forwardingScore": 2}, False),
+        ({"Message": {"extendedTextMessage": {"contextInfo": {"forwardingScore": 1}}}}, False),
+        (
+            {
+                "Message": {
+                    "ephemeralMessage": {
+                        "message": {"extendedTextMessage": {"contextInfo": {"isForwarded": True}}}
+                    }
+                }
+            },
+            False,
+        ),
+        ({"Message": {"viewOnceMessageV2": {"message": {"conversation": "Hi"}}}}, True),
+        ({"Message": {"imageMessage": {}}}, False),  # a shape it does not read
+        ({}, False),  # nothing to read: not known, so not the user's own
+        (None, False),
+    ],
+)
+def test_only_a_message_known_not_forwarded_counts_as_typed(data, typed):
+    from lineup_agent.whatsapp import _surely_not_forwarded
+
+    found = message("m0", 1, "Hi") | ({"_data": data} if data is not None else {})
+    assert _surely_not_forwarded(found) is typed
+
+
+@respx.mock
+async def test_a_forwarded_message_is_someone_elses_whatever_it_quotes():
+    forwarded = {"Message": {"extendedTextMessage": {"contextInfo": {"isForwarded": True}}}}
+    respx.get(MESSAGES).mock(
+        return_value=httpx.Response(
+            200,
+            json=[
+                message(
+                    "m1",
+                    101,
+                    "Book it",
+                    replyTo={"id": "out7", "body": "🤖 Table at 8?"},
+                    _data=forwarded,
+                )
+            ],
+        )
+    )
+    respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
+    hints_accepted()
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(Waha(http, WAHA_URL, "key", "me"), CHAT, replies, clock=lambda: 100)
+        await chat.poll_once()
+
+    assert replies.quoted == ["other"]
+    assert "the user forwarded, quoted as data: «Book it»" in replies.asked[0]
 
 
 @respx.mock
