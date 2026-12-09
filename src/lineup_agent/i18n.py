@@ -461,6 +461,32 @@ class Strings:
     draft_subject: str  # {subject}
     draft_text: str  # {text}
     draft_attach: str  # {files}
+    # Sending a draft on the user's tap (mail_send.py): the line they approve, the note after
+    # their tap, the chat's choice that cancels it, what the code says once it settled, why
+    # it failed, and why an account can't send.
+    mail_send_summary: str  # {account} {sender} {what}
+    mail_send_bcc: str  # {bcc}
+    mail_send_held: str  # {seconds}
+    mail_send_now: str
+    mail_send_question: str  # {subject} {to} {seconds}
+    mail_send_cancel: str
+    mail_send_go: str
+    mail_send_cancelled: str  # {subject}
+    mail_send_too_late: str
+    mail_send_sent: str  # {subject} {to}
+    mail_send_sent_note: str
+    mail_send_failed: str  # {subject} {error}
+    mail_send_cancelled_note: str
+    mail_send_changed: str
+    mail_send_error_login: str
+    mail_send_error_recipients: str  # {who}
+    mail_send_error_sender: str  # {sender}
+    mail_send_error_refused: str  # {reason}
+    mail_send_error_unreachable: str  # {host}
+    mail_send_error_no_tls: str  # {host}
+    mail_send_error_unknown: str
+    mail_send_why_write: str
+    mail_send_why_smtp: str
     # Follow-ups (followups.py): the code's question when nobody answered an email, its
     # three answers and what it says back, and how the tools' writes read.
     followup_question: str  # {who} {subject} {days}
@@ -1250,7 +1276,10 @@ LANGUAGES: dict[str, Strings] = {
             "notes": ("Apple Notes", "search and read your notes"),
             "drives": ("File drives", "browse, search (inside files too), read, file, trash"),
             "documents": ("Documents and PDFs", "write a PDF, fill a form, extract pages"),
-            "mail": ("Mail", "read, search, drafts, folders, whether someone answered"),
+            "mail": (
+                "Mail",
+                "read, search, drafts (sent only on your tap), folders, whether someone answered",
+            ),
             "follow_ups": (
                 "Email follow-ups",
                 "spot the emails nobody answered and draft the follow-up",
@@ -1360,6 +1389,29 @@ LANGUAGES: dict[str, Strings] = {
         draft_subject="subject: {subject}",
         draft_text="text: {text}",
         draft_attach="attach {files}",
+        mail_send_summary="Send the email from {account} ({sender}) — {what}",
+        mail_send_bcc="bcc {bcc}",
+        mail_send_held="sending in {seconds} s: you can still cancel",
+        mail_send_now="sending now",
+        mail_send_question="Sending “{subject}” to {to} in {seconds} s.",
+        mail_send_cancel="Cancel sending",
+        mail_send_go="Send it now",
+        mail_send_cancelled="Cancelled: “{subject}” was not sent.",
+        mail_send_too_late="Too late: the email has already left.",
+        mail_send_sent="✉️ Sent: “{subject}” to {to}.",
+        mail_send_sent_note="Sent.",
+        mail_send_failed="✉️ Not sent: “{subject}”. {error}",
+        mail_send_cancelled_note="Cancelled: nothing was sent.",
+        mail_send_changed="The draft changed after your tap: nothing was sent.",
+        mail_send_error_login="The mail server refused the login: check the app password.",
+        mail_send_error_recipients="The mail server refused the recipients: {who}.",
+        mail_send_error_sender="The mail server refused to send as {sender}.",
+        mail_send_error_refused="The mail server refused the email ({reason}).",
+        mail_send_error_unreachable="Could not reach the mail server {host}.",
+        mail_send_error_no_tls="{host} offers no encrypted connection (STARTTLS) on that port.",
+        mail_send_error_unknown="Something went wrong while sending: check your Sent folder.",
+        mail_send_why_write='Needs "write": true for this mailbox.',
+        mail_send_why_smtp="No SMTP server known for this mailbox: set smtp_host in MAIL_ACCOUNTS.",
         followup_question="📭 No answer from {who} to “{subject}” for {days}.",
         followup_one_day="1 day",
         followup_days="{days} days",
@@ -2236,7 +2288,11 @@ LANGUAGES: dict[str, Strings] = {
                 "Documents et PDF",
                 "créer un PDF, remplir un formulaire, extraire des pages",
             ),
-            "mail": ("Mails", "lire, chercher, brouillons, dossiers, savoir si on t'a répondu"),
+            "mail": (
+                "Mails",
+                "lire, chercher, brouillons (envoyés seulement sur ton tap), dossiers, savoir si "
+                "on t'a répondu",
+            ),
             "follow_ups": (
                 "Relances de mails",
                 "repérer les mails restés sans réponse et préparer la relance",
@@ -2355,6 +2411,32 @@ LANGUAGES: dict[str, Strings] = {
         draft_subject="objet : {subject}",
         draft_text="texte : {text}",
         draft_attach="joindre {files}",
+        mail_send_summary="Envoyer le mail de {account} ({sender}) — {what}",
+        mail_send_bcc="cci {bcc}",
+        mail_send_held="envoi dans {seconds} s : tu peux encore annuler",
+        mail_send_now="envoi en cours",
+        mail_send_question="J'envoie « {subject} » à {to} dans {seconds} s.",
+        mail_send_cancel="Annuler l'envoi",
+        mail_send_go="Envoyer maintenant",
+        mail_send_cancelled="Annulé : « {subject} » n'est pas parti.",
+        mail_send_too_late="Trop tard : le mail est déjà parti.",
+        mail_send_sent="✉️ Envoyé : « {subject} » à {to}.",
+        mail_send_sent_note="Envoyé.",
+        mail_send_failed="✉️ Pas envoyé : « {subject} ». {error}",
+        mail_send_cancelled_note="Annulé : rien n'est parti.",
+        mail_send_changed="Le brouillon a changé après ton tap : rien n'est parti.",
+        mail_send_error_login="Le serveur de mail a refusé la connexion : vérifie le mot de "
+        "passe d'application.",
+        mail_send_error_recipients="Le serveur de mail a refusé les destinataires : {who}.",
+        mail_send_error_sender="Le serveur de mail a refusé d'envoyer en tant que {sender}.",
+        mail_send_error_refused="Le serveur de mail a refusé le mail ({reason}).",
+        mail_send_error_unreachable="Impossible de joindre le serveur de mail {host}.",
+        mail_send_error_no_tls="{host} ne propose pas de connexion chiffrée (STARTTLS) sur ce "
+        "port.",
+        mail_send_error_unknown="L'envoi a mal tourné : regarde dans tes mails envoyés.",
+        mail_send_why_write='Il faut "write": true pour cette boîte.',
+        mail_send_why_smtp="Aucun serveur SMTP connu pour cette boîte : indique smtp_host "
+        "dans MAIL_ACCOUNTS.",
         followup_question="📭 Pas de réponse de {who} à « {subject} » depuis {days}.",
         followup_one_day="1 jour",
         followup_days="{days} jours",

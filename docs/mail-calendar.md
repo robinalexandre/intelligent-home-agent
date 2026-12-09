@@ -2,16 +2,17 @@
 
 | | |
 |---|---|
-| **What it does** | Reads your mailboxes (IMAP), calendars (CalDAV) and contacts' birthdays (CardDAV), and tells you about an email that matters as soon as it arrives. When you allow it: email drafts, flags, filing, and new calendar events. It never sends or deletes an email. |
+| **What it does** | Reads your mailboxes (IMAP), calendars (CalDAV) and contacts' birthdays (CardDAV), and tells you about an email that matters as soon as it arrives. When you allow it: email drafts, flags, filing, new calendar events, and a draft sent on your own tap on it (SMTP). It never deletes an email, and never sends one by itself. |
 | **What you need** | A provider that offers these standards with an app password: iCloud, Gmail (mail), Fastmail, Nextcloud, most hosts. Not Outlook.com, Microsoft 365 or Google Calendar, which need OAuth. |
-| **Settings** | `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL`; the wizard's `mail` and `calendar` items. All of them: [settings.md](settings.md#mail-and-calendar). |
-| **Check it works** | `get_recent_emails` and `get_calendar_events` are in the startup log's tools; ask "what's on today?", "any email from my bank this week?". With `MAIL_REALTIME`, the log says `Mail watch: <account> is now idle` for each inbox watched. |
-| **Verified** | Run against the real service: iCloud (mail, calendar, contacts) and Gmail (mail). Not run: Fastmail, Nextcloud and other servers ([below](#what-was-tried)). The mail watch (IDLE) was only run against a fake IMAP server in the tests. |
+| **Settings** | `MAIL_ACCOUNTS`, `MAIL_REALTIME`, `MAIL_SEND`, `CALDAV_URL` / `CALDAV_USERNAME` / `CALDAV_PASSWORD`, `CALDAV_WRITE`, `CARDDAV_URL`; the wizard's `mail` and `calendar` items. All of them: [settings.md](settings.md#mail-and-calendar). |
+| **Check it works** | `get_recent_emails` and `get_calendar_events` are in the startup log's tools; ask "what's on today?", "any email from my bank this week?". With `MAIL_REALTIME`, the log says `Mail watch: <account> is now idle` for each inbox watched. With an account that may send, `send_email_draft` is in the tools; turn sending on for it in the Lineup app, then ask "send that draft to Sam". |
+| **Verified** | Run against the real service: iCloud (mail, calendar, contacts) and Gmail (mail). Not run: Fastmail, Nextcloud and other servers ([below](#what-was-tried)). The mail watch (IDLE) was only run against a fake IMAP server in the tests. Sending (SMTP) was only run against a simulated SMTP and IMAP server in the tests: never against a real provider yet. |
 
 The agent reads your mailboxes over IMAP, your calendars over CalDAV and your contacts'
 birthdays over CardDAV. These are open standards: any provider that offers them with a
 password works. Reading is the default. Writing (drafts, flags, filing, new events) is a
-choice you make per mail account and for the calendar.
+choice you make per mail account and for the calendar; sending a draft is another one, per
+account, on top of writing.
 
 `python3 scripts/setup.py` asks for all of this (the `mail` and `calendar` items of its
 menu); the settings are described below for
@@ -27,7 +28,9 @@ doing it by hand.
 
 What it never does, whatever the settings:
 
-- **It never sends an email.** A draft waits in your mail app; you read it and press Send.
+- **It never sends an email by itself.** A draft waits in your mail app; you read it and
+  press Send. Where you turned [sending](#sending-an-email) on, it may also send a draft,
+  but only once you tapped Send on that exact email, shown whole.
 - **It never deletes an email** and never puts one in the trash, the junk, the sent or
   the drafts folder. Filing only goes to folders of your own.
 - A draft it replaces or removes goes to the account's trash, where you can get it back.
@@ -51,6 +54,7 @@ their exact content, and run only when your next message agrees
 | File an email into a folder | in a request that read nothing, when you asked | after any read; never by itself in a scheduled task |
 | Create a mail folder | | always |
 | Change or remove a draft | | always |
+| Send a draft | never | always, and only on your tap on that email's own card or option |
 
 Every saved draft is noted under the reply by the code, with its recipients and files.
 When a draft carries files and the request had read content written by others, the
@@ -89,6 +93,10 @@ One JSON list on one line, one object per account:
 | `mailbox` | `INBOX` | The inbox. |
 | `drafts`, `sent`, `trash` | found by itself | The exact folder names, only when the agent picks the wrong ones (see "Special folders"). |
 | `realtime` | `true` | `false` leaves this account out of [new mail as it arrives](#new-mail-as-it-arrives): its mail is then only read by your tasks and when you ask. |
+| `send` | `false` | `true` lets the agent [send a draft](#sending-an-email) of this account on your tap; needs `write`. The account's switch in the Lineup app wins once you used it. |
+| `smtp_host`, `smtp_port` | the IMAP host with `imap.` made `smtp.`, `587` | The SMTP submission server: `587` with STARTTLS, or `465` with TLS from the start. |
+| `smtp_username`, `smtp_password` | the IMAP login | Only when the provider wants another login for sending. |
+| `sent_copy` | yes, except on Gmail | Whether the agent saves what it sent in the Sent folder; `false` for a provider that files it there by itself. |
 ### Providers
 
 Use an *app password*: a separate password for one program, that you can revoke
@@ -272,6 +280,69 @@ and undoes a filing ([standing-approvals.md](standing-approvals.md#the-mails-scr
 `MAIL_FOLDER_SUGGESTIONS=false` turns it off; with the hub, the Lineup app lists it among
 the features (`mail_folders`) and turns it on or off at once. Dismissals are kept in
 `DATA_DIR/mail-folder-suggestions.json`.
+
+### Sending an email
+
+**In plain words.** Ask "send it to Sam" and the agent shows you the email whole (who it
+is from, To, Cc, Bcc, the subject, the text and the files) with a **Send** button. It
+leaves only when you tap Send on that exact email. You then have a few seconds to cancel;
+after that it goes out from your own mail server, a copy lands in your Sent folder and the
+draft goes to the trash. Nothing else changes: the agent still never sends anything by
+itself.
+
+**Turning it on.** Per mailbox, off by default: switch it on in the Lineup app (Settings,
+Sending emails), or set `"send": true` in the account (it needs `"write": true`). The app's
+switch wins once you used it. `MAIL_SEND=false` turns sending off for every account; the
+app lists it among the features (`mail_send`) and can turn it off at once.
+
+**What it may and may not do.**
+
+- **Only a draft, only yours.** `send_email_draft` takes an account and a draft id from
+  `list_email_drafts`: it sends what is in your drafts folder, byte for byte as you were
+  shown it. The agent writes or changes the draft first, as it always did.
+- **Only on your tap on that email.** The send always waits, even when you asked for it in
+  a request that read nothing. It runs on your tap on its own card in the app, or on its own
+  option of the WhatsApp or Telegram choice: never on a "yes" written or said (a message can
+  be pasted or dictated), never together with another email in the same tap. A plan you
+  approved, a scheduled task or a message from a locked device can only propose it.
+- **Never by itself.** No [standing approval](standing-approvals.md) can cover a send, and
+  "ask me less and less" never counts one. After reading an email or a page the agent may
+  still propose a send you asked for; it waits for your tap like any other.
+- **Exactly what you saw.** When the card is made, the code reads the draft and keeps its
+  SHA-256. At your tap it reads the draft again, and once more when it leaves: a single byte
+  changed (by you in your mail app, or by anything else) and nothing is sent, you are told.
+  What leaves is that draft with only its date set to now, a Message-ID added when it has
+  none, and its Bcc line taken off the headers (those addresses still get it).
+- **A few seconds to cancel.** After your tap the email waits `MAIL_SEND_UNDO_SECONDS`
+  (10): the app's card counts down with a **Cancel** button; in WhatsApp and Telegram a
+  choice "Cancel sending / Send it now" comes under it. A cancel after it left says so.
+- **A limit.** At most `MAIL_SEND_PER_HOUR` (10) emails an hour across your accounts: past
+  it, the agent keeps the draft and says so.
+- **Every send kept.** Each send, cancel or failure is kept 30 days in
+  `DATA_DIR/mail-send.json` (who, subject, file names, how it ended; never the text) and
+  listed in the app under Settings, Sending emails.
+- **Errors in one line.** A refused login, recipients refused, a server out of reach: the
+  card and the chat say it in one short sentence, and nothing is retried by itself.
+
+**How it is sent.** Over SMTP submission: port 587 with STARTTLS (refused when the server
+offers none) or 465 with TLS from the start, logged in with the account's own app password
+unless `smtp_username` and `smtp_password` say otherwise. The server is `smtp_host`, or the
+IMAP host with `imap.` made `smtp.`; without either, the account can't send. Then a copy is
+saved in the Sent folder, except on Gmail (found by its `X-GM-EXT-1` capability), which
+files what its SMTP server sends by itself; `"sent_copy": false` does the same for another
+provider that does too. The draft goes to the account's trash, only if it is still the one
+that was sent.
+
+| Provider | SMTP server | Notes |
+|---|---|---|
+| iCloud Mail | `smtp.mail.me.com`, 587 | The same app-specific password. When your IMAP username is only the part before the `@`, set `smtp_username` to the whole address. |
+| Gmail | `smtp.gmail.com`, 587 or 465 | The same app password. Gmail saves the copy in Sent by itself: the agent does not add a second one. |
+| Fastmail | `smtp.fastmail.com`, 587 or 465 | The same app password, with access to send. |
+| Another provider | its submission server | Set `smtp_host` when its name isn't the IMAP one with `smtp.`. |
+| Outlook.com, Microsoft 365 | | Not supported: OAuth only, as for reading. |
+
+None of these was tried against the real service yet: the tests run the whole path against
+a simulated SMTP server and a simulated IMAP server.
 
 ## Calendar
 

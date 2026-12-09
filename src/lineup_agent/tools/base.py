@@ -207,6 +207,8 @@ class ToolContext:
         self.calendar_places: set[str] = set()
         # The call running now is one the user approved as shown (a poll, or their "yes").
         self.approving = False
+        # The parked write run_proposals runs now (its number and card), or None.
+        self.proposal: Any = None
         # The user's tap on the choice that listed the writes, not words in a message: the
         # only go a chat with ``Conversation.taps_only`` takes.
         self.tapped = False
@@ -344,6 +346,8 @@ EVEN_IF_DONE_SCHEMA = {
     "type": "boolean",
     "description": "Only when the user, told what is already there, still wants it.",
 }
+# The argument a parked write with a ``card`` carries: the digest of the item as shown.
+PINNED_DIGEST = "approved_digest"
 MAX_SHOWN_ARG_CHARS = 1500
 # A text the tool writes on several lines (a handoff's next steps) may run longer.
 MAX_SHOWN_MULTILINE_CHARS = 4000
@@ -466,6 +470,14 @@ class Tool:
     # Writes without the flags above (a draft, a parcel note): still a write, which what
     # get_my_location told must not reach.
     keeps: bool = False
+    # Runs only on the user's tap on its own card or poll option, one per tap: never on
+    # words ("yes"), never with another such write in the same go, never under a standing
+    # approval (always_propose). Sending an email.
+    own_tap: bool = False
+    # What the apps show of the exact item the user approves (an email's headers, text and
+    # files), read by the code when the call is parked. Its "digest" is pinned into the
+    # parked arguments (PINNED_DIGEST): the handler refuses to run when the item changed.
+    card: Callable[[dict[str, Any]], Awaitable[dict[str, Any]]] | None = None
 
     @property
     def writes(self) -> bool:
@@ -943,8 +955,19 @@ POSITIONS_LOCKED = (
 async def park(tool: Tool, args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
     """Park a call for the user's go: shown whole, numbered, under the reply. A tool may
     park another one itself (a change it could not check, waiting for the user instead)."""
+    card = None
+    if tool.card is not None:
+        # Read by the code now, never taken from the model: what the user will see and
+        # approve, pinned by its digest.
+        card = await tool.card(args)
+        args = {
+            **{k: v for k, v in args.items() if k != PINNED_DIGEST},
+            PINNED_DIGEST: card["digest"],
+        }
     summary = await tool.summary(args)
     proposal, new = ctx.conversation.propose(tool.name, args, summary, await pattern_of(tool, args))
+    if card is not None:
+        proposal.card = card
     if new:
         if (level := read_level(ctx)) != "none":
             proposal.read = level

@@ -107,10 +107,11 @@ iPhone, Mac and the web: Today, reminders, handoffs, the assistant's tasks, Pro 
 
 <!-- category: mail -->
 
-Any IMAP mailbox read, searched, drafted and filed (never sent), CalDAV calendars, birthdays, follow-ups, parcels, when to leave.
+Any IMAP mailbox read, searched, drafted and filed, a draft sent only on your tap on it, CalDAV calendars, birthdays, follow-ups, parcels, when to leave.
 
 - **Mail read and searched**: recent emails, a search, a whole message, several accounts; folders opened read-only and nothing marked read. _Optional: an IMAP mailbox with an app password._ [More](mail-calendar.md#mail) <!-- tools: mail -->
-- **Drafts, flags and filing**: email drafts written and edited, flags, new folders, messages moved, even to another account; it never sends or deletes an email. _Optional: write access turned on for that mailbox._ [More](mail-calendar.md#mail) <!-- tools: mail -->
+- **Drafts, flags and filing**: email drafts written and edited, flags, new folders, messages moved, even to another account; it never deletes an email, and never sends one by itself. _Optional: write access turned on for that mailbox._ [More](mail-calendar.md#mail) <!-- tools: mail -->
+- **Sent on your tap, never by itself**: ask it to send an email and it shows you the draft whole (from, to, cc, bcc, subject, text, files); it leaves only when you tap Send on that exact email, one tap per email, with a few seconds to cancel; a draft changed after your tap is not sent, an hourly limit applies, and every send is listed in the app. Never under a standing approval, never on a "yes" in words. _Optional: sending turned on for that mailbox, and its SMTP server._ [More](mail-calendar.md#sending-an-email) <!-- tools: mail_send; hub: mail_send -->
 - **Every provider's quirks**: Gmail's labels and All Mail, folder names in six languages, special folders found by themselves. _Optional: an IMAP mailbox._ [More](mail-calendar.md#what-differs-between-providers-and-how-it-is-handled) <!-- tools: mail -->
 - **Follow-ups**: when nobody answered an email you sent, it asks in the chat and drafts the reminder on your tap. _Optional: a mailbox with write access and a chat._ [More](mail-calendar.md#follow-ups) <!-- hub: followups -->
 - **New mail as it arrives**: your mail server tells it the moment an email lands, and only what matters reaches you, within a minute; anything it suggests waits for your yes, and nothing is said when nothing matters. _Optional: a mailbox and a chat or ntfy (on by default)._ [More](mail-calendar.md#new-mail-as-it-arrives) <!-- hub: mail_realtime -->

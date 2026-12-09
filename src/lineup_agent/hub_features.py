@@ -590,6 +590,21 @@ FEATURES: tuple[Feature, ...] = (
         within="autonomy",
     ),
     Feature(
+        "mail_send",
+        "MAIL_SEND",
+        {"en": "Sending emails", "fr": "Envoi de mails"},
+        _wizard(
+            "Needs a mailbox with write access and an SMTP server",
+            "Il faut une boîte mail en écriture et un serveur SMTP",
+        ),
+        _about(
+            "A draft leaves only when you tap Send on that exact email.",
+            "Un brouillon ne part que quand tu appuies sur Envoyer pour ce mail précis.",
+        ),
+        paths=("/mail/send",),
+        requires=lambda s: any(a.write and a.smtp_server for a in s.mail_accounts),
+    ),
+    Feature(
         "sentinel",
         "SENTINEL",
         {

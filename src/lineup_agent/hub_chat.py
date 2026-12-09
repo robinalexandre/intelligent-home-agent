@@ -101,6 +101,9 @@ SUBSCRIBER_BACKLOG = 500
 _SHA = re.compile(r"[0-9a-f]{64}")
 _MIMETYPE = re.compile(r"[a-z]+/[a-z0-9.+-]+")
 _REV = re.compile(r"[0-9a-f]{16}")
+# Kept on a card's email item once its send ended, never shown: the go's own update, which
+# may come after it, leaves it as it is.
+SETTLED = "_settled"
 # Kinds of the assistant's messages that push while no app has the stream open.
 PUSHED = frozenset({"text", "voice", "report", "result", "choice", "proposals"})
 
@@ -462,6 +465,7 @@ class AppChat:
                 "status": "pending",
                 "note": None,
                 "expires_at": _iso(p.created_at + PROPOSAL_DAYS * 86400),
+                **({"email": p.card} if p.card else {}),
             }
             for p in waiting
         ]
@@ -569,11 +573,21 @@ class AppChat:
             numbers = {p.number for p in chosen if p.poll_id == poll_id}
             items = [
                 {**i, "status": status, "note": (notes or {}).get(i["number"], i["note"])}
-                if i["number"] in numbers
+                # An email whose send already settled keeps how it ended.
+                if i["number"] in numbers and not i.get(SETTLED)
                 else i
                 for i in card["items"]
             ]
             self.changed(self.log.update(card["id"], items=items))
+
+    def show_send(self, card_ref: str, number: int, changes: dict[str, Any]) -> None:
+        """Where the send of an email item stands (mail_send.py): its hold and the time
+        it can be cancelled until, then how it ended."""
+        card = self.log.by_ref(card_ref) if card_ref else None
+        if card is None:
+            return
+        items = [{**i, **changes} if i["number"] == number else i for i in card["items"]]
+        self.changed(self.log.update(card["id"], items=items))
 
     def _announce(self, message: dict[str, Any]) -> None:
         center = self._push()
@@ -827,7 +841,7 @@ class AppChat:
 
 
 def _item(item: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in item.items() if k != "expires_at"}
+    return {k: v for k, v in item.items() if k not in ("expires_at", SETTLED)}
 
 
 # --- Routes ------------------------------------------------------------------------------
@@ -874,6 +888,7 @@ def _proposals(request: Request, chat: AppChat, thread: str) -> list[dict[str, A
                 "message": card["id"] if card else None,
                 "created_at": _iso(p.created_at),
                 "expires_at": _iso(p.created_at + PROPOSAL_DAYS * 86400),
+                **({"email": p.card} if p.card else {}),
             }
         )
     return found

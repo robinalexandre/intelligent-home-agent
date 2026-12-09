@@ -53,7 +53,7 @@ DOMAINS: dict[str, tuple[str, ...]] = {
     "notes": ("tools.apple_notes",),
     "drives": ("tools.drives", "drive_content"),
     "documents": ("tools.documents", "tools.pdf_forms", "tools.pdf_pages"),
-    "mail": ("tools.mail",),
+    "mail": ("tools.mail", "tools.mail_send"),
     "follow_ups": ("followups",),
     "whatsapp": ("tools.whatsapp_chats",),
     "connectors": ("tools.connectors",),

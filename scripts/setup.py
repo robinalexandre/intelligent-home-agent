@@ -827,7 +827,8 @@ def ask_mailbox(p: Prompter, number: int) -> dict[str, object]:
     # Reading never marks, moves or deletes anything. Writing is a choice per account.
     if p.yes(
         "  Let the agent save drafts, flag emails and file them into your folders there? "
-        "It never sends and never deletes.",
+        "It never deletes, and never sends by itself (sending on your tap is switched on per "
+        "mailbox in the Lineup app).",
         False,
     ):
         account["write"] = True

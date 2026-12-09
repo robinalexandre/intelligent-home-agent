@@ -11,10 +11,11 @@ import html
 import logging
 import re
 import secrets
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
@@ -40,7 +41,7 @@ from lineup_agent.autonomy import Autonomy
 from lineup_agent.browser_door import BrowserDoor
 from lineup_agent.browser_door import hub_router as hub_browser_door_router
 from lineup_agent.browser_door import router as browser_door_router
-from lineup_agent.chat import ChatChannel
+from lineup_agent.chat import DONE, FAILED, ChatChannel, same_message
 from lineup_agent.chat_session import (
     PLAN_TAG,
     ChatReports,
@@ -93,7 +94,7 @@ from lineup_agent.hub_assistant import router as hub_assistant_router
 from lineup_agent.hub_autonomy import router as hub_autonomy_router
 from lineup_agent.hub_cache import HubCache
 from lineup_agent.hub_cache import router as hub_cache_router
-from lineup_agent.hub_chat import LINEUP, AppChat, open_chat
+from lineup_agent.hub_chat import LINEUP, SETTLED, AppChat, open_chat
 from lineup_agent.hub_chat import router as hub_chat_router
 from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
@@ -112,6 +113,7 @@ from lineup_agent.hub_location import router as hub_location_router
 from lineup_agent.hub_lost_phone import LostPhoneWatch
 from lineup_agent.hub_mail import router as hub_mail_router
 from lineup_agent.hub_mail_automations import router as hub_mail_automations_router
+from lineup_agent.hub_mail_send import router as hub_mail_send_router
 from lineup_agent.hub_meals import router as hub_meals_router
 from lineup_agent.hub_notes import router as hub_notes_router
 from lineup_agent.hub_overview import router as hub_overview_router
@@ -164,6 +166,7 @@ from lineup_agent.llm import (
 from lineup_agent.loop_watchdog import LoopWatchdog
 from lineup_agent.mail_automations import MailAutomations
 from lineup_agent.mail_folders import FolderSuggestions
+from lineup_agent.mail_send import SEND_FILE, Hold, MailOutbox
 from lineup_agent.mail_watch import Arrival, MailTold, MailWatch, new_mail_request
 from lineup_agent.main_channels import MainChats, MainReports, open_main_chats
 from lineup_agent.main_channels import router as main_channels_router
@@ -235,6 +238,7 @@ from lineup_agent.tools import (
     build_knowledge_tools,
     build_live_sources,
     build_live_wind_tools,
+    build_mail_send_tools,
     build_meal_tools,
     build_memory_tools,
     build_note_tools,
@@ -744,6 +748,17 @@ def build_registry(
 
     registry.extend(build_email_tools(mailboxes, settings.timezone, registry.mail_told, suggest))
     registry.extend(build_draft_tools(writable, settings.language))
+    # Sending a draft on the user's tap, for the accounts whose switch is on (mail_send.py).
+    registry.mail_outbox = None
+    if settings.mail_send and any(m.account.smtp_server for m in writable):
+        registry.mail_outbox = MailOutbox(
+            Path(settings.data_dir) / SEND_FILE,
+            writable,
+            per_hour=settings.mail_send_per_hour,
+            undo_seconds=settings.mail_send_undo_seconds,
+            language=settings.language,
+        )
+        registry.extend(build_mail_send_tools(registry.mail_outbox, settings.language))
     registry.followups = None
     if settings.follow_ups and writable and settings.chat_enabled:
         # Watched by the code, asked about in the first chat (lifespan).
@@ -2743,6 +2758,7 @@ def start_hub(
     app.state.reachable_repos = getattr(registry, "reachable_repos", None)
     app.state.folder_suggestions = getattr(registry, "folder_suggestions", None)
     app.state.mail_automations = getattr(registry, "mail_automations", None)
+    app.state.mail_outbox = getattr(registry, "mail_outbox", None)
     serve_guides(app, getattr(registry, "guides", None))
     serve_meals(app, getattr(registry, "meals", None))
     serve_watches(app, getattr(registry, "watches", None))
@@ -2759,6 +2775,8 @@ def start_hub(
         features.add("mail_folders")
     if app.state.mail_automations is not None:
         features.add("mail_automations")
+    if app.state.mail_outbox is not None:
+        features.add("mail_send")
     if (held := switches(app)) is not None:
         held.live.update(live_switches(app, settings, registry))
     if app.state.hub_cache is not None:
@@ -2903,12 +2921,20 @@ def live_switches(
         suggestions.enabled = on
         return True
 
+    def mail_send(on: bool) -> bool:
+        outbox = getattr(registry, "mail_outbox", None)
+        if outbox is None:
+            return not on
+        outbox.enabled = on
+        return True
+
     return {
         "guides": guides,
         "meals": meals,
         "watches": watches,
         "autonomy": autonomy,
         "mail_folders": mail_folders,
+        "mail_send": mail_send,
     }
 
 
@@ -3254,6 +3280,68 @@ def ask_about_standing_approvals(
     main.answers(answer)
 
 
+def mail_sends_in_chats(chats: dict[str, ChatSession], outbox: MailOutbox, language: str) -> None:
+    """Each send the user tapped, told in the chat they tapped it in (mail_send.py): on the
+    app's card, its hold and how it ended; in WhatsApp or Telegram, a choice that cancels it
+    while it is held, then one line once it settled."""
+    s = strings(language)
+
+    def session_of(hold: Hold) -> ChatSession | None:
+        return next((c for c in chats.values() if c.conversation().id == hold.conversation), None)
+
+    async def told(hold: Hold) -> None:
+        session = session_of(hold)
+        if session is None:
+            return
+        channel = session.channel
+        if isinstance(channel, AppChat):
+            if hold.state == "held":
+                until = datetime.fromtimestamp(hold.until, UTC).replace(microsecond=0)
+                changes = {"hold": hold.id, "undo_until": until.isoformat().replace("+00:00", "Z")}
+            elif hold.settled:
+                status = "done" if hold.state == "sent" else "failed"
+                changes = {"status": status, "note": outbox.note(hold), "hold": None}
+                changes |= {"undo_until": None, SETTLED: True}
+            else:
+                return
+            channel.show_send(hold.card_ref, hold.number, changes)
+            if hold.state == "failed":
+                await channel.send(outbox.line(hold))
+            return
+        if hold.state == "held":
+            seconds = round(hold.until - time.time())
+            if seconds > 0:
+                question = s.mail_send_question.format(
+                    subject=hold.subject, to=hold.to, seconds=seconds
+                )
+                choice = await channel.send_choices(
+                    question[:250], [s.mail_send_cancel, s.mail_send_go], multiple=False
+                )
+                hold.choice = choice or ""
+            return
+        if hold.settled:
+            await channel.send(outbox.line(hold), reply_to=hold.choice or None)
+            if hold.choice:
+                await channel.mark(hold.choice, DONE if hold.state == "sent" else FAILED)
+
+    outbox.listeners.append(told)
+
+    async def answer(choice_id: str, selected: list[str]) -> str | None:
+        hold = outbox.by_choice(lambda choice: same_message(choice, choice_id))
+        if hold is None:
+            return None
+        if s.mail_send_cancel in selected:
+            outbox.cancel(hold.id)
+            return "" if hold.state == "held" else s.mail_send_too_late
+        if s.mail_send_go in selected:
+            outbox.release(hold.id)
+        return ""
+
+    for session in chats.values():
+        if not isinstance(session.channel, AppChat):
+            session.code_answers.append(answer)
+
+
 def follow_ups_in_chat(
     chats: MainChats | dict[str, ChatSession], followups: FollowUps, timezone: str
 ) -> Callable[[], Awaitable[None]] | None:
@@ -3541,6 +3629,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.delivery = build_delivery(settings, app.state.ntfy, main=main_chats)
     if isinstance(autonomy, Autonomy):
         ask_about_standing_approvals(main_chats, autonomy)
+    if isinstance(outbox := getattr(registry, "mail_outbox", None), MailOutbox):
+        mail_sends_in_chats(app.state.chats, outbox, settings.language)
     # What the tools keep doing in the background (a drive's index kept fresh), and the
     # tasks the agent starts by itself.
     background = list(getattr(registry, "jobs", []))
@@ -3680,6 +3770,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for job in jobs:
             job.cancel()
         await asyncio.gather(*jobs, return_exceptions=True)
+        if (outbox := getattr(app.state, "mail_outbox", None)) is not None:
+            # A held email is not sent once the server stops.
+            await outbox.aclose()
         if (requests := getattr(app.state, "assistant_requests", None)) is not None:
             await requests.aclose()
         if app_chat is not None:
@@ -3731,6 +3824,7 @@ app.include_router(hub_autonomy_router)
 app.include_router(hub_followups_router)
 app.include_router(hub_mail_router)
 app.include_router(hub_mail_automations_router)
+app.include_router(hub_mail_send_router)
 app.include_router(hub_portrait_router)
 app.include_router(hub_dreams_router)
 app.include_router(hub_sentinel_router)

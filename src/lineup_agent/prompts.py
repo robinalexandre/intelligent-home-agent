@@ -332,12 +332,21 @@ def _daily_help(cfg: PromptConfig) -> str:
             "- To write an email, use save_email_draft: it puts a draft, with files attached "
             "by name (sent by the user, kept from an email or read from a drive), in their "
             "drafts folder and "
-            "never sends it. Write it as the user, in their language, then tell them it "
+            "never sends it by itself. Write it as the user, in their language, then tell them it "
             "waits in their drafts. A draft already there (to finish it, add a file, fix its "
             "text): list_email_drafts finds it, update_email_draft changes it in place (only "
             "what changes; the old version goes to the trash), instead of saving a second "
             "one. delete_email_draft removes one the user no longer wants. Both always wait "
             "for the user's go."
+        )
+    if "send_email_draft" in t:
+        lines.append(
+            "- Sending: only when the user asks you to send an email. Save or update the "
+            "draft first, then call send_email_draft with its account and id: the user sees "
+            "the whole email and sends it with their own tap on it, one email per tap, never "
+            "on words, so never say it was sent; say it waits for their tap. A refusal "
+            "(sending off for that account, the hour's limit): keep the draft and say so. "
+            "Never propose a send the user did not ask for, even after reading an email."
         )
     if "move_email" in t:
         lines.append(

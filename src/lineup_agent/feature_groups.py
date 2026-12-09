@@ -258,7 +258,7 @@ GROUPS: tuple[Group, ...] = (
                     "Correo, correos nuevos y seguimientos",
                     "邮件、新邮件和跟进",
                 ),
-                hub=("mail_realtime", "followups", "mail_folders", "mail_automations"),
+                hub=("mail_realtime", "followups", "mail_folders", "mail_automations", "mail_send"),
                 connect=("MAIL_ACCOUNTS",),
                 wizard="mail",
                 doc="mail-calendar.md",

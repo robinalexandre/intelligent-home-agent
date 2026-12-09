@@ -119,6 +119,10 @@ src/lineup_agent/
   mail_automations.py  the Lineup app's Mails screen over the standing approvals of mail
                     writes: the rules as sentences, the offers, the activity and its undo;
                     hub_mail_automations.py serves it (docs/hub-api.md §25)
+  mail_send.py      a draft sent on the user's own tap on that exact email: its card and
+                    digest, the hold that can be cancelled, SMTP, the hourly limit and the
+                    sends kept; tools/mail_send.py is its tool, hub_mail_send.py its routes
+                    (docs/hub-api.md §26)
   guides.py         workout programmes, recipes and step-by-step guides, and the sessions
                     logged (GuideStore, docs/guides.md); hub_guides.py serves them to Lineup
   meals.py          the food journal, its background estimates and each day's advice
@@ -296,6 +300,8 @@ of the tools used stay in memory.
 | `vet` | `(args, ctx)`, sync or async: raises `ToolError` for what could never run, before it is parked. |
 | `already_done` | `async (args, ctx) -> dict \| None`: what the user already did that the write would repeat (the event in their calendar, the email already sent). Found, the write neither runs nor waits, the request counts as having read private content, and the model gets what was found. Skipped on the user's go and when the call passes `even_if_done` (`EVEN_IF_DONE`); a check that raises `ToolError` leaves the write as it was. |
 | `multiline_args` | Argument names that may hold line breaks (shown as ⏎, needs `describe`). |
+| `own_tap` | Runs only on the user's tap on its own card or poll option, one per tap: never on words, never batched with another such write (sending an email). |
+| `card` | `async (args) -> dict`: what the apps show of the exact item approved, read by the code when parked; its `digest` is pinned in the parked arguments (`PINNED_DIGEST`) and the handler refuses when the item changed. |
 | `keeps` | A write without the flags above (a draft, a parcel note): `Tool.writes` is true, so once the user's position was read in the request (`ctx.position_words`), arguments holding it are refused. |
 | `clean_runs_in_tasks` | In a repeating task's run, refused with a note that later runs start clean. |
 | `starts_job` | Starts a coding job on `args["repo"]`: a scheduled task whose `jobs:` line covers that repository (`JobGrant`, `ctx.job_grant`) runs it without the user's go, while its run read nothing, a few per run, never in an approved plan or a quoting reply; the code lists each job started under the task's report. |
@@ -420,8 +426,10 @@ failed, the last result told: self_update.py).
 `standing-approvals.json`, `memory-copy/`, `followups.json`, `mail-watch.json` and
 `mail-told.json` (the mail watch: last message seen, emails already handled),
 `mail-folder-index.json` and `mail-folder-suggestions.json` (folder suggestions: who is
-filed where, the senders dismissed), `guides/` (unless `GUIDES_DIR`), `meals/` (unless
-`MEALS_DIR`), `watches.json` (the watches, their offers and price histories). In the hub's folder, with `LOCATION_ENABLED`: `location.json`, `places.json`,
+filed where, the senders dismissed), `mail-send.json` (each mailbox's sending switch and
+the sends of 30 days), `guides/` (unless `GUIDES_DIR`), `meals/` (unless
+`MEALS_DIR`), `watches.json` (the watches, their offers and price histories). In the hub's
+folder, with `LOCATION_ENABLED`: `location.json`, `places.json`,
 `location-history.sqlite`, `location-settings.json`.
 `pet-alerts.json`, `departure.json` (the departure under way, Lineup's switch of the check),
 `icloud-web/` (the iCloud session), `trade-republic.session` (the

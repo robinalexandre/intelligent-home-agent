@@ -206,7 +206,8 @@ Device = {
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
   (§25, the Mails screen: standing approvals on and a mailbox with write access; off
-  whenever `autonomy` is), and `main_channels` (§20.8) whenever the
+  whenever `autonomy` is), `mail_send` (§27) with `MAIL_SEND` and a mailbox that can send,
+  and `main_channels` (§20.8) whenever the
   hub runs (no switch: the setting is only shown with at least two chats set up).
 - The app reads it again when it comes to the foreground, after it switches a feature,
   and on a silent push whose `changed` holds `features` (§11.2).
@@ -1940,6 +1941,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /mail/automations/rules`, `PATCH`/`DELETE /mail/automations/rules/{id}`, `POST /mail/automations/offers/{id}` | `app` | §25 |
 | `GET /mail/automations/activity`, `POST /mail/automations/activity/{id}/undo` | `app` | §25 |
 | `GET /watches`, `POST /watches`, `GET`/`PATCH`/`DELETE /watches/{id}`, `POST /watches/{id}/seen` | `app` | §26 |
+| `GET /mail/send/accounts`, `PUT /mail/send/accounts/{name}`, `GET /mail/send/activity`, `POST /mail/send/holds/{id}/cancel` | `app` | §27 |
 
 ## 14. Knowledge base
 
@@ -2378,7 +2380,10 @@ Message = {
 File = {"name": "receipt.jpg", "mimetype": "image/jpeg", "size": 48213, "sha256": "…"}
 Item = {"number": 3, "rev": "9f2c4e1a7b3d", "summary": "…", "read": "none" | "others" | "hostile",
         "status": "pending" | "running" | "done" | "failed" | "declined" | "expired",
-        "note": string | null}
+        "note": string | null,
+        "email": Email,                  // only for sending an email (§27), else absent
+        "hold": "h_…" | null,            // §27: while the send can still be cancelled
+        "undo_until": instant | null}    // §27: until when
 Choice = {"id": "c_…", "question": "Which day?", "options": ["Monday", "Tuesday"],
           "multiple": false, "answered": [string] | null}
 
@@ -2392,7 +2397,8 @@ Proposal = {
   "tool": "move_email", "kind": "write" | "plan",
   "read": "none" | "others" | "hostile",
   "message": "m_…" | null,               // the proposals card it is on, in lineup
-  "created_at": instant, "expires_at": instant
+  "created_at": instant, "expires_at": instant,
+  "email": Email                         // only for sending an email (§27), else absent
 }
 
 Outcome = {"thread": "lineup",
@@ -2543,6 +2549,10 @@ whole line of what it will do, and *Approve selected*, *Approve all* and *Declin
   `others` and more strongly on `hostile`: check each line before approving.
 - A turn running in that thread makes an approval wait for it, 30 seconds at most, then
   `409 busy` with `Retry-After`.
+- **An email to send** (an item with `email`, §27) is approved alone: a request that names
+  two of them fails both (in `failed`, still waiting), and so does any go that is not a tap
+  (a "yes" on WhatsApp). The app shows it as the email itself with its own Send and Don't
+  send buttons, out of *Approve selected* and *Approve all*.
 
 ### 20.6 Choices
 
@@ -3016,3 +3026,69 @@ Limits = {"watches": 30, "sites": 8, "every": [...], "search_every_min": "3 hour
   prices are within 10%: the same thing listed on two sites, or listed twice.
 - **Kept** in `DATA_DIR/watches.json`: 300 offers per watch, a gone offer 30 days, 60 prices
   per offer, 120 best prices.
+
+## 27. Sending an email
+
+The agent sends a draft only on the user's own tap on that exact email
+(`hub_mail_send.py`, over `mail_send.py`;
+[mail-calendar.md](mail-calendar.md#sending-an-email)). The tap is the chat's approval of
+the email's card (§20.5); these routes are each mailbox's switch, the sends of the last 30
+days, and the cancel of a send still held after the tap.
+
+- **Feature detection.** Served while `GET /about` lists `mail_send`: `MAIL_SEND` on (and
+  not turned off in the app, `PUT /features/mail_send`, which applies at once) and a mailbox
+  with `"write":true` and an SMTP server (`smtp_host`, or an IMAP host that starts with
+  `imap.`). An app that does not find it shows nothing of it; an older app never calls these
+  routes, and shows an email item as any other item (its `summary` holds the same: from,
+  to, cc, bcc, subject, the start of the text, the files). Off, they answer `404`.
+- **No new API level**: the feature's name is enough, and `email`, `hold` and
+  `undo_until` are new optional fields of a card's Item and of a Proposal (§20).
+- **Language.** `why` and an item's `note` are in the server's `LANGUAGE`.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /mail/send/accounts` | | `{"accounts": [Account], "per_hour": 10, "undo_seconds": 10}` |
+| `PUT /mail/send/accounts/{name}` | `{"send": bool}` | `{"account": Account}`. `409 cannot_send` to turn on a mailbox that can't send (`why` in `detail`); `404` for no such mailbox |
+| `GET /mail/send/activity` | | `{"days": 30, "sends": [Send]}`, newest first |
+| `POST /mail/send/holds/{id}/cancel` | `{}` | `{"hold": {"id": "h_…", "state": "cancelled"}}`. `409 too_late` once it is leaving or settled; `404` for a hold the server does not know (or one from before a restart, which was not sent) |
+
+```json
+Email = {
+  "account": "Home",
+  "from": "Sam <sam@example.com>",
+  "to": ["Max Carter <max@example.com>"], "cc": ["kim@example.com"], "bcc": [],
+  "subject": "Order 1042 at the bookshop",
+  "preview": "Hello Max,\n\nThe total comes to 120.50.\n\nSam",  // the first 600 characters
+  "attachments": [{"name": "receipt.pdf", "type": "application/pdf", "size": 48213}],
+  "digest": "<sha256 of the draft, hex>"
+}
+Account = {"name": "Home", "address": "sam@example.com",
+           "can_send": true, "send": false,
+           "why": null | "No SMTP server known for this mailbox: set smtp_host in MAIL_ACCOUNTS."}
+Send = {
+  "id": "s_0123456789", "at": instant, "account": "Home",
+  "from": "Sam <sam@example.com>", "to": [string], "cc": [string], "bcc": [string],
+  "subject": "Order 1042 at the bookshop", "attachments": ["receipt.pdf"],
+  "status": "held" | "sending" | "sent" | "failed" | "cancelled",
+  "error": string | null,
+  "sent_copy": "saved" | "by_provider" | "not_saved" | null,  // the copy in Sent
+  "draft": "in_trash" | "kept" | null
+}
+```
+
+- **The card.** `email` is read by the code from the draft when the send is parked, never
+  written by the model; `from`, `to`, `subject` and `preview` are someone's words: text
+  only. `digest` is the draft's SHA-256 as shown: the server reads the draft again at the
+  tap and when it leaves, and sends nothing when it changed (`failed`, with the reason).
+- **The tap.** `POST /chat/proposals/approve` with that item alone (§20.5). Its outcome is
+  `done` with a `note` ("sending in 10 s: you can still cancel"), then the card changes
+  (`message_changed`): the item gets `hold` and `undo_until`. Show a countdown and a Cancel
+  until then; the item ends `done` with `note` "Sent." or `failed` with the reason
+  ("Cancelled: nothing was sent.", a refused login, refused recipients...), and `hold` and
+  `undo_until` back to `null`. A failure is also said in the thread as a `text` message.
+- **WhatsApp and Telegram.** A choice "Cancel sending / Send it now" comes under the go
+  while it is held, then one line once it settled.
+- **Limit.** At most `per_hour` sends in the last hour, across the mailboxes: past it the
+  assistant keeps the draft, and the send is refused before it is shown.
+- **Kept** in `DATA_DIR/mail-send.json`: each mailbox's switch, and each send 30 days
+  (never the text). A send held when the server stops is not sent (`cancelled`).

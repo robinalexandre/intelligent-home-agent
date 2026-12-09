@@ -7,13 +7,14 @@ by their usual names in a few languages, or by the account's own ``drafts``, ``s
 X-GM-EXT-1 capability.
 
 Mailboxes are opened read-only and bodies fetched with BODY.PEEK, so reading never marks
-a message as seen. Drafts are appended to the Drafts folder and nothing is ever sent: the
-user reviews them in their mail app and sends them. A draft can be changed (saved anew,
-the old one put in the trash) or put in the trash, always on the user's go. A received
-email can be flagged, so the user sees which ones the agent acted on, or filed into one
-of the user's own folders when they ask, or on their tap when the code suggested the folder
-(mail_folders.py); none is ever deleted or put in the trash. The emails the user sent can be
-searched and read, never flagged or filed.
+a message as seen. Drafts are appended to the Drafts folder; the agent sends one only on the
+user's own tap on that exact email, in an account where they turned sending on
+(mail_send.py); otherwise they review it in their mail app and send it. A draft can be
+changed (saved anew, the old one put in the trash) or put in the trash, always on the
+user's go. A received email can be flagged, so the user sees which ones the agent acted
+on, or filed into one of the user's own folders when they ask, or on their tap when the
+code suggested the folder (mail_folders.py); none is ever deleted or put in the trash. The
+emails the user sent can be searched and read, never flagged or filed.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ from __future__ import annotations
 import asyncio
 import base64
 import email
+import hashlib
 import imaplib
+import logging
 import re
 import threading
 import time
@@ -51,6 +54,8 @@ from lineup_agent.tools.likeness import subject_key
 
 if TYPE_CHECKING:
     from lineup_agent.mail_watch import MailTold
+
+log = logging.getLogger(__name__)
 
 MAX_MESSAGES_PER_ACCOUNT = 25
 MAX_HOURS = 30 * 24
@@ -880,6 +885,51 @@ class ImapMailbox:
     async def replace_draft(self, uid: str, message: bytes) -> dict[str, Any]:
         """Save the changed draft, then put the old one in the trash."""
         return await self._run(self._replace_draft, draft_id(uid), message)
+
+    @property
+    def account(self) -> MailAccount:
+        return self._account
+
+    def _after_send(self, uid: str, sent: bytes, digest: str) -> dict[str, str]:
+        with self._session(timeout=30) as imap:
+            keep_copy = self._account.sent_copy
+            if keep_copy is None:
+                # Gmail files what its SMTP server sends in Sent by itself: a second copy
+                # would show the email twice.
+                keep_copy = "X-GM-EXT-1" not in _capabilities(imap)
+            copy = "by_provider"
+            if keep_copy:
+                folder = self._special(self._list(imap), "\\sent", self._account.sent)
+                copy = "not_saved"
+                if folder is not None:
+                    status, _ = imap.append(
+                        _quoted(folder.name),
+                        r"(\Seen)",
+                        imaplib.Time2Internaldate(time.time()),
+                        sent,
+                    )
+                    copy = "saved" if status == "OK" else "not_saved"
+            draft = "kept"
+            _select(imap, self._drafts(imap), readonly=False)
+            if search_uids(imap, f"UID {uid}"):
+                _, data = imap.uid("FETCH", uid, "(BODY.PEEK[])")
+                raw = next((item[1] for item in data if isinstance(item, tuple)), None)
+                # Only the draft that went out, unchanged: one edited since stays.
+                if raw is not None and hashlib.sha256(raw).hexdigest() == digest:
+                    draft = "in_trash" if self._trash_draft(imap, uid) else "kept"
+        return {"sent_copy": copy, "draft": draft}
+
+    async def after_send(self, uid: str, sent: bytes, digest: str) -> dict[str, str]:
+        """Once a draft went out: a copy in Sent unless the provider keeps one itself, then
+        the draft in the trash. What could not be done is said, never raised: the email is
+        sent either way."""
+        try:
+            return await asyncio.to_thread(self._after_send, draft_id(uid), sent, digest)
+        except (OSError, imaplib.IMAP4.error, ToolError) as exc:
+            log.warning(
+                "%s: the sent email's copy or its draft could not be handled: %s", self.name, exc
+            )
+            return {"sent_copy": "not_saved", "draft": "kept"}
 
     def _list(self, imap: imaplib.IMAP4) -> list[Folder]:
         status, data = imap.list()

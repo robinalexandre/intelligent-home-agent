@@ -148,7 +148,8 @@ class MailAccount(BaseModel):
     port: int = 993
     mailbox: str = "INBOX"
     # Let the agent save drafts, flag emails and file them into the user's own folders in
-    # this account. It never sends and never deletes. Off: the account is only read.
+    # this account. It never deletes, and sends only with "send" below on the user's tap.
+    # Off: the account is only read.
     write: bool = False
     # The From address of the drafts, when the login isn't the address (some providers
     # log in with a user name).
@@ -161,6 +162,38 @@ class MailAccount(BaseModel):
     # Watch the inbox for new mail as it arrives (IMAP IDLE, mail_watch.py) when
     # MAIL_REALTIME is on. Off: this account is only read by the tasks and on request.
     realtime: bool = True
+    # Sending (docs/mail-calendar.md#sending-an-email): the agent may send one of this
+    # account's drafts, each only on the user's own tap on that exact email. Needs write.
+    # This is the starting value of the account's switch in the Lineup app, which wins once
+    # it was used (DATA_DIR/mail-send.json).
+    send: bool = False
+    # The SMTP submission server; empty: the IMAP host with "imap." made "smtp."
+    # (imap.gmail.com gives smtp.gmail.com). 587 is STARTTLS, 465 TLS from the start.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    # The SMTP login when it differs from the IMAP one; empty: the same.
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    # Save a copy of what was sent in the Sent folder. Empty: yes, except on Gmail, which
+    # saves it by itself; false for another provider that does too.
+    sent_copy: bool | None = None
+
+    @model_validator(mode="after")
+    def _send_needs_write(self) -> "MailAccount":
+        if self.send and not self.write:
+            raise ValueError(f'Mail account {self.name}: "send" needs "write": true.')
+        if self.smtp_port not in (465, 587, 25, 2525):
+            raise ValueError(f"Mail account {self.name}: smtp_port is 587, 465, 25 or 2525.")
+        return self
+
+    @property
+    def smtp_server(self) -> str | None:
+        """Where this account submits email, or None when no server is known."""
+        if self.smtp_host:
+            return self.smtp_host.strip() or None
+        if self.host.lower().startswith("imap."):
+            return "smtp." + self.host[len("imap.") :]
+        return None
 
 
 class McpServer(BaseModel):
@@ -627,6 +660,12 @@ class Settings(BaseSettings):
     # with "write". The model for that call; empty: LLM_MODEL.
     mail_folder_suggestions: bool = True
     mail_folder_model: str = ""
+    # Sending a draft on the user's tap (docs/mail-calendar.md#sending-an-email), for the
+    # accounts whose "send" is on: false turns it off for all of them. At most this many
+    # emails an hour, each held this many seconds after the tap so it can still be cancelled.
+    mail_send: bool = True
+    mail_send_per_hour: int = Field(10, ge=1, le=100)
+    mail_send_undo_seconds: int = Field(10, ge=0, le=60)
 
     # --- Travel time from home (OpenStreetMap: Nominatim + OSRM, no key) ---------------
     travel_enabled: bool = True

@@ -184,13 +184,15 @@ All *(Compose)*; [setup.md, step 4](setup.md#4-reaching-the-agent).
 
 | Setting | Default | What it does |
 |---|---|---|
-| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below). |
+| `MAIL_ACCOUNTS` | `[]` | IMAP accounts, a JSON list of `name`, `host`, `username`, `password`; optional `port` (993), `mailbox`, `write` (drafts, flags, filing), `address`, `drafts`, `sent`, `trash`, `realtime` (`true`; `false` leaves the account out of the watch below), `send` (`false`; `true` lets a draft be sent on your tap, needs `write`), `smtp_host` (the IMAP host with `imap.` made `smtp.`), `smtp_port` (`587` STARTTLS, or `465` TLS), `smtp_username`, `smtp_password` (the IMAP login), `sent_copy` (a copy in Sent, except on Gmail). |
 | `DELIVERIES_ENABLED` | `true` | With a mailbox: parcels noted from shipping emails. |
 | `FOLLOW_UPS`, `FOLLOW_UP_DAYS` | `true`, `5` | With an account that writes and a chat: when nobody answered an email you sent, ask after that many days whether to draft a reminder ([follow-ups](mail-calendar.md#follow-ups)). |
 | `MAIL_REALTIME` | `true` | With a mailbox and a chat or ntfy: watch each inbox (IMAP IDLE) and tell what matters as soon as it arrives ([new mail as it arrives](mail-calendar.md#new-mail-as-it-arrives)). |
 | `MAIL_REALTIME_FROM_HOUR`, `MAIL_REALTIME_TO_HOUR` | `7`, `22` | The hours new mail is told as it arrives; outside them it is left to your tasks (the morning briefing). |
 | `MAIL_FOLDER_SUGGESTIONS` | `true` | With an account that writes: when you read an email, propose one of your folders for it; it moves only on your tap ([folder suggestions](mail-calendar.md#folder-suggestions)). |
 | `MAIL_FOLDER_MODEL` | `LLM_MODEL` | The model asked when the history and the names find no folder. |
+| `MAIL_SEND` | `true` | With an account whose `send` is on (or switched on in the Lineup app): a draft may be sent, only on your own tap on that exact email ([sending an email](mail-calendar.md#sending-an-email)). `false` turns sending off for every account. |
+| `MAIL_SEND_PER_HOUR`, `MAIL_SEND_UNDO_SECONDS` | `10`, `10` | At most that many emails sent an hour; each held that many seconds after your tap, so you can still cancel it (`0`: sent at once). |
 | `CALDAV_URL`, `CALDAV_USERNAME`, `CALDAV_PASSWORD` | unset | The calendar server and an app password. |
 | `CALDAV_CALENDARS` | all | Only these calendars, by name. |
 | `CALDAV_WRITE`, `CALDAV_DEFAULT_CALENDAR` | `false`, the server's | Let the agent add events, and to which calendar. |
@@ -296,6 +298,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `followups.json` | The emails followed up, and where each stands. |
 | `mail-watch.json`, `mail-told.json` | With `MAIL_REALTIME`: the last message seen in each inbox, and the emails already handled as they arrived or by a task (two weeks), so none is told twice. |
 | `mail-folder-index.json`, `mail-folder-suggestions.json` | With `MAIL_FOLDER_SUGGESTIONS`: who wrote the emails filed in each of your folders (addresses and hashed Message-IDs, read again daily), and the senders whose suggestions you dismissed (30 days). |
+| `mail-send.json` | With an account that may send: each mailbox's switch from the Lineup app, and every email sent, cancelled or failed in the last 30 days (who, subject, file names, how it ended; never the text). |
 | `sentinel.json` | The sentinel's rules, what it saw last and its latest alerts. |
 | `journal/` | One line per request, one file per day. |
 | `dreams.json` | The night dreams, the facts they would keep, and when each was told. |
