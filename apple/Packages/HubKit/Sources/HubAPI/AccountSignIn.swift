@@ -35,7 +35,7 @@ public struct PKCE: Sendable, Hashable {
     public static func state() -> String { make().verifier }
 }
 
-/// Google's sign-in as the Apple app opens it (hub-api.md §26): the hub's iOS client id, PKCE,
+/// Google's sign-in as the Apple app opens it (hub-api.md §27): the hub's iOS client id, PKCE,
 /// offline access, and the scopes of the services ticked.
 public enum GoogleSignIn {
     public static func scopes(_ app: AccountOAuthApp, for choices: AccountChoices) -> String {
