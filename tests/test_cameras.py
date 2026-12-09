@@ -18,15 +18,49 @@ from lineup_agent.tools import ToolContext, ToolError, ToolRegistry
 from lineup_agent.tools.cameras import (
     MAX_VIDEO_SECONDS,
     NO_STREAM,
+    RTSP_OPTIONS,
     RTSP_TIMEOUT,
     Asleep,
     RtspCamera,
     build_camera_tools,
+    checked_stream,
     hls_to_mp4,
     parse_rtsp_cameras,
     rtsp_frame,
 )
 from lineup_agent.tools.netatmo import TOKEN_URL, Netatmo, NetatmoAuth
+
+
+async def test_only_an_rtsp_stream_on_the_home_network_is_opened(monkeypatch):
+    """FFmpeg opens a camera's stream and nothing else: no file, no web page, no list of
+    other sources, never the server itself or the cloud's metadata; without a proxy, the
+    address checked is the one connected to."""
+    from lineup_agent import dev_providers
+
+    async def resolve(host: str, port: int) -> list[str]:
+        return {"camera.home": ["192.168.1.60"], "evil.home": ["127.0.0.1"]}[host]
+
+    monkeypatch.setattr(dev_providers, "resolve", resolve)
+    assert RTSP_OPTIONS["protocol_whitelist"] == "rtsp,rtp,tcp,udp,tls"
+    for bad in (
+        "file:///etc/passwd",
+        "http://192.168.1.60/x.jpg",
+        "concat:rtsp://192.168.1.60/a|file:///etc/passwd",
+        "rtsp://u:p@127.0.0.1:554/ch1",
+        "rtsp://169.254.169.254/ch1",
+        "rtsp://evil.home/ch1",
+    ):
+        assert await checked_stream(bad, None) is None, bad
+    assert await checked_stream("rtsp://cam:s3cret@192.168.1.60:8554/ch1", None) == (
+        "rtsp://cam:s3cret@192.168.1.60:8554/ch1"
+    )
+    named = await checked_stream("rtsp://u:pw@camera.home:8554/ch1", None)
+    assert named == "rtsp://u:pw@192.168.1.60:8554/ch1"
+    # Through the proxy, a name is resolved at home; an address is still checked.
+    proxied = await checked_stream("rtsp://camera.home/ch1", "http://proxy:1055")
+    assert proxied == "rtsp://camera.home/ch1"
+    assert await checked_stream("rtsp://127.0.0.1/ch1", "http://proxy:1055") is None
+
 
 TZ = "Europe/Paris"
 RTSP = "rtsp://cam:s3cret@192.168.1.60:8554/ch1"

@@ -112,6 +112,9 @@ class Field:
     target: str | None = None
     # A secret: the fields that say where it is sent (_BOUND).
     bound: tuple[str, ...] = ()
+    # A secret that lists camera streams (``Name=rtsp://…;…``, their logins inside): each
+    # one an RTSP address whose host is checked as a ``url``'s is, on the home network.
+    streams: bool = False
     # ``objects``: what an item keeps besides its fields, never served nor sent by the app (a
     # connector's sign-in, SIGN_IN_KEYS), bound to the item's ``url``.
     keeps: tuple[str, ...] = ()
@@ -289,6 +292,41 @@ def set_in_app(settings: Settings, *keys: str) -> bool:
     return bool(AppSettings(settings.hub_path).keys() & set(keys))
 
 
+def url_fields() -> dict[str, bool]:
+    """Every address a sheet takes, by setting, and whether it is on the home network: the
+    ``url`` fields, and the lists of small forms holding one (the connectors)."""
+    found: dict[str, bool] = {}
+    for config in CONFIGS.values():
+        for f in config.fields:
+            if f.kind == "url":
+                found[f.key] = f.lan
+            elif any(sub.kind == "url" for sub in f.fields):
+                found[f.key] = all(sub.lan for sub in f.fields if sub.kind == "url")
+    return found
+
+
+def transport_for(
+    settings: Settings, *keys: str, proxy: str | None = None
+) -> httpx.AsyncHTTPTransport | None:
+    """The transport of a client that calls these settings' addresses: checked at every
+    connection once the app set one of them, private addresses only when all are on the home
+    network; ``None`` (the client's own) otherwise. Through a proxy, the proxy connects and
+    only the check made when the address was saved applies."""
+    fields = url_fields()
+    unknown = [key for key in keys if key not in fields]
+    assert not unknown, f"not an address of a sheet: {unknown}"
+    if proxy or not set_in_app(settings, *keys):
+        return None
+    return guarded_transport(all(fields[key] for key in keys))
+
+
+def client_for(settings: Settings, key: str, http: httpx.AsyncClient) -> httpx.AsyncClient:
+    """``http``, or the guarded shared client once the app set ``key``'s address."""
+    fields = url_fields()
+    assert key in fields, f"not an address of a sheet: {key}"
+    return guarded_client(lan=fields[key]) if set_in_app(settings, key) else http
+
+
 # --- Errors -----------------------------------------------------------------------------------
 
 _ERRORS: dict[str, dict[str, str]] = {
@@ -386,6 +424,12 @@ _ERRORS: dict[str, dict[str, str]] = {
         "L'adresse a changé : déconnecte, puis reconnecte-toi à la nouvelle.",
         "La dirección ha cambiado: desconecta y vuelve a iniciar sesión en la nueva.",
         "地址已更改：请先断开连接，再在新地址重新登录。",
+    ),
+    "stream": _l(
+        "Each camera as Name=rtsp://… (or rtsps://), separated by ;.",
+        "Chaque caméra en Nom=rtsp://… (ou rtsps://), séparées par ;.",
+        "Cada cámara como Nombre=rtsp://… (o rtsps://), separadas por ;.",
+        "每个摄像头写成 名称=rtsp://…（或 rtsps://），用 ; 分隔。",
     ),
     "invalid": _l(
         "The server cannot use this value.",
@@ -967,6 +1011,7 @@ CONFIGS: dict[str, Config] = {
                     "Nombre=rtsp://… para cada cámara, separadas por ; (lleva su acceso).",
                     "每个摄像头写成 名称=rtsp://…，用 ; 分隔（包含其登录信息）。",
                 ),
+                streams=True,
             ),
         ),
         _l(
@@ -1887,6 +1932,28 @@ async def _url(f: Field, value: Any, key: str) -> str:
     return text
 
 
+async def _streams(text: str, key: str) -> None:
+    """Camera streams: each an RTSP address on the home network, never the server itself
+    or the cloud's metadata. Their logins are the secret, so a new host comes with them."""
+    from lineup_agent.tools.cameras import RTSP_PORT, STREAM_SCHEMES, parse_rtsp_cameras
+
+    try:
+        cameras = parse_rtsp_cameras(text)
+    except ValueError:
+        raise SettingError(key, "stream") from None
+    if not cameras:
+        raise SettingError(key, "stream")
+    for camera in cameras:
+        parts = urlsplit(camera.url)
+        if parts.scheme.lower() not in STREAM_SCHEMES or not parts.hostname:
+            raise SettingError(key, "stream")
+        try:
+            port = parts.port or RTSP_PORT
+        except ValueError:
+            raise SettingError(key, "stream") from None
+        await _reachable_host(parts.hostname, port, True, key)
+
+
 async def _reachable_host(host: str, port: int, lan: bool, key: str) -> None:
     try:
         await allowed_addresses(host, port, lan)
@@ -1944,6 +2011,8 @@ async def _one(f: Field, value: Any, key: str) -> Any:
             raise SettingError(key, "too_long")
         if any(not ch.isprintable() for ch in secret):
             raise SettingError(key, "format")
+        if secret and f.streams:
+            await _streams(secret, key)
         return secret or None
     if f.kind == "url":
         return await _url(f, value, key) or None

@@ -48,6 +48,10 @@ ALL = "all"
 MAX_VIDEO_SECONDS = 120
 RTSP_TIMEOUT = 15.0
 RTSP_PORT = 554
+# A camera's stream is RTSP only; FFmpeg opens it and only that: no file, no web page, no
+# playlist of other sources.
+STREAM_SCHEMES = ("rtsp", "rtsps")
+RTSP_OPTIONS = {"rtsp_transport": "tcp", "protocol_whitelist": "rtsp,rtp,tcp,udp,tls"}
 ASLEEP_MAX_LEVEL = 40
 ASLEEP_MAX_SPREAD = 6.0
 BLANK_MAX_SPREAD = 10.0
@@ -129,7 +133,7 @@ def rtsp_frame(url: str, timeout: float) -> bytes:
     """The stream's first key frame, as a JPEG (frames before it would come out smeared)."""
     av = _av()
     try:
-        source = av.open(url, options={"rtsp_transport": "tcp"}, timeout=timeout)
+        source = av.open(url, options=RTSP_OPTIONS, timeout=timeout)
     except av.error.HTTPNotFoundError:
         # The camera took the login and has no stream to give; the error quotes the address.
         raise Asleep(NO_STREAM) from None
@@ -141,6 +145,43 @@ def rtsp_frame(url: str, timeout: float) -> bytes:
             frame.to_image().save(out, "JPEG", quality=85)
             return out.getvalue()
     return b""
+
+
+async def checked_stream(url: str, proxy: str | None) -> str | None:
+    """The camera's address to open, or ``None`` when it is not an RTSP stream whose host
+    the server may call on the home network (never itself or the cloud's metadata). Without
+    a proxy, the address checked is the one connected to, so a name rebound in between
+    reaches nothing else; through the proxy, the proxy resolves a name."""
+    import ipaddress
+
+    from lineup_agent.feature_settings import SettingError, allowed_addresses
+
+    parts = urlsplit(url)
+    try:
+        port = parts.port or RTSP_PORT
+    except ValueError:
+        return None
+    if parts.scheme.lower() not in STREAM_SCHEMES or not parts.hostname:
+        return None
+    host = parts.hostname
+    try:
+        ipaddress.ip_address(host)
+        literal = True
+    except ValueError:
+        literal = False
+    if proxy and not literal:
+        return url
+    try:
+        addresses = await allowed_addresses(host, port, lan=True)
+    except SettingError:
+        return None
+    if proxy or parts.scheme.lower() == "rtsps":
+        # A TLS stream keeps its name for the certificate.
+        return url
+    login = parts.netloc.rpartition("@")[0]
+    ip = addresses[0]
+    where = f"[{ip}]:{port}" if ":" in ip else f"{ip}:{port}"
+    return urlunsplit(parts._replace(netloc=f"{login}@{where}" if login else where))
 
 
 def _through(url: str, port: int) -> str:
@@ -289,7 +330,11 @@ def build_camera_tools(
     async def frame(camera: RtspCamera) -> bytes:
         address = urlsplit(camera.url)
         async with AsyncExitStack() as stack:
-            url = camera.url
+            url = await checked_stream(camera.url, proxy)
+            if url is None:
+                raise ToolError(
+                    f'The camera "{camera.name}" is not an RTSP stream on the home network.'
+                )
             if proxy:
                 tunnel = Tunnel(
                     proxy, address.hostname or "", address.port or RTSP_PORT, RTSP_TIMEOUT

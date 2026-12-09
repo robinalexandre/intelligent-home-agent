@@ -212,6 +212,62 @@ def test_an_address_set_in_the_app_is_guarded_at_runtime_too(app, env):
     assert not feature_settings.set_in_app(settings, "HA_URL")
 
 
+def _guarded(client: httpx.AsyncClient) -> bool:
+    pool = getattr(client._transport, "_pool", None)
+    return isinstance(getattr(pool, "_network_backend", None), feature_settings._GuardedBackend)
+
+
+def _ha(settings):
+    from lineup_agent.ha_client import HomeAssistantClient
+
+    transport = feature_settings.transport_for(settings, "HA_URL", proxy=settings.ha_proxy_url)
+    return HomeAssistantClient("http://ha.home:8123", "token", transport=transport)._http
+
+
+def _home(settings):
+    from lineup_agent.home_devices import home_network_client
+
+    return home_network_client(settings)
+
+
+def _plain(key: str):
+    def build(settings):
+        return feature_settings.client_for(settings, key, httpx.AsyncClient())
+
+    return build
+
+
+# Every address a sheet takes, with the client the server calls it through.
+RUNTIME_CLIENTS = {
+    "HA_URL": _ha,
+    "HUE_BRIDGE_URL": _home,
+    "DEVIALET_URL": _home,
+    "ROUTER_URL": _home,
+    "NTFY_URL": _plain("NTFY_URL"),
+    "MCP_SERVERS": _plain("MCP_SERVERS"),
+}
+
+
+def test_every_address_of_a_sheet_is_guarded_at_each_connection(env):
+    """Every url a Configure sheet takes goes through the guarded transport once the app set
+    it: a new url field without its client here fails."""
+    from lineup_agent.home_devices import HOME_NETWORK_URLS
+
+    fields_ = feature_settings.url_fields()
+    assert set(fields_) == set(RUNTIME_CLIENTS)
+    assert set(HOME_NETWORK_URLS) <= set(fields_)
+    for key, build in RUNTIME_CLIENTS.items():
+        assert not _guarded(build(get_settings())), key
+    store = AppSettings(env / "hub")
+    for key, build in RUNTIME_CLIENTS.items():
+        value = [] if key == "MCP_SERVERS" else "https://ntfy.example.com/t"
+        store.update({key.lower(): value}, "d_1")
+        settings = with_app_settings(get_settings())
+        client = build(settings)
+        assert _guarded(client), key
+        assert client._transport._pool._network_backend.lan is fields_[key], key
+
+
 def test_an_optional_secret_is_removed(app, env):
     assert (
         put(
@@ -266,6 +322,31 @@ def test_one_of_two_keys_is_needed(app):
     answer = put(app, "pictures", remove=["GENERATION_GEMINI_API_KEY"])
     assert answer.status_code == 422 and answer.json()["field"] == "GENERATION_GEMINI_API_KEY"
     assert "at least one" in answer.json()["detail"]
+
+
+def test_a_camera_stream_is_an_rtsp_address_on_the_home_network(app, monkeypatch):
+    monkeypatch.setattr(feature_settings.Config, "available", lambda self: True)
+    for bad in (
+        "Lounge=http://192.168.1.60/snapshot.jpg",
+        "Lounge=file:///etc/passwd",
+        "Lounge=concat:rtsp://192.168.1.60/a|file:///etc/passwd",
+        "rtsp://192.168.1.60/no-name",
+    ):
+        answer = put(app, "cameras", {"CAMERAS_RTSP": bad})
+        assert answer.status_code == 422, bad
+        assert answer.json()["field"] == "CAMERAS_RTSP"
+        assert "etc/passwd" not in answer.text and "snapshot" not in answer.text
+    for refused in (
+        "Lounge=rtsp://u:p@127.0.0.1:554/ch1",
+        "Lounge=rtsp://169.254.169.254/x",
+        "Lounge=rtsp://192.168.1.60/ok;Hall=rtsp://self.example.com/x",
+    ):
+        answer = put(app, "cameras", {"CAMERAS_RTSP": refused})
+        assert answer.status_code == 422 and "never calls" in answer.json()["detail"], refused
+    good = "Lounge=rtsp://user:pass1234@192.168.1.60:554/ch1;Hall=rtsps://ha.home/x"
+    answer = put(app, "cameras", {"CAMERAS_RTSP": good})
+    assert answer.status_code == 200, answer.text
+    assert "pass1234" not in answer.text
 
 
 def test_the_server_never_calls_a_private_address_unless_on_the_home_network(app):

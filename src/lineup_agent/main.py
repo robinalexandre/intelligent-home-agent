@@ -85,9 +85,8 @@ from lineup_agent.drive_content import (
 from lineup_agent.engine import NoApi, SubscriptionFirst
 from lineup_agent.engines import check_subscription, engine_program, subscription_engine
 from lineup_agent.feature_settings import (
-    guarded_client,
-    guarded_transport,
-    set_in_app,
+    client_for,
+    transport_for,
     with_app_settings,
 )
 from lineup_agent.followups import FollowUps, build_follow_up_tools, follow_up_request
@@ -885,9 +884,7 @@ def build_registry(
         )
     # Connectors added from the app are called through the guarded client: public addresses
     # only, checked at each connection.
-    registry.connectors = build_connectors(
-        settings, guarded_client(lan=False) if set_in_app(settings, "MCP_SERVERS") else http
-    )
+    registry.connectors = build_connectors(settings, client_for(settings, "MCP_SERVERS", http))
     registry.extend(build_connector_tools(registry.connectors))
     # The notes on this server, made at the first start, before kb clones them.
     kb_store.server_store(settings)
@@ -3905,13 +3902,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     ha = None
     if settings.ha_token:
         # Its address set from the app: every connection checked, on the home network only.
-        guarded = set_in_app(settings, "HA_URL") and not settings.ha_proxy_url
         ha = HomeAssistantClient(
             settings.ha_url,
             settings.ha_token.get_secret_value(),
             settings.ha_timeout_seconds,
             proxy=settings.ha_proxy_url,
-            transport=guarded_transport(lan=True) if guarded else None,
+            transport=transport_for(settings, "HA_URL", proxy=settings.ha_proxy_url),
         )
     http = httpx.AsyncClient(timeout=settings.open_meteo_timeout_seconds)
     # Every personal account (.env's and the app's), and the mailboxes they give: what the
@@ -3959,7 +3955,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.ntfy = None
     if settings.ntfy_url:
         token = settings.ntfy_token.get_secret_value() if settings.ntfy_token else None
-        reach = guarded_client(lan=False) if set_in_app(settings, "NTFY_URL") else http
+        reach = client_for(settings, "NTFY_URL", http)
         app.state.ntfy = Ntfy(reach, settings.ntfy_url, token)
     # The chat channels (docs/chat.md): each listens for the user's messages, and is where
     # what the agent says by itself goes first.

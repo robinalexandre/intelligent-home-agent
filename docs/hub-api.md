@@ -535,6 +535,11 @@ Sheet = {
   runtime too: Home Assistant, ntfy, the connectors and the home devices whose address was
   set from the app are called through the same guarded client, which resolves and checks
   each address at every connection, so a name rebound after it was saved reaches nothing.
+  Every `url` of a sheet goes through one helper for that (`feature_settings.transport_for`
+  and `client_for`); a test fails for a new one without it. A camera of `CAMERAS_RTSP` must
+  be `rtsp://` or `rtsps://` on the home network, checked when saved and again before each
+  connection, and FFmpeg opens it with a protocol whitelist: no file, web page or list of
+  other sources.
 - **A secret stays with its address**: a key kept on the server is bound to where it was
   given for (`HA_TOKEN` to `HA_URL`, `NTFY_TOKEN` to `NTFY_URL`, `ROUTER_PASSWORD` to
   `ROUTER_URL`, `HUE_APP_KEY` to `HUE_BRIDGE_URL`, `HOSTING_API_TOKEN` to
