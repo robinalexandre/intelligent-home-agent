@@ -202,10 +202,11 @@ describe('optional features', () => {
     expect(within(work).getByRole('switch', { name: 'Rappels' })).toBeChecked();
     expect(within(work).getByRole('switch', { name: 'Sessions de code' })).not.toBeChecked();
     expect(within(work).getByText('Tes rappels, ajoutés, reportés et terminés depuis l\'app.')).toBeInTheDocument();
-    // Coding jobs need a runner: to connect, with what and where, and its guide.
+    // Coding jobs need a runner the app cannot add: to connect, why not here, and its guide.
     const jobs = work.querySelector('[data-testid="feature-jobs"]') as HTMLElement;
     expect(within(jobs).getByText('À connecter')).toBeInTheDocument();
-    expect(within(jobs).getByText(/Il faut les tâches de code \(JOBS_RUNNER\)/)).toBeInTheDocument();
+    expect(within(jobs).getByText(/scripts\/jobs_setup\.py/)).toBeInTheDocument();
+    expect(within(jobs).queryByRole('button', { name: /Configurer/ })).toBeNull();
     expect(within(jobs).getByRole('link', { name: 'Guide : Tâches de code' })).toHaveAttribute('href', 'https://lineup-agent.tech/docs/jobs/');
     // Notifications are set on each phone, said once.
     const talk = screen.getByRole('region', { name: 'Où lui parler' });

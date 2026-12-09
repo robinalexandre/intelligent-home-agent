@@ -9,7 +9,8 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { featuresQuery, switchFeature, toConnectQuery, type FeatureState, type ToConnect } from '../../api/features';
+import { featuresQuery, restartServer, switchFeature, toConnectQuery, type FeatureState, type ToConnect } from '../../api/features';
+import { commonCopy } from '../../shared/copy';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
 import { browserDoor, whatsappLink } from '../../api/services';
@@ -20,17 +21,21 @@ import { useToast } from '../../shared/toast';
 import { AssistantPage, AssistantProblem, FormSection, assistantErrorText } from './AssistantParts';
 import { assistantCopy, featuresCopy as copy } from './copy';
 import {
+  configurable,
   docUrl,
   featureKind,
   fold,
   groupCounts,
   groupFeatures,
   hasSwitch,
+  needsSetUp,
   searchGroups,
   setIn,
   type FeatureGroup,
   type FeatureKind,
 } from './featureList';
+import { ConfigureSheet } from './ConfigureSheet';
+import { ConfirmDialog } from '../../design/Dialog';
 
 export function featureErrorText(error: unknown): string {
   if (isHubError(error) && error.body?.code === 'not_set_up') return copy.notSetUp;
@@ -190,17 +195,27 @@ function FeatureControl({ feature, onTurn }: { feature: FeatureState; onTurn: (o
   );
 }
 
-function FeatureRow({ feature, onTurn }: { feature: FeatureState; onTurn: (on: boolean) => void }) {
+function FeatureRow({
+  feature,
+  onTurn,
+  onConfigure,
+}: {
+  feature: FeatureState;
+  onTurn: (on: boolean) => void;
+  onConfigure: () => void;
+}) {
   const kind = featureKind(feature);
   const note = restartNote(feature);
   const detail =
     kind === 'connect'
-      ? feature.missing
+      ? (feature.not_in_app ?? feature.missing)
       : kind === 'device'
         ? copy.perDevice
-        : !hasSwitch(feature) && setIn(feature) === 'server'
-          ? copy.serverOnly
-          : null;
+        : needsSetUp(feature)
+          ? (feature.configure?.what ?? null)
+          : !hasSwitch(feature) && setIn(feature) === 'server'
+            ? (feature.not_in_app ?? copy.serverOnly)
+            : null;
   const running = feature.on && feature.served;
   const lines = [
     ...(feature.description ? [{ text: feature.description }] : []),
@@ -214,6 +229,13 @@ function FeatureRow({ feature, onTurn }: { feature: FeatureState; onTurn: (on: b
       title={feature.label}
       lines={lines}
       trailing={<FeatureControl feature={feature} onTurn={onTurn} />}
+      actions={
+        configurable(feature) ? (
+          <button type="button" className="button button--plain feature-row__configure" aria-label={copy.configure.actionFor(feature.label)} onClick={onConfigure}>
+            {copy.configure.action}
+          </button>
+        ) : undefined
+      }
     >
       {feature.name === 'whatsapp' && running ? <WhatsAppLinkRow /> : null}
       {feature.name === 'browser' && running ? <BrowserDoorRow /> : null}
@@ -305,23 +327,58 @@ export function FeaturesScreen() {
   const toConnect = useQuery(toConnectQuery(hub));
   const key = featuresQuery(hub).queryKey;
 
+  const put = (after: FeatureState) =>
+    queryClient.setQueryData(key, (old) =>
+      old ? { ...old, features: old.features.map((entry) => (entry.name === after.name ? { ...entry, ...after } : entry)) } : old,
+    );
+
   const change = async (feature: FeatureState, on: boolean) => {
     const before = queryClient.getQueryData(key);
-    queryClient.setQueryData(key, (old) =>
-      old ? { features: old.features.map((entry) => (entry.name === feature.name ? { ...entry, on } : entry)) } : old,
-    );
+    put({ ...feature, on });
     try {
       const after = await switchFeature(hub, feature.name, on);
-      queryClient.setQueryData(key, (old) =>
-        old ? { features: old.features.map((entry) => (entry.name === after.name ? { ...entry, ...after } : entry)) } : old,
-      );
+      put(after);
       toast.show({ text: on ? copy.turnedOn(after.label) : copy.turnedOff(after.label) });
       await refreshAbout(queryClient);
+      // Whether something now waits for a restart.
+      void queryClient.invalidateQueries({ queryKey: key });
     } catch (error) {
       queryClient.setQueryData(key, before);
       toast.show({ text: featureErrorText(error) });
     }
   };
+
+  // The sheet open, and whether saving it turns the feature on (the switch opened it).
+  const [configuring, setConfiguring] = useState<{ feature: FeatureState; turnOn: boolean } | null>(null);
+  const turn = (feature: FeatureState, on: boolean) => {
+    if (on && needsSetUp(feature)) setConfiguring({ feature, turnOn: true });
+    else void change(feature, on);
+  };
+  const saved = async (after: FeatureState) => {
+    const turnOn = configuring?.turnOn ?? false;
+    setConfiguring(null);
+    put(after);
+    toast.show({
+      text: after.restart_needed && !turnOn ? copy.configure.savedRestart(after.label) : copy.configure.saved(after.label),
+    });
+    if (turnOn && !after.on && after.switchable) await change(after, true);
+    else {
+      await refreshAbout(queryClient);
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+  };
+
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const restart = async () => {
+    setConfirmRestart(false);
+    try {
+      await restartServer(hub);
+      toast.show({ text: copy.restart.started });
+    } catch (error) {
+      toast.show({ text: assistantErrorText(error, copy.restart.failed) });
+    }
+  };
+  const restartState = list.data?.restart;
 
   const [query, setQuery] = useState('');
   // Folded while searching: reset by each new search, which opens every group it finds in.
@@ -350,6 +407,17 @@ export function FeaturesScreen() {
       {list.data ? <p className="t-subheadline t-secondary">{copy.intro}</p> : null}
       {list.error ? <AssistantProblem text={featureErrorText(list.error)} onRetry={() => void list.refetch()} /> : null}
       {!list.error && list.isPending ? <p className="t-secondary">{assistantCopy.loading}</p> : null}
+      {restartState?.needed ? (
+        <div className="feature-restart" role="status" data-testid="restart-banner">
+          <Icon name="info" size={14} />
+          <span className="t-footnote">{restartState.available ? copy.restart.needed : `${copy.restart.needed} ${copy.restart.manual}`}</span>
+          {restartState.available ? (
+            <button type="button" className="button button--plain" onClick={() => setConfirmRestart(true)}>
+              {copy.restart.action}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
       {list.data ? <SearchField value={query} onChange={search} /> : null}
       <p className={searching ? 't-footnote t-secondary feature-search__status' : 'visually-hidden'} role="status">
         {searching ? (found > 0 ? copy.matches(found) : copy.noMatch(query.trim())) : ''}
@@ -364,10 +432,29 @@ export function FeaturesScreen() {
           footer={index === groups.length - 1 && !searching ? copy.footer : undefined}
         >
           {group.features.map((feature) => (
-            <FeatureRow key={feature.name} feature={feature} onTurn={(on) => void change(feature, on)} />
+            <FeatureRow
+              key={feature.name}
+              feature={feature}
+              onTurn={(on) => turn(feature, on)}
+              onConfigure={() => setConfiguring({ feature, turnOn: false })}
+            />
           ))}
         </FeatureGroupSection>
       ))}
+      {configuring ? (
+        <ConfigureSheet feature={configuring.feature} onClose={() => setConfiguring(null)} onSaved={saved} />
+      ) : null}
+      {confirmRestart ? (
+        <ConfirmDialog
+          title={copy.restart.confirmTitle}
+          message={copy.restart.confirmMessage}
+          confirm={copy.restart.action}
+          cancel={commonCopy.cancel}
+          destructive={false}
+          onConfirm={() => void restart()}
+          onCancel={() => setConfirmRestart(false)}
+        />
+      ) : null}
     </AssistantPage>
   );
 }

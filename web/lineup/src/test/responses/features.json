@@ -21,7 +21,7 @@
     {
       "configure": {
         "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
-        "configured": false,
+        "configured": true,
         "available": true,
         "test": false,
         "applies": "restart"
@@ -33,7 +33,7 @@
       "on": true,
       "default": true,
       "served": true,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -45,7 +45,7 @@
     {
       "configure": {
         "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
-        "configured": false,
+        "configured": true,
         "available": true,
         "test": false,
         "applies": "restart"
@@ -57,7 +57,7 @@
       "on": true,
       "default": true,
       "served": true,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -69,7 +69,7 @@
     {
       "configure": {
         "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
-        "configured": false,
+        "configured": true,
         "available": true,
         "test": false,
         "applies": "restart"
@@ -81,7 +81,7 @@
       "on": true,
       "default": true,
       "served": true,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -255,7 +255,7 @@
     {
       "configure": {
         "what": "Un dépôt GitHub privé et un jeton pour y accéder.",
-        "configured": false,
+        "configured": true,
         "available": true,
         "test": false,
         "applies": "restart"
@@ -267,7 +267,7 @@
       "on": false,
       "default": false,
       "served": false,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -387,7 +387,7 @@
       "on": false,
       "default": false,
       "served": false,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",
@@ -429,7 +429,7 @@
       "on": false,
       "default": false,
       "served": false,
-      "switchable": false,
+      "switchable": true,
       "missing": null,
       "restart_needed": false,
       "set_in": "app",

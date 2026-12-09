@@ -2,10 +2,11 @@
  * Réglages › Fonctionnalités as the user reads it (docs/hub-api.md §2.5): each feature in one of
  * four states, listed in the setup's ten groups.
  *
- * The state comes from what the hub says, in this order: something `missing` means it is still
- * to connect; `set_in: device` (push) is set on each phone; otherwise it is on or off, with a
- * switch only when the hub lets the app switch it. A hub may serve a feature without letting the
- * app switch it, so "not switchable" never means "to set up".
+ * The state comes from what the hub says, in this order: `set_in: device` (push) is set on each
+ * phone; something `missing` that no sheet sets up means it is still to connect on the server;
+ * otherwise it is on or off, with a switch when the hub lets the app switch it or set it up from
+ * its Configure sheet (§2.8). A hub may serve a feature without letting the app switch it, so
+ * "not switchable" never means "to set up".
  */
 
 import type { FeatureState } from '../../api/features';
@@ -32,16 +33,30 @@ export function setIn(feature: FeatureState): 'app' | 'device' | 'server' {
   return feature.set_in ?? (feature.name === 'push' ? 'device' : 'app');
 }
 
+/** It has a Configure sheet the app can use here (API level 5, §2.8). */
+export function configurable(feature: FeatureState): boolean {
+  return feature.configure?.available === true;
+}
+
+/**
+ * A feature still to set up that its sheet sets up reads as off, with a switch that opens the
+ * sheet: never as one to connect on the server.
+ */
 export function featureKind(feature: FeatureState): FeatureKind {
-  if (feature.missing) return 'connect';
+  if (feature.missing && !configurable(feature)) return 'connect';
   if (setIn(feature) === 'device') return 'device';
   return feature.on ? 'on' : 'off';
 }
 
-/** A switch only where the app may change it. */
+/** A switch only where the app may change it, or set it up first from its sheet. */
 export function hasSwitch(feature: FeatureState): boolean {
   const kind = featureKind(feature);
-  return feature.switchable && (kind === 'on' || kind === 'off');
+  return (feature.switchable || configurable(feature)) && (kind === 'on' || kind === 'off');
+}
+
+/** Turned on, it first needs its sheet filled in. */
+export function needsSetUp(feature: FeatureState): boolean {
+  return configurable(feature) && !feature.configure?.configured && !feature.switchable;
 }
 
 export interface FeatureGroup {
@@ -89,7 +104,15 @@ export function matchesSearch(feature: FeatureState, query: string): boolean {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (words.length === 0) return true;
   const haystack = fold(
-    [feature.label, feature.name.replace(/_/g, ' '), feature.description, feature.missing, feature.group_label]
+    [
+      feature.label,
+      feature.name.replace(/_/g, ' '),
+      feature.description,
+      feature.missing,
+      feature.configure?.what,
+      feature.not_in_app,
+      feature.group_label,
+    ]
       .filter(Boolean)
       .join(' '),
   );

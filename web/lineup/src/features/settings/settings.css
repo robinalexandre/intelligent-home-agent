@@ -183,6 +183,104 @@
   gap: var(--space-xs);
   padding-top: var(--space-xxs);
 }
+.feature-row__configure {
+  margin-left: calc(-1 * var(--space-xs));
+  min-height: 28px;
+  font-size: var(--text-footnote);
+}
+/* What waits for the server's next start, above the list (§2.8). */
+.feature-restart {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+  border-radius: 10px;
+  background: var(--fill-quaternary);
+  color: var(--label-secondary);
+}
+.feature-restart > span {
+  flex: 1;
+}
+/* The Configure sheet. */
+.configure-what {
+  margin: 0 0 var(--space-m);
+}
+.configure-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+.configure-secret {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.configure-secret .field__input {
+  flex: 1;
+  min-width: 12em;
+}
+.configure-secret__set {
+  letter-spacing: 0.04em;
+}
+.button--destructive-text {
+  color: var(--status-attention-text);
+}
+.configure-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.configure-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.configure-token__remove {
+  border: 0;
+  background: none;
+  color: var(--label-secondary);
+  cursor: pointer;
+  font-size: 1.1em;
+  line-height: 1;
+  padding: 0 2px;
+}
+.configure-object {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) 0;
+  border-bottom: 0.5px solid var(--separator);
+}
+.configure-object__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.configure-object__text > span {
+  overflow-wrap: anywhere;
+}
+.configure-object-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border-radius: 10px;
+  background: var(--fill-quaternary);
+}
+.configure-tested--ok {
+  color: var(--status-ok-text);
+}
+.configure-tested--failed {
+  color: var(--status-attention-text);
+}
+.dialog__footer .configure-test {
+  margin-right: auto;
+}
 @media (max-width: 480px) {
   .feature-row {
     align-items: flex-start;
