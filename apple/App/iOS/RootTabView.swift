@@ -55,6 +55,7 @@ struct RootTabView: View {
                 TabPanes(tab: .search) { SearchRootView(route: .home(query: nil)) }
             }
         }
+        .modifier(PadSidebar())
         .tabViewBottomAccessory(isEnabled: NowBar.isLive(workout: workout, timers: timers)) {
             NowBar()
         }
@@ -73,6 +74,21 @@ struct RootTabView: View {
 
     /// Counts the tab changes that the "Haptique" setting lets through (DESIGN §13.2).
     @State private var tabChanges = 0
+}
+
+/// The iPad, like the Mac, keeps its places in a sidebar and shows one area beside it (DESIGN
+/// §3.3): the same tabs, as a system sidebar the person can still fold into a tab bar. Decided
+/// by the device, not the size: the iPhone, the Duo included, keeps its tab bar in every pose.
+private struct PadSidebar: ViewModifier {
+    func body(content: Content) -> some View {
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            content
+                .tabViewStyle(.sidebarAdaptable)
+                .defaultAdaptableTabBarPlacement(.sidebar)
+        } else {
+            content
+        }
+    }
 }
 
 /// One tab: its root and the path of what it opened, held by the router (DESIGN §19.5). The

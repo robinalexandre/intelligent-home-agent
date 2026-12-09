@@ -455,7 +455,8 @@ portrait (2007 × 2853), but those are the single-column iPhone layout. No comma
 simulator, so the script moves the app to a resizable session of the inner display's size
 (890 × 626 pt) and scales the picture to the inner display's pixels; it has no status bar
 ([ARCHITECTURE §9.3](../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
-The iPad pictures are landscape too, for the same two panes: no command rotates a simulator,
+The iPad pictures are landscape too, where the sidebar, a list and its item fit side by side:
+no command rotates a simulator,
 so the script has a UI test (`StoreScreenshotTests`) turn it on its side first; they keep the
 status bar. Apple's [screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 list the sizes.

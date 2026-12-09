@@ -258,15 +258,21 @@ final class ShellLinkTests: XCTestCase {
     /// is pushed beyond it. Folding changes the grouping, never the path (DESIGN §19.5).
     /// Whatever the hub serves, the iPhone bar holds every tab: the system never folds one
     /// under its own "Autre", whose bar would stack above the tab's. Every combination of the
-    /// features the tabs depend on: the assistant's, and those of the places of Pro and Perso.
+    /// features the tabs depend on: the assistant's, and those of the places of Pro and Perso,
+    /// none, each alone, each pair and all of them. A tab needs any one of its features, so
+    /// pairs already meet every way two groups overlap; every subset (2^18 and growing) took
+    /// seconds for nothing more.
     func testTheIPhoneBarNeverHoldsMoreThanItsFiveTabs() {
         let assistant = Set([HubFeature.chat] + Place.assistant.features)
         let pro = Set(Place.hub(.pro).flatMap(\.features))
         let perso = Set(Place.hub(.perso).flatMap(\.features))
         let features = Array(assistant.union(pro).union(perso)).sorted { $0.rawValue < $1.rawValue }
-        XCTAssertLessThanOrEqual(features.count, 16, "keep the loop below a few seconds")
-        for mask in 0..<(1 << features.count) {
-            let served = Set(features.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element))
+        var combinations: [Set<HubFeature>] = [[], Set(features)]
+        for (index, first) in features.enumerated() {
+            combinations.append([first])
+            for second in features[(index + 1)...] { combinations.append([first, second]) }
+        }
+        for served in combinations {
             let capabilities = HubCapabilities(defaults: nil)
             for feature in features { capabilities.record(feature, served: served.contains(feature)) }
             let tabs = Router.Tab.shown(by: capabilities)

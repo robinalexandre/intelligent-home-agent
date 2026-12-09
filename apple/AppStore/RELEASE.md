@@ -84,8 +84,8 @@ those.
 
 The iOS app is also the iPad app (`TARGETED_DEVICE_FAMILY: "1,2"`, the widgets and the
 notification service too), in all four orientations, so the iPad comes with the same
-record and the same build: it needs only its 13" screenshots. Held on its side it shows a list
-beside its item, as the unfolded iPhone Duo does (DESIGN §19.3).
+record and the same build: it needs only its 13" screenshots. Like the Mac it shows a sidebar
+and, beside it, a list with its item (DESIGN, "Name").
 
 ## The release build in Xcode Cloud
 

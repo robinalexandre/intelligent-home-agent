@@ -183,8 +183,8 @@ if wants duo; then
 fi
 
 # --- iPad 13", landscape ---------------------------------------------------------------------
-# The same scenes as the Duo: held on its side the iPad shows a list and its item side by
-# side (AdaptivePanes). No simctl command rotates a simulator, so a UI test turns it to
+# The same scenes as the Duo: held on its side the iPad shows its sidebar, then a list and
+# its item side by side (AdaptivePanes). No simctl command rotates a simulator, so a UI test turns it to
 # landscape once (StoreScreenshotTests); it stays so, and simctl takes 2752 x 2064 pictures.
 if wants ipad; then
   mkdir -p "$out/ipad-13"

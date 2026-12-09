@@ -1,6 +1,6 @@
 ---
 source: docs/app-store.md
-source-sha256: e149677829d0505e835a4874e185bac9402d6b0e88dbfbee716af56d4078f654
+source-sha256: 946430bef7cf045ea2452a9cf9d067113e6755469073d5c827cd78c14e295818
 ---
 
 # Publier Lineup sur l'App Store
@@ -475,7 +475,8 @@ commande n'ouvre le simulateur : le script place l'app dans une session redimens
 taille de l'écran intérieur (890 × 626 pt) et met l'image aux pixels de l'écran intérieur ;
 elle n'a pas de barre d'état
 ([ARCHITECTURE §9.3](../../apple/ARCHITECTURE.md#93-folded-and-unfolded-on-the-iphone-duo-simulator)).
-Les images de l'iPad sont aussi en paysage, pour les mêmes deux panneaux : aucune commande ne
+Les images de l'iPad sont aussi en paysage, où la barre latérale, une liste et son élément
+tiennent côte à côte : aucune commande ne
 fait pivoter un simulateur, donc le script le fait d'abord tourner par un test d'interface
 (`StoreScreenshotTests`) ; elles gardent la barre d'état. Les tailles sont dans les [spécifications des captures](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/)
 d'Apple.

@@ -44,10 +44,12 @@ Name **Lineup** (product and display name), bundle id `org.example.lineup`. "Hub
 survives only in code names (`HubKit`, `HubCore`, `HubDesign`, the `hub://` URL scheme,
 the `/hub/v1` API). Minimum OS: iOS 27.0, macOS 27.0, built with the iOS 27.2 SDK
 (Xcode 27.2), which iPhone Duo needs (§19).
-The iPad runs the iPhone app (`TARGETED_DEVICE_FAMILY` 1,2, every orientation), with no
-layout of its own: the §19 rules give it the open Duo's layouts, a list beside its item
-(`AdaptivePanes`, from 600 pt of width), and Réglages opens in a page sheet wide enough for
-both panes.
+The iPad runs the iPhone app (`TARGETED_DEVICE_FAMILY` 1,2, every orientation) with the
+Mac's arrangement, a sidebar then one area: the tabs show as a system sidebar
+(`.sidebarAdaptable`, the person can fold it into a tab bar), and the area is the tab's
+`AdaptivePanes`, a list with its item beside it from 600 pt of width (§19.3). The iPhone,
+the Duo included, keeps its tab bar. Réglages opens in a page sheet, wide enough for both
+of its panes.
 
 ## 1. Overview
 
