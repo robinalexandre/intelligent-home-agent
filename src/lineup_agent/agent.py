@@ -176,7 +176,8 @@ class Agent:
         ``tainted`` starts the turn as if it had read others' content: no writes at all.
         ``quoted``: the message quotes an earlier one; writes wait for the user's go. "own"
         says it quotes one of this agent's replies, which still counts as the user's own
-        request for acting on a site.
+        request for acting on a site; "user", a text the user typed themselves, which
+        counts as not quoted.
         ``approved_plan``: the plan the agent proposed and the user approved as shown, which
         the text carries: the writes it spells out run without another go while the turn
         reads only web pages.
@@ -209,6 +210,10 @@ class Agent:
         if quoted == "own" and conv.said_cleanly(quoted_words(text)):
             # One of its replies to a request that read nothing of others': the quote holds
             # nothing the history doesn't, so the message is the user's own request.
+            quoted = False
+        if quoted == "user":
+            # A text the user typed themselves in the chat (the channel checked it): their
+            # own words, like the message that quotes it.
             quoted = False
         if context:
             text = f"{text}\n\n<phone_context>\n{context}\n</phone_context>"

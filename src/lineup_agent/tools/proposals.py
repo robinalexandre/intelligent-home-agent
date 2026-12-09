@@ -125,7 +125,8 @@ def build_proposal_tools(
         # model, as it was built from what others wrote.
         waiting = [p for p in ctx.conversation.open_proposals() if p.shown]
         for proposal in waiting:
-            proposal.poll_id = proposal.option = ""
+            # A tick in the choice it was shown in before still counts.
+            proposal.relist()
             ctx.actions.append(
                 {"type": "proposal", "number": proposal.number, "summary": proposal.summary}
             )

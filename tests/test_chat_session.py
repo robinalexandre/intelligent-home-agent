@@ -251,6 +251,31 @@ async def test_a_vote_runs_exactly_the_chosen_writes():
     assert chat.channel.sent[-1] == S.poll_cancelled and chat.channel.marks[-1] == ("P1", FAILED)
 
 
+async def test_a_late_tick_in_an_older_choice_still_runs_a_write_listed_again():
+    chat = Chat()
+    done: list[str] = []
+
+    async def save(args, _ctx):
+        done.append(args["to"])
+
+    registry = chat.use(Tool("save", "", {"type": "object"}, save, needs_clean_turn=True))
+    read_an_email = ToolContext(conversation=chat.conv, tainted=True)
+    await registry.run("save", {"to": "A"}, read_an_email)
+    chat.shown("File it?", read_an_email)
+    await chat.session.send_choices()
+    # The agent lists what waits again (show_waiting_proposals): a new choice.
+    listed = ToolContext(conversation=chat.conv)
+    await registry.run("show_waiting_proposals", {}, listed)
+    chat.shown("Still waiting:", listed)
+    await chat.session.send_choices()
+    assert [c[0] for c in chat.channel.choices] == [S.poll_name, S.poll_name]
+
+    await chat.session.chose("P1", ["Save — to: A", VALIDATE])
+
+    assert done == ["A"]
+    assert chat.channel.replied_to == ["P1"] and ("P1", DONE) in chat.channel.marks
+
+
 async def test_a_write_never_listed_cannot_run_from_a_vote():
     chat = Chat()
     done: list[dict] = []

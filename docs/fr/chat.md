@@ -1,6 +1,6 @@
 ---
 source: docs/chat.md
-source-sha256: 45c29c90e3c16963e20b487f4aa009a8d2324704f36559533802cada2ea2efb3
+source-sha256: 2425d5b8a956424be85535702270bb9a49e59a423c462d0a7071198ba5e3e681
 ---
 
 # Les messageries
@@ -45,7 +45,9 @@ parler ? ») et écrit les réglages.
   cinq minutes le dit.
 - **Réponses et transferts.** Un message qui répond à un autre apporte celui-ci, cité
   comme une donnée. Répondre à une réponse de l'agent qui n'avait rien lu venant d'autres
-  personnes, c'est votre propre demande. Une réponse à autre chose, ou un message
+  personnes, c'est votre propre demande, tout comme répondre à un texte que vous avez
+  tapé vous-même dans cette discussion (WhatsApp le vérifie : le vôtre, non transféré,
+  sans fichier). Une réponse à autre chose, ou un message
   transféré, peut contenir les mots de quelqu'un d'autre : ce qui écrirait ou agirait
   attend alors votre accord.
 - **Ce qui attend votre accord** (un mail à ranger après l'avoir lu, un plan en plusieurs
@@ -53,11 +55,17 @@ parler ? ») et écrit les réglages.
   vous voulez, puis « ✅ Valider » : exactement ces actions-là s'exécutent, telles
   qu'affichées ; « ❌ Annuler » abandonne la liste. Cocher seul ne fait rien. Vous pouvez
   aussi répondre par écrit (« oui », « oui sauf 2 »). Une ligne trop longue pour une option
-  est écrite en entier dans le message, et l'option y renvoie.
+  est écrite en entier dans le message, et l'option y renvoie. Quand l'agent liste à
+  nouveau ce qui attend, cocher dans le choix précédent compte toujours, et ce qui vous a
+  été montré attend 14 jours, même une fois la conversation elle-même terminée.
 - **Les questions à quelques réponses** arrivent aussi sous forme de choix
   (`ask_in_poll`) : un geste suffit pour répondre, avec `CHAT_VOTE_GRACE_SECONDS` (5 s)
   pour changer d'avis avant que l'agent agisse.
 - **Une réaction** sur un message de l'agent y répond : 👍 est un oui à ce qu'il a demandé.
+  Un merci ou une émotion (🙏, ❤️, 👏...) sur un message qui ne demandait rien ne reçoit
+  pas de réponse.
+- **Un lien d'appairage** (`hub://pair?...`) arrive dans un message à lui seul : un appui
+  long le copie en entier pour l'app Lineup, car une messagerie ne l'ouvre pas.
 - **Les fichiers** que vous envoyez (PDF, images, texte, Word, Excel, PowerPoint,
   OpenDocument) sont lus avec leur légende. Un fichier est un contenu écrit par d'autres,
   comme un mail : pas de commande de la maison ni de recherche sur le web dans cette

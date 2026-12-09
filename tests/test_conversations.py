@@ -73,6 +73,52 @@ def test_an_expired_saved_conversation_is_not_restored(tmp_path):
     assert ConversationStore(ttl_seconds=60).restore(path) is None
 
 
+def test_writes_still_waiting_outlive_an_expired_conversation(tmp_path):
+    clock = Clock()
+    store = ConversationStore(ttl_seconds=60, clock=clock)
+    conv = store.get("chat")
+    conv.messages = [{"role": "user", "content": "File the invoices"}]
+    conv.turn = 4
+    shown, _ = conv.propose("save", {"to": "A"}, "Save to A")
+    conv.propose("save", {"to": "B"}, "Never shown")
+    conv.mark_shown([shown.number])
+    store.save(conv, tmp_path / "chat.json")
+
+    clock.now = 100
+    later = store.get("chat")
+    # The talk is gone; what the user was shown still waits for their tick, one turn on,
+    # so a bare "yes" never reaches back to it.
+    assert later is not conv and later.messages == []
+    assert later.proposals == [shown] and later.turn == 5
+
+    # The same after a restart past the conversation's lifetime.
+    path = tmp_path / "chat.json"
+    restarted = ConversationStore(ttl_seconds=0.001)
+    time.sleep(0.01)
+    restored = restarted.restore(path)
+    assert restored is not None and restored.messages == []
+    assert [p.summary for p in restored.proposals] == ["Save to A"] and restored.turn == 5
+
+    # Once they expire too, nothing is kept.
+    shown.created_at -= 15 * 86400
+    clock.now = 200
+    store.get("other")
+    clock.now = 300
+    assert store.get("chat").proposals == []
+
+
+def test_a_write_listed_again_still_answers_its_earlier_poll():
+    conv = Conversation(id="chat")
+    proposal, _ = conv.propose("save", {"to": "A"}, "Save to A")
+    proposal.poll_id, proposal.option = "true_15550100@c.us_P1", "Save to A"
+    proposal.relist()
+    proposal.poll_id, proposal.option = "P2", "1. Save to A"
+
+    assert proposal.in_poll("P1") == ("true_15550100@c.us_P1", "Save to A")
+    assert proposal.in_poll("P2") == ("P2", "1. Save to A")
+    assert proposal.in_poll("P3") is None
+
+
 def test_files_are_kept_thirty_days_then_deleted(tmp_path):
     now = [1_000_000.0]
     store = FileStore(tmp_path / "files", keep_days=30, clock=lambda: now[0])

@@ -235,38 +235,53 @@ class ChatSession:
         s = self._s
         conv = self.conversation()
 
-        def in_choice(conv: Conversation) -> list[Proposal]:
+        def found(conv: Conversation) -> list[tuple[Proposal, str, str]]:
+            # A write listed again in a newer choice still runs from a tick in the older one.
             return [
-                p for p in conv.open_proposals() if p.shown and same_message(p.poll_id, choice_id)
+                (p, *where)
+                for p in conv.open_proposals()
+                if p.shown and (where := p.in_poll(choice_id))
             ]
 
-        if not in_choice(conv) or not {s.poll_validate, s.poll_cancel} & set(selected):
+        def in_choice(conv: Conversation) -> list[Proposal]:
+            return [p for p, _, _ in found(conv)]
+
+        def ticked(conv: Conversation) -> list[Proposal]:
+            return [p for p, _, option in found(conv) if option in selected]
+
+        waiting = found(conv)
+        if not waiting or not {s.poll_validate, s.poll_cancel} & set(selected):
             return
+        # The choice's id as the writes keep it (one message can be named two ways).
+        under = waiting[0][1]
         if s.poll_cancel in selected:
-            await self.decline(in_choice, "[The user cancelled the actions of the choice]")
+            await self.decline(in_choice, "[The user cancelled the actions of the choice]", under)
             return
-        if not [p for p in in_choice(conv) if p.option in selected]:
+        if not ticked(conv):
             # Only the send option ticked; ticked lines already done are a repeat of the
             # same vote.
             if set(selected) <= {s.poll_validate, s.poll_cancel}:
-                await self.channel.send(s.poll_nothing_ticked, reply_to=in_choice(conv)[0].poll_id)
+                await self.channel.send(s.poll_nothing_ticked, reply_to=under)
             return
-        go = await self.approve(lambda conv: [p for p in in_choice(conv) if p.option in selected])
+        go = await self.approve(ticked, under)
         if go is not None:
             await self.go_on(go)
 
-    async def approve(self, pick: Callable[[Conversation], list[Proposal]]) -> Go | None:
+    async def approve(
+        self, pick: Callable[[Conversation], list[Proposal]], under: str | None = None
+    ) -> Go | None:
         """Run, on the user's tap, the writes ``pick`` names (called under the
         conversation's lock, so what it checks still holds when they run; it may raise to
-        refuse), and say under their choice what ran. None when it picked nothing. What the
-        request they came from does next is ``go_on``'s."""
+        refuse), and say under their choice (``under``, else the first one's) what ran.
+        None when it picked nothing. What the request they came from does next is
+        ``go_on``'s."""
         s, channel = self._s, self.channel
         conv = self.conversation()
         async with conv.lock:
             voted = pick(conv)
             if not voted:
                 return None
-            choice_id = voted[0].poll_id
+            choice_id = under or voted[0].poll_id
             numbers = [p.number for p in voted]
             summaries = {p.number: p.summary for p in conv.proposals}
             conv.turn += 1  # a vote is the user's own answer
@@ -298,8 +313,9 @@ class ChatSession:
                 {"role": "assistant", "content": [{"type": "text", "text": report}]},
             ]
             self._save(conv)
-        for poll_id in dict.fromkeys(p.poll_id for p in voted if p.poll_id):
-            await channel.mark(poll_id, FAILED if result["failed"] else DONE)
+        for poll_id in dict.fromkeys([*([under] if under else []), *(p.poll_id for p in voted)]):
+            if poll_id:
+                await channel.mark(poll_id, FAILED if result["failed"] else DONE)
         await channel.send(report, reply_to=choice_id or None)
         await self.share_files(conv, ctx.actions)
         if asked:
@@ -315,10 +331,11 @@ class ChatSession:
         await self.run_plans()
 
     async def decline(
-        self, pick: Callable[[Conversation], list[Proposal]], note: str
+        self, pick: Callable[[Conversation], list[Proposal]], note: str, under: str | None = None
     ) -> list[Proposal]:
         """Drop, on the user's tap, the writes ``pick`` names (under the lock); the agent is
-        told with ``note``, and the chat under their choice."""
+        told with ``note``, and the chat under their choice (``under``, else the first
+        one's)."""
         s, channel = self._s, self.channel
         conv = self.conversation()
         async with conv.lock:
@@ -331,9 +348,10 @@ class ChatSession:
                 {"role": "assistant", "content": [{"type": "text", "text": s.poll_cancelled_note}]},
             ]
             self._save(conv)
-        choice_id = chosen[0].poll_id
-        for poll_id in dict.fromkeys(p.poll_id for p in chosen if p.poll_id):
-            await channel.mark(poll_id, FAILED)
+        choice_id = under or chosen[0].poll_id
+        for poll_id in dict.fromkeys([*([under] if under else []), *(p.poll_id for p in chosen)]):
+            if poll_id:
+                await channel.mark(poll_id, FAILED)
         # The app's card declines the ticked ones; a poll's cancel drops the whole list.
         said = s.card_declined if conv.taps_only else s.poll_cancelled
         await channel.send(said, reply_to=choice_id or None)

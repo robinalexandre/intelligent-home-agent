@@ -251,8 +251,19 @@ async def test_a_reply_brings_the_message_it_points_at():
                     replyTo={"id": "true_x_m0", "body": "My shelf quote"},
                 ),
                 message("m3", 103, "Just this"),
+                message("m4", 104, "Do it", replyTo={"id": "true_x_m00", "body": "Book the table"}),
             ],
         )
+    )
+    # m0 was forwarded to the user: someone else's words. m00 they typed themselves.
+    forwarded = {"Message": {"extendedTextMessage": {"contextInfo": {"isForwarded": True}}}}
+    respx.get(f"{MESSAGES}/m0").mock(
+        return_value=httpx.Response(
+            200, json={**message("m0", 90, "My shelf quote"), "_data": forwarded}
+        )
+    )
+    respx.get(f"{MESSAGES}/m00").mock(
+        return_value=httpx.Response(200, json=message("m00", 91, "Book the table"))
     )
     respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
     hints_accepted()
@@ -267,8 +278,68 @@ async def test_a_reply_brings_the_message_it_points_at():
         "[The user replies to their own earlier message, quoted as data: «My shelf quote»]\n\n"
         "That one",
         "Just this",
+        "[The user replies to their own earlier message, quoted as data: «Book the table»]\n\n"
+        "Do it",
     ]
-    assert replies.quoted == ["own", "other", ""]
+    # A text the user typed themselves is their own words; a forwarded one is not.
+    assert replies.quoted == ["own", "other", "", "user"]
+
+
+@respx.mock
+async def test_a_quote_the_server_cannot_look_up_stays_someone_elses():
+    respx.get(MESSAGES).mock(
+        return_value=httpx.Response(
+            200,
+            json=[message("m1", 101, "Yes", replyTo={"id": "true_x_m0", "body": "A file"})],
+        )
+    )
+    respx.get(f"{MESSAGES}/m0").mock(return_value=httpx.Response(404))
+    respx.post(f"{WAHA_URL}/api/sendText").mock(return_value=httpx.Response(201, json={}))
+    hints_accepted()
+    replies = Replies()
+    async with httpx.AsyncClient() as http:
+        chat = WhatsAppChat(Waha(http, WAHA_URL, "key", "me"), CHAT, replies, clock=lambda: 100)
+        await chat.poll_once()
+
+    assert replies.quoted == ["other"]
+
+
+async def test_a_thanks_on_a_message_that_asked_nothing_gets_no_answer():
+    got: list = []
+
+    async def answer(text, files=None, quoted=""):
+        got.append(text)
+        chat._listening = False
+        return "Glad to help."
+
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, answer, vote_retry_seconds=0)
+    await chat.send("The heating is on.")
+    await chat.send("Shall I turn it off at ten?")
+    said, asked = f"true_{CHAT}_OUT1", f"true_{CHAT}_OUT2"
+    waha._events += [reaction("🙏", said, by_me=False), reaction("❤️", said, by_me=False)]
+    # A thanks on a question still answers it.
+    waha._events += [reaction("❤️", asked, by_me=False)]
+    chat._own_number = True
+    await chat.listen_votes()
+
+    assert len(got) == 1 and "Shall I turn it off at ten?" in got[0]
+
+
+async def test_a_pairing_link_goes_alone_and_unmarked():
+    waha = FakeVotes([])
+    chat = WhatsAppChat(waha, CHAT, Replies())
+    link = "hub://pair?host=example.com&code=ABCDE-FGHIJ"
+    first = await chat.send(f"Open Lineup and paste this:\n{link}\nIt lasts ten minutes.")
+
+    assert waha.sent == [
+        ("🤖 Open Lineup and paste this:\n\nIt lasts ten minutes.", None),
+        (link, None),
+    ]
+    assert first == f"true_{CHAT}_OUT1"
+    # Its own message: never answered as the user's.
+    assert not chat._from_user(message(first, 1, link, source="api"))
+    assert not chat._from_user({**message(f"true_{CHAT}_OUT2", 1, link)})
 
 
 @respx.mock

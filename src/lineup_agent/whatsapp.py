@@ -61,6 +61,8 @@ from lineup_agent.chat import (
     Speaker,
     Transcribe,
     forwarded_note,
+    only_thanks,
+    pairing_links_apart,
     quote_note,
     reaction_note,
     send_answer,
@@ -68,6 +70,7 @@ from lineup_agent.chat import (
     voice_note,
 )
 from lineup_agent.conversations import Attachment
+from lineup_agent.hub_store import hide_pairing_codes
 from lineup_agent.i18n import strings
 
 log = logging.getLogger(__name__)
@@ -379,8 +382,18 @@ class WhatsAppChannel:
         return text if self._own_number else f"{self._marker} {text}"
 
     async def send(self, text: str, reply_to: str | None = None) -> str | None:
-        message_id = await self._waha.send_text(self._chat_id, self._marked(text), reply_to)
-        self._sent_one(message_id, text)
+        text, links = pairing_links_apart(text)
+        message_id = None
+        if text or not links:
+            message_id = await self._waha.send_text(self._chat_id, self._marked(text), reply_to)
+            self._sent_one(message_id, text)
+        for link in links:
+            # Alone and unmarked, so copying the message copies the link the app takes. The
+            # id kept in _sent (and WAHA's "api" source) still keeps the agent from
+            # answering it.
+            sent = await self._waha.send_text(self._chat_id, link, None)
+            self._sent_one(sent, hide_pairing_codes(link))
+            message_id = message_id or sent
         return message_id
 
     async def send_voice(self, audio: bytes, reply_to: str | None, said: str) -> str | None:
@@ -526,7 +539,10 @@ class WhatsAppChannel:
         if found is None or self._handler is None:
             return
         message_id, emoji = found
-        text = reaction_note(emoji, self._texts[_short(message_id)])
+        shown = self._texts[_short(message_id)]
+        if only_thanks(emoji, shown):
+            return
+        text = reaction_note(emoji, shown)
         try:
             async with self.typing():
                 await self.send(await self._handler.answer(text, None, "own"), reply_to=message_id)
@@ -572,9 +588,10 @@ class WhatsAppChannel:
 
     async def _quoted(self, message: dict[str, Any]) -> tuple[str, str]:
         """What a reply points at, for the agent, and whose message it is ("own" for one of
-        the agent's replies, "other" for any other, "" when nothing is quoted). On its own
-        number no message carries the marker: a quote is the agent's when it sent it, or,
-        forgotten since (a restart), when the account wrote it."""
+        the agent's replies, "user" for a text the user typed in this chat, "other" for
+        any other, "" when nothing is quoted). On its own number no message carries the
+        marker: a quote is the agent's when it sent it, or, forgotten since (a restart),
+        when the account wrote it."""
         quoted = message.get("replyTo") or {}
         if not isinstance(quoted, dict) or not (quoted.get("id") or quoted.get("body")):
             return "", ""
@@ -585,13 +602,37 @@ class WhatsAppChannel:
             mine = mine or body.startswith(self._marker)
         elif not mine and short:
             mine = await self._sent_by_agent(short)
+        typed = not mine and bool(body) and await self._typed_by_user(short)
         body = body.removeprefix(self._marker)
         # A voice note has no body: what it said was kept when it was sent.
         shown = (
             body.strip() or self._polls.get(short) or self._texts.get(short) or "(a poll or a file)"
         )
-        whose = "own" if mine else "other"
+        whose = "own" if mine else "user" if typed else "other"
         return quote_note(whose, shown), whose
+
+    async def _typed_by_user(self, short: str) -> bool:
+        """Whether the quoted message is one the user typed themselves in this chat: theirs,
+        a text not forwarded, no file. Their own words then, like the request they send.
+        Unknown or unreachable is not: any other message stays the stricter case."""
+        if not short or any(_short(sent) == short for sent in self._sent):
+            return False
+        try:
+            found = await self._waha.message(self._chat_id, short)
+        except httpx.HTTPError as exc:
+            log.warning("Could not look up the quoted message: %s", exc)
+            return False
+        if not found:
+            return False
+        body = str(found.get("body") or "").strip()
+        return (
+            bool(body)
+            and self._by_user(found.get("fromMe"))
+            and found.get("source") != "api"
+            and not found.get("hasMedia")
+            and (self._own_number or not body.startswith(self._marker))
+            and not _forwarded(found)
+        )
 
     async def _sent_by_agent(self, short: str) -> bool:
         """On its own number, the agent's messages are the account's own. Unknown or

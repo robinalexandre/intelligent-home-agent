@@ -38,17 +38,23 @@ the settings.
   still running after five minutes says so.
 - **Replies and forwards.** A message that replies to another brings that one, quoted as
   data. Replying to one of the agent's own answers that read nothing of others' is your
-  own request. A reply to anything else, or a forwarded message, may carry someone
-  else's words: what would write or act then waits for your go.
+  own request, and so is replying to a text you typed yourself in that chat (WhatsApp
+  checks it: yours, not forwarded, no file). A reply to anything else, or a forwarded
+  message, may carry someone else's words: what would write or act then waits for your go.
 - **What waits for your go** (an email to file after reading it, a plan of several
   steps) is listed by the code as a choice right under the reply. Tick what you want,
   then "✅ Go": exactly those run, as shown; "❌ Cancel" drops the list. Ticking alone
   does nothing. You can also answer in writing ("yes", "yes except 2"). A line too long
-  for an option is written out in the message and the option points to it.
+  for an option is written out in the message and the option points to it. When the
+  agent lists what waits again, a tick in the earlier choice still counts, and what you
+  were shown keeps waiting for 14 days even once the conversation itself is over.
 - **Questions with a few answers** come as a choice too (`ask_in_poll`): one tap
   answers, with `CHAT_VOTE_GRACE_SECONDS` (5 s) to change your mind before the agent
   acts on it.
 - **A reaction** on one of the agent's messages answers it: 👍 is a yes to what it asked.
+  A thanks or a feeling (🙏, ❤️, 👏...) on a message that asked nothing gets no answer.
+- **A pairing link** (`hub://pair?...`) comes in a message of its own, so a long press
+  copies it whole for the Lineup app: a chat app doesn't open it.
 - **Files** you send (PDF, images, text, Word, Excel, PowerPoint, OpenDocument) are read
   with their caption. A file is content written by others, like an email: no home
   control or web search in that reply, and writes wait for your go. Files the agent

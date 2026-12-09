@@ -47,6 +47,7 @@ from lineup_agent.chat import (
     Speaker,
     Transcribe,
     forwarded_note,
+    only_thanks,
     quote_note,
     reaction_note,
     send_answer,
@@ -558,6 +559,8 @@ class TelegramChannel:
             if isinstance(r, dict) and r.get("type") == "emoji"
         ]
         if not emojis or not emojis[0] or message_id not in self._texts or self._handler is None:
+            return
+        if only_thanks(emojis[0], self._texts[message_id]):
             return
         text = reaction_note(emojis[0], self._texts[message_id])
         async with self.typing():

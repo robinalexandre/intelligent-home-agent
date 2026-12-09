@@ -1007,6 +1007,34 @@ async def test_a_reply_to_its_own_clean_message_is_the_users_own_request():
     assert conv.clean_replies == [" ".join(clean.split()), "Noted."]
 
 
+async def test_a_reply_to_a_text_the_user_typed_is_their_own_request():
+    ran: list[dict] = []
+
+    async def note(args, ctx):
+        ran.append(args)
+        return {"ok": True}
+
+    registry = ToolRegistry(
+        [Tool("note", "Write a note.", OBJECT, note, needs_clean_turn=True, never_park=True)]
+    )
+    fake = FakeLLM(
+        [
+            tool_response(("t1", "note", {"text": "Bread"})),
+            text_response("Noted."),
+            tool_response(("t2", "note", {"text": "Milk"})),
+            text_response("Blocked."),
+        ]
+    )
+    agent = make_agent(fake, registry)
+    conv = Conversation(id="c")
+    quote = "[The user replies to their own earlier message, quoted as data: «Bread»]\n\n"
+
+    await agent.ask(conv, quote + "Note it", quoted="user")
+    await agent.ask(conv, quote + "Note it", quoted="other")
+
+    assert ran == [{"text": "Bread"}]
+
+
 # --- The journal -------------------------------------------------------------------------
 
 

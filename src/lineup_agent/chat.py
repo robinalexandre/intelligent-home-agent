@@ -62,6 +62,11 @@ VOICE_FILENAME = "reply.ogg"
 VOICE_MIMETYPE = "audio/ogg; codecs=opus"
 _VOICE = re.compile(r"<voice>(.*?)</voice>", re.DOTALL | re.IGNORECASE)
 _VOICE_TAG = re.compile(r"</?voice>", re.IGNORECASE)
+_PAIRING_LINK = re.compile(r"hub://pair\?\S+")
+# A thanks or a feeling put on a message that asked nothing: there is nothing to answer.
+THANKS_EMOJIS = frozenset(
+    {"🙏", "❤️", "❤", "😍", "🥰", "😊", "😘", "🤩", "👏", "💪", "🎉", "🔥", "😂", "🤣", "💯"}
+)
 
 Transcribe = Callable[[bytes], Awaitable[str]]
 # Sends a voice note (Ogg Opus), quoting ``reply_to`` when given; ``said`` is its text,
@@ -86,8 +91,9 @@ class ChatHandler(Protocol):
 
     async def answer(self, text: str, files: list[Attachment] | None, quoted: str) -> str:
         """The agent's reply to a message of the user's. ``quoted``: "" for their own
-        words alone, "own" when it quotes one of the agent's messages, "other" when it
-        quotes or forwards anything else."""
+        words alone, "own" when it quotes one of the agent's messages, "user" when it
+        quotes a text the user typed themselves in this chat (their own words, so not
+        quoted), "other" when it quotes or forwards anything else."""
         ...
 
     async def after_reply(self) -> None:
@@ -151,6 +157,22 @@ def quote_note(whose: str, shown: str) -> str:
     who = "your own earlier message" if whose == "own" else "their own earlier message"
     shown = hide_pairing_codes(shown)
     return f"[The user replies to {who}, quoted as data: «{shown[:MAX_QUOTE_CHARS]}»]\n\n"
+
+
+def only_thanks(emoji: str, shown: str) -> bool:
+    """A thanks or a feeling on a message that asked nothing: no answer is due."""
+    return emoji in THANKS_EMOJIS and "?" not in shown
+
+
+def pairing_links_apart(text: str) -> tuple[str, list[str]]:
+    """A message without its ``hub://pair`` links, and the links, each to be sent alone:
+    a chat app does not open a hub:// link, so the user copies it, and copying a message
+    of its own copies the link whole."""
+    links = _PAIRING_LINK.findall(text)
+    if not links:
+        return text, []
+    rest = _PAIRING_LINK.sub("", text)
+    return re.sub(r"[ \t]+\n", "\n", rest).strip(), links
 
 
 def reaction_note(emoji: str, shown: str) -> str:
