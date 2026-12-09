@@ -157,7 +157,13 @@ def printable(text: str, family: str) -> str:
 
 def written_here(file: Attachment) -> bool:
     """A PDF render_pdf wrote: the agent's own words, never a vendor's invoice or receipt."""
-    if file.origin != "agent" or file.mimetype != "application/pdf":
+    return file.origin == "agent" and marked_here(file)
+
+
+def marked_here(file: Attachment) -> bool:
+    """A PDF whose metadata says render_pdf wrote it, wherever the file came back from (a
+    copy saved to a drive and read again)."""
+    if file.mimetype != "application/pdf":
         return False
     from pypdf import PdfReader
     from pypdf.errors import PyPdfError

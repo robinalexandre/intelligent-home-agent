@@ -61,6 +61,9 @@ INVOICE = {
         "currency": "EUR",
         "issue_date": "2026-10-31",
         "due_date": "2026-11-30",
+        "payment_methods": {"iban": "FR76 0000"},
+        "footer": "Thank you",
+        "updated_at": "2026-10-31T10:00:00Z",
         "items": [
             {
                 "title": "Dev",
@@ -74,7 +77,7 @@ INVOICE = {
 }
 INVOICE_SHOWN = (
     "invoice F-2026-10-001, Sam Studio, 6600.00 EUR (unpaid, issued Saturday 31 Oct 2026, "
-    "due Monday 30 Nov 2026: Dev: 10 day × 550.00 EUR excl. VAT, VAT 0.2)"
+    "due Monday 30 Nov 2026, paid to FR76 0000: Dev: 10 day × 550.00 EUR excl. VAT, VAT 0.2)"
 )
 
 
@@ -268,8 +271,10 @@ async def test_a_file_the_agent_made_is_never_attached_and_odd_files_are_refused
         # A drawing or a page copied carries no PDF mark: refused for being the agent's own.
         files["Receipt.png"] = Attachment("Receipt.png", "image/png", b"\x89PNG", "agent")
         files["Pages.pdf"] = Attachment("Pages.pdf", "application/pdf", b"%PDF", "agent")
+        # The agent's PDF saved to a drive and read back: its mark still gives it away.
+        files["Saved.pdf"] = Attachment("Saved.pdf", "application/pdf", agent_pdf(), "drive")
         files["a.docx"] = Attachment("a.docx", "application/msword", b"x", "mail")
-        for name in ("Receipt.pdf", "Receipt.png", "Pages.pdf"):
+        for name in ("Receipt.pdf", "Receipt.png", "Pages.pdf", "Saved.pdf"):
             with pytest.raises(ToolError, match="made here .* it is not a receipt"):
                 await tools.run(
                     "bank_attach_file", {"transaction_id": "t1", "file_name": name}, ctx
@@ -439,9 +444,19 @@ async def test_finalizing_always_waits_then_shares_the_pdf():
     assert {"type": "share_file", "name": "F-2026-10-001.pdf"} in go.actions
 
 
+CHANGES = {
+    "a line added": lambda i: i["items"].append({"title": "Extra", "vat_rate": "0.2"}),
+    "the IBAN": lambda i: i["payment_methods"].update(iban="FR76 9999"),
+    "the footer": lambda i: i.update(footer="Pay to another account"),
+    "the client": lambda i: i.update(client_id="c2"),
+    "a performance date": lambda i: i.update(performance_end_date="2026-12-31"),
+}
+
+
 @respx.mock
+@pytest.mark.parametrize("change", list(CHANGES))
 @pytest.mark.parametrize("tool", ["bank_finalize_invoice", "bank_mark_invoice_paid"])
-async def test_an_invoice_changed_after_the_user_saw_it_is_left_alone(tool):
+async def test_an_invoice_changed_after_the_user_saw_it_is_left_alone(tool, change):
     server = FakeQonto()
     async with httpx.AsyncClient() as http:
         tools = registry(http)
@@ -449,9 +464,9 @@ async def test_an_invoice_changed_after_the_user_saw_it_is_left_alone(tool):
         await tools.run(tool, {"invoice_id": "i1"}, ctx)
         (proposal,) = ctx.conversation.proposals
         assert proposal.args[PINNED_DIGEST]
-        # A line added in Qonto between the summary and the go.
+        # Changed in Qonto between the summary and the go.
         changed = json.loads(json.dumps(INVOICE))
-        changed["client_invoice"]["items"].append({"title": "Extra", "vat_rate": "0.2"})
+        CHANGES[change](changed["client_invoice"])
         server.answers["get_client_invoice"] = changed
         main.with_waiting("", ctx.actions, ctx.conversation)
         ctx.conversation.turn += 1
@@ -463,6 +478,25 @@ async def test_an_invoice_changed_after_the_user_saw_it_is_left_alone(tool):
     assert result["done"] == [] and "changed since the user saw it" in str(result["failed"])
     assert server.called("change_client_invoice_status") == []
     assert server.called("mark_client_invoice_as_paid") == []
+
+
+@respx.mock
+async def test_a_new_signed_link_or_update_time_does_not_stop_the_go():
+    server = FakeQonto()
+    async with httpx.AsyncClient() as http:
+        tools = registry(http)
+        ctx = ToolContext(conversation=Conversation(id="c", turn=1))
+        await tools.run("bank_mark_invoice_paid", {"invoice_id": "i1"}, ctx)
+        renewed = json.loads(json.dumps(INVOICE))
+        renewed["client_invoice"] |= {
+            "updated_at": "2026-11-01T08:00:00Z",
+            "invoice_url": "https://files.example.com/i1?signature=new",
+        }
+        server.answers["get_client_invoice"] = renewed
+        main.with_waiting("", ctx.actions, ctx.conversation)
+        ctx.conversation.turn += 1
+        result = await tools.run("run_proposals", {}, ToolContext(conversation=ctx.conversation))
+    assert result["failed"] == [] and server.called("mark_client_invoice_as_paid") == [{"id": "i1"}]
 
 
 @respx.mock

@@ -58,7 +58,7 @@ class Strings:
     qonto_exemption: str  # {code}
     qonto_invoice: str  # {number} {client} {total}
     qonto_unnumbered: str
-    qonto_invoice_detail: str  # {status} {issued} {due} {items}
+    qonto_invoice_detail: str  # {status} {issued} {due} {iban} {items}
     qonto_finalize_summary: str  # {label} {invoice}
     qonto_paid_summary: str  # {label} {invoice}
     qonto_paid_on: str  # {date}
@@ -731,7 +731,7 @@ LANGUAGES: dict[str, Strings] = {
         qonto_exemption=" (VAT exemption {code})",
         qonto_invoice="invoice {number}, {client}, {total}",
         qonto_unnumbered="(draft)",
-        qonto_invoice_detail=" ({status}, issued {issued}, due {due}: {items})",
+        qonto_invoice_detail=" ({status}, issued {issued}, due {due}, paid to {iban}: {items})",
         qonto_finalize_summary="{label}: finalize the {invoice} (it can't be changed after)",
         qonto_paid_summary="{label}: mark the {invoice} paid",
         qonto_paid_on=" on {date}",
@@ -1763,7 +1763,9 @@ LANGUAGES: dict[str, Strings] = {
         qonto_exemption=" (exonération de TVA {code})",
         qonto_invoice="facture {number}, {client}, {total}",
         qonto_unnumbered="(brouillon)",
-        qonto_invoice_detail=" ({status}, émise le {issued}, échéance le {due} : {items})",
+        qonto_invoice_detail=(
+            " ({status}, émise le {issued}, échéance le {due}, à payer sur {iban} : {items})"
+        ),
         qonto_finalize_summary="{label} : finaliser la {invoice} (plus modifiable ensuite)",
         qonto_paid_summary="{label} : marquer payée la {invoice}",
         qonto_paid_on=" le {date}",
@@ -2848,7 +2850,9 @@ LANGUAGES: dict[str, Strings] = {
         qonto_exemption=" (exención de IVA {code})",
         qonto_invoice="factura {number}, {client}, {total}",
         qonto_unnumbered="(borrador)",
-        qonto_invoice_detail=" ({status}, emitida el {issued}, vence el {due}: {items})",
+        qonto_invoice_detail=(
+            " ({status}, emitida el {issued}, vence el {due}, a pagar en {iban}: {items})"
+        ),
         qonto_finalize_summary="{label}: finalizar la {invoice} (ya no se podrá cambiar)",
         qonto_paid_summary="{label}: marcar como pagada la {invoice}",
         qonto_paid_on=" el {date}",
@@ -3930,7 +3934,7 @@ LANGUAGES: dict[str, Strings] = {
         qonto_exemption="（增值税豁免 {code}）",
         qonto_invoice="发票 {number}，{client}，{total}",
         qonto_unnumbered="（草稿）",
-        qonto_invoice_detail="（{status}，开具于 {issued}，到期 {due}：{items}）",
+        qonto_invoice_detail="（{status}，开具于 {issued}，到期 {due}，收款账户 {iban}：{items}）",
         qonto_finalize_summary="{label}：定稿{invoice}（之后无法再修改）",
         qonto_paid_summary="{label}：将{invoice}标记为已付",
         qonto_paid_on="，付款日 {date}",

@@ -69,9 +69,11 @@ runs it.
 - **An invoice marked paid** (`<name>_mark_invoice_paid`), on the day it was paid.
 
 Finalizing and marking paid can't be undone, so the summary shows the whole invoice
-(number, client, status, dates, lines, total) and its digest is pinned in what you
-approve: if the invoice changed in Qonto between the summary and your yes, nothing is done
-and the agent shows it to you again.
+(number, client, status, dates, the IBAN it is paid to, lines, total) and the digest of
+the whole record (payment details, client, header, footer and terms, performance dates
+too; only signed links and its update time left out) is pinned in what you approve: if
+the invoice changed in Qonto between the summary and your yes, nothing is done and the
+agent shows it to you again.
 
 What it can't do: pay, transfer, approve a request, create or change a card, write a note
 or a label on a transaction (Qonto's server has no tool for those; the agent gives you the

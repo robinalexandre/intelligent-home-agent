@@ -32,7 +32,7 @@ from lineup_agent.conversations import Attachment
 from lineup_agent.i18n import Strings, strings
 from lineup_agent.tools.base import PINNED_DIGEST, Tool, ToolContext, ToolError
 from lineup_agent.tools.connectors import Connector
-from lineup_agent.tools.documents import written_here
+from lineup_agent.tools.documents import marked_here
 
 RECEIPT_TYPES = frozenset({"application/pdf", "image/jpeg", "image/png"})
 MAX_RECEIPT_BYTES = 15 * 1024 * 1024
@@ -143,6 +143,23 @@ def _day(value: Any, s: Strings) -> str:
         month=s.when_months[day.month - 1],
         year=day.year,
     )
+
+
+VOLATILE_KEYS = frozenset({"updated_at", "expires_at", "url"})
+
+
+def _stable(data: Any) -> Any:
+    """A Qonto record without what changes by itself: signed links (``url``, ``*_url``)
+    and the last update's time."""
+    if isinstance(data, dict):
+        return {
+            k: _stable(v)
+            for k, v in data.items()
+            if k not in VOLATILE_KEYS and not str(k).endswith("_url")
+        }
+    if isinstance(data, list):
+        return [_stable(v) for v in data]
+    return data
 
 
 def _https(url: Any, what: str) -> str:
@@ -391,16 +408,21 @@ class Qonto:
             "status": str(_find(data, "status") or "?"),
             "issued": _day(_find(data, "issue_date") or "?", self._s),
             "due": _day(_find(data, "due_date") or "?", self._s),
+            "iban": str(_find(_find(data, "payment_methods") or {}, "iban") or "?"),
             "items": [self.item_line(i, str(_find(data, "currency") or "")) for i in items],
         }
-        shown = json.dumps(view, ensure_ascii=False, sort_keys=True)
-        return view | {"digest": hashlib.sha256(shown.encode()).hexdigest()[:32]}
+        # The whole record, not only what is shown: the client, the payment details, the
+        # header, footer and terms, the dates. Links and timestamps that change by
+        # themselves are left out, so only a real change refuses the go.
+        record = json.dumps(_stable(data), ensure_ascii=False, sort_keys=True)
+        return view | {"digest": hashlib.sha256(record.encode()).hexdigest()[:32]}
 
     def invoice_text(self, view: dict[str, Any]) -> str:
         return view["line"] + self._s.qonto_invoice_detail.format(
             status=view["status"],
             issued=view["issued"],
             due=view["due"],
+            iban=view["iban"],
             items="; ".join(view["items"]),
         )
 
@@ -483,7 +505,7 @@ class Qonto:
             raise ToolError("Qonto takes PDF, JPEG or PNG files up to 15 MB.")
         # Anything the agent made (a PDF, a drawing, a page copied, a script's output) is no
         # receipt; the PDF's own mark is checked too, should it come back under another origin.
-        if file.origin == "agent" or written_here(file):
+        if file.origin == "agent" or marked_here(file):
             raise ToolError(
                 f"{file.filename} was made here (create_pdf or another tool): it is not a "
                 "receipt, only the vendor's own invoice is. Attach the file their email or "
