@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: 8eb6dddb4c8a4a43abe731e42e4add338524ce1788b1a7480e348be5b826256c
+source-sha256: 341075e20586e9845610443dff999770d27e57af7b47cc96076862d507f253ce
 ---
 
 # L'installation, pas à pas

@@ -66,7 +66,7 @@ const fr = {
       microsoft: 'Se connecter avec Microsoft',
       password: 'Mot de passe d’application',
     },
-    passwordOnlyMail: 'Avec un mot de passe d’application : les mails. L’agenda passe par la connexion du fournisseur.',
+    passwordOnlyMail: `Avec un mot de passe d’application${NNBSP}: les mails. L’agenda passe par la connexion du fournisseur.`,
     googleOnApps: 'Pour ajouter ton agenda Google, connecte-toi depuis l’app iPhone ou Mac. Ici, les mails Gmail s’ajoutent avec un mot de passe d’application.',
     signInTitle: (provider: string) => `${provider}${NNBSP}: connexion`,
     address: 'Adresse e-mail',

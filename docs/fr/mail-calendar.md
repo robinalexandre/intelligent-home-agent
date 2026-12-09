@@ -1,6 +1,6 @@
 ---
 source: docs/mail-calendar.md
-source-sha256: 7c13e260696cb3ca32aa8cc34a102838c3272db7b7ea250611d8e03903c7c7aa
+source-sha256: 326a804b1318bfa05a0d4795d13fa7dd9e32d8db2036d62a0511d317a8ac8f34
 ---
 
 # Mails, agenda et contacts
@@ -412,7 +412,7 @@ est parti.
 | Gmail | `smtp.gmail.com`, 587 ou 465 | Le même mot de passe d'application. Gmail garde la copie dans Envoyés lui-même : l'assistant n'en ajoute pas une seconde. |
 | Fastmail | `smtp.fastmail.com`, 587 ou 465 | Le même mot de passe d'application, avec le droit d'envoyer. |
 | Un autre fournisseur | son serveur d'envoi | Renseignez `smtp_host` quand son nom n'est pas celui du serveur IMAP avec `smtp.`. |
-| Outlook.com, Microsoft 365 | | Non pris en charge : OAuth seulement, comme pour la lecture. |
+| Outlook.com, Microsoft 365 | | Pas encore : leurs boîtes se connectent par OAuth (Comptes), et l'envoi par OAuth n'est pas encore pris en charge. |
 
 Aucun n'a encore été essayé sur le vrai service : les tests font tourner tout le chemin
 contre un serveur SMTP simulé et un serveur IMAP simulé.
