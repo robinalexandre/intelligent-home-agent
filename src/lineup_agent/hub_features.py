@@ -407,11 +407,18 @@ FEATURES: tuple[Feature, ...] = (
     Feature(
         "watches",
         "WATCHES_ENABLED",
-        {"en": "Watches", "fr": "Veilles"},
-        _wizard("Needs WATCHES_ENABLED", "Il faut WATCHES_ENABLED"),
+        {"en": "Watches", "fr": "Veilles", "es": "Seguimientos", "zh": "关注"},
+        _wizard(
+            "Needs WATCHES_ENABLED",
+            "Il faut WATCHES_ENABLED",
+            "Necesita WATCHES_ENABLED",
+            "需要 WATCHES_ENABLED",
+        ),
         _about(
             "A search or a price followed across sites; told only when it changes.",
             "Une recherche ou un prix suivi sur plusieurs sites ; dit seulement quand ça bouge.",
+            "Una búsqueda o un precio seguido en varios sitios; avisado solo cuando cambia.",
+            "在多个网站关注一个搜索或价格；只在有变化时告诉你。",
         ),
         paths=("/watches",),
     ),

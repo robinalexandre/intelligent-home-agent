@@ -63,10 +63,14 @@ it does. The catalogue's `leboncoin`, `vinted`, `amazon`, `booking`, `airbnb`,
 bridge ([private-bridge.md](private-bridge.md)) when `WATCHES_COMPUTER` names its
 `MCP_SERVERS` entry; list those sites in the bridge's setup. Without it, or while the
 computer is off, the site says **needs your computer** in Lineup and the watch goes on with
-its other sources. Any page that answers a bot check is treated the same way.
+its other sources. A product page you gave that answers a bot check is treated the same way.
 
-The watch never solves a check, logs in, or clicks anything: it opens the search page and
-reads it.
+Your browser is logged in to your accounts and sits on your network: it only ever opens a
+catalogue site's search page or an address you typed for that watch, never one a search or
+a page found (that one says **needs your computer** instead). The address must be a public
+website of the site asked; after it opened, where the browser landed is checked the same
+way, and its text is dropped when it left the site. The watch never solves a check, logs in,
+or clicks anything: it opens the page and reads it.
 
 ## Cost cap
 

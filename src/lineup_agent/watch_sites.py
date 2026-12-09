@@ -48,7 +48,7 @@ from lineup_agent.engine import NoApiKey, subscription_first
 from lineup_agent.llm import LLMClient
 from lineup_agent.tools.base import ToolError
 from lineup_agent.tools.web import SUBSCRIPTION_TURNS, SearchEngine, _final_text
-from lineup_agent.tools.web_pages import speaks_to_assistant, urls_in
+from lineup_agent.tools.web_pages import check_public, speaks_to_assistant, urls_in
 
 if TYPE_CHECKING:
     from lineup_agent.engines import PlanEngine
@@ -631,6 +631,8 @@ class Reader:
     model: str = ""
     search: Search | None = None
     browse: Browse | None = None
+    # Raises ToolError for an address that is not a public website (web_pages.check_public).
+    check: Callable[[str], Awaitable[None]] = check_public
 
     async def offers_on(
         self, page: Page, watch: WatchQuery, budget: Budget, site: str
@@ -645,14 +647,20 @@ class Reader:
             return [], BUDGET
         return await model_offers(self.llm, self.model, page, watch, site), OK
 
-    async def read(self, url: str, watch: WatchQuery, budget: Budget, site: str) -> SiteResult:
-        """One page: from the server, else (a bot check) on the user's computer."""
+    async def read(
+        self, url: str, watch: WatchQuery, budget: Budget, site: str, *, own: bool = False
+    ) -> SiteResult:
+        """One page: from the server, else (a bot check) on the user's computer, but only
+        for an address the user gave themselves (``own``): one a search or a page found
+        never reaches the user's own browser."""
         try:
             page = await self.fetch(url)
         except ToolError as exc:
             return SiteResult(status=FAILED, note=str(exc)[:200])
         if blocked(page):
-            return await self.on_computer(url, watch, budget, site)
+            if not own:
+                return SiteResult(status=NEEDS_COMPUTER)
+            return await self.on_computer(url, watch, budget, site_of(url))
         if page.status >= 400:
             return SiteResult(status=FAILED, note=f"HTTP {page.status}")
         offers, status = await self.offers_on(page, watch, budget, site)
@@ -661,15 +669,42 @@ class Reader:
     async def on_computer(
         self, url: str, watch: WatchQuery, budget: Budget, site: str
     ) -> SiteResult:
+        """A page opened in the browser on the user's computer, which is logged in to their
+        accounts and sits on their home network: only a public address on ``site``, and
+        its text kept only when the browser stayed on that site."""
         if self.browse is None:
             return SiteResult(status=NEEDS_COMPUTER)
+        if not _same_site(site_of(url), site):
+            return SiteResult(status=FAILED, note="not the site asked")
+        try:
+            await self.check(url)
+        except ToolError as exc:
+            return SiteResult(status=FAILED, note=str(exc)[:200])
         try:
             text = await self.browse(url)
         except Exception as exc:  # the computer is off, asleep, or refused the site
             return SiteResult(status=NEEDS_COMPUTER, note=str(exc)[:200])
-        page = Page(url, 200, "text/plain", text)
+        landed = landed_on(text)
+        if landed is None or not _same_site(site_of(landed), site):
+            return SiteResult(status=FAILED, note="the browser left the site")
+        try:
+            await self.check(landed)
+        except ToolError:
+            return SiteResult(status=FAILED, note="the browser left the site")
+        page = Page(landed, 200, "text/plain", text)
         offers, status = await self.offers_on(page, watch, budget, site)
         return SiteResult([flag(o) for o in offers], status)
+
+
+_LANDED = re.compile(r"^[\s>*-]*Page URL:\s*(\S+)", re.MULTILINE | re.IGNORECASE)
+
+
+def landed_on(text: str) -> str | None:
+    """Where the bridge's browser ended up: the "Page URL:" line Playwright's MCP writes
+    over its snapshot; None when it says none or an address that is not the web."""
+    found = _LANDED.search(text or "")
+    url = found.group(1).strip("`'\"") if found else ""
+    return url if url.startswith(("https://", "http://")) else None
 
 
 @dataclass(frozen=True)
@@ -737,7 +772,7 @@ class ProductPage:
         return READY
 
     async def collect(self, watch: WatchQuery, budget: Budget) -> SiteResult:
-        result = await self._reader.read(self._url, watch, budget, site_of(self._url))
+        result = await self._reader.read(self._url, watch, budget, site_of(self._url), own=True)
         # A product page is the product: its first offer, at the page's address.
         if result.offers:
             first = result.offers[0]
@@ -830,7 +865,7 @@ class ListingPage:
         url = self.address(watch)
         if self._site.blocks_servers:
             return await self._reader.on_computer(url, watch, budget, self._site.host)
-        return await self._reader.read(url, watch, budget, self._site.host)
+        return await self._reader.read(url, watch, budget, self._site.host, own=True)
 
 
 class SiteSearch:

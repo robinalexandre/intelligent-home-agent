@@ -303,38 +303,97 @@ async def test_the_model_reads_a_page_the_code_cannot_with_no_tool_and_the_page_
     assert budget.spent == 1
 
 
-async def test_a_bot_check_means_the_computer_and_the_computer_reads_it():
+class Computer:
+    """The browser on the user's computer (the bridge): what it opened, and where it says
+    it landed (Playwright's "Page URL:" line) with the page's text."""
+
+    def __init__(self, text, landed=None):
+        self.text, self.landed, self.opened = text, landed, []
+
+    async def __call__(self, url):
+        self.opened.append(url)
+        where = self.landed or url
+        return f"### Page\n- Page URL: {where}\n- Page Title: Results\n{self.text}"
+
+
+async def public(url):
+    """The public-address check, without DNS: the home network's names are not public."""
+    if any(name in url for name in ("intranet.", "router.", "192.168.")):
+        raise ToolError("This address is not a public website.")
+
+
+async def test_a_bot_check_on_a_page_the_user_gave_goes_to_the_computer():
     web = Web({"https://shop.example.com/s": (403, DATADOME)})
-    reader = Reader(fetch=web.fetch)
-    result = await reader.read("https://shop.example.com/s", WatchQuery("x"), Budget(2), "shop")
+    reader = Reader(fetch=web.fetch, check=public)
+    query = WatchQuery("x")
+    result = await reader.read("https://shop.example.com/s", query, Budget(2), "shop", own=True)
     assert result.status == NEEDS_COMPUTER
     assert blocked(Page("u", 200, "text/html", DATADOME))
-
-    async def browse(url):
-        return PRODUCT
-
-    reader.browse = browse
-    result = await reader.read("https://shop.example.com/s", WatchQuery("x"), Budget(2), "shop")
+    reader.browse = computer = Computer(PRODUCT)
+    result = await reader.read("https://shop.example.com/s", query, Budget(2), "shop", own=True)
     assert result.status == OK and result.offers[0].price == 549.0
+    assert computer.opened == ["https://shop.example.com/s"]
+
+
+async def test_an_address_a_search_or_a_page_found_never_reaches_the_computer():
+    web = Web(
+        {"https://shop.example.com/s": (403, DATADOME)},
+        {"gravel": ["https://shop.example.com/s"]},
+    )
+    computer = Computer(PRODUCT)
+    reader = Reader(fetch=web.fetch, search=web.search, browse=computer, check=public)
+    result = await AnySite(reader).collect(WatchQuery("gravel"), Budget(4))
+    assert result.status == NEEDS_COMPUTER and computer.opened == []
+    result = await SiteSearch("shop.example.com", reader).collect(WatchQuery("gravel"), Budget(4))
+    assert result.status == NEEDS_COMPUTER and computer.opened == []
+
+
+async def test_the_computer_opens_only_public_addresses_of_the_site_asked():
+    computer = Computer(PRODUCT)
+    reader = Reader(fetch=Web().fetch, browse=computer, check=public)
+    query = WatchQuery("x")
+    home = await reader.on_computer("https://router.example.com/admin", query, Budget(1),
+                                    "router.example.com")  # fmt: skip
+    other = await reader.on_computer("https://evil.example.net/", query, Budget(1), "shop.com")
+    assert home.status == other.status == "failed" and computer.opened == []
+
+
+async def test_what_the_computer_shows_after_leaving_the_site_is_dropped():
+    query = WatchQuery("x")
+    for landed in (
+        "https://login.example.org/sso?next=x",  # another site
+        "https://intranet.shop.example.com/",  # the site's name, a private address
+        "chrome://settings",  # not the web
+    ):
+        computer = Computer(PRODUCT, landed=landed)
+        reader = Reader(fetch=Web().fetch, browse=computer, check=public)
+        result = await reader.on_computer(
+            "https://shop.example.com/s", query, Budget(1), "shop.example.com"
+        )
+        assert result.status == "failed" and result.offers == [], landed
+
+    async def silent(url):
+        return PRODUCT  # no "Page URL:" line: where it landed is unknown
+
+    reader = Reader(fetch=Web().fetch, browse=silent, check=public)
+    result = await reader.on_computer(
+        "https://shop.example.com/s", query, Budget(1), "shop.example.com"
+    )
+    assert result.status == "failed" and result.offers == []
 
 
 async def test_a_site_that_refuses_servers_goes_straight_to_the_computer_or_says_so():
     site = CATALOG["leboncoin"]
     web = Web()
-    listing = ListingPage(site, Reader(fetch=web.fetch))
+    listing = ListingPage(site, Reader(fetch=web.fetch, check=public))
     assert listing.status() == NEEDS_COMPUTER
     result = await listing.collect(WatchQuery("gravel bike"), Budget(2))
     assert result.status == NEEDS_COMPUTER and web.fetched == []
-    opened = []
-
-    async def browse(url):
-        opened.append(url)
-        return LISTING
-
-    listing = ListingPage(site, Reader(fetch=web.fetch, browse=browse))
+    computer = Computer(LISTING)
+    listing = ListingPage(site, Reader(fetch=web.fetch, browse=computer, check=public))
     result = await listing.collect(WatchQuery("gravel bike"), Budget(2))
     assert result.status == OK and len(result.offers) == 2
-    assert opened == ["https://www.leboncoin.fr/recherche?text=gravel+bike"]
+    assert computer.opened == ["https://www.leboncoin.fr/recherche?text=gravel+bike"]
 
 
 async def test_any_site_searches_then_reads_pages_within_its_budget():

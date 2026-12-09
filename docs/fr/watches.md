@@ -1,6 +1,6 @@
 ---
 source: docs/watches.md
-source-sha256: 07b4bdae1c70f2af8f24aa6d5440d45d31858f4c6fda00da8eceb4fc2ee6eaee
+source-sha256: c9acc306f1a46b440177f38a9822e4c1adf9a01d75b941f1ea9d102d0138e8d6
 ---
 
 # Veilles
@@ -75,11 +75,17 @@ Cloudflare...), quoi qu'il fasse. Les sites `leboncoin`, `vinted`, `amazon`, `bo
 ordinateur par le pont privé ([private-bridge.md](../private-bridge.md)) quand
 `WATCHES_COMPUTER` donne le nom de son entrée `MCP_SERVERS` ; ajoutez ces sites dans la
 configuration du pont. Sans lui, ou quand l'ordinateur est éteint, le site affiche **il
-faut votre ordinateur** dans Lineup et la veille continue avec ses autres sources. Toute
-page qui répond par une vérification anti-robot est traitée de la même façon.
+faut votre ordinateur** dans Lineup et la veille continue avec ses autres sources. Une page
+produit que vous avez donnée et qui répond par une vérification anti-robot est traitée de la
+même façon.
 
-La veille ne passe jamais une vérification, ne se connecte pas et ne clique sur rien : elle
-ouvre la page de recherche et la lit.
+Votre navigateur est connecté à vos comptes et se trouve sur votre réseau : il n'ouvre que la
+page de recherche d'un site du catalogue ou une adresse que vous avez tapée pour cette
+veille, jamais une adresse trouvée par une recherche ou sur une page (celle-ci affiche alors
+**il faut votre ordinateur**). L'adresse doit être un site web public, du site demandé ; après
+l'ouverture, la page où le navigateur est arrivé est vérifiée de même, et son texte est
+écarté si elle a quitté le site. La veille ne passe jamais une vérification, ne se connecte
+pas et ne clique sur rien : elle ouvre la page et la lit.
 
 ## Plafond de coût
 
