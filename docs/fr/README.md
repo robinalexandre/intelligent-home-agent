@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 5e8eb7ef7eaeb044fb93e24747864194a5d0bbcecece2b72902645b1e061d723
+source-sha256: af901be6d9f2ee4845347a2d812dfd8d2130569dd086dbd93127ba18484c0a18
 ---
 
 # Lineup
@@ -244,6 +244,7 @@ Chaque fonction ajoute ses propres règles par-dessus, décrites sur sa page :
 | [Discussions](chat.md) | Vous seul atteignez l'agent : une seule discussion WhatsApp, ou les discussions privées Telegram que vous avez listées. Un message transféré ou cité, un fichier, les messages d'un groupe sont les mots d'autrui. Avec les réponses vocales allumées, la partie parlée d'une réponse part chez ElevenLabs ; un message vocal transféré ne reçoit jamais de réponse à voix haute. |
 | [Connecteurs](../connectors.md#what-the-agent-may-do) | Lire rend la demande non sûre ; une écriture attend toujours, montrée avec ses arguments exacts ; avec `writes: off`, les outils d'écriture n'existent pas. |
 | [Mises à jour](updates.md#ce-que-fait-le-serveur) | L'agent n'installe rien : quand vous touchez le bouton, il laisse un numéro de version, que la partie root vérifie sur la liste des versions publiées du projet (plus récente, même version majeure, trois essais par jour) avant de l'installer et de la vérifier, avec retour en arrière en cas d'échec. Aucun outil du modèle ne peut en demander une. Chez Hostinger, le seul conteneur qui a le socket Docker n'a pas de réseau et une courte liste d'appels Docker autorisés. |
+| [Ajouter une partie au serveur](install.md#ajouter-une-partie-depuis-lapp) | Un conteneur ou une partie de l'image ne s'ajoute que sur le geste d'une app appairée, confirmé après qu'elle a dit ce qu'il faut télécharger. Le superviseur de root, une unité de l'hôte (aucun conteneur n'a le socket Docker), le prend sur un socket que seul le conteneur de l'agent atteint, signé avec une clé créée à l'installation, dans une liste fermée de six parties ; six par jour, jamais pendant une mise à jour, annulé si l'agent ne répond plus ensuite. Aucun outil du modèle ne peut en demander une. |
 | [Hébergement](../hosting.md#what-the-agent-may-and-may-not-do) | Une liste fixe de chemins d'API. Un redémarrage demande une demande claire de votre part ; un déploiement attend toujours, montré en entier. Aucune suppression. |
 | [Placements](investments.md#ce-que-lagent-peut-faire-et-ne-peut-pas-faire) | En lecture seule dans le code : seuls les abonnements de lecture et les GET passent ; les ordres, les retraits et les plans d'épargne sont refusés avant de partir. Le numéro de téléphone et le code PIN ne sont jamais ni journalisés ni écrits ; la session n'est gardée que chiffrée. Après une lecture, aucun nouveau site ne s'ouvre et une recherche attend ; lire les transactions rend la demande non sûre. |
 | [Apps d'Apple](apple.md) | L'agent garde une session, jamais le mot de passe ; une connexion refaite depuis la discussion prend le mot de passe sur une page à usage unique de l'agent lui-même, jamais dans la discussion, et jamais depuis une tâche programmée. Après une lecture de Localiser, aucun nouveau site ne s'ouvre et une recherche attend, pour qu'une position ne puisse pas sortir. |
@@ -409,6 +410,10 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
   retour en arrière ont tourné seulement face à un GitHub, un clone, une pile et une API
   Docker simulés ; la première vraie version après elles sera leur premier vrai essai
   ([updates.md](updates.md)).
+- **Ajouter une partie au serveur depuis l'app** : le superviseur a tourné face à une pile
+  simulée et sur un vrai socket Unix avec de vraies signatures ; pas encore de vrai serveur,
+  de vrai téléchargement ni de vraie annulation
+  ([install.md](install.md#ajouter-une-partie-depuis-lapp)).
 - **Abonnement ChatGPT** : Codex a été installé et piloté pour de vrai face à un remplaçant
   de l'API d'OpenAI ; un vrai forfait ChatGPT et sa connexion par code d'appareil n'ont pas
   encore été essayés.

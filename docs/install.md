@@ -377,8 +377,11 @@ already there:
    private address, asks how HTTPS comes ([a server at home](#a-server-at-home)).
 7. Installs the `lineup` command (`/usr/local/bin/lineup`), a message at login while setup
    is not done, `lineup.service`, which starts Lineup at every boot,
-   `lineup-apply.path`, which takes the setup page's answers, and `lineup-update.path`,
-   which installs a release once you said yes to it ([updates.md](updates.md)).
+   `lineup-apply.path`, which takes the setup page's answers, `lineup-update.path`,
+   which installs a release once you said yes to it ([updates.md](updates.md)), and
+   `lineup-supervisor.service`, which adds a part you asked for from the app
+   ([below](#adding-a-part-from-the-app)), with the key the agent signs those asks with
+   (`/etc/lineup/supervisor.key`, root's only).
 8. Opens the setup page: Caddy and the page, in a plain Python container with the code
    mounted read-only, so it opens in seconds while the agent's image is fetched later.
 
@@ -425,6 +428,7 @@ Run as root (`sudo lineup ...`):
 | `lineup start`, `lineup stop` | Start or stop it. |
 | `lineup update` | On a release (the default): the newest release of its major version, checked against the project's releases, started with its images, and rolled back if the agent does not answer as that release within five minutes ([updates.md](updates.md)). On a branch: its newest code and the newest images, restarted. |
 | `lineup self-update` | Run by `lineup-update.path` when you tapped Install in the chat or the app: the same as `lineup update` on a release, for the release you said yes to. |
+| `lineup supervisor` | Run by `lineup-supervisor.service`: adds or removes a part you asked for from the app ([below](#adding-a-part-from-the-app)). `lineup stack <compose words>` is its way to the stack: `docker compose` exactly as `lineup start` runs it. |
 | `--build` | After `start`, `update` or `setup --terminal`: builds the images here from the code instead of pulling them, this once (`LINEUP_BUILD=yes`: always). |
 
 Everything else works as in [setup.md](setup.md): `cd /opt/lineup` and use `scripts/dc`,
@@ -448,7 +452,7 @@ errors, which hold no one's words); the times of the log lines stay. It is plain
 read it before you send it.
 
 **To remove it**: `sudo lineup stop`, `sudo systemctl disable lineup.service
-lineup-apply.path`, then delete `/opt/lineup`, `/etc/lineup`, `/var/lib/lineup`,
+lineup-apply.path lineup-update.path lineup-supervisor.service`, then delete `/opt/lineup`, `/etc/lineup`, `/var/lib/lineup`,
 `/usr/local/bin/lineup`, `/etc/systemd/system/lineup*` and `/etc/update-motd.d/99-lineup`.
 The data stays in Docker's volumes (`docker volume ls`) until you remove them.
 
@@ -457,7 +461,101 @@ the Compose project's name from before the project was called Lineup
 ([docker-compose.yml](../docker-compose.yml)). It stays, since renaming it would leave
 every existing server's data behind in volumes under the old name.
 
+## Adding a part from the app
+
+Some features need more than settings: a container next to the agent or a part of the
+agent's image. On a server installed by this script, their row in **Settings > Features**
+has **Add to the server**: the app says what it adds, about how much it downloads, that the
+server restarts, and waits for your yes; then it shows each step until the server answers
+again ([hub.md](hub.md#adding-a-part-to-the-server-from-the-app)).
+
+| What | For | Downloads, about |
+|---|---|---|
+| The knowledge base (`compose/kb.yml`) | your notes, searched and drawn as a map | 0.9 GB (its image and its model) |
+| WhatsApp's gateway (`compose/waha.yml`) | talking to the assistant on WhatsApp; the row then shows the QR code that links your number | 1.1 GB |
+| Speech recognition (the `voice` part) | voice messages understood on the server | 0.3 GB for the image with every part, then 0.5 GB of speech model |
+| Video (`video`), iCloud (`icloud`), Trade Republic (`investments`) | the cameras, Apple Reminders, Notes and Find My, your portfolio | 0.3 GB for the image with every part, once |
+
+The parts of the image come from the published image that has every optional part
+(`AGENT_VARIANT=full`): adding one adds them all, and the next ones download nothing. A
+server that builds its own images (`LINEUP_BUILD=yes`) builds the agent again with the part
+instead. The sizes are estimates, never measured on a real download.
+
+Not on the list, and still set up on the server: the coding agent (it needs a token from
+your Claude or ChatGPT account and one for GitHub), the remote browser (its page needs a
+door of its own on this path), the drives, Ollama, your own search engine.
+
+### How it is done, and why it is safe
+
+The agent installs nothing: it has no Docker socket and no access to the host, and a model
+that read a hostile web page must never be able to start a container. Root's **supervisor**
+does the work (`deploy/supervisor.py`, run by `lineup-supervisor.service`):
+
+- **A unit of the host, not a container.** This server's root side already runs on the host
+  (the `lineup` command, the setup's and the updates' units), and `docker compose` with the
+  stack's own files is the one way to add a part that keeps the stack what `lineup start`
+  would make. As a unit of root, no container gets the Docker socket at all; a container
+  holding it would be root on the server too, and one more thing to reach.
+- **Reached by the agent alone.** It answers on a Unix socket in
+  `/var/lib/lineup/supervisor/agent/`, a folder of root and the agent's group (750), mounted
+  read-only into the agent's container and no other (`compose/deploy.yml`); never on a
+  network, never published.
+- **Signed.** The install makes a key (`/etc/lineup/supervisor.key`, 64 hexadecimal
+  characters, root's, mode 600); `lineup start` gives the agent a read-only copy next to the
+  socket. Every request carries an HMAC-SHA256 of its method, path, time, a nonce and its
+  body; the supervisor takes it within a minute of its time, each nonce once. A request
+  without the key is refused before it is read.
+- **A closed list.** A request names one of six parts and says on or off, nothing else; a
+  name, a kind or a key it does not know refuses the whole request. It never takes an image
+  name, a command, a mount, a path or a value: the Compose file, the image, the secrets
+  (WhatsApp's key and dashboard password, made there with `secrets`) and every line it
+  writes to `.env` are its own.
+- **Only your confirmed tap.** The agent asks only from `POST /hub/v1/server/bricks`, which
+  takes a paired Lineup app's token (never the agent's own token or an uploader's) and an
+  explicit confirmation, three times in ten minutes per device. No tool of the assistant reaches the supervisor: its client is in
+  `server_bricks.py`, which no tool imports, and a test keeps it so.
+- **Few, one at a time, and never during an update.** Six jobs a day; one at a time; under
+  the same lock as the updates (`/var/lib/lineup/stack.lock`), so an update waits for a part
+  being added and a part is refused during an update.
+- **Rolled back.** `.env` is kept as it was; the part's images are fetched (or built), the
+  stack started, and the agent must answer, have the part (the part's library imports) and
+  the part's containers run, within five minutes. Otherwise its containers go, `.env` comes
+  back byte for byte, and the stack starts again as before: the app says "put back as it
+  was" and why. A failed download changes nothing. If the stack does not come back either,
+  the app says it needs a look on the server: `sudo lineup status`, `sudo lineup logs`.
+- **WhatsApp's number.** Once you scanned the QR code, the supervisor asks the gateway, on
+  its port on this machine only, which number it is linked to, and gives it to the agent as
+  its chat (as the warden does at Hostinger); only a number is taken.
+
+| Who is hostile | What it can do | What it cannot |
+|---|---|---|
+| A web page or a mail the assistant reads | Nothing here: no tool reaches the supervisor | Add or remove a part, read the key |
+| A paired app, stolen | Ask for one of the six parts, on or off, six times a day | Name an image, a command, a mount or a value; skip the rollback |
+| The agent, taken over | The same, with the key it holds | Anything outside the list; reach Docker or the host |
+| Another container of the stack | Nothing: the socket is not mounted there, and it has no key | Reach the supervisor |
+| A part, bad | Fail its check: it is rolled back | Stay unhealthy |
+
+**Older servers**: a server installed before this gets the unit, its folders and its key at
+its next `sudo lineup start` (an update does it). Until then, and on every other install,
+the row keeps saying what to do on the server:
+
+- **Installed by hand** ([setup.md](setup.md)): nothing on the host answers the agent. Add
+  the file to `COMPOSE_FILE` (or the part to `EXTRAS`) in `.env` and start again, as the row
+  says. You may run the supervisor yourself (`deploy/supervisor.py serve`, with the folder,
+  the key and the mount of `compose/deploy.yml`), at your own risk.
+- **The one-click Hostinger deploy**: WhatsApp and the remote browser have their switch
+  there already, and the knowledge base is on; the parts of the image are not added from the
+  app on that path (the updater, its one container with the Docker socket, takes releases
+  only).
+- **Not in Docker** (the agent run with `uvicorn` directly): the row says it is done by hand.
+
 ## Tested
+
+**Adding a part from the app, 2026-12-09**: by the test suite only. The supervisor
+(`tests/test_supervisor.py`) against a fake stack that answers as Compose would, and over a
+real Unix socket with real signatures; the agent's routes (`tests/test_server_bricks.py`)
+against that same supervisor; the web app's confirmation and progress (`ServerAdd.test.tsx`),
+the Apple apps' in their UI test. Not run: a real server, a real download, a real rollback.
 
 **On 2026-12-08**, in a fresh Ubuntu 24.04 (arm64) with systemd as its first process, a
 privileged container on a Mac standing in for a new server:

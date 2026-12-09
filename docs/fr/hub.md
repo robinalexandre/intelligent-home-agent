@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: 7bb1aa0d5eb3506d0acfe1de86262d3f303422974557d3f396d97462d81aaf3a
+source-sha256: 7991498dd8df5e291d1c24f6aad7515bf90ae0b0dbe8a72058f559f87ab3fe42
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -312,6 +312,27 @@ avant de l'enregistrer.
   conteneur à côté de l'agent (la base de connaissances, les tâches de code, le navigateur à
   distance et WhatsApp hors de l'installation en un clic). Leur ligne dit pourquoi ;
   l'assistant de configuration les installe toujours.
+
+### Ajouter une partie au serveur depuis l'app
+
+Sur un serveur installé par `deploy/install.sh`, une ligne qui a besoin d'un conteneur à côté
+de l'agent (la base de connaissances, la passerelle WhatsApp) ou d'une partie de l'image de
+l'agent (la reconnaissance vocale des messages vocaux, la vidéo des caméras, iCloud, Trade
+Republic) a **Ajouter au serveur**. L'app dit d'abord ce qui est ajouté, à peu près combien
+il faut télécharger, et que le serveur redémarre ; rien ne se passe avant que vous
+confirmiez. Puis la ligne montre chaque étape (téléchargement, démarrage, vérification qu'il
+répond) jusqu'à ce que le serveur réponde de nouveau, une minute ou quelques-unes. S'il ne
+répond pas, tout est remis comme avant, et la ligne dit pourquoi, dans votre langue.
+
+L'agent lui-même n'installe rien : c'est le superviseur de root, sur le serveur, qui le
+fait, à partir d'une courte liste dans le code, six fois par jour au plus, jamais pendant une
+mise à jour, et seulement quand une app Lineup appairée l'a demandé et que vous avez confirmé ;
+les outils de l'assistant ne peuvent jamais le lui demander
+([install.md](install.md#ajouter-une-partie-depuis-lapp),
+[hub-api.md §2.9](../hub-api.md#29-adding-a-part-to-the-server)). Ailleurs, la ligne continue
+de dire quoi faire sur le serveur : une installation à la main, le déploiement en un clic
+chez Hostinger (où WhatsApp et le navigateur à distance ont déjà leur interrupteur), ou un
+serveur qui ne tourne pas dans Docker, dont la ligne dit que cela se fait à la main.
 
 Les interrupteurs de l'app sont gardés dans `HUB_DIR/features.json` et l'emportent sur
 `.env`, qui reste la valeur par défaut ; supprimez le fichier pour revenir à `.env`. Le même

@@ -277,6 +277,25 @@ activities... A mail feature points to the Accounts screen, where mailboxes are 
   agent (the knowledge base, coding jobs, the remote browser and WhatsApp outside the
   one-click install). Their row says why; the setup wizard still sets them up.
 
+### Adding a part to the server from the app
+
+On a server installed by `deploy/install.sh`, a row that needs a container next to the agent
+(the knowledge base, WhatsApp's gateway) or a part of the agent's image (speech recognition
+for voice messages, the cameras' video, iCloud, Trade Republic) has **Add to the server**.
+The app first says what it adds, about how much it downloads, and that the server restarts;
+nothing happens before you confirm. Then the row shows each step (downloading, starting,
+checking it answers) until the server answers again, a minute or a few. If it does not
+answer, everything is put back as it was, and the row says why, in your language.
+
+The agent itself installs nothing: root's supervisor on the server does, from a short list
+in the code, six times a day at most, never during an update, and only when a paired Lineup
+app asked and you confirmed; the assistant's tools can never ask it
+([install.md](install.md#adding-a-part-from-the-app),
+[hub-api.md §2.9](hub-api.md#29-adding-a-part-to-the-server)). Elsewhere the row keeps
+saying what to do on the server: an install by hand, the one-click Hostinger deploy (where
+WhatsApp and the remote browser have their switch already), or a server that does not run in
+Docker, which the row says is done by hand.
+
 The app's switches are kept in `HUB_DIR/features.json` and win over `.env`, which stays the
 default; delete the file to go back to `.env`. The same screen also switches what the
 assistant does with no screen of its own (the night dreams, the car, the cameras, spoken

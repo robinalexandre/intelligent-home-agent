@@ -566,6 +566,62 @@ Sheet = {
 - An app below level 5 sees none of this and switches what it did; an app of level 5 on an
   older hub finds no `configure` and shows no Configure action.
 
+### 2.9 Adding a part to the server
+
+API level 6, with `server_bricks` in `GET /about`. Some features need more than settings: a
+container next to the agent (the knowledge base, WhatsApp's gateway) or an optional part of
+the agent's image (speech recognition, the cameras' video, iCloud, Trade Republic). On a
+server installed by `deploy/install.sh`, root's supervisor (`deploy/supervisor.py`) adds
+them, from a closed list, once the owner confirmed in the app; the agent only asks
+([install.md](install.md#adding-a-part-from-the-app) says how, and why it is safe).
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /server/bricks` | | `{"mode", "available", "items": [Part], "job": Job \| null, "busy", "manual"}` |
+| `POST /server/bricks` | `{"kind": "brick" \| "extra", "name", "on": bool, "confirmed": true}` | `202 {"job": Job}` |
+| `POST /server/restart` | `{"confirmed": true}` | `202 {"job": Job}`: the stack started again as its settings say |
+
+```json
+Part = {"kind": "brick", "name": "kb", "label": "the knowledge base", "on": false,
+        "addable": true, "download_mb": 900, "features": ["kb"],
+        "confirm": "This adds the knowledge base to your server: about 900 MB to download, then the server restarts (a few minutes). If it does not answer after, everything goes back as it was."}
+Job = {"id": "a1b2c3d4e5f60718", "kind": "brick", "name": "kb", "label": "the knowledge base",
+       "on": true, "state": "pulling", "state_label": "Downloading", "final": false,
+       "reason": null, "reason_text": null, "steps": ["preparing", "pulling"],
+       "started_at": "2026-12-09T10:00:00Z", "at": "2026-12-09T10:00:40Z"}
+```
+
+- **`server_add` in `GET /features`**: on a feature's row, what the supervisor adds for it,
+  when it may and it is not there yet: `{"kind", "name", "label", "download_mb",
+  "confirm"}`; `null` otherwise (a hub without a supervisor, a part already there). The app
+  shows **Add to the server**, then `confirm` in a confirmation before it asks anything.
+- **`mode`**: `supervisor` (it answers: `available`), `unreachable` (configured but silent,
+  or refusing the agent's signature), `one_click` (the Hostinger deploy: WhatsApp and the
+  remote browser have their switch, the rest is not added here), `manual` (Docker, no
+  supervisor: the rows keep saying what to do on the server), `not_docker` (`manual` holds
+  a sentence saying it is done by hand, and the rows' `not_in_app` end with it).
+- **The parts**: bricks `kb` and `whatsapp`; extras `voice`, `video`, `icloud`,
+  `investments`. A part of the image takes the published image that has it (the one with
+  every part, `AGENT_VARIANT=full`), or is built on a server that builds its images; one no
+  published image has with what the server runs is `addable: false`. `download_mb` is an
+  estimate.
+- **The job**: `state` goes `preparing`, `pulling` (or `building`), `starting`,
+  `checking`, then `done`, `failed` (nothing changed: `download`, `busy`), `rolled_back`
+  (the server put back as it was: `unhealthy`, `start`, `build`) or `broken` (it did not
+  come back either: look on the server). `state_label` and `reason_text` are in the
+  caller's language. The agent restarts on the way: `GET /server/bricks` fails for a minute
+  or two; the app says the server is restarting and reads again every two seconds.
+- **Errors**: `428 confirmation_needed` without `"confirmed": true`; `409 not_available`
+  without a supervisor, `busy` (a job or an update under way), `unchanged`, `not_addable`,
+  `not_set_up`; `429 rate_limited` (three per device in ten minutes, with `Retry-After`)
+  or `limit` (six jobs a day on the server); `503 unavailable` when it does not answer;
+  `502 supervisor` for anything else it refused. `detail` in the caller's language.
+- **Who**: an `app` token only, as for the switches; never the agent's own token or an
+  uploader's. No tool of the assistant can ask: the client lives in `server_bricks.py`,
+  which only these routes and `main.py` use (`tests/test_server_bricks.py`).
+- An app below level 6 sees `server_add` as an unknown field and shows `not_in_app` as
+  before; an app of level 6 on an older hub finds no `server_add` and offers nothing.
+
 ## 3. The `space` field
 
 Every item carries `"space": "pro" | "perso"`, decided by the user's rule set. By default
@@ -2039,6 +2095,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /whatsapp/link`, `POST /browser/door` | `app` | §2.5 |
 | `GET /to-connect` | `app` | §2.6 |
 | `GET`/`PUT /features/{name}/settings`, `POST /features/{name}/test`, `POST /restart` | `app` | §2.8 |
+| `GET`/`POST /server/bricks`, `POST /server/restart` (API level 6) | `app` | §2.9 |
 | `GET /settings`, `PUT /settings` | `app` | §3 |
 | `POST /refresh` | `app` | §4 |
 | `GET /overview` | `app` | §5 |

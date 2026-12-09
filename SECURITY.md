@@ -31,6 +31,11 @@ Only the latest `main` is supported: fixes are not backported.
 4. Text that leaves (a search, an address opened) is checked against what the request read,
    and only public addresses are ever opened.
 5. These rules are flags on each tool, enforced in code (`tools/base.py`), not in the prompt.
+6. The agent never holds the Docker socket. What changes the server's containers (an update,
+   a part added from the app) is done by root's side from a closed list, on a paired app's
+   confirmed tap, signed, and rolled back when the agent does not answer after
+   ([docs/install.md](docs/install.md#adding-a-part-from-the-app),
+   [docs/updates.md](docs/updates.md)).
 
 The details are in the README's [Security model](README.md#security-model), with a table
 of each feature's own rules and links to their pages; the tool flags behind them are in
@@ -57,6 +62,10 @@ of each feature's own rules and links to their pages; the tool flags behind them
   that reads it.
 - A secret (an API key, a token, a password) written to a log, the journal, a note or a
   push, or a file the agent keeps readable by other users.
+- Root's supervisor (`deploy/supervisor.py`) doing anything outside its list (another
+  image, a command, a mount, a value it did not make), taking a request without the agent's
+  signature or twice, being reached by another container or by a tool of the assistant, or
+  leaving a part that the agent does not answer with.
 - The site (`site/`) and the shared-link page sending a visitor somewhere it should not.
 
 ## Out of scope

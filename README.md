@@ -216,6 +216,7 @@ Each feature adds its own rules on top, described on its page:
 | [Chat channels](docs/chat.md) | Only you reach the agent: one WhatsApp chat, or the Telegram private chats you listed. A forwarded or quoted message, a file, a group's messages are others' words. With voice replies on, the spoken part of a reply goes to ElevenLabs; a forwarded voice message is never answered aloud. |
 | [Connectors](docs/connectors.md#what-the-agent-may-do) | Reading taints; a write always waits, shown with its exact arguments; with `writes: off` the write tools don't exist. |
 | [Updates](docs/updates.md#what-the-server-does) | The agent installs nothing: on your tap it leaves a version number, which root's side checks against the project's published releases (later, same major, three tries a day) before it installs and health-checks it, rolling back on failure. No tool of the model can ask for one. On Hostinger the one container with the Docker socket has no network and a short allowlist of Docker calls. |
+| [Adding a part to the server](docs/install.md#adding-a-part-from-the-app) | A container or a part of the image is added only on a paired app's tap, confirmed after it says what it downloads. Root's supervisor, a unit of the host (no container gets the Docker socket), takes it on a socket only the agent's container reaches, signed with a key made at install, from a closed list of six parts; six a day, never during an update, rolled back when the agent does not answer after. No tool of the model can ask for one. |
 | [Hosting](docs/hosting.md#what-the-agent-may-and-may-not-do) | A fixed list of API paths. A restart needs your own clear request; a deployment always waits, shown whole. No deleting. |
 | [Investments](docs/investments.md#what-the-agent-may-and-may-not-do) | Read-only in the code: only the read subscriptions and GETs pass, orders, payouts and savings plans are refused before they leave. The phone number and PIN are never logged nor written; the session is kept only encrypted. After a read no new site opens and a search waits; transactions taint. |
 | [Apple apps](docs/apple.md) | The agent keeps a session, never the password; a login redone from the chat takes the password on a one-time page of the agent's own, never in the chat, and never from a scheduled task. After a Find My read no new site opens and a search waits, so a position can't leave. |
@@ -371,6 +372,9 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Updates of the server**: the proposal, the install, the health check and the roll back
   were run against a simulated GitHub, clone, stack and Docker API only; the first real
   release after it is their first real run ([updates.md](docs/updates.md)).
+- **Adding a part to the server from the app**: the supervisor ran against a simulated
+  stack and over a real Unix socket with real signatures; no real server, download or roll
+  back yet ([install.md](docs/install.md#adding-a-part-from-the-app)).
 - **ChatGPT subscription**: Codex was installed and driven for real against a stand-in of
   OpenAI's API; a real ChatGPT plan and its device code sign-in were not run yet.
 - **Voice replies**: ElevenLabs and WhatsApp's voice notes ran in an earlier,
