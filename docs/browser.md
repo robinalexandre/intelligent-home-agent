@@ -145,7 +145,11 @@ How a login is found and filled:
   (`leclerc-fr.com`). An item's own Bitwarden rule is followed when it has one: base domain
   (the same registrable domain, from the public suffix list, so two shops on
   `myshopify.com` are two sites), host, starts with, exact; a regular expression and
-  "never" never match here. On 1Password, a website set to never fill is skipped.
+  "never" never match here. On 1Password, a website set to never fill is skipped. Addresses
+  are parsed, never compared as text: scheme, host and port must be the same before a path
+  is looked at (`/account` covers `/account/login`, not `/accountevil`), an item without a
+  port fills only the usual one, and a page address carrying a user name
+  (`https://leclerc.fr@evil.example/`) gets nothing.
 - Bitwarden: the server signs in with the API key and decrypts the vault itself with the
   account's password, as Bitwarden's own apps do (its key derivation, the account key, the
   organization's key); it keeps nothing decrypted after the fill. 1Password: read-only calls
