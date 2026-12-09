@@ -132,7 +132,20 @@ class FakePage:
         self.secrets_left = False  # what the second layer's sweep still found
         self.sweep_fails = False
         self.main_frame = object()
+        self.closed_shadow = False  # a closed shadow root, as Chrome's DOM domain shows it
+        self.context = SimpleNamespace(new_cdp_session=self._cdp)
         self.listeners = {}
+
+    async def _cdp(self, _page):
+        kind = "closed" if self.closed_shadow else "open"
+
+        async def send(method, params):
+            return {"root": {"children": [{"shadowRoots": [{"shadowRootType": kind}]}]}}
+
+        async def detach():
+            pass
+
+        return SimpleNamespace(send=send, detach=detach)
 
     def on(self, event, handler):
         self.listeners.setdefault(event, []).append(handler)
@@ -151,7 +164,7 @@ class FakePage:
 
     async def evaluate(self, script, arg=None):
         if script == CLEAN_JS:
-            return self.clean
+            return "clean" if self.clean else "shown"
         if script == browser_module._SWEEP_JS:
             if self.sweep_fails:
                 raise RuntimeError("Execution context was destroyed")
@@ -810,7 +823,7 @@ async def test_a_tab_holding_a_filled_login_gives_the_assistant_nothing_of_it(br
     browser.add_site("https://client.payroll.example/")
     browser.fake.url = "https://client.payroll.example/login?user=sam"
     ctx.read_page("client.payroll.example")
-    hold_login(browser.fake)
+    hold_login(browser.fake, {"salt": "s", "hash": "h", "length": 8, "base": 300, "roll": 1})
     browser.fake.guard = {"5": "toggle", "7": "ok"}
     snapshots = browser.fake.snapshots
 
@@ -837,6 +850,12 @@ async def test_a_tab_holding_a_filled_login_gives_the_assistant_nothing_of_it(br
     browser.fake.emit("framenavigated", browser.fake.main_frame)
     with pytest.raises(ToolError, match="Ask the user to continue"):
         await shot.handler({"file_name": "login.png"}, ctx)
+    # Clean, but with a closed shadow root no sweep can read: held too.
+    browser.fake.clean, browser.fake.closed_shadow = True, True
+    browser.fake.emit("framenavigated", browser.fake.main_frame)
+    with pytest.raises(ToolError, match="Ask the user to continue"):
+        await shot.handler({"file_name": "login.png"}, ctx)
+    browser.fake.closed_shadow = False
     # Once it moved on clean, the page is read again, the second layer's sweep first, and a
     # sweep that can't run refuses the read.
     browser.fake.clean = True

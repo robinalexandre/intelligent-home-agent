@@ -75,7 +75,13 @@ from urllib.parse import urlsplit
 
 from lineup_agent.conversations import Attachment
 from lineup_agent.office import EXCEL, POWERPOINT, WORD
-from lineup_agent.password_fill import login_held, login_stuck
+from lineup_agent.password_fill import (
+    FINGERPRINT_JS,
+    login_held,
+    login_prints,
+    login_stuck,
+    tab_filled,
+)
 from lineup_agent.tools.base import (
     ParkInstead,
     Tool,
@@ -392,22 +398,18 @@ _WALK_JS = """
   };
 """
 _SWEEP_JS = (
-    """async () => {"""
+    """async (prints) => {"""
     + _WALK_JS
+    + FINGERPRINT_JS
     + """
   const secret = (window.__lineupSecret = window.__lineupSecret || new WeakSet());
   const shown = (window.__lineupShown = window.__lineupShown || []);
-  const prints = window.__lineupPrints || [];
-  if (!prints.length) return false;
+  prints = prints || [];
   const lengths = new Set(prints.map((print) => print.length));
-  const digest = async (text) => {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
-  };
   const isLogin = async (text) => {
     if (!text || !lengths.has(text.length)) return false;
     for (const print of prints) {
-      if ((await digest(print.salt + text)) === print.hash) return true;
+      if (rolled(print, text) === print.roll && (await confirmed(print, text))) return true;
     }
     return false;
   };
@@ -485,13 +487,16 @@ async def login_refusal(page: Any) -> str | None:
 
 async def readable(page: Any) -> bool:
     """Refuses any read of a tab holding a filled login. Past the hold, the second layer:
-    the sweep (_SWEEP_JS) marks what still shows a filled login, and the answer says whether
-    a capture has anything to mask; a sweep that can't run refuses the read."""
+    the sweep (_SWEEP_JS), with the fingerprints the server keeps for the tab's lifetime,
+    marks what still shows a filled login, and the answer says whether a capture has
+    anything to mask; a sweep that can't run refuses the read."""
     refusal = await login_refusal(page)
     if refusal:
         raise ToolError(refusal)
+    if not tab_filled(page):
+        return False
     try:
-        return (await page.evaluate(_SWEEP_JS)) is True
+        return (await page.evaluate(_SWEEP_JS, login_prints(page))) is True
     except Exception as exc:
         raise ToolError("Couldn't read this page now: try again.") from exc
 

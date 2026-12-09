@@ -332,6 +332,7 @@ document.getElementById('peek').onclick = () => {
 };
 </script>
 </body></html>"""
+ACCOUNT_PAGE = "<html><body><h1>Your account</h1></body></html>"
 # A "show" button that copies the password into a span of the page, and into a field of an
 # open shadow root.
 SHOWN_PAGE = """<html><body>
@@ -369,7 +370,9 @@ async def real():
                 else FORMLESS_PAGE
                 if url.endswith("/formless")
                 else SHOWN_PAGE
-                if url.endswith("/shown")
+                if "/shown" in url
+                else ACCOUNT_PAGE
+                if url.endswith("/account")
                 else LOGIN_PAGE
             )
             await route.fulfill(status=200, content_type="text/html", body=body)
@@ -472,9 +475,30 @@ async def test_real_held_login_gives_nothing_until_the_raw_page_is_clean(real):
     await readable(real)  # read again, the second layer's sweep first
 
 
+async def test_real_form_encoded_or_undecodable_address_keeps_the_hold(real):
+    """The address is decoded, not matched against a list of encodings: a password sent in
+    a query, form-encoded with '+' for its spaces, is found; one that won't decode holds."""
+    from lineup_agent.password_fill import login_held, login_stuck
+
+    password = "open sesame&42"
+    await real.goto(f"{SHOP}/shown")
+    await real.focus("#u")
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(password))
+    form = "new URLSearchParams({p: document.getElementById('p').value}).toString()"
+    assert "+" in await real.evaluate(form)  # open+sesame%2642
+
+    for address in (f"'/next?' + {form}", "'/next#' + " + form, "'/next?x=%E0%A4%A'"):
+        await real.evaluate(f"history.pushState({{}}, '', {address})")
+        assert await login_held(real) is True and login_stuck(real), address
+    await real.evaluate("document.getElementById('p').value = ''")
+    await real.evaluate("history.pushState({}, '', '/next?x=1+2')")
+    assert await login_held(real) is False
+
+
 async def test_real_second_layer_hides_a_login_copied_into_a_span_or_a_shadow_root(real):
     """Past a hold, the sweep still blanks a filled login in snapshots and marks it for the
     capture's mask, wherever a page copied it."""
+    from lineup_agent.password_fill import login_prints
     from lineup_agent.tools.browser import _SWEEP_JS, _TAG_MASKED_JS, MASK
 
     await real.goto(f"{SHOP}/shown")
@@ -487,18 +511,55 @@ async def test_real_second_layer_hides_a_login_copied_into_a_span_or_a_shadow_ro
     snap = json.dumps(await _snapshot(real), ensure_ascii=False)
 
     assert PASSWORD not in snap and "Your password: ••••" in snap
-    assert await real.evaluate(_SWEEP_JS) is True
+    assert await real.evaluate(_SWEEP_JS, login_prints(real)) is True
     await real.evaluate(_TAG_MASKED_JS, MASK)
     assert await real.locator(f"#plain[{MASK}]").count() == 1
     assert await real.locator(f"#host >> #deep[{MASK}]").count() == 1
     assert await real.locator(f"#p[{MASK}]").count() == 1
 
 
+async def test_real_frames_and_closed_shadow_roots_keep_the_hold(real):
+    """Every frame of the page is swept too; one from another origin, or a closed shadow
+    root, can't be, so the user goes on in the viewer."""
+    from lineup_agent.password_fill import login_held, login_stuck
+
+    async def moved():
+        await real.evaluate("history.pushState({}, '', '/step-' + Math.random())")
+        return await login_held(real) is True and login_stuck(real)
+
+    await real.focus("#u")  # the login page, with a frame from another origin
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+    await real.evaluate("document.getElementById('p').value = ''")
+    assert await moved()
+
+    await real.goto(f"{SHOP}/shown")
+    await real.focus("#u")
+    await Filler(FakeBrowser(real)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+    await real.evaluate(
+        "const f = document.createElement('iframe');"
+        "f.srcdoc = '<p>' + document.getElementById('p').value + '</p>';"
+        "document.getElementById('p').value = '';"
+        "document.body.appendChild(f);"
+    )
+    await real.wait_for_timeout(200)
+    assert await moved()  # a frame of the page's own shows it
+    await real.evaluate(
+        "document.querySelector('iframe').remove();"
+        "document.body.appendChild(document.createElement('div')).attachShadow({mode: 'closed'})"
+    )
+    assert await moved()
+    await real.evaluate("document.body.lastElementChild.remove()")
+    assert await login_held(real) is True  # no navigation since: still held
+    await real.evaluate("history.pushState({}, '', '/done')")
+    assert await login_held(real) is False
+
+
 async def _snapshot(page):
     """The second layer on its own, the hold bypassed."""
+    from lineup_agent.password_fill import login_prints
     from lineup_agent.tools.browser import _SWEEP_JS
 
-    await page.evaluate(_SWEEP_JS)
+    await page.evaluate(_SWEEP_JS, login_prints(page))
     return await page.evaluate(_SNAPSHOT_JS, {"max": 50, "mark": "data-agent-x"})
 
 

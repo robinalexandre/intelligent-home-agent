@@ -124,12 +124,16 @@ capture, text, address or title, no click by text or row, no typing. It may only
 numbered element it had before the fill (the form's submit button) and wait. Hiding the
 password wherever a page might show it is an open-ended list; refusing every read is
 complete. The hold ends when the main frame navigates (a new page, or an address change in
-the same page) and the raw page then holds the password nowhere: text, every attribute,
-fields' values, open shadow roots and the address, as written, in lower case or URL-encoded,
-recognised by salted fingerprints, never the value. If it is still there, the tab stays held
-and the assistant asks you to continue in the browser's page; a check that can't be made
-keeps the hold. Past the hold, a second layer still blanks a filled login in snapshots and
-masks it in captures, and a "show password" control is never clicked. The assistant's
+the same page), the page has finished loading, and the raw page then holds the password
+nowhere: text, every attribute, fields' values, open shadow roots, and the address split
+into its path, each query value and its fragment, each decoded (`+` as a space), all
+compared in lower case too, recognised by salted fingerprints, never the value, in every
+frame of the page. If it is still there, the address won't decode, or the page has a frame
+from another origin or a closed shadow root that no check can read, the tab stays held and the assistant asks you to
+continue in the browser's page; a check that can't be made keeps the hold. Past the hold,
+for as long as the tab is open, a second layer still blanks a filled login in snapshots and
+masks it in captures (a read whose check can't run is refused), and a "show password"
+control is never clicked. The assistant's
 browser tools run no script of their own choosing.
 
 Apple Passwords has no server API: the phone's AutoFill is the way to use it here, and
