@@ -322,7 +322,7 @@ public enum Routes {
         }
     }
 
-    // MARK: Followed repositories (§27)
+    // MARK: Followed repositories (§29)
 
     /// Which repositories the dev activity follows, on which provider, for what. Only on a hub at
     /// API level 4 with `dev` on (`HubAbout.followsRepositories`); an older one answers `404`.

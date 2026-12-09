@@ -32,7 +32,7 @@ extension MockDatabase {
 }
 
 extension MockServer {
-    /// `/dev/accounts…` and `/dev/repos…` (§27). Tokens are checked and dropped: the mock keeps
+    /// `/dev/accounts…` and `/dev/repos…` (§29). Tokens are checked and dropped: the mock keeps
     /// none, as the app never reads one back.
     func followedReposRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
         switch (request.method, Self.shape(parts, words: ["accounts", "device", "poll", "repos"])) {

@@ -49,7 +49,7 @@ export const DEEP_LINKS = {
   watches: 'watches',
   watch: 'watch/:id',
   /**
-   * Followed repositories (§27): `repos`, `repos/add?provider=&sign_in=1` (the add sheet), or
+   * Followed repositories (§29): `repos`, `repos/add?provider=&sign_in=1` (the add sheet), or
    * `repos/<account>?q=` (an account's repositories, searched). Opens Réglages › the screen.
    */
   repos: 'repos/:id?',
@@ -83,7 +83,7 @@ export const PAGES = {
   mailSend: 'settings/mail-send',
   accounts: 'settings/accounts',
   features: 'settings/features',
-  /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §27). */
+  /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §29). */
   followedRepos: 'settings/repos',
   /** Portrait's long lists in full: what is remembered, the guesses checked. */
   portraitFacts: 'portrait/facts',

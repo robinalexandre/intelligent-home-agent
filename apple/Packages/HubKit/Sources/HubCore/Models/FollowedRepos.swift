@@ -1,6 +1,6 @@
 import Foundation
 
-// Followed repositories (docs/hub-api.md §27): which repositories the dev activity follows, on
+// Followed repositories (docs/hub-api.md §29): which repositories the dev activity follows, on
 // which provider, for what. Every answer is read leniently: an unknown value falls back, a
 // field of the wrong shape is left out, and one entry that does not decode is dropped alone.
 // A token is only ever sent, never read back: an account says `has_token` and nothing more.

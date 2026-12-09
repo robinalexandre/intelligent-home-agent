@@ -142,7 +142,7 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     "dev-prs-ack-all": PRsResponse.self,
     "dev-issue-read": IssueResponse.self,
     "dev-review-tracked": PRResponse.self,
-    // Written by hand from the followed repositories of docs/hub-api.md §27 (hub_repos.py), and
+    // Written by hand from the followed repositories of docs/hub-api.md §29 (hub_repos.py), and
     // a GitLab section of the dev activity (API level 4).
     "dev-accounts": DevAccountsPage.self,
     "dev-accounts-newer": DevAccountsPage.self,
@@ -276,7 +276,7 @@ private let nullable: [String: Set<String>] = [
     "github": ["refreshed_at", "refreshed_by"],
     "ado": ["refreshed_at", "refreshed_by"],
     "gitlab": ["refreshed_at", "refreshed_by"],
-    // The followed repositories (§27).
+    // The followed repositories (§29).
     "accounts": ["org", "login", "error", "added"],
     "account": ["org", "login", "error", "added"],
     "repos": ["added", "description", "pushed_at", "followed"],

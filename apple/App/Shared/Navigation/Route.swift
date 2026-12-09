@@ -107,7 +107,7 @@ enum DevRoute: Hashable, Sendable {
     case park(pullRequest: String)
     /// "Confier à Claude…" (sheet), from a PR, a run, a review, a reminder or a session (A9).
     case delegate(HandoffDraftRequest.About, mode: HandoffDraftRequest.Mode)
-    /// `hub://repos`: the accounts and the repositories the dev activity follows (hub-api.md §27),
+    /// `hub://repos`: the accounts and the repositories the dev activity follows (hub-api.md §29),
     /// with what it opens over itself at once, if anything.
     case repos(ReposOpening?)
 

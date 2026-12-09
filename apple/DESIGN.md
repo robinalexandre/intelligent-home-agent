@@ -502,7 +502,7 @@ Large title "Pro". Inset grouped list. Each row: symbol, label, live summary, co
 | Handoffs | `arrow.left.arrow.right` | "1 à toi · 2 ouverts" |
 | Sessions | `text.bubble` | "Dernière : lineup, il y a 1 h" |
 | Savoir | `point.3.connected.trianglepath.dotted` | "262 fiches · 11 groupes" (§7.12; opens with the space filter on Pro) |
-| Dépôts suivis | `folder.badge.gearshape` | "Les dépôts que ton hub suit, et pour quoi"; only on a hub at API level 4 with `dev` (hub-api.md §27). `hub://repos`, also in Réglages › Fonctionnalités: per account (GitHub, GitLab, Azure DevOps) its switches (suivre, tous les dépôts, permettre des actions, off by default) and its repositories, each opening what it is followed for; "Ajouter un compte" signs in with a code shown large, or takes a token in a secure field, sent once |
+| Dépôts suivis | `folder.badge.gearshape` | "Les dépôts que ton hub suit, et pour quoi"; only on a hub at API level 4 with `dev` (hub-api.md §29). `hub://repos`, also in Réglages › Fonctionnalités: per account (GitHub, GitLab, Azure DevOps) its switches (suivre, tous les dépôts, permettre des actions, off by default) and its repositories, each opening what it is followed for; "Ajouter un compte" signs in with a code shown large, or takes a token in a secure field, sent once |
 
 Footer: freshness chips for GitHub and Work.
 

@@ -1,4 +1,4 @@
-/** The words of Followed repositories (docs/hub-api.md §27) and of its first-run step. */
+/** The words of Followed repositories (docs/hub-api.md §29) and of its first-run step. */
 
 import { assistantName } from '../../shared/assistant';
 import { localized, pluralEn, pluralEs, pluralFr } from '../../shared/i18n';

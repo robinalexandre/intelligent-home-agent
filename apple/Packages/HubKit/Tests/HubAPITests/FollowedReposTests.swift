@@ -5,7 +5,7 @@ import Testing
 
 @testable import HubAPI
 
-@Suite("Followed repositories (hub-api.md §27)")
+@Suite("Followed repositories (hub-api.md §29)")
 struct FollowedReposTests {
     @Test("Providers, accounts and followed repositories decode from the fixtures")
     func decoding() throws {

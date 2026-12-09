@@ -3,7 +3,7 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// Followed repositories (docs/hub-api.md §27): the accounts the hub reads GitHub, GitLab and
+/// Followed repositories (docs/hub-api.md §29): the accounts the hub reads GitHub, GitLab and
 /// Azure DevOps with, and per account the repositories the dev activity follows, for what. Each
 /// account is paused, opened to actions (off by default) or set to follow everything; a
 /// repository is picked from what the account reaches, or typed for an account read through the
