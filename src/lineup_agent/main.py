@@ -722,6 +722,8 @@ def build_registry(
         settings.live_wind_sources,
         meteofrance_application_id=mf_id.get_secret_value() if mf_id else None,
     )
+    if plugins is not None:
+        live_sources += plugins.live_sources
     spots = [*settings.wind_spots, *settings.surf_spots]
     registry.extend(
         build_live_wind_tools(
@@ -1006,6 +1008,9 @@ def build_registry(
         else None
     )
     browser = build_browser(settings, http, registry.browser_door)
+    registry.browser = browser
+    if browser is not None and plugins is not None:
+        browser.paces += plugins.paces
     registry.extend(build_browser_tools(browser))
     # Logins typed from the user's own passwords: the app's AutoFill sheet, and the vaults
     # the user turned on (password_fill.py, vaults.py); the model never sees one.

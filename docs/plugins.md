@@ -113,6 +113,8 @@ together. It only declares: what it adds is started by the agent.
 | `ctx.prompt(text_or_function)` | Words added to the assistant's instructions, after its own help on the tools: a text, or a function called at each request (an empty answer adds nothing; one that fails is logged and skipped). |
 | `ctx.config(Model)` | The plugin's own settings: a pydantic-settings `BaseSettings` subclass read from the environment (and `.env` when its `model_config` says so). One that does not validate leaves the plugin out. |
 | `await ctx.tell(text, title=None)` | A line for you, written by the plugin's code: in the main chats, else as a push notification. From a loop or a route, once the agent has started. |
+| `ctx.live_wind_source(source)` | A source of wind measured now, joined to those of `LIVE_WIND_SOURCES` for `get_live_wind` and the activity alerts: an object with `name`, `max_age` and `async nearest(lat, lon, radius_km, now)` returning a `lineup_agent.tools.live_wind.Reading` or `None`. |
+| `ctx.browser_pace(pace)` | A pace for the remote browser's requests to some sites (`lineup_agent.tools.browser.SitePace`): `applies(host)`, `request()` (an async context manager held around each page load and click), `block()`, `lift()` and `blocked_error()`. A 403 or a bot-protection block calls `block()`; the user passing the check (`request_login`) calls `lift()`. The plugin's own tools hold the same object, so one pace covers both. |
 | `ctx.on_stop(cleanup)` | Called (awaited when async) when the agent stops. |
 
 ## A persona file

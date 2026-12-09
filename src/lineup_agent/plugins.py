@@ -74,6 +74,8 @@ class _Added:
     routers: list[APIRouter] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     stops: list[Callable[[], Any]] = field(default_factory=list)
+    live_sources: list[Any] = field(default_factory=list)
+    paces: list[Any] = field(default_factory=list)
 
 
 class PluginContext:
@@ -155,6 +157,27 @@ class PluginContext:
             raise PluginError("tell works once the agent has started")
         await teller(title or self.name, text)
 
+    def live_wind_source(self, source: Any) -> None:
+        """A source of wind measured now, given to get_live_wind and to the activity
+        alerts with the sources LIVE_WIND_SOURCES names: an object with ``name``,
+        ``max_age`` (a timedelta) and ``async nearest(lat, lon, radius_km, now)`` returning
+        a ``lineup_agent.tools.live_wind.Reading`` or None."""
+        for attribute in ("name", "max_age", "nearest"):
+            if not hasattr(source, attribute):
+                raise PluginError(f"live_wind_source: the source has no {attribute}")
+        self._added.live_sources.append(source)
+
+    def browser_pace(self, pace: Any) -> None:
+        """A pace for the remote browser's requests to some sites (a bot protection that
+        blocks a burst): an object with ``applies(host)``, ``request()`` (an async context
+        manager held around each request), ``block()``, ``lift()`` and ``blocked_error()``
+        (``lineup_agent.tools.browser.SitePace``). The plugin's own tools share the same
+        object, so the pace holds across both."""
+        for attribute in ("applies", "request", "block", "lift", "blocked_error"):
+            if not callable(getattr(pace, attribute, None)):
+                raise PluginError(f"browser_pace: the pace has no {attribute}()")
+        self._added.paces.append(pace)
+
     def on_stop(self, cleanup: Callable[[], Any]) -> None:
         """Called (and awaited when it is a coroutine function) when the agent stops."""
         self._added.stops.append(cleanup)
@@ -173,6 +196,8 @@ class Plugins:
     routers: list[APIRouter] = field(default_factory=list)
     sections: list[Section] = field(default_factory=list)
     stops: list[Callable[[], Any]] = field(default_factory=list)
+    live_sources: list[Any] = field(default_factory=list)
+    paces: list[Any] = field(default_factory=list)
     # Set by main once the main chats are up (tell).
     teller: Teller | None = None
     _routes: list[Any] = field(default_factory=list)
@@ -188,6 +213,8 @@ class Plugins:
         self.routers += added.routers
         self.sections += added.sections
         self.stops += added.stops
+        self.live_sources += added.live_sources
+        self.paces += added.paces
 
     def install(self, registry: ToolRegistry) -> None:
         """The tools into the registry, a name the agent already has left out; the loops

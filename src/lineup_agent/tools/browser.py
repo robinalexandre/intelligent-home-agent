@@ -68,6 +68,7 @@ import socket
 import time
 import weakref
 import zipfile
+from contextlib import AbstractAsyncContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -617,6 +618,27 @@ class Abroad:
     used: float
 
 
+class SitePace(Protocol):
+    """A pace a plugin sets for the requests the browser makes to some sites (a bot
+    protection that blocks a burst), shared with the plugin's own tools for that site."""
+
+    def applies(self, host: str) -> bool: ...
+
+    def request(self) -> AbstractAsyncContextManager[None]:
+        """One request to the site, after the pause since the previous one."""
+        ...
+
+    def block(self) -> None:
+        """The site blocked the browser: keep every request away for a while."""
+        ...
+
+    def lift(self) -> None:
+        """The user passed the site's check themselves."""
+        ...
+
+    def blocked_error(self) -> ToolError: ...
+
+
 @dataclass
 class Hold:
     """The tunnel kept up in the VPN's country for the shared window: a site reached
@@ -696,6 +718,12 @@ class RemoteBrowser:
         seen = _load(self._seen_file, {})
         self.opened: list[str] = seen.get("opened", [])
         self.walls: list[str] = seen.get("walls", [])
+        # Per-site paces added by plugins (docs/plugins.md).
+        self.paces: list[SitePace] = []
+
+    def pace_for(self, host: str) -> SitePace | None:
+        host = host.lower().rstrip(".")
+        return next((p for p in self.paces if p.applies(host)), None)
 
     @property
     def lock(self) -> asyncio.Lock:
@@ -1425,6 +1453,11 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                     ctx.account_read = True
                     ctx.account_hosts.add(host.lower().rstrip("."))
 
+    def paced(host: str) -> AbstractAsyncContextManager[None]:
+        """A request to a site a plugin paces waits its turn."""
+        pace = browser.pace_for(host)
+        return pace.request() if pace else nullcontext()
+
     async def shown(ctx: ToolContext, page: Page) -> dict[str, Any]:
         """The page for the model; its links, the site's own words, may be opened, unless
         its text speaks to an assistant: then nothing of it is followed."""
@@ -1443,6 +1476,8 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             ctx.offer_urls(e["href"] for e in snap["elements"] if e.get("href"))
         checker = _robot_check(snap)
         if _blocked(snap):
+            if pace := browser.pace_for(_host_of(page.url)):
+                pace.block()
             snap["blocked"] = (
                 "The site's bot protection blocked this browser for now: there is "
                 "nothing to pass, and trying again at once keeps the block. Stop acting on "
@@ -1525,8 +1560,16 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 # The user takes their time: the tunnel waits for them.
                 await through_vpn(host, VPN_LOGIN_SECONDS, result)
                 read(ctx, url)
+                if pace := browser.pace_for(host):
+                    # The user passes the site's check themselves, block or not.
+                    pace.lift()
                 try:
-                    response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+                    async with paced(host):
+                        response = await page.goto(
+                            url, wait_until="domcontentloaded", timeout=30_000
+                        )
+                except ToolError:
+                    raise
                 except Exception as exc:
                     raise ToolError(f"The site didn't open: {exc}") from exc
                 read(ctx, page.url)
@@ -1637,7 +1680,10 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             before = browser.finished_downloads()
             read(ctx, url)
             try:
-                response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+                async with paced(host):
+                    response = await page.goto(url, wait_until="domcontentloaded", timeout=30_000)
+            except ToolError:
+                raise
             except Exception as exc:
                 # Chrome saves PDFs instead of showing them (chrome-policies.json).
                 if "Download is starting" not in str(exc):
@@ -1657,6 +1703,9 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 return _handed(ctx, file, args, urlsplit(source).hostname or "")
             read(ctx, page.url)
             await browser.check_landing(page)
+            if (pace := browser.pace_for(host)) and getattr(response, "status", None) == 403:
+                pace.block()
+                raise pace.blocked_error()
             mimetype = ""
             if response is not None:
                 mimetype = (response.headers.get("content-type") or "").split(";")[0].lower()
@@ -1795,16 +1844,19 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 if verdict != "ok":
                     raise ToolError(f"{what} can't be clicked now. {held}")
             try:
-                if args.get("double"):
-                    position = await approach(page, locator)
-                    await locator.dblclick(position=position, delay=_press_ms(), timeout=10_000)
-                elif args.get("right"):
-                    position = await approach(page, locator)
-                    await locator.click(
-                        button="right", position=position, delay=_press_ms(), timeout=10_000
-                    )
-                else:
-                    await plain_click(page, locator)
+                async with paced(_host_of(page.url)):
+                    if args.get("double"):
+                        position = await approach(page, locator)
+                        await locator.dblclick(position=position, delay=_press_ms(), timeout=10_000)
+                    elif args.get("right"):
+                        position = await approach(page, locator)
+                        await locator.click(
+                            button="right", position=position, delay=_press_ms(), timeout=10_000
+                        )
+                    else:
+                        await plain_click(page, locator)
+            except ToolError:
+                raise
             except Exception as exc:
                 raise ToolError(f"Couldn't click {what}: {exc}") from exc
             await asyncio.sleep(SETTLE_SECONDS)
