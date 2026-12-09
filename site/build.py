@@ -337,6 +337,8 @@ def build_docs(out: Path, values: dict[str, str], mark: str) -> int:
                 "page_url": doc.url,
                 "page_topic": doc.topic,
                 "docs_url": docsite.doc_url("README", lang),
+                "privacy_url": docsite.doc_url("privacy", lang),
+                "terms_url": docsite.doc_url("terms", lang),
                 "base_url": values["LINEUP_SITE_URL"],
                 "repo_url": values["LINEUP_SITE_REPO_URL"],
                 "edit_url": f"{values['LINEUP_SITE_REPO_URL']}/edit/main/{doc.source}",
@@ -400,6 +402,8 @@ def build(
             "install_url": links[content].resolve("docs/install.md", "README.md"),
             "security_url": links[content].resolve("README.md#security-model", "README.md"),
             "leaves_url": links[content].resolve("docs/faq.md#what-leaves-my-server", "README.md"),
+            "privacy_url": links[content].resolve("docs/privacy.md", "README.md"),
+            "terms_url": links[content].resolve("docs/terms.md", "README.md"),
             "shared_host": shared_host,
             "features_all": words[lang]["features_all"].format(count=len(page.features)),
         }

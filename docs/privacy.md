@@ -1,8 +1,9 @@
 # Privacy policy of the Lineup app
 
-*This policy covers the Lineup app for iPhone and Mac as published on the App Store, and
-this site. Its publisher is the seller named on the app's App Store page. Last change:
-9 December 2026 (the push relay, the Accounts screen).*
+*This policy covers the Lineup app for iPhone and Mac as published on the App Store, its
+Google and Microsoft sign-ins, and this site. Its publisher is the seller named on the app's
+App Store page. Last change: 9 December 2026 (Google user data, Microsoft data, a contact
+address).*
 
 ## In short
 
@@ -15,6 +16,10 @@ this site. Its publisher is the seller named on the app's App Store page. Last c
 - To deliver notifications, your hub goes through our push relay unless it has an Apple
   push key of its own. The relay never gets the text of a notification, and keeps only a
   fingerprint of your device's push token ([Notifications](#notifications)).
+- A Google or Microsoft account you add signs in on Google's or Microsoft's own page, and
+  what Lineup reads from it goes to your hub only: we never receive it, never sell it and
+  never use it for advertising ([Google user data](#google-user-data),
+  [Microsoft data](#microsoft-data)).
 - The demo ("Try the demo" on the first screen) runs on sample data built into the app and
   sends nothing anywhere.
 
@@ -34,7 +39,8 @@ and, only if you turn it on, your position near those places.
   once to your hub, which keeps it; the app does not. Adding a Google account opens
   Google's own sign-in page in a secure browser window: what you type there goes to Google
   only, and the one-time code Google gives back goes to your hub. A Microsoft account is
-  signed in on Microsoft's page with a code your hub shows.
+  signed in on Microsoft's page with a code your hub shows. What each gives access to, and
+  how to take it back: [Google user data](#google-user-data), [Microsoft data](#microsoft-data).
 - **Nothing else**: apart from those sign-in pages, the app has no other server to call. Its only library outside Apple's
   own frameworks is Apple's open-source Markdown parser, which runs on the device. Crash
   reports reach the publisher only if you chose to share them with app developers in your
@@ -55,6 +61,86 @@ services it calls is up to you:
 
 The project's documentation says what each feature sends where
 ([settings.md](settings.md) lists every setting).
+
+## Google user data
+
+This section covers the data Lineup receives from Google APIs when you add a Google account
+for your calendars in Settings › Accounts ("Sign in with Google").
+
+**What Lineup accesses**, only after you allow it on Google's own consent page, and only
+what the choices you make need:
+
+- **your email address** (`openid`, `userinfo.email`): to label the account in the Accounts
+  screen and tell your Google accounts apart;
+- **the list of your calendars** (`calendar.readonly`, or `calendar.calendarlist.readonly`
+  when you let Lineup add events): so you choose which calendars show in your agenda and
+  which one new events go to;
+- **your calendar events** (`calendar.readonly` to read them, or `calendar.events` when you
+  let Lineup add events): to show your agenda in the app and to your assistant, to check whether something
+  is already in your calendar, and to create or change an event once you have approved it.
+  Lineup asks you before it creates or changes an event, and waits for your yes.
+
+Lineup does not ask for your Gmail, contacts, Drive or any other Google data with this
+sign-in. Gmail, if you add it, uses an app password over IMAP and not this sign-in.
+
+**Where it goes and where it is kept.** The app opens Google's sign-in page in a secure
+browser window: what you type there goes to Google only. Google hands the app a one-time
+code, which the app passes straight to your own Lineup server (your hub) and does not keep.
+Your hub exchanges that code with Google, keeps the resulting sign-in (a refresh token) in
+its data folder (`accounts.json`, readable by the server's owner only), and reads your
+calendars from Google directly. Your Google data stays on your server and on your devices.
+We, the developer, run no server that receives it: it never reaches us, and it never goes
+through our push relay, which only carries a generic text
+([Notifications](#notifications)).
+
+**How it is used and shared.** Only to provide the features above, which you see and use.
+Your Google data is never sold, never used for advertising, never used to build a profile
+of you, and no person reads it, apart from you and whoever runs your server. When you ask
+your assistant something that needs your agenda, your hub sends the events it needs to the
+AI model provider you set it up with (or to a model running on your own machine), only to
+write that answer, under your own account with that provider. Lineup does not use Google
+user data to develop, improve or train AI or machine-learning models, and the developer
+never has it to do so.
+
+**How long it is kept, and deleting it.** Your hub keeps the Google sign-in until you remove
+the account. It reads events from Google when they are needed and keeps no separate copy of
+your calendar; what remains is the app's offline copy on your device and what your hub keeps
+of your own conversations with your assistant, both under your control. Removing the account
+(Settings › Accounts, the account, **Remove the account**) deletes the sign-in from your hub at once and
+revokes it at Google. Unpairing the app erases its offline copy.
+
+**Taking the access back.** Remove the account in Lineup (above), or at any time at
+[myaccount.google.com/permissions](https://myaccount.google.com/permissions): choose Lineup,
+then remove its access. Your hub then stops reading your calendar, and the account's card
+says **Sign in again**.
+
+**Limited Use.** Lineup's use and transfer to any other app of information received from
+Google APIs will adhere to the
+[Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy),
+including the Limited Use requirements.
+
+## Microsoft data
+
+When you add an Outlook.com, Hotmail or Microsoft 365 account, you sign in on Microsoft's own
+page (microsoft.com/devicelogin) with a code your hub shows. Depending on what you choose to
+use, Lineup asks for:
+
+- **your name and email address** (`openid`, `profile`, `email`): to label the account;
+- **your calendars** (`Calendars.Read`, or `Calendars.ReadWrite` when you let Lineup add
+  events): to show your agenda and create the events you approve;
+- **your mail** (`IMAP.AccessAsUser.All`): to read it and, if you allow writing, to draft,
+  flag and file. Lineup never deletes an email, and never sends one by itself;
+- **staying signed in** (`offline_access`).
+
+The same rules as for Google apply: your hub keeps the sign-in (a refresh token) in its data
+folder and talks to Microsoft directly; nothing of it reaches us or our push relay; it is
+never sold, never used for advertising, and never used to train AI models; your hub sends
+what a request needs to the AI model provider you chose, only to answer you. To take the
+access back, remove the account in Settings › Accounts, which deletes the sign-in from your
+hub, and remove Lineup's access in your Microsoft account
+([account.live.com/consent/Manage](https://account.live.com/consent/Manage) for a personal
+account; [myapps.microsoft.com](https://myapps.microsoft.com) or your administrator for a
+work or school account).
 
 ## Notifications
 
@@ -146,13 +232,15 @@ We hold no data about you as a user of the app, apart from what the push relay k
 hub's record, which we cannot tie to you. Your data is on your devices and on your hub,
 where you can read, export and delete it.
 
-For any question about this policy, open an issue on the project's repository:
+For any question about this policy or your data, write to
+[contact@lineup-agent.tech](mailto:contact@lineup-agent.tech), or open an issue on the
+project's repository:
 [github.com/robinalexandre/lineup/issues](https://github.com/robinalexandre/lineup/issues).
-For something you would rather not write in public, use the private form of
-[SECURITY.md](../SECURITY.md); only the maintainer reads it. If you live in the European
+To report a security flaw, use the private form of [SECURITY.md](../SECURITY.md); only the
+maintainer reads it. If you live in the European
 Union, you can also complain to your data protection authority.
 
 ## Changes
 
 When this policy changes, the new version is published at this address with its date, and
-the repository's history keeps every earlier one.
+the repository's history keeps every earlier one. The [terms of use](terms.md) go with it.
