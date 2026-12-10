@@ -68,7 +68,9 @@ final class BackgroundRefresh {
         let permitted = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
         guard permitted.contains(Self.taskIdentifier) else { return }
         Self.handlerRegistered = true
-        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { task in
+        // @Sendable keeps the handler off the main actor: iOS calls it on a background queue, where a
+        // closure inferred as @MainActor traps in the runtime's executor check.
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { @Sendable task in
             nonisolated(unsafe) let task = task
             let work = Task { @MainActor in
                 guard let self = Self.current else { return false }
