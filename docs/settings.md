@@ -514,6 +514,9 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `BROWSER_HOME_SITES` | unset | Sites that refuse a VPN's addresses too, reached through your home connection only. |
 | `BROWSER_HOME_PROXY` | set by `compose/browser-home.yml` | The home connection: an HTTP proxy whose connections leave from home (`http://host:port`), yours if you run one. |
 | `BROWSER_HOME_EXIT_NODE`, `BROWSER_HOME_TS_AUTHKEY`, `BROWSER_HOME_TS_HOSTNAME` *(Compose)* | unset, unset, `agent-browser` | With `compose/browser-home.yml`: the exit node at home (its `100.x.y.z` address), an auth key for the stack's own node, and that node's name. |
+| `BROWSER_HOME_EXIT_NODE` | unset | The exit node's Tailscale address the home connection starts with; the app's exit settings take over once saved (`compose/browser-home.yml`). |
+| `BROWSER_HOME_CONTROL_URL`, `BROWSER_HOME_CONTROL_KEY` *(key: secret)* | set by `compose/browser-home.yml`; the key unset | The control server beside `browser-home`, through which the app lists the tailnet's exit nodes and switches the exit node, and the key it answers to (`openssl rand -hex 32`). Without the key the exit node stays the variable's. |
+| `BROWSER_SITES_DIR` | set by `compose/browser.yml` | Where the agent writes the filtering proxy's two site lists from the exits set in the app. |
 | `BROWSER_HOME_FILTER_PROXY` | set by `compose/browser.yml` | Where the agent wakes the filtering proxy's home parent up once home answers. |
 | `BROWSER_PASSWORD_FILL` | `true` | The Lineup app's **Fill from my passwords**: your phone's AutoFill types a login into the remote browser, on the site the sheet showed ([browser.md](browser.md#logins-from-your-phones-passwords)). |
 | `BITWARDEN_ENABLED` | `false` | Logins filled from a dedicated Bitwarden or Vaultwarden vault ([browser.md](browser.md#logins-from-a-password-vault)). Needs the `bitwarden` extra. |

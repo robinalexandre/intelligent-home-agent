@@ -17,6 +17,12 @@ services:
   agent:
     environment:
       BROWSER_HOME_PROXY: http://10.89.44.40:1055
+      # The exit node the home connection starts with, and the control server beside it
+      # (browser-home-control), through which the app lists the tailnet's exit nodes and
+      # switches the exit node.
+      BROWSER_HOME_EXIT_NODE: ${BROWSER_HOME_EXIT_NODE:-}
+      BROWSER_HOME_CONTROL_URL: http://10.89.44.40:1056
+      BROWSER_HOME_CONTROL_KEY: ${BROWSER_HOME_CONTROL_KEY:-}
     networks:
       default:
       browser:
@@ -50,8 +56,11 @@ services:
       TS_HOSTNAME: ${BROWSER_HOME_TS_HOSTNAME:-agent-browser}
       TS_STATE_DIR: /var/lib/tailscale
       TS_USERSPACE: "false"
+      # Tailscale's socket in a volume browser-home-control shares.
+      TS_SOCKET: /var/run/tailscale/tailscaled.sock
     volumes:
       - browser_home_state:/var/lib/tailscale
+      - browser_home_run:/var/run/tailscale
       - ./compose/browser/browser-home.sh:/opt/agent/browser-home.sh:ro
     networks:
       browser_home:
@@ -77,6 +86,27 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  # The agent's way to the home connection's exit node (docs/browser.md): lists the exit
+  # nodes of your tailnet and switches the one the home connection leaves through. It
+  # answers two calls, from the agent's address only (10.89.44.20) and with
+  # BROWSER_HOME_CONTROL_KEY; without that key it stays off. In browser-home's network, like
+  # the proxy (the control server's address is the node's, port 1056), with no capability.
+  browser-home-control:
+    build: ./compose/browser/home-control
+    network_mode: service:browser-home
+    environment:
+      CONTROL_KEY: ${BROWSER_HOME_CONTROL_KEY:-}
+      CONTROL_LISTEN: 10.89.44.40
+      CONTROL_ALLOW: 10.89.44.20
+      TS_SOCKET: /var/run/tailscale/tailscaled.sock
+    volumes:
+      - browser_home_run:/var/run/tailscale
+      - browser_home_state:/var/lib/tailscale
+    depends_on:
+      browser-home:
+        condition: service_started
+    restart: unless-stopped
+
 networks:
   browser_home:
     internal: true
@@ -87,3 +117,4 @@ networks:
 
 volumes:
   browser_home_state:
+  browser_home_run:

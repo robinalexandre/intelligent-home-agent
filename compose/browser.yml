@@ -29,8 +29,12 @@ services:
       BROWSER_DOWNLOADS_DIR: /app/browser-downloads
       # Where the agent wakes the proxy's home parent up (tools/home_exit.py).
       BROWSER_HOME_FILTER_PROXY: 10.89.42.30:3128
+      # Where the agent writes the proxy's site lists from the exits set in the app
+      # (browser_exits.py); browser-proxy-reload makes Squid read them again.
+      BROWSER_SITES_DIR: /browser-sites
     volumes:
       - browser_downloads:/app/browser-downloads:ro
+      - browser_proxy_sites:/browser-sites
     networks:
       default:
       browser:
@@ -148,6 +152,22 @@ services:
       - browser_proxy_sites:/sites
     network_mode: none
     restart: "no"
+
+  # Has Squid read its site lists again when the agent rewrites them (the exits set in the
+  # app): it sees Squid's processes (`pid: service:browser-proxy`) and sends the master a
+  # HUP, which is Squid's reconfigure, when the lists change. Squid keeps serving meanwhile.
+  browser-proxy-reload:
+    image: busybox:1.37@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    pid: service:browser-proxy
+    command: ["sh", "/opt/agent/proxy-reload.sh"]
+    volumes:
+      - ./compose/browser/proxy-reload.sh:/opt/agent/proxy-reload.sh:ro
+      - browser_proxy_sites:/sites:ro
+    network_mode: none
+    depends_on:
+      browser-proxy:
+        condition: service_started
+    restart: unless-stopped
 
   # Relays Chrome's control port, which only listens on localhost, to the agent: bound to
   # the internal network's address, and only the agent's address may connect. In the

@@ -18,6 +18,12 @@ idle() {
   done
 }
 
+# The exit node chosen in the app (browser-home-control) outlasts the variable, which is
+# only where it started from.
+CHOSEN="${TS_STATE_DIR:-/var/lib/tailscale}/exit-node"
+if [ -s "$CHOSEN" ]; then
+  BROWSER_HOME_EXIT_NODE=$(head -n 1 "$CHOSEN")
+fi
 if [ -z "${BROWSER_HOME_EXIT_NODE:-}" ]; then
   idle "BROWSER_HOME_EXIT_NODE is not set"
 fi

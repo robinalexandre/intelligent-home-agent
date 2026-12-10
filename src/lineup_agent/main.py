@@ -47,6 +47,8 @@ from lineup_agent.autonomy import Autonomy
 from lineup_agent.browser_door import BrowserDoor
 from lineup_agent.browser_door import hub_router as hub_browser_door_router
 from lineup_agent.browser_door import router as browser_door_router
+from lineup_agent.browser_exits import Exits, ExitsStore, HomeControl
+from lineup_agent.browser_exits import seed as seed_exits
 from lineup_agent.chat import DONE, FAILED, ChatChannel, same_message
 from lineup_agent.chat_session import (
     PLAN_TAG,
@@ -108,6 +110,7 @@ from lineup_agent.hub_apns import build_apns
 from lineup_agent.hub_assistant import open_assistant
 from lineup_agent.hub_assistant import router as hub_assistant_router
 from lineup_agent.hub_autonomy import router as hub_autonomy_router
+from lineup_agent.hub_browser_exits import router as hub_browser_exits_router
 from lineup_agent.hub_cache import HubCache
 from lineup_agent.hub_cache import router as hub_cache_router
 from lineup_agent.hub_chat import LINEUP, SETTLED, AppChat, open_chat
@@ -3195,6 +3198,7 @@ def start_hub(
     serve_meals(app, getattr(registry, "meals", None))
     serve_goals(app, getattr(registry, "goals", None), getattr(registry, "goal_sources", None))
     serve_watches(app, getattr(registry, "watches", None))
+    serve_browser_exits(app, settings, http, getattr(registry, "browser", None))
     # What runs, for GET /hub/v1/about: it lists what of it the user did not turn off
     # (hub_features.py), so the app offers only the screens served here. The overview
     # (Today) is built from whatever else is served, so it is always there.
@@ -3285,6 +3289,42 @@ def serve_goals(app: FastAPI, store: GoalStore | None, sources: GoalSources | No
         store.on_changed.append(
             lambda: loop.call_soon_threadsafe(push.refresh_devices, {"goals"}, [])
         )
+
+
+def serve_browser_exits(
+    app: FastAPI, settings: Settings, http: httpx.AsyncClient, browser: RemoteBrowser | None
+) -> None:
+    """The remote browser's exits and site rules the hub serves (browser_exits.py): seeded
+    from the environment until the user saves a change, rendered for the filtering proxy at
+    start and on every change, and handed to the browser tools."""
+    app.state.browser_exits = None
+    if not settings.browser_cdp_host:
+        return
+    key = settings.browser_home_control_key
+    control = (
+        HomeControl(http, settings.browser_home_control_url, key.get_secret_value())
+        if settings.browser_home_control_url and key
+        else None
+    )
+    available = {"vpn"} if settings.vpn_control_key else set()
+    if settings.browser_home_proxy:
+        available.add("home")
+    store = ExitsStore(
+        Path(settings.data_dir) / "browser-exits.json",
+        Path(settings.browser_sites_dir) if settings.browser_sites_dir else None,
+        seed_exits(
+            vpn="vpn" in available,
+            home="home" in available,
+            vpn_sites=settings.browser_vpn_sites,
+            home_sites=settings.browser_home_sites,
+            vpn_country=settings.browser_vpn_country or "",
+            home_node=settings.browser_home_exit_node,
+        ),
+    )
+    held = Exits(store, available, control, browser)
+    store.render()
+    held.apply()
+    app.state.browser_exits = held
 
 
 def serve_watches(app: FastAPI, runner: WatchRunner | None) -> None:
@@ -4544,6 +4584,7 @@ app.include_router(server_bricks_router)
 app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
 app.include_router(hub_goals_router)
+app.include_router(hub_browser_exits_router)
 app.include_router(hub_watches_router)
 app.include_router(hub_location_router)
 app.include_router(hub_passkeys_router)

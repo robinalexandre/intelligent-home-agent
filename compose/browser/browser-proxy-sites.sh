@@ -62,6 +62,12 @@ write_addresses() {
 
 write_addresses "${PROXY_BROWSER_SRC:-10.89.42.10/32}" "$OUT/browser-src.txt"
 write_addresses "${PROXY_AGENT_SRC:-10.89.42.20/32}" "$OUT/agent-src.txt"
-write_list "${BROWSER_VPN_SITES:-}" "$OUT/vpn-sites.txt"
-write_list "${BROWSER_HOME_SITES:-}" "$OUT/home-sites.txt"
+# The agent writes the two lists from the exits set in the app (browser_exits.py) and leaves
+# a "managed" file beside them: from then on the settings rule, and the variables above are
+# only the first values they were seeded with. The agent's user writes in this folder.
+chmod 777 "$OUT"
+if [ ! -e "$OUT/managed" ]; then
+  write_list "${BROWSER_VPN_SITES:-}" "$OUT/vpn-sites.txt"
+  write_list "${BROWSER_HOME_SITES:-}" "$OUT/home-sites.txt"
+fi
 write_peer "$OUT/home-peer.conf"

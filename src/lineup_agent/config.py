@@ -830,6 +830,14 @@ class Settings(BaseSettings):
     # The filtering proxy (host:port), where the agent wakes its home parent up once the
     # home connection answers (tools/home_exit.py); set by compose/browser.yml.
     browser_home_filter_proxy: str | None = None
+    # The exit node the home connection starts with, and the small server beside browser-home
+    # that lists the tailnet's exit nodes and switches it (compose/browser/home-control),
+    # with the key it answers to. The folder where the filtering proxy's site lists are written
+    # from the exits set in the app (browser_exits.py), and where the user's own exits file is.
+    browser_home_exit_node: str = ""
+    browser_home_control_url: str | None = None
+    browser_home_control_key: SecretStr | None = None
+    browser_sites_dir: str | None = None
     # Logins filled from the user's own passwords (password_fill.py): the Lineup app's sheet
     # offers the phone's AutoFill (Apple Passwords, 1Password, Bitwarden...) and types the
     # login into the remote page's focused field, only on the origin the user was shown.

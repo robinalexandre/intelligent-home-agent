@@ -220,7 +220,7 @@ def test_the_home_connection_is_on_an_internal_network_and_never_published():
         assert services[name]["environment"]["BROWSER_HOME_PROXY"] == HOME_PROXY
     # Nothing but its own proxy waits on it: off, it can't hold the stack back.
     waiting = {n for n, s in services.items() if "browser-home" in (s.get("depends_on") or {})}
-    assert waiting == {"browser-home-proxy"}
+    assert waiting == {"browser-home-proxy", "browser-home-control"}
     assert proxy["depends_on"] == {"browser-home": {"condition": "service_started"}}
     assert proxy["restart"] == "unless-stopped"
 

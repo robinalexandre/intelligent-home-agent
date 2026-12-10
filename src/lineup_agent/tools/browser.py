@@ -871,6 +871,15 @@ class RemoteBrowser:
             if self.vpn is not None and self._hold is None:
                 await self.vpn.disconnect()
 
+    def set_sites(self, vpn_sites: list[str], home_sites: list[str], vpn_country: str) -> None:
+        """The exits the user set in the app (browser_exits.py): which sites go through the
+        VPN and which through home, and the VPN's country; an empty country keeps the one
+        the environment gave."""
+        self.vpn_sites = [d.lower().strip(".") for d in vpn_sites if d.strip(".")]
+        self.home_sites = [d.lower().strip(".") for d in home_sites if d.strip(".")]
+        if vpn_country:
+            self.vpn_country = vpn_country
+
     def via_vpn(self, host: str) -> bool:
         """Whether the filtering proxy hands that host's pages to the tunnel from the
         shared window (BROWSER_VPN_SITES, the same list as the proxy's); a site also reached

@@ -232,7 +232,9 @@ def test_the_agent_is_on_the_browsers_network_at_the_one_address_allowed():
     agent = SERVICES["agent"]
     assert agent["networks"]["browser"]["ipv4_address"] == "10.89.42.20"
     squid = (ROOT / "compose" / "browser" / "squid.conf").read_text()
-    assert "acl agent src 10.89.42.20/32" in squid
+    assert 'acl agent src "/etc/squid/sites/agent-src.txt"' in squid
+    sites = (ROOT / "compose" / "browser" / "browser-proxy-sites.sh").read_text()
+    assert "PROXY_AGENT_SRC:-10.89.42.20/32" in sites
     assert (
         'ALLOW="${CDP_ALLOW:-10.89.42.20/32}"'
         in (ROOT / "compose" / "browser" / "browser-cdp.sh").read_text()

@@ -3866,3 +3866,40 @@ Week = {
             "steps": 9000 | null, "active_minutes": 35 | null}]   // Monday to Sunday
 }
 ```
+
+## 31. Browser exits
+
+How the remote browser's sites leave the server: directly by default, through a VPN in a
+country, or through the user's home connection and a Tailscale exit node (`hub_browser_exits.py`
+over `browser_exits.py`; [browser.md](browser.md#exits-set-from-the-app)).
+
+- **Feature detection.** A server with the remote browser answers; any other, and an older
+  server, answers `404` on both routes: an app hides the screen.
+- **Seed.** Until a change is saved here, the environment rules (`BROWSER_VPN_SITES`,
+  `BROWSER_HOME_SITES`, `BROWSER_VPN_COUNTRY`, `BROWSER_HOME_EXIT_NODE`): `GET` returns them as
+  settings. After the first `PUT`, the stored settings rule.
+- A change rewrites the filtering proxy's two site lists and the browser tools' own, at once.
+- `available` lists the kinds of exit this server has (`vpn`, `home`; `direct` always).
+  `nodes` lists the exit nodes of the tailnet, or is `null` when the home connection's control
+  doesn't answer (or there is none).
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /browser/exits` | | `{"exits": [Exit], "rules": [Rule], "available": ["home", "vpn"], "nodes": [Node] \| null}` |
+| `PUT /browser/exits` | `{"exits": [Exit], "rules": [Rule]}` | The same as `GET`. `422` with its `field` (`exits`, `rules`, `body`) for a wrong value; `503` when the exit node must change and the control doesn't answer, `502` when it refuses |
+
+```json
+Exit = {"id": "direct" | "vpn" | "home", "kind": same, "country": "France"      // vpn
+        "node": "100.80.208.22"}                                                  // home
+Rule = {"domain": "leclercdrive.fr", "exit": "vpn" | "home" | "direct"}
+Node = {"id": "100.80.208.22", "name": "pi-agence", "dns": "pi-agence.tail.ts.net",
+        "os": "linux", "online": true, "selected": true,
+        "type": "kernel" | "userspace"}
+```
+
+- One exit of each kind at most, and a site has one rule. A site with no rule, or a `direct`
+  rule, goes out directly. `PUT` without a `direct` exit adds it.
+- `exits[].node` is a node's `id`, `name` or `dns`; it must be one of `nodes`, and the stored
+  value is its `id`. `type` is `kernel` for a Linux node that forwards packets and
+  `userspace` for the others (an Apple TV, a Mac, a phone): those open the connections again
+  and can trip a bot check, so an app says so next to the node.

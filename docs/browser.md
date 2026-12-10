@@ -576,6 +576,34 @@ A browser on your own computer, reached over your tailnet, for the sites you lis
 computer's own address and a person's machine, but only while it is on, and every page
 the agent opens there waits for your yes.
 
+## Exits set from the app
+
+Each site leaves the server one way: directly (the default), through the VPN in a country,
+or through your home connection and a Tailscale exit node. The Lineup app's settings
+(`GET`/`PUT /hub/v1/browser/exits`, [hub-api.md §31](hub-api.md#31-browser-exits)) list the
+exits and give each site a rule; the server stores them and writes the filtering proxy's two
+site lists from them at every change. The variables above (`BROWSER_VPN_SITES`,
+`BROWSER_HOME_SITES`, `BROWSER_VPN_COUNTRY`, `BROWSER_HOME_EXIT_NODE`) are the first values:
+until a change is saved, they rule, so an install that never opens the screen is unchanged;
+after it, the stored settings do (a `managed` file beside the lists tells
+`browser-proxy-sites` to leave them alone).
+
+- **Squid reads the new lists by itself**: `browser-proxy-reload` shares Squid's process
+  namespace and sends it a HUP (its reconfigure) within seconds of a change; nothing restarts.
+  A change of the home peer or of the source addresses still needs `browser-proxy`
+  restarted.
+- **The home connection's exit node** is chosen among your tailnet's exit nodes, all
+  listed with their system and a type: `kernel` (a Linux node that forwards packets) or
+  `userspace` (an Apple TV, a Mac, a phone), which opens the connections again and can trip
+  a bot check, as above. `browser-home-control`, beside `browser-home`, does the listing and
+  the switch (`tailscale set --exit-node`, no restart): it answers two calls only, from
+  the agent's address alone and with `BROWSER_HOME_CONTROL_KEY` (`openssl rand -hex 32`;
+  without it the server stays off and the exit node stays the variable's), checks the node
+  against Tailscale's own list before it uses it, and keeps the choice in the node's state
+  volume so a restart keeps it. The agent has no access to Docker.
+- **The VPN** keeps its provider in the compose file (`VPN_SERVICE_PROVIDER`); the app sets
+  its country.
+
 ## If it doesn't start
 
 - `scripts/browser-check.sh` first: it asks Chrome's version from the agent's container,
