@@ -30,6 +30,7 @@ import asyncio
 import hashlib
 import logging
 import secrets
+import time
 import weakref
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -43,6 +44,12 @@ log = logging.getLogger(__name__)
 MAX_VALUE = 1024
 # How long a fill waits for the agent's own browser action to end.
 LOCK_SECONDS = 20.0
+# A login in two steps (the email, then the password on the next screen): how long the
+# filler waits for the password field once it sent the email step, and how often it looks.
+STEP_SECONDS = 10.0
+STEP_POLL_SECONDS = 0.25
+# How long the agent's login tab stays the one a fill from the chat goes to.
+ASKED_SECONDS = 30 * 60
 
 # The fields of the top-level document (the shadow roots it focuses included). A login field
 # is a text, email or phone field that says it is one, or the one just before a password
@@ -62,6 +69,8 @@ _FIELD_HELPERS_JS = """
   const textual = (el) => el instanceof HTMLInputElement &&
     ['text', 'email', 'tel', ''].includes((el.getAttribute('type') || '').toLowerCase());
   const userLike = (el) => textual(el) && (
+    (el.getAttribute('type') || '').toLowerCase() === 'email' ||
+    (el.getAttribute('inputmode') || '').toLowerCase() === 'email' ||
     /username|email/.test((el.autocomplete || '').toLowerCase()) ||
     NAMED.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' ')));
   const isPassword = (el) => el instanceof HTMLInputElement && el.type === 'password';
@@ -73,6 +82,13 @@ _FIELD_HELPERS_JS = """
     if (userLike(el)) return 'username';
     return inputs(scopeOf(el)).some(isPassword) ? 'username' : null;
   };
+  // The page's own login form when the focus is on no login field: an email step alone
+  // counts, as does a password field alone.
+  const pageKind = () => {
+    const fields = inputs(document);
+    if (fields.some(userLike)) return 'username';
+    return fields.some(isPassword) ? 'password' : null;
+  };
 """
 
 # Where the user stands: the top-level origin and the kind of the focused field.
@@ -83,7 +99,7 @@ _FOCUS_JS = (
   const el = deepFocus();
   return {origin: location.origin, visible: document.visibilityState === 'visible',
           focused: document.hasFocus(), in_frame: framed(el),
-          field: el && !framed(el) ? kindOf(el) : null};
+          field: el && !framed(el) ? kindOf(el) || pageKind() : null};
 }"""
 )
 
@@ -95,13 +111,15 @@ _TARGET_JS = (
     + """
   if (location.origin !== expect) return null;
   const el = deepFocus();
-  if (!el || framed(el)) return null;
-  const fields = inputs(scopeOf(el));
-  const password = isPassword(el) ? el : fields.find(isPassword) || null;
+  if (el && framed(el)) return null;
+  // The focused login field and its form, else the page's own login form.
+  const own = el && kindOf(el) ? el : null;
+  const fields = inputs(own ? scopeOf(own) : document);
+  const password = own && isPassword(own) ? own : fields.find(isPassword) || null;
   if (want === 'password') return password;
-  if (kindOf(el) === 'username') return el;
+  if (own && kindOf(own) === 'username') return own;
   const before = password ? fields.slice(0, fields.indexOf(password)) : fields;
-  return before.filter(userLike).pop() || before.filter(textual).pop() || null;
+  return before.filter(userLike).pop() || (password && before.filter(textual).pop()) || null;
 }"""
 )
 
@@ -468,6 +486,32 @@ class Filler:
         self.browser = browser
         self.vaults = list(vaults)
         self.phone = phone
+        # The tab the assistant opened a login on (request_login), while it is open and
+        # for ASKED_SECONDS: a fill started from the chat goes there, not to whichever tab
+        # the user last looked at.
+        self._asked: weakref.ref[Any] | None = None
+        self._asked_at = 0.0
+
+    def ask(self, page: Any) -> None:
+        """The assistant needs the user's login on this tab (the chat's fill link)."""
+        try:
+            self._asked = weakref.ref(page)
+        except TypeError:
+            self._asked = lambda: page  # type: ignore[assignment]
+        self._asked_at = time.monotonic()
+
+    def asked(self) -> Any:
+        """The tab the assistant asked a login on, if it is still open and recent."""
+        page = self._asked() if self._asked is not None else None
+        if page is None or time.monotonic() - self._asked_at > ASKED_SECONDS:
+            return None
+        closed = getattr(page, "is_closed", None)
+        if closed is not None and closed():
+            return None
+        return page
+
+    async def _page(self, chat: bool) -> Any:
+        return (self.asked() if chat else None) or await self._visible_page()
 
     async def _visible_page(self) -> Any:
         """The tab the user sees in the browser's page: visible and focused, else visible,
@@ -496,12 +540,14 @@ class Filler:
             ) from exc
         return self.browser.lock
 
-    async def focused(self, page: Any = None) -> dict[str, Any]:
-        """The focused field of the page the user sees: its kind (``username``,
-        ``password`` or None), the page's origin and site, and whether focus is in a frame."""
+    async def focused(self, page: Any = None, *, chat: bool = False) -> dict[str, Any]:
+        """The login field of the page the user sees (``chat``: the tab the assistant asked
+        a login on): the focused one, else the page's own login form; its kind
+        (``username``, ``password`` or None), the page's origin and site, and whether focus
+        is in a frame."""
         lock = await self._locked()
         try:
-            page = page or await self._visible_page()
+            page = page or await self._page(chat)
             url = str(getattr(page, "url", "") or "")
             origin = origin_of(url)
             if not origin:
@@ -527,14 +573,17 @@ class Filler:
         password: Secret | None,
         *,
         page: Any = None,
+        chat: bool = False,
+        submit: bool = False,
     ) -> list[str]:
         """Types the values into the page's login form, only on ``origin``; the fields
-        filled. The values are wiped whatever happens."""
+        filled. ``submit``: then sends the form, as Enter in its last field would. The
+        values are wiped whatever happens."""
         try:
             lock = await self._locked()
             try:
-                page = page or await self._visible_page()
-                return await self._fill(page, origin, username, password)
+                page = page or await self._page(chat)
+                return await self._fill(page, origin, username, password, submit=submit)
             finally:
                 lock.release()
         finally:
@@ -543,7 +592,13 @@ class Filler:
                     value.wipe()
 
     async def _fill(
-        self, page: Any, origin: str, username: Secret | None, password: Secret | None
+        self,
+        page: Any,
+        origin: str,
+        username: Secret | None,
+        password: Secret | None,
+        *,
+        submit: bool = False,
     ) -> list[str]:
         current = origin_of(str(getattr(page, "url", "") or ""))
         if not origin or current != origin:
@@ -565,34 +620,85 @@ class Filler:
                 "the page itself.",
             )
         filled: list[str] = []
-        for want, value in (("username", username), ("password", password)):
-            if not value:
-                continue
-            handle = await page.evaluate_handle(_TARGET_JS, {"expect": origin, "want": want})
-            element = handle.as_element()
-            if element is None:
-                await handle.dispose()
-                continue
-            print_ = value.fingerprint()
-            hold_login(page, print_, password=want == "password")
-            try:
-                await element.fill(value.reveal(), timeout=5_000)
-                await element.evaluate(_MARK_FILLED_JS)
-            except Exception as exc:  # noqa: BLE001 - its message may quote what was typed
-                log.warning(
-                    "Password fill: the %s field refused the value (%s)", want, type(exc).__name__
-                )
+        last = None
+        handles: list[Any] = []
+        try:
+            if username:
+                found = await self._target(page, origin, "username")
+                if found is not None:
+                    handles.append(found[0])
+                    last = await self._type(page, found[1], username, "username")
+                    filled.append("username")
+            if password:
+                found = await self._target(page, origin, "password")
+                if found is None and last is not None:
+                    # A login in two steps: the email goes first, the password field shows
+                    # on the next screen, of the same origin or nothing is typed there.
+                    found = await self._next_step(page, origin, last)
+                if found is not None:
+                    handles.append(found[0])
+                    last = await self._type(page, found[1], password, "password")
+                    filled.append("password")
+            if not filled:
                 raise FillRefused(
-                    "origin_changed", "The page changed while typing: try again."
-                ) from None
-            finally:
-                await handle.dispose()
-            filled.append(want)
-        if not filled:
-            raise FillRefused(
-                "no_field", "No login field is focused: tap the site's login field first."
-            )
+                    "no_field", "No login field on the page: open the site's login page first."
+                )
+            if submit and last is not None:
+                await self._press_enter(last)
+        finally:
+            for handle in handles:
+                try:
+                    await handle.dispose()
+                except Exception:  # noqa: BLE001, S110 - the page went away: nothing to free
+                    pass
         return filled
+
+    async def _target(self, page: Any, origin: str, want: str) -> tuple[Any, Any] | None:
+        """The page's field for ``want``, resolved in the script that checks the origin."""
+        handle = await page.evaluate_handle(_TARGET_JS, {"expect": origin, "want": want})
+        element = handle.as_element()
+        if element is None:
+            await handle.dispose()
+            return None
+        return handle, element
+
+    async def _type(self, page: Any, element: Any, value: Secret, want: str) -> Any:
+        print_ = value.fingerprint()
+        hold_login(page, print_, password=want == "password")
+        try:
+            await element.fill(value.reveal(), timeout=5_000)
+            await element.evaluate(_MARK_FILLED_JS)
+        except Exception:  # noqa: BLE001 - its message may quote what was typed
+            log.warning("Password fill: the %s field refused the value", want)
+            raise FillRefused(
+                "origin_changed", "The page changed while typing: try again."
+            ) from None
+        return element
+
+    async def _press_enter(self, element: Any) -> None:
+        try:
+            await element.press("Enter", timeout=5_000)
+        except Exception as exc:  # noqa: BLE001 - the page moved on as the form went
+            log.info("Password fill: Enter on the form gave %s", type(exc).__name__)
+
+    async def _next_step(self, page: Any, origin: str, element: Any) -> tuple[Any, Any] | None:
+        """Sends the email step and waits for the password field of the next screen,
+        on the same origin; None when it doesn't show in time, or the page left."""
+        await self._press_enter(element)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + STEP_SECONDS
+        while loop.time() < deadline:
+            await asyncio.sleep(STEP_POLL_SECONDS)
+            if origin_of(str(getattr(page, "url", "") or "")) != origin:
+                log.info("Password fill: the email step left %s: no password typed", origin)
+                return None
+            try:
+                found = await self._target(page, origin, "password")
+            except Exception:  # noqa: BLE001, S112 - the next screen is loading
+                continue
+            if found is not None:
+                return found
+        return None
 
     async def vault_logins(self, url: str) -> list[tuple[str, VaultLogin]]:
         found: list[tuple[str, VaultLogin]] = []
@@ -605,7 +711,9 @@ class Filler:
             found.extend((vault.name, login) for login in logins)
         return found
 
-    async def fill_from_vault(self, origin: str, *, page: Any = None) -> tuple[str, list[str]]:
+    async def fill_from_vault(
+        self, origin: str, *, page: Any = None, chat: bool = False, submit: bool = False
+    ) -> tuple[str, list[str]]:
         """Looks the page's login up in the vaults, by its top-level address at fill time
         (the item's exact host unless the item's match rule says otherwise), and types it;
         the vault's name and the fields."""
@@ -614,7 +722,7 @@ class Filler:
         lock = await self._locked()
         found: list[tuple[str, VaultLogin]] = []
         try:
-            page = page or await self._visible_page()
+            page = page or await self._page(chat)
             url = str(getattr(page, "url", "") or "")
             if not origin or origin_of(url) != origin:
                 raise FillRefused(
@@ -634,7 +742,9 @@ class Filler:
                     "from your phone.",
                 )
             name, login = found[0]
-            return name, await self._fill(page, origin, login.username, login.password)
+            return name, await self._fill(
+                page, origin, login.username, login.password, submit=submit
+            )
         finally:
             lock.release()
             for _, login in found:

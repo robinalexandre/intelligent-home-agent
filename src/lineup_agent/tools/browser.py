@@ -105,6 +105,29 @@ from lineup_agent.tools.web_pages import (
 log = logging.getLogger(__name__)
 
 # Longer pages come in parts (tools/long_results.py).
+# The reply's fill link (main.finish_reply writes it): the user fills the login the
+# assistant asked for from their passwords, in the app's chat.
+LOGIN_ACTION = "browser_login"
+
+
+def _fills_logins(filler: Any) -> bool:
+    return filler is not None and bool(getattr(filler, "phone", False) or filler.vaults)
+
+
+def _reach_line(door: bool) -> str:
+    """Where the user logs in when the chat has no fill link."""
+    reach = (
+        "Tell the user to open the remote browser from open_from (there is no link to "
+        "send): it is on this site,"
+        if door
+        else "Send the user login_link: it opens the remote browser on this site,"
+    )
+    return (
+        f"{reach} where they log in (password is theirs, never ask for it). Then wait "
+        "for them to say it's done before using the site."
+    )
+
+
 # Where the user opens a page behind the agent's door (BROWSER_DOOR): a place in the app,
 # whose button asks the hub for a one-time link (POST /hub/v1/browser/door).
 DOOR_PLACE = "the Lineup app: Settings > Features > Remote browser > Open the browser"
@@ -710,6 +733,9 @@ class RemoteBrowser:
         self.pending: set[str] = set()
         self.login_host = ""
         self.free_host = ""
+        # The filler of logins from the user's passwords (password_fill.Filler), set by
+        # build_agent: request_login points it at the tab it opened.
+        self.filler: Any = None
         self.offered: set[str] = set()
         # Where the server of an offered link sent the tab (a search engine's results
         # page), and the addresses on that way: the site's choice, not the agent's.
@@ -1573,6 +1599,7 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 raise ParkInstead(str(exc)) from exc
             site = browser.add_site(url)
         result: dict[str, Any] = {**browser.login_way(), "site": site}
+        fills = False
         async with browser.lock:
             browser.bind(ctx, url)
             browser.drive(ctx)  # the agent's own page in this request, not one left open
@@ -1598,18 +1625,28 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 read(ctx, page.url)
                 await browser.check_landing(page)
                 mark_landed(ctx, response)
+                fills = ctx.conversation.taps_only and _fills_logins(browser.filler)
+                if fills:
+                    # The fill link under the reply goes to this tab (hub_password_fill.py);
+                    # the code writes it, the model never does nor sees a value.
+                    browser.filler.ask(page)
+                    if not any(a.get("type") == LOGIN_ACTION for a in ctx.actions):
+                        ctx.actions.append({"type": LOGIN_ACTION, "site": site})
             finally:
                 browser.login_host = ""
-        reach = (
-            "Tell the user to open the remote browser from open_from (there is no link to "
-            "send): it is on this site,"
-            if browser.door
-            else "Send the user login_link: it opens the remote browser on this site,"
-        )
-        result["next"] = (
-            f"{reach} where they log in (password is theirs, never ask for it). Then wait "
-            "for them to say it's done before using the site."
-        )
+        if fills:
+            result["fill_from_chat"] = True
+            result["next"] = (
+                "A button under your reply lets the user fill this site's login from their "
+                "own passwords without leaving the chat (their phone's AutoFill; the email "
+                "and password steps are both filled, then the form is sent). Tell them in "
+                "one short sentence to tap it; never ask for the password, never write a "
+                "link for it. Then wait for them to say it's done, and check the page."
+            )
+            if browser.door:
+                result["next"] += f" To do it in the browser itself instead: {DOOR_PLACE}."
+        else:
+            result["next"] = _reach_line(browser.door)
         if "seen_from" in result:
             way = "the user's home connection" if browser.via_home(host) else "the VPN"
             result["next"] += (

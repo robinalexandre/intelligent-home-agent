@@ -41,6 +41,11 @@ export const DEEP_LINKS = {
   dreams: 'dreams',
   /** The chat with the assistant (the `chat.reply` and `chat.proposal` pushes link here). */
   chat: 'chat',
+  /**
+   * The link the hub writes under a reply asking for a login: the fill dialog over the chat,
+   * for the tab the assistant opened the login on (docs/browser.md).
+   */
+  fill: 'fill',
   /** Lieux: the places the phone watches and their tasks (§15). */
   places: 'places',
   /** Mails: what the assistant does to the user's emails by itself (§25). */
@@ -150,6 +155,7 @@ export const paths = {
   knowledge: () => '/note',
   search: () => '/search',
   chat: () => '/chat',
+  fill: () => '/fill',
   assistantCard: () => '/assistant',
   settings: () => '/settings',
   followUps: () => '/settings/followups',

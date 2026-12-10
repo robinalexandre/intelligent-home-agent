@@ -114,7 +114,7 @@ describe('fill a login in the remote browser', () => {
     const calls = hub({ field: () => ({ field: null, origin: 'https://www.example.com', site: 'example.com', in_frame: false, vaults: [] }) });
     renderApp('/settings/features');
     await userEvent.click(await screen.findByRole('button', { name: 'Remplir depuis mes mots de passe' }));
-    expect(await screen.findByText('Touche d’abord le champ de connexion dans le navigateur à distance.')).toBeInTheDocument();
+    expect(await screen.findByText(/Aucun champ de connexion sur la page du navigateur à distance.+ouvre d’abord la page de connexion du site/)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });

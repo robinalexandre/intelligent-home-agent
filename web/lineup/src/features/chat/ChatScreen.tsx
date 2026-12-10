@@ -24,6 +24,9 @@ import { hub } from '../../api/hub';
 import { LinkGuardContext } from '../handoffs/Markdown';
 import { AssistantCardTitle } from './AssistantCard';
 import { useChatLinks } from './ChatLinks';
+import { useSearchParams } from 'react-router';
+import { useLoginFill } from '../settings/useLoginFill';
+import { featuresCopy } from '../settings/copy';
 import './chat.css';
 
 export function ChatScreen() {
@@ -39,7 +42,23 @@ export function ChatScreen() {
   const lastId = chat.messages[chat.messages.length - 1]?.id;
   /** The last message the reader has seen: the ones after it are unread while they scroll up. */
   const seen = useRef(lastId);
-  const links = useChatLinks(chat.messages);
+  // The fill link under a reply asking for a login: the dialog over the chat; once filled,
+  // the chat tells the assistant, which goes on with the site.
+  const fill = useLoginFill({
+    fromChat: true,
+    onFilled: (answer, site, passwordSent) => {
+      const emailOnly = passwordSent && !answer.filled.includes('password');
+      void chat.send(emailOnly ? featuresCopy.fill.chatEmailOnly(site) : featuresCopy.fill.chatDone(site), []);
+    },
+  });
+  const links = useChatLinks(chat.messages, { onFill: () => void fill.start() });
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('fill') !== '1') return;
+    setParams({}, { replace: true });
+    void fill.start();
+    // Once, as the page opens on /fill.
+  }, [params]);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const byId = useMemo(() => new Map(chat.messages.map((m) => [m.id, m])), [chat.messages]);
   const reply = (message: ChatMessage) => {
@@ -222,6 +241,7 @@ export function ChatScreen() {
         disabled={!online || chat.failed}
       />
       {links.dialog}
+      {fill.dialog}
     </section>
   );
 }

@@ -180,7 +180,9 @@ private struct UserMessage: View {
             VStack(alignment: .trailing, spacing: Spacing.s) {
                 if !message.files.isEmpty { FileGrid(files: message.files) }
                 if !message.text.isEmpty {
-                    Text(message.text)
+                    // An address the user sent opens, through the same link check.
+                    Text(MarkdownDocument.autolinked(message.text))
+                        .tint(Color.hub.tint)
                         .textSelection(.enabled)
                 }
             }

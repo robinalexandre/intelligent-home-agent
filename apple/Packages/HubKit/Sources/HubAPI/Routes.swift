@@ -161,19 +161,25 @@ public enum Routes {
         }
 
         /// The login field focused in the page now, its origin and the vaults on.
-        public static func loginField() -> Endpoint<LoginField> {
-            .get("/browser/login-field", query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(10))
+        /// `fromChat`: the chat's fill link, for the tab the assistant asked a login on.
+        public static func loginField(fromChat: Bool = false) -> Endpoint<LoginField> {
+            var query = [QueryItem("lang", HubLanguage.code)]
+            if fromChat { query.append(QueryItem("from", "chat")) }
+            return .get("/browser/login-field", query: query, timeout: .seconds(10))
         }
 
         /// Types the values into the page, only while it is still on `fill.origin`. Sent once,
         /// never retried by an outbox: a value is never kept to be sent again.
         public static func fill(_ fill: PasswordFill) -> Endpoint<FillAnswer> {
-            .send(.post, "/browser/fill", body: fill, query: [QueryItem("lang", HubLanguage.code)])
+            // A login in two steps waits for its next screen on the hub.
+            .send(.post, "/browser/fill", body: fill, query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(45))
         }
 
         /// The server's vault looks the login up for the page's site and types it.
-        public static func vaultFill(origin: String) -> Endpoint<FillAnswer> {
-            .send(.post, "/browser/vault-fill", body: VaultFill(origin: origin), query: [QueryItem("lang", HubLanguage.code)])
+        public static func vaultFill(origin: String, fromChat: Bool = false) -> Endpoint<FillAnswer> {
+            .send(
+                .post, "/browser/vault-fill", body: VaultFill(origin: origin, fromChat: fromChat),
+                query: [QueryItem("lang", HubLanguage.code)])
         }
     }
 

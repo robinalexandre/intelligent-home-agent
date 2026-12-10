@@ -15,6 +15,11 @@ import SwiftUI
 struct PasswordFillSheet: View {
     /// The field as the hub saw it when the sheet opened: its origin is what the fill is bound to.
     let field: LoginField
+    /// Opened from the chat's fill link (`hub://fill`): the tab the assistant asked the login
+    /// on, the email and password steps both filled, then the form sent.
+    var fromChat = false
+    /// What the hub answered a fill, and whether a password was sent with it.
+    var onAnswer: ((_ answer: FillAnswer, _ passwordSent: Bool) -> Void)?
     let done: (_ filled: Bool) -> Void
 
     @Environment(AppModel.self) private var model
@@ -71,7 +76,10 @@ struct PasswordFillSheet: View {
                         .privacySensitive()
                         .accessibilityIdentifier("fill.password")
                 } footer: {
-                    SettingsFooter(BrowserCopy.string("browser.fill.autofill \(field.shownSite)"))
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        SettingsFooter(BrowserCopy.string("browser.fill.autofill \(field.shownSite)"))
+                        if fromChat { SettingsFooter(BrowserCopy.string("browser.fill.chat.footer")) }
+                    }
                 }
 
                 if !field.vaults.isEmpty {
@@ -129,13 +137,15 @@ struct PasswordFillSheet: View {
 
     private func fill() async {
         guard sendable, !working, let origin = field.origin else { return }
-        let request = PasswordFill(origin: origin, username: username, password: password)
+        let request = PasswordFill(origin: origin, username: username, password: password, fromChat: fromChat)
+        let passwordSent = request.password != nil
         // The only copy left is the request's, gone once it is sent.
         wipe()
         working = true
         defer { working = false }
         do {
-            _ = try await model.repository.client.send(Routes.Browser.fill(request))
+            let answer = try await model.repository.client.send(Routes.Browser.fill(request))
+            onAnswer?(answer, passwordSent)
             close(filled: true)
         } catch {
             problem = BrowserCopy.message(for: error)
@@ -148,7 +158,8 @@ struct PasswordFillSheet: View {
         working = true
         defer { working = false }
         do {
-            _ = try await model.repository.client.send(Routes.Browser.vaultFill(origin: origin))
+            let answer = try await model.repository.client.send(Routes.Browser.vaultFill(origin: origin, fromChat: fromChat))
+            onAnswer?(answer, true)
             close(filled: true)
         } catch {
             problem = BrowserCopy.message(for: error, vault: vault)
@@ -177,9 +188,10 @@ enum PasswordFillStart {
         case message(String)
     }
 
-    static func check(_ model: AppModel) async -> Outcome {
+    /// `fromChat`: the chat's fill link, for the tab the assistant asked the login on.
+    static func check(_ model: AppModel, fromChat: Bool = false) async -> Outcome {
         do {
-            let field = try await model.repository.client.send(Routes.Browser.loginField())
+            let field = try await model.repository.client.send(Routes.Browser.loginField(fromChat: fromChat))
             if field.canFill { return .sheet(field) }
             return .message(BrowserCopy.string(field.inFrame ? "browser.fill.in_frame" : "browser.fill.no_field"))
         } catch {
@@ -192,4 +204,40 @@ enum PasswordFillStart {
 struct FillRequestItem: Identifiable {
     let field: LoginField
     let id = UUID()
+}
+
+/// `hub://fill`, the link the hub writes under a reply that needs the user's login: the fill
+/// sheet right over the chat, for the tab the assistant opened the login on, without opening
+/// the browser. Once filled, the chat says so to the assistant, which goes on with the site.
+struct ChatFillSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(ChatStore.self) private var chat
+    @Environment(\.dismiss) private var dismiss
+    @State private var field: LoginField?
+
+    var body: some View {
+        if let field {
+            PasswordFillSheet(field: field, fromChat: true, onAnswer: { answer, passwordSent in
+                let site = field.shownSite
+                let key: String.LocalizationValue = passwordSent && !answer.filled.contains("password")
+                    ? "browser.fill.chat.email_only \(site)" : "browser.fill.chat.done \(site)"
+                let text = BrowserCopy.string(key)
+                Task { _ = await chat.send(text: text, attachments: []) }
+            }) { _ in }
+        } else {
+            ProgressView()
+                .controlSize(.large)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .task { await start() }
+        }
+    }
+
+    private func start() async {
+        switch await PasswordFillStart.check(model, fromChat: true) {
+        case .sheet(let found): field = found
+        case .message(let text):
+            model.toasts.show(ToastItem(text, symbol: "key"))
+            dismiss()
+        }
+    }
 }

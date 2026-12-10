@@ -146,6 +146,93 @@
         }
       }
     },
+    "browser.fill.chat.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The email, then the password on the next screen if the site asks for it there, then the form is sent: you stay in the chat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El correo, luego la contraseña en la pantalla siguiente si el sitio la pide ahí, y se envía el formulario: sigues en el chat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’e-mail, puis le mot de passe sur l’écran suivant si le site le demande là, puis le formulaire est envoyé : tu restes dans la discussion."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先填邮箱，如果网站在下一页要密码就再填密码，然后提交表单：你一直留在聊天里。"
+          }
+        }
+      }
+    },
+    "browser.fill.chat.done %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done: my login on %@ is filled and sent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo: mi acceso a %@ está rellenado y enviado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est fait : ma connexion sur %@ est remplie et envoyée."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好了：%@ 的登录信息已填写并提交。"
+          }
+        }
+      }
+    },
+    "browser.fill.chat.email_only %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only my email went in on %@: the password screen didn’t show."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo entró mi correo en %@: la pantalla de la contraseña no apareció."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul mon e-mail est passé sur %@ : l’écran du mot de passe n’est pas venu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 只填了邮箱：密码页面没有出现。"
+          }
+        }
+      }
+    },
     "browser.fill.footer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -297,25 +384,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the site’s login field in the remote browser first."
+            "value" : "No login field on the page in the remote browser: open the site’s login page first."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca primero el campo de inicio de sesión del sitio en el navegador remoto."
+            "value" : "No hay campo de inicio de sesión en la página del navegador remoto: abre primero la página de acceso del sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touche d’abord le champ de connexion du site dans le navigateur à distance."
+            "value" : "Aucun champ de connexion sur la page du navigateur à distance : ouvre d’abord la page de connexion du site."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先在远程浏览器中点一下网站的登录框。"
+            "value" : "远程浏览器的页面上没有登录框：请先打开网站的登录页面。"
           }
         }
       }

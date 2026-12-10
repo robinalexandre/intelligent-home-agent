@@ -81,10 +81,21 @@ in it):
 
 ## Logins from your phone's passwords
 
-On by default (`BROWSER_PASSWORD_FILL`). You don't type a password into the remote page:
-tap the site's login or password field in the browser's page, then **Fill from my
-passwords** in Lineup (Settings > Features > Remote browser, or the button of the browser
-opened inside the app on an iPhone, iPad or Mac).
+On by default (`BROWSER_PASSWORD_FILL`). You don't type a password into the remote page.
+
+**From the chat**, without opening the browser: when the assistant needs you to log in
+on a site, it opens the site's login page itself and its reply in Lineup's chat ends with
+**🔑 Fill my login on <site> from my passwords**, a line the code writes (the model can't).
+Tap it: the sheet below opens over the chat, for the tab the assistant opened. Your
+phone's AutoFill gives the email and password; the server fills the email, and on a login
+in two steps (the email first, the password on the next screen) sends that step and fills
+the password once its field shows, on the same origin; then it sends the form. The chat
+then tells the assistant it's done, and it goes on with the site.
+
+**From anywhere else**: **Fill from my passwords** in Lineup (Settings > Features > Remote
+browser, or the button of the browser opened inside the app on an iPhone, iPad or Mac)
+fills the page you see in the remote browser. Tap its login field first if it has
+several forms; otherwise the page's own login form is the one filled.
 
 1. The app asks the server which field the page you see has focused
    (`GET /hub/v1/browser/login-field`), and opens a sheet that says **You're signing in to
@@ -110,7 +121,7 @@ Refused, with nothing typed: the page moved to another origin between the sheet 
 fill (`origin_changed`), the page is served over plain `http` (`insecure`: anyone on the
 way could read the login, or swap the page for one that sends it elsewhere), the focused
 field sits in a frame (`in_frame`: a login form inside another site's frame is the classic
-way to catch one), or no login field is focused (`no_field`).
+way to catch one), or the page has no login field (`no_field`).
 
 What it never does: keep the values (no file, no log line, not even on an error; the
 request's bytes are overwritten once read), show them in an answer, or let the model ask

@@ -39,8 +39,9 @@ export interface Filled {
   vault?: VaultName;
 }
 
-export async function loginField(client: HubClient): Promise<LoginField> {
-  const answer = await client.request<Partial<LoginField>>('/browser/login-field');
+/** `fromChat`: the chat's fill link, for the tab the assistant asked a login on. */
+export async function loginField(client: HubClient, fromChat = false): Promise<LoginField> {
+  const answer = await client.request<Partial<LoginField>>(fromChat ? '/browser/login-field?from=chat' : '/browser/login-field');
   const known: VaultName[] = ['bitwarden', 'onepassword'];
   return {
     field: answer.field === 'username' || answer.field === 'password' ? answer.field : null,
@@ -55,14 +56,18 @@ export async function loginField(client: HubClient): Promise<LoginField> {
  * Sends the values once, with the origin the user was shown: the server types them only while
  * the page is still on that origin, never into another site's frame.
  */
-export function fillLogin(client: HubClient, origin: string, username?: string, password?: string): Promise<Filled> {
-  const body: Record<string, string> = { origin };
+/** From the chat, the fill goes to the tab the assistant asked the login on, and sends the form. */
+const CHAT = { from: 'chat', submit: true } as const;
+
+export function fillLogin(client: HubClient, origin: string, username?: string, password?: string, fromChat = false): Promise<Filled> {
+  const body: Record<string, string | boolean> = { origin, ...(fromChat ? CHAT : {}) };
   if (username) body.username = username;
   if (password) body.password = password;
-  return client.request<Filled>('/browser/fill', { method: 'POST', body });
+  // A login in two steps waits for its next screen on the hub.
+  return client.request<Filled>('/browser/fill', { method: 'POST', body, timeoutMs: 45_000 });
 }
 
 /** The server's vault fills the page itself: no value passes through the app. */
-export function vaultFill(client: HubClient, origin: string): Promise<Filled> {
-  return client.request<Filled>('/browser/vault-fill', { method: 'POST', body: { origin } });
+export function vaultFill(client: HubClient, origin: string, fromChat = false): Promise<Filled> {
+  return client.request<Filled>('/browser/vault-fill', { method: 'POST', body: { origin, ...(fromChat ? CHAT : {}) } });
 }

@@ -90,6 +90,7 @@ describe('deep links', () => {
       ['portrait', paths.portrait(), 'hub://portrait'],
       ['dreams', paths.dreams(), 'hub://dreams'],
       ['chat', paths.chat(), 'hub://chat'],
+      ['fill', paths.fill(), 'hub://fill'],
       ['places', paths.places(), 'hub://places'],
       ['mails', paths.mails(), 'hub://mails'],
       ['watches', paths.watches(), 'hub://watches'],

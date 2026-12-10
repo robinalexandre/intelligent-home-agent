@@ -71,6 +71,10 @@ enum DeepLink: Hashable, Sendable {
         case "chat" where segments.isEmpty:
             self = .route(.chat(.thread))
             return
+        case "fill" where segments.isEmpty:
+            // The fill link under a reply asking for a login: a sheet, never a value.
+            self = .route(.chat(.fill))
+            return
         case "places" where segments.isEmpty:
             self = .route(.settings(.placesHome))
             return
@@ -146,6 +150,7 @@ enum DeepLink: Hashable, Sendable {
         switch route {
         case .today(.inbox): components.host = "today"
         case .chat(.thread): components.host = "chat"
+        case .chat(.fill): components.host = "fill"
         case .dev(.pullRequest(let id)): components.host = "pr"; components.path = "/\(id)"
         case .dev(.review(let id)): components.host = "review"; components.path = "/\(id)"
         case .dev(.run(let id)): components.host = "run"; components.path = "/\(id)"

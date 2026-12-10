@@ -10,7 +10,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
-import { fillLogin, vaultFill, type LoginField, type VaultName } from '../../api/services';
+import { fillLogin, vaultFill, type Filled, type LoginField, type VaultName } from '../../api/services';
 import { commonCopy } from '../../shared/copy';
 import { Dialog, FieldProblem } from '../../design/Dialog';
 import { featuresCopy as copy } from './copy';
@@ -43,13 +43,16 @@ export function fillErrorText(error: unknown): string {
 
 export function PasswordFillDialog({
   field,
+  fromChat = false,
   onClose,
   onFilled,
 }: {
   /** What the server said when the dialog opened: its origin is the one sent, whatever comes later. */
   field: LoginField & { origin: string };
+  /** Opened from the chat's fill link: the email and password steps, then the form sent. */
+  fromChat?: boolean;
   onClose: () => void;
-  onFilled: () => void;
+  onFilled: (answer: Filled, passwordSent: boolean) => void;
 }) {
   // Captured once: a page that moves on is refused by the server, never followed here.
   const [origin] = useState(field.origin);
@@ -72,12 +75,11 @@ export function PasswordFillDialog({
     onClose();
   };
 
-  const run = async (send: () => Promise<unknown>) => {
+  const run = async (send: () => Promise<Filled>, passwordSent: boolean) => {
     setWorking(true);
     setProblem(null);
     try {
-      await send();
-      onFilled();
+      onFilled(await send(), passwordSent);
     } catch (error) {
       setProblem(fillErrorText(error));
     } finally {
@@ -94,7 +96,10 @@ export function PasswordFillDialog({
     }
     const values = { username, password };
     clear();
-    void run(() => fillLogin(hub, origin, values.username || undefined, values.password || undefined));
+    void run(
+      () => fillLogin(hub, origin, values.username || undefined, values.password || undefined, fromChat),
+      Boolean(values.password),
+    );
   };
 
   return (
@@ -152,8 +157,9 @@ export function PasswordFillDialog({
         <FieldProblem text={problem} />
       </form>
       <p className="t-footnote t-secondary">{copy.fill.footnote}</p>
+      {fromChat ? <p className="t-footnote t-secondary">{copy.fill.chatFootnote}</p> : null}
       {field.vaults.map((vault) => (
-        <button key={vault} type="button" className="button button--plain" disabled={working} onClick={() => void run(() => vaultFill(hub, origin))}>
+        <button key={vault} type="button" className="button button--plain" disabled={working} onClick={() => void run(() => vaultFill(hub, origin, fromChat), true)}>
           {copy.fill.vault(VAULT_NAMES[vault])}
         </button>
       ))}

@@ -64,11 +64,19 @@ public struct PasswordFill: Encodable, Sendable {
     public var origin: String
     public var username: String?
     public var password: String?
+    /// `"chat"`: the chat's fill link, for the tab the assistant asked the login on.
+    public var from: String?
+    /// Send the login form once filled (the chat's fill: the user never sees the page).
+    public var submit: Bool?
 
-    public init(origin: String, username: String?, password: String?) {
+    public init(origin: String, username: String?, password: String?, fromChat: Bool = false) {
         self.origin = origin
         self.username = username.flatMap { $0.isEmpty ? nil : $0 }
         self.password = password.flatMap { $0.isEmpty ? nil : $0 }
+        if fromChat {
+            from = "chat"
+            submit = true
+        }
     }
 
     /// At least one value, each on one line and at most `limit` characters (the hub's own rule).
@@ -91,9 +99,15 @@ extension PasswordFill: CustomStringConvertible, CustomDebugStringConvertible, C
 /// `POST /browser/vault-fill`: the vault on the server looks the login up; nothing reaches the phone.
 public struct VaultFill: Codable, Hashable, Sendable {
     public var origin: String
+    public var from: String?
+    public var submit: Bool?
 
-    public init(origin: String) {
+    public init(origin: String, fromChat: Bool = false) {
         self.origin = origin
+        if fromChat {
+            from = "chat"
+            submit = true
+        }
     }
 }
 

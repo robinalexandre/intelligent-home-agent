@@ -72,9 +72,18 @@ struct MarkdownTests {
         let text = """
             [a](hub://pr/widgets-412) [b](hub://note/vps-layout) [c](hub://timers) \
             [d](hub://workout/programme/0) [e](hub://meals/2026-11-26?new=photo) [f](HUB://PAIR?host=x&code=y) \
-            [g](hub://settings/unpair)
+            [g](hub://settings/unpair) [h](hub://fill)
             """
-        #expect(links(MarkdownDocument(text)).map(\.absoluteString) == ["hub://pr/widgets-412", "hub://note/vps-layout", "hub://timers"])
+        #expect(links(MarkdownDocument(text)).map(\.absoluteString) == ["hub://pr/widgets-412", "hub://note/vps-layout", "hub://timers", "hub://fill"])
+    }
+
+    @Test("A bare web address is a link, without the punctuation that ends the sentence")
+    func bareAddresses() {
+        let text = "See https://www.example.com/a_(b), then www.shop.example/sale. Code: `https://x.example` and hub://pair?code=x"
+        #expect(links(MarkdownDocument(text)).map(\.absoluteString) == [
+            "https://www.example.com/a_(b)", "https://www.shop.example/sale",
+        ])
+        #expect(links(MarkdownDocument(text, links: .disabled)).isEmpty)
     }
 
     @Test("Script links are never live")
