@@ -233,6 +233,18 @@ def test_house_rules_are_the_body_of_the_agent_file(tmp_path):
     assert coder.house_rules(plain) == "Just rules."
 
 
+def test_the_users_own_rules_follow_the_house_rules(monkeypatch, tmp_path):
+    plain = tmp_path / "plain.md"
+    plain.write_text("Just rules.\n")
+    mine = tmp_path / "mine.md"
+    mine.write_text("Mine.\n")
+    assert coder.house_rules(plain, mine) == "Just rules.\n\nMine."
+    assert coder.house_rules(tmp_path / "missing.md", mine) == "Mine."
+    assert coder.house_rules(plain, tmp_path / "gone.md") == "Just rules."
+    monkeypatch.setattr(coder, "EXTRA_RULES_FILE", str(mine))
+    assert coder.house_rules(plain) == "Just rules.\n\nMine."
+
+
 def test_the_coder_says_its_own_words_in_the_users_language(monkeypatch, tmp_path):
     monkeypatch.setattr(coder, "SAYS", coder.TEXTS["fr"])
     jobs_dir = tmp_path / "jobs"

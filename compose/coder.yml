@@ -54,6 +54,10 @@ services:
       CODER_IDLE_HOURS: ${CODER_IDLE_HOURS:-48}
       CODER_CACHE_MAX_GB: ${CODER_CACHE_MAX_GB:-5}
       CODER_RETENTION_DAYS: ${CODER_RETENTION_DAYS:-7}
+      # A Doppler service account that reads the dev configs only (the CLI is in the image).
+      DOPPLER_TOKEN: ${CODER_DOPPLER_TOKEN:-}
+      # A file of your own rules, appended to the house rules (mount it into the coder).
+      CODER_EXTRA_RULES: ${CODER_EXTRA_RULES:-}
       # Where its permission prompts are posted (the agent asks you).
       AGENT_URL: http://agent:8000
     volumes:

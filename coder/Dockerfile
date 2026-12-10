@@ -1,7 +1,7 @@
 # The coder: Claude Code through the Agent SDK (which bundles the Claude Code binary) for the
 # jobs, or Codex (JOBS_ENGINE=codex, fetched pinned at its first use into the volume), the
-# Claude Code CLI for Remote Control, git and gh, Python and Node for the repositories' own
-# test suites. Add what your repositories need to build and test here.
+# Claude Code CLI for Remote Control, git and gh, Doppler for the dev secrets (DOPPLER_TOKEN),
+# Python and Node for the repositories' own test suites. Add what your repositories need to build and test here.
 # Built from the repository root (compose/coder.yml): docker build -f coder/Dockerfile .
 FROM python:3.13-slim
 
@@ -17,7 +17,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
     && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
         > /etc/apt/sources.list.d/github-cli.list \
-    && apt-get update && apt-get install -y --no-install-recommends nodejs gh \
+    && curl -fsSL https://packages.doppler.com/public/cli/gpg.DE2A7741A397C129.key \
+        | gpg --dearmor -o /etc/apt/keyrings/doppler.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/doppler.gpg] https://packages.doppler.com/public/cli/deb/debian any-version main" \
+        > /etc/apt/sources.list.d/doppler-cli.list \
+    && apt-get update && apt-get install -y --no-install-recommends nodejs gh doppler \
     && npm install -g @anthropic-ai/claude-code@2.1.325 \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 

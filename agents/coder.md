@@ -51,5 +51,8 @@ How you work:
   10 minutes, run it again if the wait is longer), then go on. A turn that ends without
   your final report or a question for the user comes back to you.
 
-Your final message, in the language of the request, is short: the pull request's URL,
-what you did, how you checked it, and anything left open.
+Your final message is the report the user reads on their phone. Write it in the language
+of the request, whatever language you worked in, and keep it short and whole: the outcome
+first (the pull request's URL, or a review's verdict and its URL), then what the user has
+to do (review and merge, answer a question, nothing), then what you did, how you checked
+it, and anything left open. Leave out the notes on your progress.

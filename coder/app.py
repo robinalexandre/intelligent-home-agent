@@ -68,6 +68,8 @@ WORK = Path(os.environ.get("CODER_WORK", "/work"))
 TOKEN = os.environ.get("CODER_TOKEN", "")
 # The house rules appended to Claude Code's own system prompt: the body of agents/coder.md.
 RULES_FILE = Path(os.environ.get("CODER_RULES", "/app/agents/coder.md"))
+# The user's own rules, appended to them (a file mounted into the coder).
+EXTRA_RULES_FILE = os.environ.get("CODER_EXTRA_RULES", "").strip()
 # A runaway guard on Claude Code's own cost estimate, notional on a subscription.
 MAX_BUDGET_USD = float(os.environ.get("CODER_MAX_BUDGET_USD", "15"))
 # The largest single message the SDK reads from Claude Code. Its 1 MB default ends the turn
@@ -299,15 +301,25 @@ async def deny_background(hook_input: Any, _tool_use_id: Any, _context: Any) -> 
     return {}
 
 
-def house_rules(path: Path = RULES_FILE) -> str:
-    """The body of agents/coder.md, without its front matter; "" when the file is missing."""
+def house_rules(path: Path = RULES_FILE, extra: Path | None = None) -> str:
+    """The body of agents/coder.md, without its front matter, then the user's own rules
+    file (CODER_EXTRA_RULES) when there is one; "" when neither can be read."""
+    if extra is None and EXTRA_RULES_FILE:
+        extra = Path(EXTRA_RULES_FILE)
+    parts = []
     try:
         text = path.read_text()
+        if text.startswith("---\n") and "\n---\n" in text[4:]:
+            text = text[text.index("\n---\n", 4) + 5 :]
+        parts.append(text.strip())
     except OSError:
-        return ""
-    if text.startswith("---\n") and "\n---\n" in text[4:]:
-        text = text[text.index("\n---\n", 4) + 5 :]
-    return text.strip()
+        pass
+    if extra is not None:
+        try:
+            parts.append(extra.read_text().strip())
+        except OSError:
+            pass
+    return "\n\n".join(part for part in parts if part)
 
 
 @dataclass

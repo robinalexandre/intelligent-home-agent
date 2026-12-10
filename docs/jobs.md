@@ -341,6 +341,7 @@ push channel is set. By hand:
 | `JOBS_MODEL_SIMPLE`, `JOBS_MODEL_NORMAL`, `JOBS_MODEL_COMPLEX` | Claude Sonnet, Opus, the strongest | `claude_code`: the coder's model by complexity. |
 | `CODER_MAX_BUDGET_USD` | `15` | `claude_code`: runaway guard per turn. |
 | `CODER_RC_NAME`, `CODER_SYNC_REPOS`, `CODER_JOBS_REMOTE_CONTROL` | `Home agent code`, `false`, `false` | Remote Control, below. |
+| `CODER_DOPPLER_TOKEN`, `CODER_EXTRA_RULES` | empty | A Doppler service token for the coder; a rules file appended to the house rules ([below](#dev-secrets-and-your-own-rules)). |
 | `CODER_MAX_TURNS` | `6` | `claude_code`: turns run at once. |
 | `CODER_IDLE_HOURS`, `CODER_CACHE_MAX_GB`, `CODER_RETENTION_DAYS` | `48`, `5`, `7` | `claude_code`: the coder's disk cleanup, above. |
 | `CODER_SESSIONS_WATCH`, `CODER_SESSIONS_POLL_SECONDS` | `true`, `60` | `claude_code`: the news of the coder's sessions, below; `false` keeps the tools only. |
@@ -479,10 +480,18 @@ such, and a cut Remote Control session is named in the chat (above).
 
 ## Not included
 
-Two things you might expect are left out: a proxy
-publishing the coder's dev servers under a domain (it rested on one particular
-reverse-proxy and login setup), and secrets managers inside the coder. The coder's Dockerfile is
-the place for what your own projects need.
+A proxy publishing the coder's dev servers under a domain is left out (it rested on one
+particular reverse-proxy and login setup). The coder's Dockerfile is the place for what your
+own projects need.
+
+## Dev secrets and your own rules
+
+The coder image carries the Doppler CLI: with `CODER_DOPPLER_TOKEN` in `.env` (a service
+account that reads the dev configs only), `doppler run` works in the coder's repositories
+and the coder never holds the agent's own secrets. To add your way of working to the
+house rules (branch and commit naming, the language of the code) without editing
+`agents/coder.md`, put them in a file, mount it into the coder and point
+`CODER_EXTRA_RULES` at it: its text is appended to the house rules for every job.
 
 ## Cost
 
