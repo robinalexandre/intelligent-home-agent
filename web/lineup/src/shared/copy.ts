@@ -11,6 +11,7 @@ import type { HubError } from '../api/errors';
 import { localized, pluralEn, pluralEs, pluralFr } from './i18n';
 
 const fr = {
+  jumpToLatest: 'Aller au dernier message',
   appName: 'Lineup',
   cancel: 'Annuler',
   close: 'Fermer',
@@ -137,6 +138,7 @@ const fr = {
 };
 
 const en: typeof fr = {
+  jumpToLatest: 'Jump to latest message',
   appName: 'Lineup',
   cancel: 'Cancel',
   close: 'Close',
@@ -263,6 +265,7 @@ const en: typeof fr = {
 };
 
 const es: typeof fr = {
+  jumpToLatest: 'Ir al último mensaje',
   appName: 'Lineup',
   cancel: 'Cancelar',
   close: 'Cerrar',
@@ -390,6 +393,7 @@ const es: typeof fr = {
 };
 
 const zh: typeof fr = {
+  jumpToLatest: '跳到最新消息',
   appName: 'Lineup',
   cancel: '取消',
   close: '关闭',

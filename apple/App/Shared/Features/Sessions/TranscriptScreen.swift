@@ -44,12 +44,16 @@ private struct TranscriptContent: View {
     @State private var restCount = 0
     @State private var pin = ReadingPin()
     @State private var focusFindOnAppear = false
+    @State private var nearEnd = true
+    /// The last message index the reader has seen: later ones are unread while they are up.
+    @State private var seenTail: Int?
     @FocusState private var findFocused: Bool
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
 
     private let ages = RelativeAge()
     static let headerID = -1
+    static let footerID = -2
 
     /// What this transcript showed last time in this run comes back on the first frame, at the
     /// message that was at the top; else the anchor is in view.
@@ -138,46 +142,95 @@ private struct TranscriptContent: View {
     }
 
     private var transcript: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                header
-                    .padding(.bottom, Spacing.xl)
-                    .id(Self.headerID)
-                if model.hasEarlier { edge(.top) }
-                ForEach(Array(model.messages.enumerated()), id: \.element.index) { position, message in
-                    block(message, previous: position > 0 ? model.messages[position - 1] : nil)
-                        .id(message.index)
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    header
+                        .padding(.bottom, Spacing.xl)
+                        .id(Self.headerID)
+                    if model.hasEarlier { edge(.top) }
+                    ForEach(Array(model.messages.enumerated()), id: \.element.index) { position, message in
+                        block(message, previous: position > 0 ? model.messages[position - 1] : nil)
+                            .id(message.index)
+                    }
+                    if model.hasLater { edge(.bottom) }
+                    Color.clear.frame(height: Spacing.jumbo + Spacing.xxl)
+                        .id(Self.footerID)
                 }
-                if model.hasLater { edge(.bottom) }
-                Color.clear.frame(height: Spacing.jumbo + Spacing.xxl)
+                .scrollTargetLayout()
+                .readingColumn()
             }
-            .scrollTargetLayout()
-            .readingColumn()
-        }
-        .scrollPosition(id: $scrolledID, anchor: .top)
-        .onScrollPhaseChange { _, phase in
-            if phase == .interacting { pin.release() }
-            isScrolling = phase.isScrolling
-            if phase.isScrolling {
-                withAnimation(HubMotion.adapted(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) { chevronsAwake = true }
-            } else {
-                restCount += 1
+            .scrollPosition(id: $scrolledID, anchor: .top)
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting { pin.release() }
+                isScrolling = phase.isScrolling
+                if phase.isScrolling {
+                    withAnimation(HubMotion.adapted(.easeOut(duration: 0.2), reduceMotion: reduceMotion)) { chevronsAwake = true }
+                } else {
+                    restCount += 1
+                }
             }
-        }
-        .task(id: restCount) {
-            guard restCount > 0 else { return }
-            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
-            guard !isScrolling else { return }
-            withAnimation(HubMotion.adapted(.easeOut(duration: 0.4), reduceMotion: reduceMotion)) { chevronsAwake = false }
-        }
-        .measuresWidth($measured)
-        .onChange(of: measured.value) { old, new in
-            if old > 0, old != new, let back = pin.relayout(showing: scrolledID, at: .now) {
-                scrolledID = back
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.containerSize.height
+                    >= geometry.contentSize.height + geometry.contentInsets.bottom - 48
+            } action: { _, end in
+                nearEnd = end
             }
+            .onChange(of: atEnd, initial: true) { _, end in
+                if end { seenTail = tail }
+            }
+            .onChange(of: model.total) { _, _ in
+                if atEnd { seenTail = tail }
+            }
+            .task(id: restCount) {
+                guard restCount > 0 else { return }
+                do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+                guard !isScrolling else { return }
+                withAnimation(HubMotion.adapted(.easeOut(duration: 0.4), reduceMotion: reduceMotion)) { chevronsAwake = false }
+            }
+            .measuresWidth($measured)
+            .onChange(of: measured.value) { old, new in
+                if old > 0, old != new, let back = pin.relayout(showing: scrolledID, at: .now) {
+                    scrolledID = back
+                }
+            }
+            .overlay(alignment: .bottomTrailing) { endControls(proxy) }
         }
-        .overlay(alignment: .bottomTrailing) { promptChevrons }
         .background(Color.hubBackground)
+    }
+
+    /// Whether the reader sees the newest message: the window reaches the stream's end and the
+    /// view is at its bottom.
+    private var atEnd: Bool { nearEnd && !model.hasLater }
+    private var tail: Int { model.total - 1 }
+
+    /// Messages that arrived since the reader last saw the end.
+    private var unread: Int {
+        guard !atEnd, let seenTail else { return 0 }
+        return max(0, tail - seenTail)
+    }
+
+    /// The jump to the newest message stands above the prompt chevrons, in the same corner.
+    private func endControls(_ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            if !atEnd {
+                JumpToBottomButton(unread: unread) { jumpToEnd(proxy) }
+                    .padding(Spacing.l)
+                    .transition(.scale.combined(with: .opacity))
+            }
+            promptChevrons
+        }
+        .animation(HubMotion.spring, value: atEnd)
+    }
+
+    /// Loads the stream's last page when it is not in the window, then scrolls to its end.
+    private func jumpToEnd(_ proxy: ScrollViewProxy) {
+        Task {
+            if model.hasLater { _ = await model.reveal(tail, using: store) }
+            withAnimation(HubMotion.adapted(HubMotion.spring, reduceMotion: reduceMotion)) {
+                proxy.scrollTo(Self.footerID, anchor: .bottom)
+            }
+        }
     }
 
     private func failure(_ error: APIError) -> some View {

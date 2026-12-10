@@ -25,6 +25,7 @@ import type { SessionSummary } from '../../api/overview';
 import type { Message, MessageAgent, OutlineEntry, SessionAgent, SessionDetail } from '../../api/sessions';
 import { EmptyState, SkeletonRow } from '../../design/components';
 import { Icon } from '../../design/Icon';
+import { JumpToBottom } from '../../design/JumpToBottom';
 import { commonCopy, errorMessage } from '../../shared/copy';
 import { clock, parseInstant } from '../../shared/format';
 import { useNarrow, useNow } from '../../shared/hooks';
@@ -176,6 +177,9 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
   const [showsInfo, setShowsInfo] = useState(false);
   const [delegating, setDelegating] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [nearEnd, setNearEnd] = useState(true);
+  const [seenTail, setSeenTail] = useState(-1);
+  const [awaitingEnd, setAwaitingEnd] = useState(false);
   const findInput = useRef<HTMLInputElement>(null);
   const anchored = useRef<string | null>(null);
   /** Until the first jump lands, the loading edges wait: the top of the window is not in view. */
@@ -186,6 +190,31 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
   const lastIndex = messages.length > 0 ? messages[messages.length - 1]!.index : null;
   const hasEarlier = (firstIndex ?? 0) > 0;
   const hasLater = (lastIndex ?? -1) < state.total - 1;
+  const tail = state.total - 1;
+  const atEnd = nearEnd && !hasLater;
+
+  // What arrives after the reader left the end is unread; the first read starts the count.
+  useEffect(() => {
+    if (state.phase === 'loaded' && (atEnd || seenTail < 0)) setSeenTail(tail);
+  }, [atEnd, seenTail, state.phase, tail]);
+  const unread = atEnd || seenTail < 0 ? 0 : Math.max(0, tail - seenTail);
+
+  const toEnd = () => {
+    if (!hasLater) {
+      list.current?.scrollToEnd();
+      return;
+    }
+    if (!loader) return;
+    setAwaitingEnd(true);
+    void loader.reveal(tail).then((ok) => {
+      if (!ok) setAwaitingEnd(false);
+    });
+  };
+  useEffect(() => {
+    if (!awaitingEnd || hasLater) return;
+    setAwaitingEnd(false);
+    list.current?.scrollToEnd();
+  }, [awaitingEnd, hasLater]);
 
   const jump = useCallback((index: number, align: 'start' | 'center' = 'start') => {
     list.current?.scrollToKey(index, align);
@@ -525,6 +554,7 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
         estimate={estimate}
         render={render}
         onTopChange={setTopKey}
+        onAtEndChange={setNearEnd}
         className="transcript__scroll"
         label={sessionsCopy.transcript.messages}
         jumpMargin={findOpen ? 24 : 12}
@@ -673,6 +703,7 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
       <div className="transcript__body">
         <div className="transcript__main">
           {content}
+          <JumpToBottom visible={!atEnd && messages.length > 0} unread={unread} label={commonCopy.jumpToLatest} onClick={toEnd} />
           {stops.length > 1 && messages.length > 0 ? (
             <div className="prompt-chevrons">
               <button

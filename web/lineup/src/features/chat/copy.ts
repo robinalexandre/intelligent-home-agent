@@ -20,7 +20,6 @@ const fr = {
   },
   older: 'Messages précédents',
   loadingOlder: 'Chargement…',
-  newMessages: 'Nouveaux messages',
   you: 'Toi',
   get assistant() {
     return assistantName();
@@ -212,7 +211,6 @@ const en: typeof fr = {
   },
   older: 'Earlier messages',
   loadingOlder: 'Loading…',
-  newMessages: 'New messages',
   you: 'You',
   get assistant() {
     return assistantName();
@@ -409,7 +407,6 @@ const es: typeof fr = {
   },
   older: 'Mensajes anteriores',
   loadingOlder: 'Cargando…',
-  newMessages: 'Mensajes nuevos',
   you: 'Tú',
   get assistant() {
     return assistantName();
@@ -606,7 +603,6 @@ const zh: typeof fr = {
   },
   older: '更早的消息',
   loadingOlder: '加载中…',
-  newMessages: '新消息',
   you: '你',
   get assistant() {
     return assistantName();

@@ -23,6 +23,8 @@ export type RowKey = string | number;
 
 export interface VirtualListHandle {
   scrollToKey: (key: RowKey, align?: 'start' | 'center') => void;
+  /** Smooth to the last row, then holds the end while the rows around it get measured. */
+  scrollToEnd: () => void;
   /** The key of the first row in view. */
   topKey: () => RowKey | null;
 }
@@ -35,6 +37,8 @@ interface Props {
   overscan?: number;
   /** The first row in view changed (by scrolling or by a jump). */
   onTopChange?: (key: RowKey | null) => void;
+  /** Whether the view shows the end of the list; told again when that changes. */
+  onAtEndChange?: (atEnd: boolean) => void;
   className?: string;
   label?: string;
   /** Space kept above a row a jump lands on. */
@@ -56,7 +60,7 @@ function firstAtOrAfter(offsets: Float64Array, value: number): number {
 }
 
 export const VirtualList = forwardRef<VirtualListHandle, Props>(function VirtualList(
-  { keys, estimate, render, overscan = 600, onTopChange, className, label, jumpMargin = 12 },
+  { keys, estimate, render, overscan = 600, onTopChange, onAtEndChange, className, label, jumpMargin = 12 },
   ref,
 ) {
   const container = useRef<HTMLDivElement>(null);
@@ -65,8 +69,9 @@ export const VirtualList = forwardRef<VirtualListHandle, Props>(function Virtual
   const [scrollTop, setScrollTop] = useState(0);
   const [viewport, setViewport] = useState(FALLBACK_VIEWPORT);
   const anchor = useRef<{ key: RowKey; delta: number } | null>(null);
-  const pending = useRef<{ key: RowKey; align: 'start' | 'center'; until: number } | null>(null);
+  const pending = useRef<{ key: RowKey; align: 'start' | 'center' | 'end'; until: number } | null>(null);
   const lastTop = useRef<RowKey | null>(null);
+  const atEnd = useRef<boolean | null>(null);
   const frame = useRef(0);
 
   const indexOf = useMemo(() => {
@@ -156,7 +161,12 @@ export const VirtualList = forwardRef<VirtualListHandle, Props>(function Virtual
       if (index === undefined) return null;
       const rowTop = offsets[index]!;
       const rowHeight = offsets[index + 1]! - rowTop;
-      const target = jump.align === 'center' ? rowTop - Math.max(jumpMargin, (height - rowHeight) / 2) : rowTop - jumpMargin;
+      const target =
+        jump.align === 'end'
+          ? total - height
+          : jump.align === 'center'
+            ? rowTop - Math.max(jumpMargin, (height - rowHeight) / 2)
+            : rowTop - jumpMargin;
       return { top: Math.max(0, Math.min(target, total - height)), jump: true };
     }
     const kept = anchor.current;
@@ -178,6 +188,13 @@ export const VirtualList = forwardRef<VirtualListHandle, Props>(function Virtual
     } else if (Math.abs(scrollTop - intended.top) > 1) {
       scrollTo(element, intended.top);
     }
+    if (onAtEndChange) {
+      const now = total - element.scrollTop - (element.clientHeight || viewport) < 48;
+      if (now !== atEnd.current) {
+        atEnd.current = now;
+        onAtEndChange(now);
+      }
+    }
   });
 
   useImperativeHandle(
@@ -187,9 +204,26 @@ export const VirtualList = forwardRef<VirtualListHandle, Props>(function Virtual
         pending.current = { key, align, until: Date.now() + 1500 };
         setMeasured((n) => n + 1);
       },
+      scrollToEnd: () => {
+        const element = container.current;
+        if (!element || keys.length === 0) return;
+        const last = keys[keys.length - 1]!;
+        let settled = false;
+        const timer = window.setTimeout(() => hold(), 1000);
+        const hold = () => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timer);
+          element.removeEventListener('scrollend', hold);
+          pending.current = { key: last, align: 'end', until: Date.now() + 1500 };
+          setMeasured((n) => n + 1);
+        };
+        element.addEventListener('scrollend', hold);
+        element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+      },
       topKey: () => lastTop.current,
     }),
-    [],
+    [keys],
   );
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);

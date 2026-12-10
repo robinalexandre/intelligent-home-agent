@@ -963,21 +963,8 @@
   color: var(--status-attention-text);
 }
 
-.chat__unseen {
-  position: absolute;
-  left: 50%;
+.chat .chat__jump {
   bottom: 6.5rem;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-m);
-  border: 0;
-  border-radius: var(--radius-capsule);
-  background: var(--bg-elevated);
-  color: var(--tint);
-  box-shadow: var(--shadow-float);
-  transform: translateX(-50%);
 }
 .chat__drop {
   position: absolute;
@@ -1021,7 +1008,7 @@
   .proposal-card__decline {
     margin-left: 0;
   }
-  .chat__unseen {
+  .chat .chat__jump {
     bottom: 5.5rem;
   }
 }

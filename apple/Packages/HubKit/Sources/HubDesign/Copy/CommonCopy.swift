@@ -23,6 +23,7 @@ public enum CommonCopy {
     public static var restore: String { string("common.restore") }
     public static var open: String { string("common.open") }
     public static var more: String { string("common.more") }
+    public static var jumpToLatest: String { string("common.jump_to_latest") }
     public static var copy: String { string("common.copy") }
     public static var copied: String { string("common.copied") }
     public static var undo: String { string("common.undo") }

@@ -9,6 +9,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent }
 import type { ChatMessage, Chosen, Decision, Proposal, Thread } from '../../api/chat';
 import { Banner } from '../../design/components';
 import { Icon } from '../../design/Icon';
+import { JumpToBottom } from '../../design/JumpToBottom';
+import { commonCopy } from '../../shared/copy';
 import { useOnline } from '../../shared/hooks';
 import { useNow } from '../../shared/hooks';
 import { clockOf, entries } from './chatModel';
@@ -30,11 +32,13 @@ export function ChatScreen() {
   const list = useRef<HTMLDivElement>(null);
   const composer = useRef<ComposerHandle>(null);
   const [atEnd, setAtEnd] = useState(true);
-  const [unseen, setUnseen] = useState(false);
+  const [unread, setUnread] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const rows = useMemo(() => entries(chat.messages, chat.state.turn), [chat.messages, chat.state.turn]);
   const lastId = chat.messages[chat.messages.length - 1]?.id;
+  /** The last message the reader has seen: the ones after it are unread while they scroll up. */
+  const seen = useRef(lastId);
   const links = useChatLinks(chat.messages);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const byId = useMemo(() => new Map(chat.messages.map((m) => [m.id, m])), [chat.messages]);
@@ -46,8 +50,15 @@ export function ChatScreen() {
   useLayoutEffect(() => {
     const element = list.current;
     if (!element) return;
-    if (atEnd) element.scrollTop = element.scrollHeight;
-    else setUnseen(true);
+    if (atEnd) {
+      element.scrollTop = element.scrollHeight;
+      seen.current = lastId;
+      setUnread(0);
+    } else if (lastId !== seen.current) {
+      const from = chat.messages.findIndex((message) => message.id === seen.current);
+      setUnread((count) => count + (from === -1 ? 1 : chat.messages.length - from - 1));
+      seen.current = lastId;
+    }
     // Only a new last message, or the working dots, move the view.
   }, [lastId, chat.state.working]);
 
@@ -68,13 +79,15 @@ export function ChatScreen() {
     if (!element) return;
     const end = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
     setAtEnd(end);
-    if (end) setUnseen(false);
+    if (end) {
+      seen.current = lastId;
+      setUnread(0);
+    }
   };
 
   const toEnd = () => {
     const element = list.current;
     if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
-    setUnseen(false);
   };
 
   const older = async () => {
@@ -190,12 +203,8 @@ export function ChatScreen() {
           </div>
         ) : null}
       </div>
-      {unseen && !atEnd ? (
-        <button type="button" className="chat__unseen" onClick={toEnd}>
-          <Icon name="arrowDown" size={13} />
-          {chatCopy.newMessages}
-        </button>
-      ) : null}
+      <JumpToBottom visible={!atEnd} unread={unread} label={commonCopy.jumpToLatest} onClick={toEnd} className="chat__jump" />
+
       {dragging ? (
         <div className="chat__drop" aria-hidden="true">
           <Icon name="paperclip" size={22} />
