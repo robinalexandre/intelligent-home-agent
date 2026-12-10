@@ -86,8 +86,10 @@ On by default (`BROWSER_PASSWORD_FILL`). You don't type a password into the remo
 **From the chat**, without opening the browser: when the assistant needs you to log in
 on a site, it opens the site's login page itself and its reply in Lineup's chat ends with
 **🔑 Fill my login on <site> from my passwords**, a line the code writes (the model can't).
-Tap it: the sheet below opens over the chat, for the tab the assistant opened. Your
-phone's AutoFill gives the email and password; the server fills the email, and on a login
+Tap it: the sheet below opens over the chat, for the tab the assistant opened. If that
+page has no login form (a ticket page, a home page), the server first clicks the page's own
+**Log in** / **Se connecter** / **My account** link or button for you (never a log out or a
+sign up) and waits a few seconds for the form. Your phone's AutoFill gives the email and password; the server fills the email, and on a login
 in two steps (the email first, the password on the next screen) sends that step and fills
 the password once its field shows, on the same origin; then it sends the form. The chat
 then tells the assistant it's done, and it goes on with the site.
