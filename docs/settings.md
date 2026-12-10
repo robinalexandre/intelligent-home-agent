@@ -504,6 +504,7 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `BROWSER_IMAGE` *(Compose)* | Google Chrome stable | The browser's image. Google builds Chrome for amd64 only: on arm64, a Chromium image such as `lscr.io/linuxserver/chromium:latest`. |
 | `BROWSER_GATE` *(Compose)* | `login` | `tailnet`: the page is served to your Tailscale devices only, with no login of its own. |
 | `BROWSER_DOMAIN`, `AUTH_DOMAIN`, `AUTH_COOKIE_DOMAIN` *(Compose)* | required with the login page | The page's name, its login page's, and the domain both are under. |
+| `AUTH_EXTRA_DOMAIN` *(Compose)* | unset | A second domain, and its subdomains, put behind the same login page (e.g. dev servers); it must fit `AUTH_COOKIE_DOMAIN`. |
 | `AUTH_SESSION_SECRET`, `AUTH_STORAGE_KEY`, `AUTH_JWT_SECRET` *(Compose)* | required with the login page | Three secrets of the login page (`openssl rand -hex 32` each). |
 | `VPN_SERVICE_PROVIDER`, `VPN_TYPE` *(Compose)* | required with `compose/vpn.yml`, `wireguard` | Pages seen from another country: gluetun's name for your VPN provider, and `wireguard` or `openvpn`. |
 | `WIREGUARD_PRIVATE_KEY`, `WIREGUARD_ADDRESSES`, `WIREGUARD_PRESHARED_KEY`, `OPENVPN_USER`, `OPENVPN_PASSWORD` *(Compose)* | unset | The credentials your VPN provider uses. |

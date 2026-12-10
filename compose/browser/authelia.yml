@@ -36,6 +36,13 @@ access_control:
   rules:
     - domain: '{{ mustEnv "BROWSER_DOMAIN" }}'
       policy: two_factor
+{{- if env "AUTH_EXTRA_DOMAIN" }}
+    # Another site behind the same login (and its subdomains), e.g. dev servers.
+    - domain:
+        - '{{ env "AUTH_EXTRA_DOMAIN" }}'
+        - '*.{{ env "AUTH_EXTRA_DOMAIN" }}'
+      policy: two_factor
+{{- end }}
 
 session:
   inactivity: 1w
