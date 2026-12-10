@@ -34,7 +34,7 @@ services:
       BROWSER_SITES_DIR: /browser-sites
     volumes:
       - browser_downloads:/app/browser-downloads:ro
-      - browser_proxy_sites:/browser-sites
+      - browser_proxy_lists:/browser-sites
     networks:
       default:
       browser:
@@ -121,6 +121,7 @@ services:
     volumes:
       - ./compose/browser/squid.conf:/etc/squid/squid.conf:ro
       - browser_proxy_sites:/etc/squid/sites:ro
+      - browser_proxy_lists:/etc/squid/lists:ro
     depends_on:
       browser-proxy-sites:
         condition: service_completed_successfully
@@ -150,6 +151,7 @@ services:
     volumes:
       - ./compose/browser/browser-proxy-sites.sh:/opt/agent/browser-proxy-sites.sh:ro
       - browser_proxy_sites:/sites
+      - browser_proxy_lists:/lists
     network_mode: none
     restart: "no"
 
@@ -162,7 +164,7 @@ services:
     command: ["sh", "/opt/agent/proxy-reload.sh"]
     volumes:
       - ./compose/browser/proxy-reload.sh:/opt/agent/proxy-reload.sh:ro
-      - browser_proxy_sites:/sites:ro
+      - browser_proxy_lists:/lists:ro
     network_mode: none
     depends_on:
       browser-proxy:
@@ -211,3 +213,6 @@ volumes:
   browser_profile:
   browser_downloads:
   browser_proxy_sites:
+  # The site lists the agent writes (the exits set in the app); Squid and the reload
+  # watcher read them. The home peer and the addresses stay in browser_proxy_sites.
+  browser_proxy_lists:

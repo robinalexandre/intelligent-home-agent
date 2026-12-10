@@ -585,8 +585,17 @@ exits and give each site a rule; the server stores them and writes the filtering
 site lists from them at every change. The variables above (`BROWSER_VPN_SITES`,
 `BROWSER_HOME_SITES`, `BROWSER_VPN_COUNTRY`, `BROWSER_HOME_EXIT_NODE`) are the first values:
 until a change is saved, they rule, so an install that never opens the screen is unchanged;
-after it, the stored settings do (a `managed` file beside the lists tells
-`browser-proxy-sites` to leave them alone).
+after it, the stored settings do (a `managed` file, written with the first save, tells
+`browser-proxy-sites` to leave the lists alone).
+
+- **The lists have a volume of their own** (`browser_proxy_lists`): read-write for the
+  agent's user, read-only for Squid and the reload watcher. The home peer and the source
+  addresses stay in `browser_proxy_sites`, out of the agent's reach.
+- **It fails closed.** A site whose rule points at an exit this server doesn't have (a VPN
+  rule with no VPN) stays listed, marked `unavailable`, and goes to a third list
+  (`blocked-sites.txt`) that Squid refuses, never out directly. Stored settings that no
+  longer validate are not replaced by the environment's seed: the lists are left as they
+  are and the log says so, until a save writes them again.
 
 - **Squid reads the new lists by itself**: `browser-proxy-reload` shares Squid's process
   namespace and sends it a HUP (its reconfigure) within seconds of a change; nothing restarts.

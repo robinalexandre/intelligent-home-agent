@@ -646,6 +646,9 @@ class Hold:
 
     exit: Exit
     until: float
+    # The country it was brought up for: a change of the VPN's country in the app makes it
+    # stale (RemoteBrowser._current_hold).
+    country: str = ""
 
 
 class RemoteBrowser:
@@ -826,7 +829,7 @@ class RemoteBrowser:
         if abroad is not None and abroad.country.lower() == country.lower():
             abroad.used = time.monotonic()
             return abroad
-        hold = self._hold
+        hold = self._current_hold()
         if hold is not None and not same_country(country, self.vpn_country):
             raise ToolError(
                 f"The VPN is in use in {self.vpn_country} for the sites reached through it "
@@ -913,7 +916,7 @@ class RemoteBrowser:
                 "(BROWSER_VPN_COUNTRY, docs/browser.md)."
             )
         until = time.monotonic() + seconds
-        hold = self._hold
+        hold = self._current_hold()
         if hold is not None:
             hold.until = max(hold.until, until)
             return hold.exit
@@ -924,9 +927,20 @@ class RemoteBrowser:
                 f"needs the VPN in {self.vpn_country}: try again in a minute."
             )
         exit_ = abroad.exit if abroad is not None else await self.vpn.connect(self.vpn_country)
-        self._hold = Hold(exit_, until)
+        self._hold = Hold(exit_, until, self.vpn_country)
         log.info("Remote browser: %s through the VPN, seen from %s", host, exit_.country)
         return exit_
+
+    def _current_hold(self) -> Hold | None:
+        """The tunnel held for the shared window, or None: one brought up for another country
+        than the VPN's now (changed in the app) is dropped, under the lock the callers hold,
+        and the next use connects to the new country (the connect switches the tunnel)."""
+        hold = self._hold
+        if hold is not None and hold.country and not same_country(hold.country, self.vpn_country):
+            log.info("Remote browser: the VPN's country changed, the held tunnel is dropped")
+            self._hold = None
+            return None
+        return hold
 
     async def release_vpn(self) -> None:
         """Let the tunnel go once no site reached through it needs it any more; it stops

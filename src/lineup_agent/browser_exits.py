@@ -57,14 +57,17 @@ def seed(
     """What the environment says, as settings."""
     exits: list[dict[str, Any]] = [{"id": "direct", "kind": "direct"}]
     rules: list[dict[str, str]] = []
-    if vpn:
+    # A site the environment names for an exit this server doesn't have keeps its rule, and
+    # the exit stays listed: the rule is then marked unavailable and the site is refused, not
+    # sent direct (annotate, ExitsStore.render).
+    if vpn or vpn_sites:
         exits.append({"id": "vpn", "kind": "vpn", "country": vpn_country})
-    if home:
+    if home or home_sites:
         exits.append({"id": "home", "kind": "home", "node": home_node})
-    for exit_id, sites, on in (("vpn", vpn_sites, vpn), ("home", home_sites, home)):
+    for exit_id, sites in (("vpn", vpn_sites), ("home", home_sites)):
         for site in sites:
             site = site.strip().lower().strip(".")
-            if on and site and HOSTNAME.match(site):
+            if site and HOSTNAME.match(site):
                 rules.append({"domain": site, "exit": exit_id})
     # A site named for both goes home, as the proxy always sent it.
     seen: dict[str, dict[str, str]] = {}
@@ -74,10 +77,11 @@ def seed(
     return {"exits": exits, "rules": list(seen.values())}
 
 
-def validate(raw: Any, available: set[str]) -> dict[str, Any]:
-    """The settings a client sent, checked and normalised: at most one exit of each kind
-    (the stack has one VPN and one home connection), only kinds this server has, and a rule
-    for each site at most, pointing at an exit that exists."""
+def validate(raw: Any) -> dict[str, Any]:
+    """The settings a client sent or the file holds, checked and normalised: at most one
+    exit of each kind (the stack has one VPN and one home connection) and a rule for each
+    site at most, pointing at an exit that is in the list. An exit this server doesn't have
+    is kept, and marked unavailable on reading (annotate), so its sites stay refused."""
     if not isinstance(raw, dict):
         raise ExitsError("body", "Send an object with exits and rules.")
     exits_in, rules_in = raw.get("exits", []), raw.get("rules", [])
@@ -88,8 +92,6 @@ def validate(raw: Any, available: set[str]) -> dict[str, Any]:
         if not isinstance(item, dict) or item.get("kind") not in KINDS:
             raise ExitsError("exits", f"An exit's kind is one of {', '.join(KINDS)}.")
         kind = item["kind"]
-        if kind != "direct" and kind not in available:
-            raise ExitsError("exits", f"This server has no {kind} exit.")
         if any(e["kind"] == kind for e in exits):
             raise ExitsError("exits", f"One {kind} exit at most.")
         entry: dict[str, Any] = {"id": kind, "kind": kind}
@@ -123,14 +125,37 @@ def validate(raw: Any, available: set[str]) -> dict[str, Any]:
     return {"exits": exits, "rules": list(rules.values())}
 
 
+def annotate(config: dict[str, Any], available: set[str]) -> dict[str, Any]:
+    """The settings with ``"unavailable": true`` on each exit this server doesn't have and
+    on each rule that points at one."""
+    missing = {
+        e["id"] for e in config["exits"] if e["kind"] != "direct" and e["kind"] not in available
+    }
+    return {
+        "exits": [
+            {**e, **({"unavailable": True} if e["id"] in missing else {})} for e in config["exits"]
+        ],
+        "rules": [
+            {**r, **({"unavailable": True} if r["exit"] in missing else {})}
+            for r in config["rules"]
+        ],
+    }
+
+
 def sites_of(config: dict[str, Any]) -> tuple[list[str], list[str], str]:
     """The VPN's sites, the home connection's, and the VPN's country, as the proxy and the
-    agent use them."""
+    agent use them; a rule marked unavailable is in neither (see blocked_of)."""
     kinds = {e["id"]: e["kind"] for e in config["exits"]}
-    vpn = [r["domain"] for r in config["rules"] if kinds.get(r["exit"]) == "vpn"]
-    home = [r["domain"] for r in config["rules"] if kinds.get(r["exit"]) == "home"]
+    live = [r for r in config["rules"] if not r.get("unavailable")]
+    vpn = [r["domain"] for r in live if kinds.get(r["exit"]) == "vpn"]
+    home = [r["domain"] for r in live if kinds.get(r["exit"]) == "home"]
     country = next((e.get("country", "") for e in config["exits"] if e["kind"] == "vpn"), "")
     return vpn, home, country
+
+
+def blocked_of(config: dict[str, Any]) -> list[str]:
+    """The sites whose rule points at an exit this server doesn't have: Squid refuses them."""
+    return [r["domain"] for r in config["rules"] if r.get("unavailable")]
 
 
 def home_node_of(config: dict[str, Any]) -> str:
@@ -149,47 +174,88 @@ def _atomic(path: Path, text: str, mode: int) -> None:
         raise
 
 
-def list_text(sites: list[str]) -> str:
+def list_text(sites: list[str], *, bot_check: bool = True) -> str:
     """One site per line with its subdomains (a leading dot), the bot check's domains
     added to a list that is not empty: what Squid's dstdomain reads."""
     if not sites:
         return ""
-    bot = [d for d in os.environ.get("BOT_CHECK_SITES", BOT_CHECK_SITES).split(",") if d.strip()]
+    bot = (
+        [d for d in os.environ.get("BOT_CHECK_SITES", BOT_CHECK_SITES).split(",") if d.strip()]
+        if bot_check
+        else []
+    )
     return "".join(f".{d}\n" for d in [*sites, *(b.strip().strip(".") for b in bot)])
 
 
 class ExitsStore:
-    def __init__(self, path: Path, sites_dir: Path | None, seeded: dict[str, Any]) -> None:
+    def __init__(
+        self,
+        path: Path,
+        sites_dir: Path | None,
+        seeded: dict[str, Any],
+        available: set[str] | None = None,
+    ) -> None:
         self._path = path
         self._sites_dir = sites_dir
         self._seeded = seeded
+        self._available = available if available is not None else {"vpn", "home"}
         self.on_changed: list[Callable[[dict[str, Any]], None]] = []
 
-    def get(self) -> dict[str, Any]:
+    def load(self) -> tuple[dict[str, Any], bool]:
+        """The settings, and whether the stored ones are unusable: no file means the
+        environment's seed; a file that fails validation is not replaced by the seed for the
+        proxy (render), which keeps the lists it has."""
         try:
-            stored = json.loads(self._path.read_text())
-            return validate(stored, {e["kind"] for e in self._seeded["exits"]})
-        except (OSError, ValueError):
-            return self._seeded
+            text = self._path.read_text()
+        except FileNotFoundError:
+            return annotate(self._seeded, self._available), False
+        except OSError:
+            return annotate(self._seeded, self._available), True
+        try:
+            return annotate(validate(json.loads(text)), self._available), False
+        except ValueError:
+            return annotate(self._seeded, self._available), True
 
-    def render(self, config: dict[str, Any] | None = None) -> None:
-        """Write the proxy's two lists from the settings; the marker tells
-        browser-proxy-sites.sh to leave them to the agent from now on."""
+    def get(self) -> dict[str, Any]:
+        return self.load()[0]
+
+    def render(self, config: dict[str, Any] | None = None, *, managed: bool = False) -> None:
+        """Write the proxy's lists from the settings: the VPN's sites, the home
+        connection's, and the sites whose exit this server doesn't have (Squid refuses
+        those). Stored settings that fail validation leave the lists as they are. The marker
+        that tells browser-proxy-sites.sh to leave the lists to the agent comes only with
+        the user's first save (managed)."""
         if self._sites_dir is None:
             return
-        vpn, home, _country = sites_of(config or self.get())
+        if config is None:
+            config, invalid = self.load()
+            if invalid:
+                log.error(
+                    "The stored browser exits (%s) can't be read: the proxy's lists are left as "
+                    "they are until they are saved again.",
+                    self._path,
+                )
+                return
+        vpn, home, _country = sites_of(config)
         try:
             _atomic(self._sites_dir / "vpn-sites.txt", list_text(vpn), 0o644)
             _atomic(self._sites_dir / "home-sites.txt", list_text(home), 0o644)
-            _atomic(self._sites_dir / MANAGED, "", 0o644)
+            _atomic(
+                self._sites_dir / "blocked-sites.txt",
+                list_text(blocked_of(config), bot_check=False),
+                0o644,
+            )
+            if managed:
+                _atomic(self._sites_dir / MANAGED, "", 0o644)
         except OSError as exc:
             log.warning("The proxy's site lists can't be written (%s): %s", self._sites_dir, exc)
 
     def save(self, config: dict[str, Any]) -> None:
         _atomic(self._path, json.dumps(config, indent=2), 0o600)
-        self.render(config)
+        annotated = annotate(config, self._available)
+        self.render(annotated, managed=True)
         for callback in self.on_changed:
-            callback(config)
+            callback(annotated)
 
 
 class Exits:

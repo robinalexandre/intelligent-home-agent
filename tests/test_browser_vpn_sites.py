@@ -35,20 +35,23 @@ def shell() -> str:
 
 
 def write_sites(out: Path, sites: str, home: str = "", proxy: str = "") -> str:
+    (out / "lists").mkdir(exist_ok=True)
     subprocess.run(
         [shell(), str(SCRIPT)],
         check=True,
         env={
             "PATH": "/usr/bin:/bin",
             "SITES_DIR": str(out),
+            "LISTS_DIR": str(out / "lists"),
             "BROWSER_VPN_SITES": sites,
             "BROWSER_HOME_SITES": home,
             "BROWSER_HOME_PROXY": proxy,
         },
     )
-    for name in ("vpn-sites.txt", "home-sites.txt", "home-peer.conf"):
-        assert (out / name).stat().st_mode & 0o777 == 0o644
-    return (out / "vpn-sites.txt").read_text()
+    assert (out / "home-peer.conf").stat().st_mode & 0o777 == 0o644
+    for name in ("vpn-sites.txt", "home-sites.txt"):
+        assert (out / "lists" / name).stat().st_mode & 0o777 == 0o644
+    return (out / "lists" / "vpn-sites.txt").read_text()
 
 
 def test_each_site_is_written_with_its_subdomains_one_per_line(tmp_path):
@@ -59,13 +62,29 @@ def test_each_site_is_written_with_its_subdomains_one_per_line(tmp_path):
     )
     assert write_sites(tmp_path, "") == ""
     assert write_sites(tmp_path, " , ") == ""
+    # The home peer and the addresses stay out of the folder the agent writes in.
     assert sorted(p.name for p in tmp_path.iterdir()) == [
         "agent-src.txt",
         "browser-src.txt",
         "home-peer.conf",
+        "lists",
+    ]
+    assert sorted(p.name for p in (tmp_path / "lists").iterdir()) == [
+        "blocked-sites.txt",
         "home-sites.txt",
         "vpn-sites.txt",
     ]
+
+
+def test_the_lists_the_agent_manages_are_left_alone_from_its_first_save(tmp_path):
+    write_sites(tmp_path, "shop.example")
+    lists = tmp_path / "lists"
+    (lists / "vpn-sites.txt").write_text(".mine.example\n")
+    # No marker yet: the environment still rules, as at the first start.
+    assert write_sites(tmp_path, "shop.example").startswith(".shop.example")
+    (lists / "managed").write_text("")
+    (lists / "vpn-sites.txt").write_text(".mine.example\n")
+    assert write_sites(tmp_path, "other.example") == ".mine.example\n"
 
 
 def test_squid_takes_the_browser_and_agent_addresses_from_files(tmp_path):
@@ -78,6 +97,7 @@ def test_squid_takes_the_browser_and_agent_addresses_from_files(tmp_path):
         env={
             "PATH": "/usr/bin:/bin",
             "SITES_DIR": str(tmp_path),
+            "LISTS_DIR": str(tmp_path / "lists"),
             "PROXY_BROWSER_SRC": "10.1.0.10/32",
             "PROXY_AGENT_SRC": "10.1.0.20/32, 10.1.1.20/32",
         },
@@ -89,7 +109,7 @@ def test_squid_takes_the_browser_and_agent_addresses_from_files(tmp_path):
 def test_the_home_sites_get_a_list_of_their_own(tmp_path):
     sites = write_sites(tmp_path, "market.example", home="shop.example, .store.example")
     assert sites.split() == [".market.example", *BOT_CHECK]
-    home = (tmp_path / "home-sites.txt").read_text()
+    home = (tmp_path / "lists" / "home-sites.txt").read_text()
     assert home.split() == [".shop.example", ".store.example", *BOT_CHECK]
 
 
@@ -97,7 +117,7 @@ def test_the_bot_check_goes_out_where_the_site_it_guards_does(tmp_path):
     # A check served from its own domains, seen from this machine's address while the site
     # sees the home's, blocks the browser outright.
     assert write_sites(tmp_path, "", home="shop.example") == ""
-    home = (tmp_path / "home-sites.txt").read_text().split()
+    home = (tmp_path / "lists" / "home-sites.txt").read_text().split()
     assert ".captcha-delivery.com" in home and ".datadome.co" in home
 
 
@@ -125,6 +145,46 @@ def test_a_home_proxy_without_a_port_stops_the_proxy_from_starting(tmp_path):
     assert done.returncode == 1 and "must be http://host:port" in done.stderr
 
 
+def test_squid_is_told_after_the_start_and_when_a_domain_moves_between_lists(tmp_path):
+    # pidof, kill and sleep are stubs: the first sleep moves a domain from one list to the
+    # other, which leaves the two lists run together exactly as they were.
+    lists = tmp_path / "lists"
+    lists.mkdir()
+    (lists / "vpn-sites.txt").write_text(".a.example\n")
+    (lists / "home-sites.txt").write_text(".b.example\n")
+    (lists / "blocked-sites.txt").write_text("")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stubs = {
+        "pidof": "echo 42 7 19",
+        "fake-kill": f'echo "$@" >> {tmp_path}/kills',
+        "sleep": (
+            f"if [ ! -e {tmp_path}/moved ]; then touch {tmp_path}/moved; "
+            f"printf '.b.example\\n' > {lists}/vpn-sites.txt; "
+            f"printf '.a.example\\n' > {lists}/home-sites.txt; fi"
+        ),
+    }
+    for name, body in stubs.items():
+        stub = bin_dir / name
+        stub.write_text(f"#!/bin/sh\n{body}\n")
+        stub.chmod(0o755)
+    script = (ROOT / "compose" / "browser" / "proxy-reload.sh").read_text()
+    # Three rounds instead of for ever.
+    # (kill is a shell builtin, so a stub of it would never run.)
+    script = script.replace("while :; do", "for _round in 1 2 3; do")
+    (tmp_path / "reload.sh").write_text(script.replace("kill -HUP", "fake-kill -HUP"))
+    done = subprocess.run(
+        [shell(), str(tmp_path / "reload.sh")],
+        env={"PATH": f"{bin_dir}:/usr/bin:/bin", "LISTS_DIR": str(lists)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    # One HUP at the start (the master, the lowest number), one for the move, none for nothing.
+    assert (tmp_path / "kills").read_text().splitlines() == ["-HUP 7", "-HUP 7"]
+
+
 def test_the_proxy_reads_what_the_sites_service_wrote():
     services = BROWSER["services"]
     sites, proxy = services["browser-proxy-sites"], services["browser-proxy"]
@@ -140,17 +200,31 @@ def test_the_proxy_reads_what_the_sites_service_wrote():
         in sites["volumes"]
     )
     assert "browser_proxy_sites:/sites" in sites["volumes"]
+    assert "browser_proxy_lists:/lists" in sites["volumes"]
     assert sites["network_mode"] == "none" and sites["restart"] == "no"
     assert proxy["depends_on"] == {
         "browser-proxy-sites": {"condition": "service_completed_successfully"}
     }
     assert "browser_proxy_sites:/etc/squid/sites:ro" in proxy["volumes"]
-    assert "browser_proxy_sites" in BROWSER["volumes"]
+    assert "browser_proxy_lists:/etc/squid/lists:ro" in proxy["volumes"]
+    assert (
+        "browser_proxy_sites" in BROWSER["volumes"] and "browser_proxy_lists" in BROWSER["volumes"]
+    )
+    # The agent writes the lists and nothing else; Squid and the watcher only read them, and
+    # the home peer and the addresses are out of the agent's reach.
+    agent, reload_ = services["agent"], services["browser-proxy-reload"]
+    assert "browser_proxy_lists:/browser-sites" in agent["volumes"]
+    assert not any(v.startswith("browser_proxy_sites") for v in agent["volumes"])
+    assert reload_["volumes"][1] == "browser_proxy_lists:/lists:ro"
+    assert reload_["pid"] == "service:browser-proxy" and reload_["network_mode"] == "none"
 
 
 @pytest.mark.parametrize("squid", [SQUID, SQUID_VPN])
 def test_the_home_sites_go_out_at_home_only_and_the_agent_may_only_wake_them(squid):
-    assert 'acl home_sites dstdomain "/etc/squid/sites/home-sites.txt"' in squid
+    assert 'acl home_sites dstdomain "/etc/squid/lists/home-sites.txt"' in squid
+    # A site whose exit this server doesn't have is refused before anything allows it.
+    assert 'acl blocked_sites dstdomain "/etc/squid/lists/blocked-sites.txt"' in squid
+    assert squid.index("http_access deny blocked_sites") < squid.index("http_access allow browser")
     assert "include /etc/squid/sites/home-peer.conf" in squid
     assert "never_direct allow home_sites" in squid
     assert "always_direct" not in squid
@@ -171,7 +245,7 @@ def test_the_home_sites_go_out_at_home_only_and_the_agent_may_only_wake_them(squ
 
 
 def test_the_vpn_sites_go_through_the_vpn_and_never_direct():
-    assert 'acl vpn_sites dstdomain "/etc/squid/sites/vpn-sites.txt"' in SQUID_VPN
+    assert 'acl vpn_sites dstdomain "/etc/squid/lists/vpn-sites.txt"' in SQUID_VPN
     rules = [line for line in SQUID_VPN.splitlines() if "vpn_sites" in line and "acl " not in line]
     assert rules == ["cache_peer_access vpn allow vpn_sites", "never_direct allow vpn_sites"]
     # The abroad window's own route is untouched, a home site never takes the VPN, and the

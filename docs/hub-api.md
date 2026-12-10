@@ -3897,6 +3897,10 @@ Node = {"id": "100.80.208.22", "name": "pi-agence", "dns": "pi-agence.tail.ts.ne
         "type": "kernel" | "userspace"}
 ```
 
+- An exit, and each rule pointing at it, carries `"unavailable": true` when this server has no
+  such exit (no VPN, no home connection): the rule stays listed and the site is refused, not
+  sent directly. `PUT` accepts such exits and rules and keeps them; an app should not offer
+  to create one.
 - One exit of each kind at most, and a site has one rule. A site with no rule, or a `direct`
   rule, goes out directly. `PUT` without a `direct` exit adds it.
 - `exits[].node` is a node's `id`, `name` or `dns`; it must be one of `nodes`, and the stored

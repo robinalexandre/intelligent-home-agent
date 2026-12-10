@@ -3320,6 +3320,7 @@ def serve_browser_exits(
             vpn_country=settings.browser_vpn_country or "",
             home_node=settings.browser_home_exit_node,
         ),
+        available,
     )
     held = Exits(store, available, control, browser)
     store.render()

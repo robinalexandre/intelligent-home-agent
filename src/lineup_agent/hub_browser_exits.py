@@ -80,7 +80,7 @@ async def write_exits(request: Request, me: AppDevice) -> Response:
     held = _exits(request)
     body = await read_json(request)
     try:
-        config = validate(body, held.available)
+        config = validate(body)
     except ExitsError as exc:
         raise invalid(exc.field, str(exc)) from exc
     wanted = home_node_of(config)

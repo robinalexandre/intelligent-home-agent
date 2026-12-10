@@ -16,6 +16,7 @@ set -eu
 
 BOT_CHECK_SITES="${BOT_CHECK_SITES-captcha-delivery.com,datadome.co}"
 OUT="${SITES_DIR:-/sites}"
+LISTS="${LISTS_DIR:-/lists}"
 
 write_list() {
   sites="$1"
@@ -62,12 +63,19 @@ write_addresses() {
 
 write_addresses "${PROXY_BROWSER_SRC:-10.89.42.10/32}" "$OUT/browser-src.txt"
 write_addresses "${PROXY_AGENT_SRC:-10.89.42.20/32}" "$OUT/agent-src.txt"
-# The agent writes the two lists from the exits set in the app (browser_exits.py) and leaves
-# a "managed" file beside them: from then on the settings rule, and the variables above are
-# only the first values they were seeded with. The agent's user writes in this folder.
-chmod 777 "$OUT"
-if [ ! -e "$OUT/managed" ]; then
-  write_list "${BROWSER_VPN_SITES:-}" "$OUT/vpn-sites.txt"
-  write_list "${BROWSER_HOME_SITES:-}" "$OUT/home-sites.txt"
-fi
 write_peer "$OUT/home-peer.conf"
+
+# The site lists live in a folder of their own, which the agent writes from the exits set in
+# the app (browser_exits.py) and Squid only reads: the home peer and the addresses above
+# stay where the agent can't reach them. Its user owns the folder. The agent leaves a
+# "managed" file there when the user first saves a change: from then on the settings rule,
+# and the variables above are only the first values the lists were seeded with.
+chown "${AGENT_UID:-10001}" "$LISTS" 2>/dev/null || true
+chmod 755 "$LISTS"
+if [ ! -e "$LISTS/managed" ]; then
+  write_list "${BROWSER_VPN_SITES:-}" "$LISTS/vpn-sites.txt"
+  write_list "${BROWSER_HOME_SITES:-}" "$LISTS/home-sites.txt"
+fi
+# Squid refuses to start without this one: the sites whose exit this server doesn't have.
+[ -e "$LISTS/blocked-sites.txt" ] || : > "$LISTS/blocked-sites.txt"
+chown "${AGENT_UID:-10001}" "$LISTS"/*.txt 2>/dev/null || true

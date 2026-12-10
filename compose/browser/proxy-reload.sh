@@ -5,16 +5,19 @@
 # in the home peer or in the addresses still waits for a restart of browser-proxy.
 set -eu
 
-DIR="${SITES_DIR:-/sites}"
+DIR="${LISTS_DIR:-/lists}"
 EVERY="${RELOAD_EVERY:-5}"
 
+# One checksum per file, with its name: a domain moved from one list to another changes two
+# of them, where the checksum of the lists run together would not change at all.
 state() {
-  cat "$DIR/vpn-sites.txt" "$DIR/home-sites.txt" 2>/dev/null | cksum
+  cksum "$DIR/vpn-sites.txt" "$DIR/home-sites.txt" "$DIR/blocked-sites.txt" 2>/dev/null || true
 }
 
-last=$(state)
+# Empty at first, so that one HUP follows the start: the lists may have changed while this
+# watcher was down.
+last=""
 while :; do
-  sleep "$EVERY"
   now=$(state)
   if [ "$now" != "$last" ]; then
     # The master is the lowest process number of the "squid" ones.
@@ -26,4 +29,5 @@ while :; do
       echo "browser-proxy-reload: Squid not found, will try again." >&2
     fi
   fi
+  sleep "$EVERY"
 done

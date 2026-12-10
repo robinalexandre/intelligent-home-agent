@@ -1647,6 +1647,30 @@ async def test_a_site_reached_through_the_vpn_keeps_the_users_session_and_cookie
     assert blocking._hold.until - browser_module.time.monotonic() > browser_module.VPN_HOLD_SECONDS
 
 
+async def test_a_new_vpn_country_drops_the_held_tunnel_and_reconnects(blocking, ctx):
+    login = tools(blocking)["request_login"].handler
+    await login({"url": "https://www.shop.example/login"}, ctx)
+    assert blocking.vpn.connected == ["Spain"] and blocking._hold.country == "Spain"
+
+    # The country changed in the app: the hold is for Spain, the next use must be in France.
+    blocking.set_sites(["shop.example"], [], "France")
+    snap = await tools(blocking)["browser_open"].handler({"url": "https://www.shop.example/"}, ctx)
+    assert blocking.vpn.connected == ["Spain", "France"]
+    assert blocking._hold.country == "France" and snap["seen_from"] == "Madrid, France"
+    # The new hold is shared as before: no third connection.
+    await tools(blocking)["browser_open"].handler({"url": "https://www.shop.example/b"}, ctx)
+    assert blocking.vpn.connected == ["Spain", "France"]
+
+
+async def test_a_window_abroad_does_not_reuse_a_tunnel_held_for_another_country(blocking, ctx):
+    await tools(blocking)["request_login"].handler({"url": "https://www.shop.example/"}, ctx)
+    blocking.set_sites(["shop.example"], [], "France")
+    # The old hold would have lent its Spain exit to a window asked for France.
+    abroad = await blocking.go_abroad(ctx, "France")
+    assert blocking.vpn.connected == ["Spain", "France"]
+    assert blocking._hold is None and abroad.exit.country == "France"
+
+
 async def test_a_site_reached_through_the_vpn_says_so_in_the_tools(blocking):
     description = tools(blocking)["browser_open"].description
     assert "VPN in Spain (shop.example)" in description and "no country" in description

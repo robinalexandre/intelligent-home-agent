@@ -46,8 +46,10 @@ def test_the_environment_seeds_the_settings():
     # A site named for both goes home, as the proxy always sent it.
     both = seeded(vpn_sites=["a.example"], home_sites=["a.example"])
     assert both["rules"] == [{"domain": "a.example", "exit": "home"}]
-    # No VPN on this server: its sites are not rules.
-    assert seeded(vpn=False, vpn_sites=["a.example"])["rules"] == []
+    # No VPN on this server: the site keeps its rule, to be refused rather than sent direct.
+    nothing = seeded(vpn=False, vpn_sites=["a.example"])
+    assert nothing["rules"] == [{"domain": "a.example", "exit": "vpn"}]
+    assert [e["kind"] for e in nothing["exits"]] == ["direct", "vpn", "home"]
 
 
 def test_the_settings_are_checked():
@@ -55,14 +57,12 @@ def test_the_settings_are_checked():
         {
             "exits": [{"kind": "vpn", "country": " Spain "}, {"kind": "home", "node": "pi"}],
             "rules": [{"domain": "Shop.Example.", "exit": "vpn"}],
-        },
-        {"vpn", "home"},
+        }
     )
     assert ok["exits"][0] == {"id": "direct", "kind": "direct"}
     assert ok["exits"][1]["country"] == "Spain"
     assert ok["rules"] == [{"domain": "shop.example", "exit": "vpn"}]
     for bad, field in [
-        ({"exits": [{"kind": "vpn"}], "rules": []}, "exits"),
         ({"exits": [{"kind": "tor"}], "rules": []}, "exits"),
         ({"exits": [{"kind": "home"}, {"kind": "home"}], "rules": []}, "exits"),
         ({"exits": [], "rules": [{"domain": "not a domain", "exit": "direct"}]}, "rules"),
@@ -75,7 +75,7 @@ def test_the_settings_are_checked():
         ([], "body"),
     ]:
         with pytest.raises(ExitsError) as caught:
-            validate(bad, {"home"})
+            validate(bad)
         assert caught.value.field == field
 
 
@@ -95,6 +95,7 @@ def test_the_proxy_lists_are_rendered_from_the_settings(tmp_path):
     sites = tmp_path / "sites"
     assert (sites / "home-sites.txt").read_text().split() == [".shop.example", *BOT]
     assert (sites / "vpn-sites.txt").read_text() == ""
+    assert (sites / "blocked-sites.txt").read_text() == ""
     assert (sites / "managed").exists()
     assert (sites / "home-sites.txt").stat().st_mode & 0o777 == 0o644
     assert store.get() == config and changes == [config]
@@ -106,6 +107,73 @@ def test_the_environment_rules_until_a_change_is_saved(tmp_path):
     assert store.get()["rules"] == [{"domain": "a.example", "exit": "vpn"}]
     (tmp_path / "exits.json").write_text("not json")
     assert store.get()["rules"] == [{"domain": "a.example", "exit": "vpn"}]
+
+
+def test_a_site_whose_exit_this_server_lacks_is_refused_not_sent_direct(tmp_path):
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    config = {
+        "exits": [
+            {"id": "direct", "kind": "direct"},
+            {"id": "vpn", "kind": "vpn", "country": "Spain"},
+            {"id": "home", "kind": "home", "node": ""},
+        ],
+        "rules": [
+            {"domain": "shop.example", "exit": "vpn"},
+            {"domain": "market.example", "exit": "home"},
+        ],
+    }
+    store = ExitsStore(tmp_path / "exits.json", sites, seeded(), {"home"})
+    store.save(config)
+    saved = store.get()
+    # Both stay listed, the one without an exit here marked, and the lists say where each goes.
+    assert saved["rules"] == [
+        {"domain": "shop.example", "exit": "vpn", "unavailable": True},
+        {"domain": "market.example", "exit": "home"},
+    ]
+    assert [e.get("unavailable") for e in saved["exits"]] == [None, True, None]
+    assert (sites / "vpn-sites.txt").read_text() == ""
+    assert (sites / "home-sites.txt").read_text().split() == [".market.example", *BOT]
+    # Refused outright: the bot check's domains don't ride with this list.
+    assert (sites / "blocked-sites.txt").read_text() == ".shop.example\n"
+    assert sites_of(saved) == ([], ["market.example"], "Spain")
+
+
+def test_the_lists_are_not_written_as_managed_before_the_first_save(tmp_path):
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    store = ExitsStore(tmp_path / "exits.json", sites, seeded(vpn_sites=["a.example"]))
+    store.render()
+    assert (sites / "vpn-sites.txt").read_text().startswith(".a.example")
+    assert not (sites / "managed").exists()
+    store.save(store.get())
+    assert (sites / "managed").exists()
+
+
+def test_stored_settings_that_fail_validation_leave_the_lists_as_they_are(tmp_path, caplog):
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    store = ExitsStore(tmp_path / "exits.json", sites, seeded(vpn_sites=["env.example"]))
+    store.save(
+        {
+            "exits": [{"id": "direct", "kind": "direct"}, {"id": "vpn", "kind": "vpn"}],
+            "rules": [{"domain": "mine.example", "exit": "vpn"}],
+        }
+    )
+    before = {p.name: p.read_text() for p in sites.iterdir()}
+    assert ".mine.example" in before["vpn-sites.txt"]
+    for broken in ("not json", '{"exits": [{"kind": "tor"}], "rules": []}', "[]"):
+        (tmp_path / "exits.json").write_text(broken)
+        store.render()
+        assert {p.name: p.read_text() for p in sites.iterdir()} == before
+        config, invalid = store.load()
+        assert invalid and config["rules"] == [{"domain": "env.example", "exit": "vpn"}]
+    assert "can't be read" in caplog.text
+    # A readable file is rendered again, and a missing one is the environment's seed.
+    store.save({"exits": [], "rules": []})
+    assert (sites / "vpn-sites.txt").read_text() == ""
+    (tmp_path / "exits.json").unlink()
+    assert store.load()[1] is False
 
 
 def test_the_browser_tools_take_the_exits_the_app_set(tmp_path):
