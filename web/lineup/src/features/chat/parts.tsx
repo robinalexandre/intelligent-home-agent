@@ -1,6 +1,6 @@
 /** One message of the thread, by kind (docs/hub-api.md §20.2), and what it carries. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { chatFile, type ChatFile, type ChatMessage, type Chosen, type Decision } from '../../api/chat';
 import { hub } from '../../api/hub';
 import { Icon } from '../../design/Icon';
@@ -193,16 +193,76 @@ function ChoiceView({ message, onAnswer }: { message: ChatMessage; onAnswer: (id
   );
 }
 
+/** What a reply shows of the message it quotes: its words, else its transcript, else what it holds. */
+export function quoteText(message: ChatMessage): string {
+  const words = (message.text || message.transcript || message.items.map((item) => item.summary).join(' ')).replace(/\s+/g, ' ').trim();
+  return words || chatCopy.composer.quotedOther;
+}
+
+export function whoSaid(message: ChatMessage): string {
+  return message.role === 'user' ? chatCopy.you : chatCopy.assistant;
+}
+
+const HOLD_TO_REPLY_MS = 500;
+
+/** Reply to a message: a button shown on hover or focus, and a long press on a touch screen. */
+function useReply(message: ChatMessage, onReply: ((message: ChatMessage) => void) | undefined) {
+  const timer = useRef<number | null>(null);
+  const cancel = () => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => cancel, []);
+  if (!onReply || message.kind === 'notice') return { button: null, press: {} };
+  const button = (
+    <button
+      type="button"
+      className="chat-message__reply button button--icon"
+      onClick={() => onReply(message)}
+      aria-label={chatCopy.composer.reply}
+      title={chatCopy.composer.reply}
+    >
+      <Icon name="reply" size={14} />
+    </button>
+  );
+  const press = {
+    onPointerDown: (event: PointerEvent<HTMLElement>) => {
+      if (event.pointerType === 'mouse') return;
+      cancel();
+      timer.current = window.setTimeout(() => {
+        timer.current = null;
+        onReply(message);
+      }, HOLD_TO_REPLY_MS);
+    },
+    onPointerUp: cancel,
+    onPointerMove: cancel,
+    onPointerCancel: cancel,
+  };
+  return { button, press };
+}
+
+function Quote({ message }: { message: ChatMessage }) {
+  return (
+    <blockquote className="chat-quote">
+      <span className="chat-quote__who t-caption">{whoSaid(message)}</span>
+      <span className="chat-quote__text t-footnote">{quoteText(message)}</span>
+    </blockquote>
+  );
+}
+
 export interface MessageProps {
   message: ChatMessage;
   first: boolean;
+  quoted?: ChatMessage;
+  onReply?: (message: ChatMessage) => void;
   onDecide: (decision: Decision, items: Chosen[]) => Promise<unknown>;
   onAnswer: (id: string, selected: string[]) => Promise<void>;
 }
 
-export function MessageView({ message, first, onDecide, onAnswer }: MessageProps) {
+export function MessageView({ message, first, quoted, onReply, onDecide, onAnswer }: MessageProps) {
   const time = parseInstant(message.created_at);
   const stamp = time ? <time dateTime={message.created_at}>{clock(time)}</time> : null;
+  const reply = useReply(message, onReply);
   if (message.kind === 'notice') {
     return (
       <div className="chat-notice t-footnote" role="note">
@@ -213,15 +273,19 @@ export function MessageView({ message, first, onDecide, onAnswer }: MessageProps
   }
   if (message.role === 'user') {
     return (
-      <article className="chat-message chat-message--user" aria-label={chatCopy.you}>
-        <div className="chat-bubble">
-          <Files files={message.files} />
-          {message.kind === 'voice' ? (
-            <p className="chat-transcript t-footnote">
-              {message.transcript ? message.transcript : <span className="t-secondary">{chatCopy.voice.transcribing}</span>}
-            </p>
-          ) : null}
-          {message.text ? <p className="chat-bubble__text">{message.text}</p> : null}
+      <article className="chat-message chat-message--user" aria-label={chatCopy.you} {...reply.press}>
+        <div className="chat-message__line">
+          {reply.button}
+          <div className="chat-bubble">
+            {quoted ? <Quote message={quoted} /> : null}
+            <Files files={message.files} />
+            {message.kind === 'voice' ? (
+              <p className="chat-transcript t-footnote">
+                {message.transcript ? message.transcript : <span className="t-secondary">{chatCopy.voice.transcribing}</span>}
+              </p>
+            ) : null}
+            {message.text ? <p className="chat-bubble__text">{message.text}</p> : null}
+          </div>
         </div>
         <span className="chat-message__meta t-caption">{stamp}</span>
       </article>
@@ -248,7 +312,10 @@ export function MessageView({ message, first, onDecide, onAnswer }: MessageProps
     <article
       className={`chat-message chat-message--assistant chat-message--${message.kind}${message.reply_to ? ' is-reply' : ''}`}
       aria-label={chatCopy.assistant}
+      {...reply.press}
     >
+      {reply.button}
+      {quoted ? <Quote message={quoted} /> : null}
       {first ? (
         <header className="chat-message__who t-footnote">
           <Icon name="sparkles" size={13} />

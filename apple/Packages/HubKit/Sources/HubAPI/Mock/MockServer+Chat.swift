@@ -241,7 +241,8 @@ extension MockServer {
         }
         let turnID = "t_\(db.nextHex(12))"
         let message = db.appendChat(
-            role: .user, kind: voice ? .voice : .text, text: text, files: files, turn: turnID, device: "d_mock")
+            role: .user, kind: voice ? .voice : .text, text: text, files: files, turn: turnID, replyTo: body.replyTo,
+            device: "d_mock")
         let turn = ChatTurn(id: turnID, status: .queued, message: message.id, createdAt: db.clock.now)
         db.chat.turns[turnID] = turn
         db.chat.open.append(MockChat.OpenTurn(turn: turn, text: text, hasFiles: !files.isEmpty, hasVoice: voice, sent: Date()))

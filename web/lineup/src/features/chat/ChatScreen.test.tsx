@@ -226,6 +226,29 @@ describe('Discussion', () => {
     expect(screen.getByRole('status', { name: 'Sam travaille' })).toBeInTheDocument();
   });
 
+  it('replies to any message: a quote bar over the composer, reply_to sent, the quote shown', async () => {
+    const sent = message(5, { role: 'user', text: 'Which two?', device: 'd_1', reply_to: 'm_2' });
+    const { calls } = open({
+      'POST /hub/v1/chat/messages': {
+        status: 202,
+        body: { message: sent, turn: { id: 't_1', status: 'queued', message: 'm_5', reply: null } },
+      },
+    });
+    await screen.findByText('Read the offer');
+    const buttons = screen.getAllByRole('button', { name: 'Répondre' });
+    await userEvent.click(buttons[1]!);
+    expect(screen.getByText('Réponse à Sam')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Which two?{Enter}');
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/hub/v1/chat/messages')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/hub/v1/chat/messages')!.body).toEqual({
+      text: 'Which two?',
+      reply_to: 'm_2',
+    });
+    expect(await screen.findByText('Which two?', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText('Réponse à Sam')).not.toBeInTheDocument();
+    expect(document.querySelectorAll('.chat-quote').length).toBe(1);
+  });
+
   it('shows what the assistant does while it works, and stops it', async () => {
     const working = { ...THREAD, working: true, turn: 't_9', since: new Date().toISOString(), progress: 'Reading the inbox' };
     const { calls } = open(

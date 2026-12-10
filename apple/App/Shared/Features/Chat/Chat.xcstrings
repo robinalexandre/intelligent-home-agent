@@ -2270,6 +2270,45 @@
         }
       }
     },
+    "chat.reply" : {
+      "comment" : "Swipe action and context-menu item on a message: reply to it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reply" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Responder" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Répondre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回复" } }
+      }
+    },
+    "chat.reply.cancel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Cancel the reply" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cancelar la respuesta" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Annuler la réponse" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "取消回复" } }
+      }
+    },
+    "chat.reply.file" : {
+      "comment" : "What a quote shows when the message quoted holds no text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "File or card" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Archivo o tarjeta" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fichier ou carte" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "文件或卡片" } }
+      }
+    },
+    "chat.reply.to %@" : {
+      "comment" : "The quote bar over the composer; the argument is who said it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Replying to %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Respondiendo a %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Réponse à %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "回复 %@" } }
+      }
+    },
     "chat.composer.remove %@" : {
       "extractionState" : "manual",
       "localizations" : {

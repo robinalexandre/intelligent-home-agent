@@ -46,6 +46,10 @@ struct ChatComposer: View {
                     .transition(.opacity)
                     .onTapGesture { self.notice = nil }
             }
+            if let replying = store.replying {
+                ReplyBar(message: replying) { withAnimation(HubMotion.spring) { store.cancelReply() } }
+                    .transition(.opacity)
+            }
             if !attachments.isEmpty, !recorder.isActive {
                 AttachmentStrip(attachments: attachments, removable: true) { id in
                     withAnimation(HubMotion.spring) { attachments.removeAll { $0.id == id } }
@@ -69,6 +73,10 @@ struct ChatComposer: View {
         .background(.bar)
         .animation(HubMotion.spring, value: recorder.phase)
         .animation(HubMotion.spring, value: attachments)
+        .animation(HubMotion.spring, value: store.replying?.id)
+        .onChange(of: store.replying?.id) { _, id in
+            if id != nil { focused = true }
+        }
         .sensoryFeedback(.impact(weight: .medium), trigger: recorder.phase == .recording)
         .sensoryFeedback(.impact(weight: .light), trigger: lockTrigger)
         .sensoryFeedback(.impact(weight: .light), trigger: sendTrigger)

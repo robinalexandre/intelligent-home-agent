@@ -472,11 +472,20 @@ public struct ChatMessageIn: Codable, Hashable, Sendable {
     /// Sent from a locked device (§20.3): the turn reads, every write waits for a tap. Left
     /// out of the body when false.
     public var locked: Bool?
+    /// The id of the message this one replies to; the hub quotes it to the assistant. Left out
+    /// of the body when absent (a hub that predates it refuses an unknown field).
+    public var replyTo: String?
 
-    public init(text: String, files: [ChatUpload]? = nil, locked: Bool = false) {
+    public init(text: String, files: [ChatUpload]? = nil, locked: Bool = false, replyTo: String? = nil) {
         self.text = text
         self.files = files?.isEmpty == true ? nil : files
         self.locked = locked ? true : nil
+        self.replyTo = replyTo
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case text, files, locked
+        case replyTo = "reply_to"
     }
 }
 

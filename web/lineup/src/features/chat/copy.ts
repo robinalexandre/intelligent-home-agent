@@ -81,6 +81,10 @@ const fr = {
     tooMuch: 'Les fichiers dépassent 15 Mo ensemble.',
     dropHere: 'Dépose les fichiers pour les joindre',
     failed: 'Le message n’est pas parti. Réessaie.',
+    reply: 'Répondre',
+    replyingTo: (who: string) => `Réponse à ${who}`,
+    cancelReply: 'Annuler la réponse',
+    quotedOther: 'Fichier ou carte',
   },
   voice: {
     record: 'Message vocal',
@@ -275,6 +279,10 @@ const en: typeof fr = {
     tooMuch: 'The files are over 15 MB together.',
     dropHere: 'Drop the files to attach them',
     failed: 'The message didn’t go out. Try again.',
+    reply: 'Reply',
+    replyingTo: (who: string) => `Replying to ${who}`,
+    cancelReply: 'Cancel the reply',
+    quotedOther: 'File or card',
   },
   voice: {
     record: 'Voice message',
@@ -468,6 +476,10 @@ const es: typeof fr = {
     tooMuch: 'Los archivos superan los 15 MB en total.',
     dropHere: 'Suelta los archivos para adjuntarlos',
     failed: 'El mensaje no se ha enviado. Vuelve a intentarlo.',
+    reply: 'Responder',
+    replyingTo: (who: string) => `Respondiendo a ${who}`,
+    cancelReply: 'Cancelar la respuesta',
+    quotedOther: 'Archivo o tarjeta',
   },
   voice: {
     record: 'Mensaje de voz',
@@ -661,6 +673,10 @@ const zh: typeof fr = {
     tooMuch: '文件总大小超过 15 MB。',
     dropHere: '松开即可添加文件',
     failed: '消息没有发出去，再试一次。',
+    reply: '回复',
+    replyingTo: (who: string) => `回复 ${who}`,
+    cancelReply: '取消回复',
+    quotedOther: '文件或卡片',
   },
   voice: {
     record: '语音消息',

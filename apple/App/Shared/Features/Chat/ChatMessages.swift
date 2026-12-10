@@ -5,9 +5,26 @@ import SwiftUI
 /// One message of the thread, drawn by its kind (API §20.2).
 struct ChatMessageRow: View {
     let message: ChatMessage
+    @Environment(ChatStore.self) private var store
 
     var body: some View {
-        content.guardsLinks(of: message)
+        if message.kind == .notice || message.kind == .progress {
+            content.guardsLinks(of: message)
+        } else {
+            VStack(alignment: message.isFromUser ? .trailing : .leading, spacing: Spacing.xs) {
+                if let quoted = store.quoted(by: message) {
+                    QuoteBlock(message: quoted)
+                }
+                content.guardsLinks(of: message)
+            }
+            .frame(maxWidth: .infinity, alignment: message.isFromUser ? .trailing : .leading)
+            .modifier(SwipeToReply(message: message))
+            .contextMenu {
+                Button(ChatCopy.string("chat.reply"), systemImage: "arrowshape.turn.up.left") {
+                    store.reply(to: message)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -33,6 +50,124 @@ struct ChatMessageRow: View {
         case .text, .unknown:
             if message.isFromUser { UserMessage(message: message) } else { AssistantMessage(message: message) }
         }
+    }
+}
+
+extension ChatMessage {
+    /// What a quote of this message shows: its words, else what it said aloud, else what its card holds.
+    var quoteText: String {
+        let words = [text, transcript ?? "", items.map(\.summary).joined(separator: " ")]
+            .map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            .first { !$0.isEmpty }
+        return words ?? ChatCopy.string("chat.reply.file")
+    }
+}
+
+/// Who a quote or the quote bar names: "Toi" for the user's words, the assistant's name for the rest.
+private struct QuoteAuthor {
+    static func name(of message: ChatMessage, assistant: String) -> String {
+        message.isFromUser ? ChatCopy.string("chat.message.you") : assistant
+    }
+}
+
+/// The message a reply answers, small and tinted above the reply.
+private struct QuoteBlock: View {
+    let message: ChatMessage
+    @Environment(HubCapabilities.self) private var capabilities
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            RoundedRectangle(cornerRadius: 1.5).fill(Color.hub.tint).frame(width: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(QuoteAuthor.name(of: message, assistant: capabilities.assistantName))
+                    .font(.hub.footnote.weight(.semibold))
+                    .foregroundStyle(Color.hub.tint)
+                Text(message.quoteText)
+                    .font(.hub.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, Spacing.xs)
+        .padding(.horizontal, Spacing.s)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: Radius.thumbnail, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The quote bar above the composer: who said it, what it said, and a way to drop the reply.
+struct ReplyBar: View {
+    let message: ChatMessage
+    let cancel: () -> Void
+    @Environment(HubCapabilities.self) private var capabilities
+
+    var body: some View {
+        HStack(spacing: Spacing.s) {
+            RoundedRectangle(cornerRadius: 1.5).fill(Color.hub.tint).frame(width: 3)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(ChatCopy.text("chat.reply.to \(QuoteAuthor.name(of: message, assistant: capabilities.assistantName))"))
+                    .font(.hub.footnote.weight(.semibold))
+                    .foregroundStyle(Color.hub.tint)
+                Text(message.quoteText)
+                    .font(.hub.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: Spacing.s)
+            Button(action: cancel) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.secondary)
+                    .frame(width: HubSize.touchTarget, height: HubSize.touchTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(ChatCopy.string("chat.reply.cancel"))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// Drag a message to the right to reply to it, as in a messaging app. Where there is no touch
+/// (the Mac) the context menu does it.
+private struct SwipeToReply: ViewModifier {
+    let message: ChatMessage
+    @Environment(ChatStore.self) private var store
+    @State private var offset: CGFloat = 0
+    @State private var triggered = 0
+    private let threshold: CGFloat = 56
+
+    func body(content: Content) -> some View {
+        #if os(iOS)
+            content
+                .offset(x: offset)
+                .background(alignment: .leading) {
+                    Image(systemName: "arrowshape.turn.up.left.circle.fill")
+                        .font(.title2)
+                        .foregroundStyle(Color.hub.tint)
+                        .opacity(min(1, Double(offset / threshold)))
+                        .scaleEffect(min(1, 0.5 + offset / threshold / 2))
+                        .accessibilityHidden(true)
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 24)
+                        .onChanged { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
+                            let next = min(max(0, value.translation.width) * 0.7, threshold + 16)
+                            if offset < threshold, next >= threshold { triggered += 1 }
+                            offset = next
+                        }
+                        .onEnded { _ in
+                            if offset >= threshold { store.reply(to: message) }
+                            withAnimation(HubMotion.spring) { offset = 0 }
+                        }
+                )
+                .sensoryFeedback(.impact(weight: .light), trigger: triggered)
+                .accessibilityAction(named: ChatCopy.string("chat.reply")) { store.reply(to: message) }
+        #else
+            content
+        #endif
     }
 }
 

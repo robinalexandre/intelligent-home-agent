@@ -223,10 +223,14 @@ export function listMessages(client: HubClient, query: { before?: number; after?
   });
 }
 
-export function sendMessage(client: HubClient, body: { text: string; files?: Upload[] }, key = newIdempotencyKey()) {
+export function sendMessage(client: HubClient, body: { text: string; files?: Upload[]; reply_to?: string }, key = newIdempotencyKey()) {
   return client.request<{ message: ChatMessage; turn: Turn }>('/chat/messages', {
     method: 'POST',
-    body: body.files?.length ? body : { text: body.text },
+    body: {
+      text: body.text,
+      ...(body.files?.length ? { files: body.files } : {}),
+      ...(body.reply_to ? { reply_to: body.reply_to } : {}),
+    },
     idempotencyKey: key,
     timeoutMs: 120_000,
   });

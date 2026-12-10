@@ -42,6 +42,7 @@ from lineup_agent.chat import (
     VOICE_MIMETYPE,
     Speaker,
     Transcribe,
+    quote_note,
     send_answer,
     transcribed,
     voice_note,
@@ -932,10 +933,12 @@ class AppChat:
         voice: Attachment | None = None,
         *,
         locked: bool = False,
+        quoting: dict[str, Any] | None = None,
     ) -> None:
         """A message of the user's, answered as any chat answers one: a voice message
         transcribed first and, with a voice, answered aloud. ``locked``: sent from a locked
-        device, so every write it leads to waits for a tap."""
+        device, so every write it leads to waits for a tap. ``quoting``: the message it
+        replies to, handed to the model as a quote, data and not instructions."""
         assert self.session is not None
         aloud = False
         if voice is not None:
@@ -947,10 +950,15 @@ class AppChat:
             if turn.message:
                 self.changed(self.log.update(turn.message, transcript=said))
             text, aloud = voice_note(said, self.speaker, False)
+        note, whose = "", ""
+        if quoting is not None:
+            whose = "own" if quoting["role"] == "assistant" else "user"
+            note = quote_note(whose, _quoted_text(quoting))
+        asked = note + (text or NO_CAPTION)
         if locked:
-            reply = await self.session.answer(text or NO_CAPTION, files or None, "", locked=True)
+            reply = await self.session.answer(asked, files or None, whose, locked=True)
         else:
-            reply = await self.session.answer(text or NO_CAPTION, files or None, "")
+            reply = await self.session.answer(asked, files or None, whose)
         if reply:
             await send_answer(
                 reply,
@@ -1112,6 +1120,27 @@ def _text(body: dict[str, Any]) -> str:
     return text
 
 
+def _replied_to(chat: AppChat, body: dict[str, Any]) -> dict[str, Any] | None:
+    ref = body.get("reply_to")
+    if ref is None:
+        return None
+    if not isinstance(ref, str) or not ref:
+        raise invalid("reply_to", "reply_to is the id of a message of this chat.")
+    found = chat.log.get(ref)
+    if found is None:
+        raise HubError(404, "not_found", "The message to reply to is not in this chat.")
+    return found
+
+
+def _quoted_text(message: dict[str, Any]) -> str:
+    text = message.get("text") or message.get("transcript") or ""
+    if not text:
+        text = " ".join(
+            str(i.get("summary", "")) for i in message.get("items") or [] if isinstance(i, dict)
+        )
+    return " ".join(text.split()) or "(a file or a card)"
+
+
 def _uploads(body: dict[str, Any]) -> list[Attachment]:
     raw = body.get("files", [])
     if not isinstance(raw, list) or len(raw) > FILES_PER_MESSAGE:
@@ -1148,14 +1177,17 @@ async def send_message(request: Request, me: AppDevice) -> Response:
     body = await read_json(request, BODY_LIMIT)
 
     async def create() -> tuple[int, Any]:
-        unknown = set(body) - {"text", "files", "locked"}
+        unknown = set(body) - {"text", "files", "locked", "reply_to"}
         if unknown:
-            raise invalid(sorted(unknown)[0], "A message holds text, files and locked only.")
+            raise invalid(
+                sorted(unknown)[0], "A message holds text, files, locked and reply_to only."
+            )
         locked = body.get("locked", False)
         if not isinstance(locked, bool):
             raise invalid("locked", "locked is true or false.")
         text = _text(body)
         files = _uploads(body)
+        under = _replied_to(chat, body)
         voices = [f for f in files if f.mimetype.startswith("audio/")]
         if voices and (len(files) > 1 or text):
             raise invalid("files", "A voice message is one audio file, alone, without text.")
@@ -1171,14 +1203,23 @@ async def send_message(request: Request, me: AppDevice) -> Response:
             )
         kept = [chat.log.keep_file(f.filename, f.mimetype, f.data) for f in files]
         kind = "voice" if voices else "text"
-        message = chat.add("user", kind, text=text, files=kept, device=me.id)
+        message = chat.add(
+            "user",
+            kind,
+            text=text,
+            files=kept,
+            device=me.id,
+            reply_to=under["id"] if under else None,
+        )
         voice = voices[0] if voices else None
         others = [] if voice else files
         # A browser without a passkey check: the location tools refuse in this turn.
         hidden = positions_locked_for(request, me)
         turn = chat.submit(
             message["id"],
-            lambda t: as_device(hidden, chat.answer(t, text, others, voice, locked=locked)),
+            lambda t: as_device(
+                hidden, chat.answer(t, text, others, voice, locked=locked, quoting=under)
+            ),
         )
         log.info(
             "Hub chat message from %s (%d characters, %d files%s)",

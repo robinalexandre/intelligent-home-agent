@@ -2790,7 +2790,7 @@ route answers `404 not_found` while it is off.
 |---|---|---|
 | `GET /chat` | | `{"thread": Thread, "threads": [Thread]}`: `lineup`, then the other chats set up |
 | `GET /chat/messages?before=<seq>&after=<seq>&limit=1-100` | | `{"messages": [Message], "before": seq \| null}`, oldest first. No cursor: the latest `limit` (50). `before`: the page before that message; `before` in the answer is the cursor for the next older page, `null` at the start. `after`: what came after (catching up) |
-| `POST /chat/messages` | `{"text": string (0-4000), "files"?: [Upload], "locked"?: bool}`, `Idempotency-Key` | `202 {"message": Message, "turn": Turn}` |
+| `POST /chat/messages` | `{"text": string (0-4000), "files"?: [Upload], "locked"?: bool, "reply_to"?: string}`, `Idempotency-Key` | `202 {"message": Message, "turn": Turn}` |
 | `GET /chat/turns/{id}` | | `{"turn": Turn}` |
 | `POST /chat/turns/{id}/cancel` | | `{"turn": Turn}`; `200` also when it ended already |
 | `GET /chat/events?after=<seq>` | `Accept: text/event-stream`, `Last-Event-ID` | The event stream (§20.4) |
@@ -2883,6 +2883,11 @@ Outcome = {"thread": "lineup",
   reminder, anything kept or sent) waits on a proposals card for the user's tap: nothing
   runs by itself, not even under a standing approval. The app never reads such a reply
   aloud on the locked device: it comes as the usual `chat.reply` push.
+- **`reply_to`** (optional): the id of a message of this chat the new one replies to, any
+  message (the user's, the assistant's, a report or an alert). It is kept on the message
+  (`reply_to`) and the model reads the quoted text as data, as for a reply on WhatsApp: a
+  quoted assistant message that read others' content keeps the turn's writes waiting. An
+  unknown id answers `404 not_found`; apps that don't send it work as before.
 - **Files**: 4 at most, 10 MiB each once decoded, 15 MiB together (`413`); images, PDF,
   text and office files as on WhatsApp. A file is content written by others, like an
   email: in that turn the assistant does no home control nor web search, and its writes

@@ -32,6 +32,13 @@ struct ChatTests {
         #expect(bodyObject(try HubJSON.encode(ChatMessageIn(text: "x", files: [])))["files"] == nil)
     }
 
+    @Test("A reply names the message it answers as reply_to, and a plain message sends no such key")
+    func replyTo() throws {
+        let reply = bodyObject(try HubJSON.encode(ChatMessageIn(text: "et le second ?", replyTo: "m_2")))
+        #expect(reply["reply_to"] as? String == "m_2")
+        #expect(bodyObject(try HubJSON.encode(ChatMessageIn(text: "x")))["reply_to"] == nil)
+    }
+
     // MARK: The event stream
 
     @Test("Server-sent events: names, data over lines, ids, comments and CRLF")

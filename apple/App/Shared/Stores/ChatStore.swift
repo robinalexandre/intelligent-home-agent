@@ -31,6 +31,7 @@ final class ChatStore {
         var attachments: [Attachment]
         var failed: APIError?
         let key: String
+        var replyTo: String?
     }
 
     enum Live: Equatable, Sendable {
@@ -62,6 +63,8 @@ final class ChatStore {
     private(set) var arrivals = 0
     private(set) var approvals = 0
     private(set) var failures = 0
+    /// The message the next one answers: quoted above the composer, named in what is sent.
+    private(set) var replying: ChatMessage?
 
     private let repository: Repository
     @ObservationIgnored private var liveTask: Task<Void, Never>?
@@ -241,9 +244,21 @@ final class ChatStore {
     func send(text: String, attachments: [Attachment]) async -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty || !attachments.isEmpty else { return false }
-        let entry = Outgoing(id: UUID(), text: trimmed, attachments: attachments, key: UUID().uuidString.lowercased())
+        let entry = Outgoing(
+            id: UUID(), text: trimmed, attachments: attachments, key: UUID().uuidString.lowercased(), replyTo: replying?.id)
+        replying = nil
         outgoing.append(entry)
         return await deliver(entry)
+    }
+
+    func reply(to message: ChatMessage) { replying = message }
+
+    func cancelReply() { replying = nil }
+
+    /// The message a reply points at, when it is in what is loaded.
+    func quoted(by message: ChatMessage) -> ChatMessage? {
+        guard let id = message.replyTo else { return nil }
+        return messages.first { $0.id == id }
     }
 
     func retry(_ id: UUID) async {
@@ -260,7 +275,7 @@ final class ChatStore {
     private func deliver(_ entry: Outgoing) async -> Bool {
         let uploads = entry.attachments.map { ChatUpload(name: $0.name, mimetype: $0.mimetype, data: $0.data) }
         do {
-            let sent = try await client.send(Routes.Chat.send(ChatMessageIn(text: entry.text, files: uploads), idempotencyKey: entry.key))
+            let sent = try await client.send(Routes.Chat.send(ChatMessageIn(text: entry.text, files: uploads, replyTo: entry.replyTo), idempotencyKey: entry.key))
             outgoing.removeAll { $0.id == entry.id }
             for attachment in entry.attachments where attachment.isAudio {
                 if let file = sent.message.audio { audio[file.sha256] = attachment.data }

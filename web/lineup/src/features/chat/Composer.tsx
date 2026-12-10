@@ -6,12 +6,13 @@
  */
 
 import { forwardRef, useImperativeHandle, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import type { Upload } from '../../api/chat';
+import type { ChatMessage, Upload } from '../../api/chat';
 import { isHubError } from '../../api/errors';
 import { Icon } from '../../design/Icon';
 import { errorMessage } from '../../shared/copy';
 import { base64Of, clockOf, filesProblem, size } from './chatModel';
 import { chatCopy } from './copy';
+import { quoteText, whoSaid } from './parts';
 import { supported, useRecorder, type Recording } from './voice';
 
 export interface ComposerHandle {
@@ -20,7 +21,9 @@ export interface ComposerHandle {
 }
 
 interface ComposerProps {
-  onSend: (text: string, files: Upload[]) => Promise<unknown>;
+  onSend: (text: string, files: Upload[], replyTo?: string) => Promise<unknown>;
+  replyTo?: ChatMessage | null;
+  onCancelReply?: () => void;
   onStop: () => void;
   working: boolean;
   voice: { transcription: boolean; max_seconds: number } | undefined;
@@ -30,7 +33,7 @@ interface ComposerProps {
 const HOLD_MS = 350;
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
-  { onSend, onStop, working, voice, disabled = false },
+  { onSend, replyTo = null, onCancelReply, onStop, working, voice, disabled = false },
   ref,
 ) {
   const [text, setText] = useState('');
@@ -67,9 +70,10 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           data: await base64Of(file),
         })),
       );
-      await onSend(body, uploads);
+      await onSend(body, uploads, replyTo?.id);
       setText('');
       setFiles([]);
+      onCancelReply?.();
     } catch (error) {
       setProblem(isHubError(error) ? errorMessage(error) : chatCopy.composer.failed);
     } finally {
@@ -84,7 +88,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setProblem(null);
     try {
       const extension = recording.mimetype.includes('mp4') ? 'm4a' : recording.mimetype.includes('ogg') ? 'ogg' : 'webm';
-      await onSend('', [{ name: `voice.${extension}`, mimetype: recording.mimetype, data: await base64Of(recording.blob) }]);
+      await onSend('', [{ name: `voice.${extension}`, mimetype: recording.mimetype, data: await base64Of(recording.blob) }], replyTo?.id);
+      onCancelReply?.();
     } catch (error) {
       setProblem(isHubError(error) ? errorMessage(error) : chatCopy.composer.failed);
     } finally {
@@ -99,6 +104,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     } else if (event.key === 'Escape' && working) {
       event.preventDefault();
       onStop();
+    } else if (event.key === 'Escape' && replyTo) {
+      event.preventDefault();
+      onCancelReply?.();
     }
   }
 
@@ -129,6 +137,24 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   return (
     <div className="composer">
+      {replyTo ? (
+        <div className="composer__quote">
+          <Icon name="reply" size={14} />
+          <div className="composer__quote-body">
+            <span className="composer__quote-who t-caption">{chatCopy.composer.replyingTo(whoSaid(replyTo))}</span>
+            <span className="composer__quote-text t-footnote">{quoteText(replyTo)}</span>
+          </div>
+          <button
+            type="button"
+            className="button button--icon"
+            aria-label={chatCopy.composer.cancelReply}
+            title={chatCopy.composer.cancelReply}
+            onClick={() => onCancelReply?.()}
+          >
+            <Icon name="close" size={12} />
+          </button>
+        </div>
+      ) : null}
       {files.length ? (
         <ul className="composer__files" aria-label={chatCopy.composer.attach}>
           {files.map((file, index) => (

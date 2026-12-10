@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import type { Chosen, Decision, Proposal, Thread } from '../../api/chat';
+import type { ChatMessage, Chosen, Decision, Proposal, Thread } from '../../api/chat';
 import { Banner } from '../../design/components';
 import { Icon } from '../../design/Icon';
 import { useOnline } from '../../shared/hooks';
@@ -36,6 +36,12 @@ export function ChatScreen() {
   const rows = useMemo(() => entries(chat.messages, chat.state.turn), [chat.messages, chat.state.turn]);
   const lastId = chat.messages[chat.messages.length - 1]?.id;
   const links = useChatLinks(chat.messages);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const byId = useMemo(() => new Map(chat.messages.map((m) => [m.id, m])), [chat.messages]);
+  const reply = (message: ChatMessage) => {
+    setReplyTo(message);
+    composer.current?.focus();
+  };
 
   useLayoutEffect(() => {
     const element = list.current;
@@ -165,7 +171,14 @@ export function ChatScreen() {
             <Steps key={row.id} steps={row.steps} live={row.live} />
           ) : (
             <LinkGuardContext.Provider key={row.message.id} value={links.guardFor(row.message)}>
-              <MessageView message={row.message} first={row.first} onDecide={decide} onAnswer={chat.answer} />
+              <MessageView
+                message={row.message}
+                first={row.first}
+                quoted={row.message.reply_to ? byId.get(row.message.reply_to) : undefined}
+                onReply={reply}
+                onDecide={decide}
+                onAnswer={chat.answer}
+              />
             </LinkGuardContext.Provider>
           ),
         )}
@@ -191,7 +204,9 @@ export function ChatScreen() {
       ) : null}
       <Composer
         ref={composer}
-        onSend={chat.send}
+        onSend={(text, files, to) => chat.send(text, files, to)}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
         onStop={() => void chat.stop()}
         working={chat.state.working}
         voice={chat.thread?.voice}

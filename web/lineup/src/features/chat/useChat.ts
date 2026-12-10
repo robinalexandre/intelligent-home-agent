@@ -179,8 +179,8 @@ export function useChat() {
   }, [chat.older]);
 
   const send = useCallback(
-    async (text: string, files: Upload[] = []) => {
-      const answer = await sendMessage(hub, { text, files });
+    async (text: string, files: Upload[] = [], replyTo?: string) => {
+      const answer = await sendMessage(hub, { text, files, reply_to: replyTo });
       add([answer.message]);
       setChat((current) => ({ ...current, state: { ...current.state, working: true, turn: answer.turn.id } }));
       return answer;
