@@ -201,7 +201,7 @@ IL SE SOUVIENT, ET IL APPREND À TE CONNAÎTRE
 • Chaque nuit, il repense à ta journée et te laisse une idée pour le matin ; chaque semaine, un portrait de toi que tu adoptes ou pas.
 • Les petites tâches que tu valides toujours, il propose de les faire seul, et tu reprends la main quand tu veux.
 
-FAITE POUR L’IPHONE ET LE MAC
+FAITE POUR L’IPHONE, L’IPAD ET LE MAC
 • Widgets, centre de contrôle, activités en direct, Raccourcis, et sur le Mac la barre des menus et une palette de commandes.
 • Marche hors ligne, Face ID verrouille ton espace Pro, en français, anglais, espagnol et chinois.
 
@@ -224,12 +224,9 @@ ia,privé,auto-hébergé,chatbot,domotique,maison connectée,mail,agenda,rappels
 
 <!-- metadata: fr-FR/release_notes.txt -->
 ```text
-• Comptes : tes mails, agendas et contacts iCloud, Google ou Microsoft, réunis dans un seul écran.
-• Fonctionnalités : cherche, active et règle chaque fonction depuis l’app, connecte tes services et ajoute ce qui manque à ton serveur, sans terminal.
-• Mails : l’assistant prépare tes réponses, elles ne partent que quand tu touches Envoyer.
-• Veilles : suis un prix ou une recherche sur les sites de ton choix, et sois prévenu seulement quand ça change.
-• Mots de passe : remplis une connexion dans le navigateur de l’assistant avec les mots de passe de ton iPhone.
-• Et aussi : séances de sport planifiées, dépôts de code suivis, départ de chez toi mieux détecté, et un assistant qui parle espagnol et chinois.
+• Corrige un plantage au lancement sur iPad et iPhone.
+• Lineup tourne maintenant nativement sur l’iPad, avec une barre latérale et une liste à côté de son élément.
+• Comptes, Fonctionnalités, Mails, Veilles et Mots de passe, comme dans la 1.0.2.
 ```
 
 URL d'assistance `https://lineup-agent.tech/fr/docs/support/`, URL de la politique de
@@ -290,7 +287,7 @@ IT REMEMBERS, AND IT LEARNS YOU
 • Each night it thinks your day over and leaves you a thought for the morning; once a week, a portrait of you that you adopt or drop.
 • The small jobs you always approve, it offers to do by itself. You take that back any time.
 
-MADE FOR IPHONE AND MAC
+MADE FOR IPHONE, IPAD AND MAC
 • Widgets, Control Center controls, Live Activities, Shortcuts and Spotlight.
 • On the Mac: a full app, a menu bar extra, keyboard shortcuts and a command palette.
 • Works offline, Face ID locks your work space, in English, French, Spanish and Chinese.
@@ -314,12 +311,9 @@ ai,private,self-hosted,chatbot,smart home,email,calendar,reminders,meals,workout
 
 <!-- metadata: en-US/release_notes.txt -->
 ```text
-• Accounts: your iCloud, Google or Microsoft mail, calendars and contacts, together on one screen.
-• Features: search, turn on and set up every feature from the app, sign in to your services and add what your server is missing, no terminal needed.
-• Mail: the assistant drafts your replies; they go out only when you tap Send.
-• Watches: follow a price or a search across the sites you pick, and hear about it only when it changes.
-• Passwords: fill a login in the assistant's browser with your iPhone's passwords.
-• Also: planned workouts, followed code repositories, better detection when you leave home, and an assistant that speaks Spanish and Chinese.
+• Fixes a crash on launch on iPad and iPhone.
+• Lineup now runs natively on the iPad, with a sidebar and a list beside its item.
+• Accounts, Features, Mail, Watches and Passwords, as in 1.0.2.
 ```
 
 URL d'assistance `https://lineup-agent.tech/docs/support/`, URL de la politique de

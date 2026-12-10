@@ -1,6 +1,3 @@
-• Cuentas: tu correo, calendarios y contactos de iCloud, Google o Microsoft, juntos en una sola pantalla.
-• Funciones: busca, activa y configura cada función desde la app, conecta tus servicios y añade lo que le falta a tu servidor, sin terminal.
-• Correo: el asistente prepara tus respuestas; solo se envían cuando tocas Enviar.
-• Seguimientos: sigue un precio o una búsqueda en los sitios que elijas, y entérate solo cuando cambie.
-• Contraseñas: rellena un inicio de sesión en el navegador del asistente con las contraseñas de tu iPhone.
-• Y además: sesiones de entrenamiento planificadas, repositorios de código seguidos, mejor detección cuando sales de casa, y un asistente que habla español y chino.
+• Corrige un cierre inesperado al abrir la app en iPad y iPhone.
+• Lineup ahora funciona de forma nativa en el iPad, con una barra lateral y una lista junto a su elemento.
+• Cuentas, Funciones, Correo, Seguimientos y Contraseñas, como en la 1.0.2.
