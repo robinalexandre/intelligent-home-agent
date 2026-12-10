@@ -10,7 +10,9 @@ name: Images
 #   ghcr.io/robinalexandre/lineup-coder        the coding jobs' container (compose/coder.yml)
 #   ghcr.io/robinalexandre/lineup-home-proxy   the remote browser's way out through home
 #                                              (compose/browser-home.yml)
-#   ghcr.io/robinalexandre/lineup-kb           the knowledge base (compose/kb.yml,
+#   ghcr.io/robinalexandre/lineup-home-control the app's way to switch that exit node
+#                                              (compose/browser-home.yml)
+#   ghcr.io/robinalexandre/lineup-kb          the knowledge base (compose/kb.yml,
 #                                              deploy/hostinger.yml)
 #   ghcr.io/robinalexandre/lineup-syncthing-bridge
 #                                              the config sync's bridge to git
@@ -34,6 +36,7 @@ on:
       - src/lineup_agent/engine_cli.py
       - clients/session_upload/session_upload.py
       - compose/browser/home-proxy/**
+      - compose/browser/home-control/**
       - compose/syncthing-bridge/**
       # The kb commit it pins.
       - compose/kb.yml
@@ -123,6 +126,14 @@ jobs:
             suffix: ""
             build-args: ""
             title: Lineup home proxy
+            license: AGPL-3.0-only
+          - name: home-control
+            image: lineup-home-control
+            context: compose/browser/home-control
+            file: compose/browser/home-control/Dockerfile
+            suffix: ""
+            build-args: ""
+            title: Lineup home control
             license: AGPL-3.0-only
           - name: syncthing-bridge
             image: lineup-syncthing-bridge

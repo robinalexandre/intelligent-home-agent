@@ -218,3 +218,5 @@ extend-immutable-calls = ["fastapi.Depends"]
 "tests/test_session_upload.py" = ["S105", "S106", "S603", "S607"]
 # The coder container runs fixed commands (git, gh, claude) and calls the agent's fixed URL.
 "coder/*" = ["S310", "S603", "S607"]
+# The browser's home-control sidecar runs the fixed tailscale command against its own socket.
+"compose/browser/home-control/control.py" = ["S603", "S607"]

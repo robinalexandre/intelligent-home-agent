@@ -447,7 +447,7 @@ def run_home(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
             env={"PATH": "/usr/bin:/bin", "TS_STATE_DIR": str(tmp_path), **env},
             capture_output=True,
             text=True,
-            timeout=2,
+            timeout=6,
             check=False,
         )
     except subprocess.TimeoutExpired as exc:

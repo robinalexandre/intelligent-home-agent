@@ -92,6 +92,8 @@ services:
   # BROWSER_HOME_CONTROL_KEY; without that key it stays off. In browser-home's network, like
   # the proxy (the control server's address is the node's, port 1056), with no capability.
   browser-home-control:
+    # Published with each release, pulled when missing; `up --build` builds it here.
+    image: ghcr.io/robinalexandre/lineup-home-control:${LINEUP_IMAGE_TAG:-latest}
     build: ./compose/browser/home-control
     network_mode: service:browser-home
     environment:
