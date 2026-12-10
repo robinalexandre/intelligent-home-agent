@@ -152,7 +152,7 @@ final class AppModel {
         started = true
         let remembered = await repository.stores.preferences.value.scope
         if scope == .all, remembered != .all { scope = remembered }
-        backgroundRefresh.register()
+        backgroundRefresh.start(self)
         guard !pairing.needsPairing else { return }
         let capabilities = capabilities
         let client = repository.client

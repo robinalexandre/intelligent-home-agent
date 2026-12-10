@@ -23,6 +23,9 @@ struct LineupApp: App {
     init() {
         let session = AppSession()
         _session = State(initialValue: session)
+        // iOS crashes the app if a background task handler is registered once launch is over.
+        session.model.backgroundRefresh.attach(session.model)
+        session.model.backgroundRefresh.register()
         // Before any window: a silent push or a notification button can launch the app in the
         // background. A pairing in live mode replaces the model, whose notifications take over.
         Task {

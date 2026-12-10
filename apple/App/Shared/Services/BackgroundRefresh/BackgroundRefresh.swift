@@ -54,16 +54,24 @@ final class BackgroundRefresh {
         self.model = model
     }
 
+    /// The newest instance: a pairing replaces the model, but iOS takes one launch handler per
+    /// identifier, registered before the app finishes launching.
+    private static weak var current: BackgroundRefresh?
+    private static var handlerRegistered = false
+
     func register() {
+        Self.current = self
         guard !registered else { return }
         registered = true
         #if os(iOS)
+        guard !Self.handlerRegistered else { return }
         let permitted = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String] ?? []
         guard permitted.contains(Self.taskIdentifier) else { return }
+        Self.handlerRegistered = true
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.taskIdentifier, using: nil) { task in
             nonisolated(unsafe) let task = task
-            let work = Task { @MainActor [weak self] in
-                guard let self else { return false }
+            let work = Task { @MainActor in
+                guard let self = Self.current else { return false }
                 self.schedule()
                 return await self.run()
             }
