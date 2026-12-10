@@ -1,0 +1,37 @@
+{
+  "version": "1.5.0",
+  "notes": {
+    "en": [
+      "Sign in to a site from your own passwords: tap the link in the chat, your phone fills the email and the password, and the assistant never sees them.",
+      "Reply to any message in the chat, and answer the questions asked in WhatsApp right in the app.",
+      "Turn on and set up every feature from the app, confidential sites and computers included.",
+      "Your long-term goals and this week's activity, at a glance.",
+      "Your notes can live in a synced folder, and your remote browser goes out through the exits you choose, site by site.",
+      "Lineup now runs on the iPad, and web addresses in the chat open with a tap again."
+    ],
+    "fr": [
+      "Connecte-toi à un site avec tes mots de passe : touche le lien de la discussion, ton téléphone remplit e-mail et mot de passe, l’assistant ne les voit jamais.",
+      "Réponds à n’importe quel message de la discussion, et aux questions posées dans WhatsApp directement dans l’app.",
+      "Allume et règle chaque fonctionnalité depuis l’app, sites et ordinateurs confidentiels compris.",
+      "Tes objectifs à long terme et l’activité de la semaine, d’un coup d’œil.",
+      "Tes notes peuvent vivre dans un dossier synchronisé, et ton navigateur à distance sort par les sorties que tu choisis, site par site.",
+      "Lineup tourne maintenant sur iPad, et les adresses web de la discussion s’ouvrent à nouveau d’un geste."
+    ],
+    "es": [
+      "Inicia sesión en un sitio con tus contraseñas: toca el enlace del chat, tu teléfono rellena el correo y la contraseña, y el asistente nunca los ve.",
+      "Responde a cualquier mensaje del chat, y a las preguntas hechas en WhatsApp directamente en la app.",
+      "Activa y configura cada función desde la app, sitios y ordenadores confidenciales incluidos.",
+      "Tus objetivos a largo plazo y la actividad de la semana, de un vistazo.",
+      "Tus notas pueden vivir en una carpeta sincronizada, y tu navegador remoto sale por las salidas que eliges, sitio por sitio.",
+      "Lineup ya funciona en el iPad, y las direcciones web del chat vuelven a abrirse con un toque."
+    ],
+    "zh-Hans": [
+      "用你自己的密码登录网站：点一下聊天里的链接，手机会填好邮箱和密码，助手永远看不到它们。",
+      "可以回复聊天里的任何一条消息，也能直接在应用里回答 WhatsApp 中提出的问题。",
+      "在应用里开启并设置每项功能，包括保密的网站和电脑。",
+      "一眼看到你的长期目标和本周的活动。",
+      "你的笔记可以放在同步文件夹里，远程浏览器可以按网站选择出口。",
+      "Lineup 现在可以在 iPad 上运行，聊天里的网址又能一点就打开了。"
+    ]
+  }
+}
