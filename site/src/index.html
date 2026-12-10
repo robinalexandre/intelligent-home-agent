@@ -30,7 +30,7 @@
 <main id="main">
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-copy">
-      <h1 id="hero-title">{{hero_title}}</h1>
+      <h1 id="hero-title"><span class="app-name">Lineup</span> {{hero_title}}</h1>
       <p class="lead">{{hero_lead}}</p>
       <p class="hero-promise">{{hero_promise}}</p>
       <p class="actions">
@@ -53,6 +53,18 @@
       <p class="msg you">{{demo_you}}</p>
       <figcaption>{{demo_note}}</figcaption>
     </figure>
+  </section>
+
+  <section class="learn" id="google" aria-labelledby="google-title">
+    <h2 id="google-title">{{google_title}}</h2>
+    <p>{{google_lead}}</p>
+    <dl>
+      <div><dt>{{google1_title}}</dt><dd>{{google1_text}}</dd></div>
+      <div><dt>{{google2_title}}</dt><dd>{{google2_text}}</dd></div>
+      <div><dt>{{google3_title}}</dt><dd>{{google3_text}}</dd></div>
+      <div><dt>{{google4_title}}</dt><dd>{{google4_text}}</dd></div>
+    </dl>
+    <p class="promise">{{google_policy}} <a class="more" href="{{privacy_url}}">{{google_policy_link}}</a></p>
   </section>
 
   <section class="proactive" aria-labelledby="proactive-title">
