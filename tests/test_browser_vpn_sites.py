@@ -60,10 +60,30 @@ def test_each_site_is_written_with_its_subdomains_one_per_line(tmp_path):
     assert write_sites(tmp_path, "") == ""
     assert write_sites(tmp_path, " , ") == ""
     assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "agent-src.txt",
+        "browser-src.txt",
         "home-peer.conf",
         "home-sites.txt",
         "vpn-sites.txt",
     ]
+
+
+def test_squid_takes_the_browser_and_agent_addresses_from_files(tmp_path):
+    write_sites(tmp_path, "")
+    assert (tmp_path / "browser-src.txt").read_text() == "10.89.42.10/32\n"
+    assert (tmp_path / "agent-src.txt").read_text() == "10.89.42.20/32\n"
+    subprocess.run(
+        [shell(), str(SCRIPT)],
+        check=True,
+        env={
+            "PATH": "/usr/bin:/bin",
+            "SITES_DIR": str(tmp_path),
+            "PROXY_BROWSER_SRC": "10.1.0.10/32",
+            "PROXY_AGENT_SRC": "10.1.0.20/32, 10.1.1.20/32",
+        },
+    )
+    assert (tmp_path / "browser-src.txt").read_text() == "10.1.0.10/32\n"
+    assert (tmp_path / "agent-src.txt").read_text() == "10.1.0.20/32\n10.1.1.20/32\n"
 
 
 def test_the_home_sites_get_a_list_of_their_own(tmp_path):
@@ -135,7 +155,8 @@ def test_the_home_sites_go_out_at_home_only_and_the_agent_may_only_wake_them(squ
     assert "never_direct allow home_sites" in squid
     assert "always_direct" not in squid
     # The agent may only CONNECT to a home site, for its wake-up of the home parent.
-    assert "acl agent src 10.89.42.20/32" in squid
+    assert 'acl agent src "/etc/squid/sites/agent-src.txt"' in squid
+    assert 'acl browser src "/etc/squid/sites/browser-src.txt"' in squid
     agent_rules = [
         line for line in squid.splitlines() if line.startswith("http_access") and "agent" in line
     ]

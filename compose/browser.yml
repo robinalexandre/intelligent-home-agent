@@ -18,9 +18,10 @@
 # - Sites that refuse a server go through the VPN (BROWSER_VPN_SITES, compose/vpn.yml) or
 #   your home connection (BROWSER_HOME_SITES, BROWSER_HOME_PROXY, compose/browser-home.yml)
 #   from the same window; browser-proxy-sites writes those lists for the proxy at each start.
-# The fixed addresses below (10.89.42.x) also appear in compose/browser/squid.conf,
-# compose/browser/squid-vpn.conf, compose/browser/browser-cdp.sh and compose/vpn.yml:
-# change them everywhere if that range is taken on your machine.
+# The fixed addresses below (10.89.42.x) also appear in compose/browser/browser-proxy-sites.sh
+# (the defaults of PROXY_BROWSER_SRC and PROXY_AGENT_SRC, which Squid reads),
+# compose/browser/browser-cdp.sh and compose/vpn.yml: change them everywhere if that range is
+# taken on your machine.
 services:
   agent:
     environment:
@@ -138,6 +139,9 @@ services:
       # The bot check's own domains, added to each list that isn't empty: DataDome blocks a
       # visitor whose check is seen from another address than the site.
       BOT_CHECK_SITES: captcha-delivery.com,datadome.co
+      # Only when the networks use another range than 10.89.42.0/24 (see the top).
+      PROXY_BROWSER_SRC: ${PROXY_BROWSER_SRC:-}
+      PROXY_AGENT_SRC: ${PROXY_AGENT_SRC:-}
     command: ["sh", "/opt/agent/browser-proxy-sites.sh"]
     volumes:
       - ./compose/browser/browser-proxy-sites.sh:/opt/agent/browser-proxy-sites.sh:ro

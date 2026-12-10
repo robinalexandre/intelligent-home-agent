@@ -51,6 +51,17 @@ write_peer() {
   chmod 644 "$1"
 }
 
+# The addresses Squid takes Chrome's and the agent's requests from (one per line, read by
+# its "acl browser src" and "acl agent src"): this stack's own, unless the networks use
+# another range (PROXY_BROWSER_SRC, PROXY_AGENT_SRC; several addresses comma-separated).
+write_addresses() {
+  printf '%s\n' "$1" | tr ', ' '\n\n' | sed -e '/^$/d' > "$2.tmp"
+  mv "$2.tmp" "$2"
+  chmod 644 "$2"
+}
+
+write_addresses "${PROXY_BROWSER_SRC:-10.89.42.10/32}" "$OUT/browser-src.txt"
+write_addresses "${PROXY_AGENT_SRC:-10.89.42.20/32}" "$OUT/agent-src.txt"
 write_list "${BROWSER_VPN_SITES:-}" "$OUT/vpn-sites.txt"
 write_list "${BROWSER_HOME_SITES:-}" "$OUT/home-sites.txt"
 write_peer "$OUT/home-peer.conf"
