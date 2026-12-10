@@ -198,12 +198,6 @@ main {
   font-weight: 700;
 }
 
-.hero h1 .app-name {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--tint);
-}
-
 .lead {
   margin-top: 24px;
   max-width: 34em;
