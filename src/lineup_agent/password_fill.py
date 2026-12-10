@@ -48,6 +48,9 @@ LOCK_SECONDS = 20.0
 # filler waits for the password field once it sent the email step, and how often it looks.
 STEP_SECONDS = 10.0
 STEP_POLL_SECONDS = 0.25
+# A page opened from the chat with no login form: how long the filler waits for a login
+# field once it clicked the page's way in, inside the app's wait for its answer (10 s).
+REACH_SECONDS = 6.0
 # How long the agent's login tab stays the one a fill from the chat goes to.
 ASKED_SECONDS = 30 * 60
 
@@ -120,6 +123,41 @@ _TARGET_JS = (
   if (own && kindOf(own) === 'username') return own;
   const before = password ? fields.slice(0, fields.indexOf(password)) : fields;
   return before.filter(userLike).pop() || (password && before.filter(textual).pop()) || null;
+}"""
+)
+
+# A page with no login form, opened from the chat: its own way in ("Se connecter", "Log in",
+# "Mon compte"...), a link or a button of the top-level document, by what it says first,
+# then by where a link goes. Only the user's tap on the chat's fill link clicks it.
+_LOGIN_WORDS = (
+    "se connecter|me connecter|connexion|s'identifier|identifiez-vous|mon compte|"
+    "log ?in|sign ?in|my account|account|iniciar sesi[oó]n|acceder|entrar|mi cuenta|"
+    "登录|登入|我的账户"
+)
+_LOGIN_ENTRY_JS = (
+    """() => {
+  const SAYS = /^("""
+    + _LOGIN_WORDS
+    + """)$/i;
+  const GOES = /log-?in|sign-?in|connexion|connect|account|compte|auth/i;
+  const LEAVES = /log-?out|sign-?out|d[eé]conne|disconnect|register|inscri|sign-?up/i;
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && !el.disabled;
+  };
+  const words = (el) => [el.innerText, el.getAttribute('aria-label'), el.title]
+    .map((t) => (t || '').replace(/\\s+/g, ' ').trim()).filter(Boolean);
+  const all = Array.from(document.querySelectorAll(
+    'a[href], button, [role="button"], [role="link"], input[type="submit"], input[type="button"]'
+  )).filter(shown);
+  const web = (el) => (el.tagName !== 'A' || /^https?:/.test(el.href))
+    && !LEAVES.test([el.tagName === 'A' ? el.href : ''].concat(words(el)).join(' '));
+  const says = (el) => words(el).concat([el.value || '']).some((t) => SAYS.test(t));
+  const found = all.find((el) => web(el) && says(el))
+    || all.find((el) => el.tagName === 'A' && web(el) && GOES.test(new URL(el.href).pathname));
+  if (found) found.removeAttribute('target');
+  return found || null;
 }"""
 )
 
@@ -548,14 +586,21 @@ class Filler:
         lock = await self._locked()
         try:
             page = page or await self._page(chat)
+            state = await self._state(page)
+            if (
+                chat
+                and state.get("origin")
+                and not state.get("field")
+                and not state.get("in_frame")
+            ):
+                # Opened from the chat on a page with no login form: the page's own way
+                # in, clicked for the user, who never has to open the browser for it.
+                if await self._reach_login(page):
+                    state = await self._state(page)
             url = str(getattr(page, "url", "") or "")
             origin = origin_of(url)
             if not origin:
                 return {"field": None, "origin": None, "site": None, "in_frame": False}
-            try:
-                state = await page.evaluate(_FOCUS_JS)
-            except Exception:  # noqa: BLE001 - a page loading: nothing focused yet
-                state = {}
         finally:
             lock.release()
         same = state.get("origin") == origin
@@ -565,6 +610,49 @@ class Filler:
             "site": registrable(urlsplit(url).hostname or "") or (urlsplit(url).hostname or ""),
             "in_frame": bool(state.get("in_frame")) and same,
         }
+
+    @staticmethod
+    async def _state(page: Any) -> dict[str, Any]:
+        """Where the page stands (``_FOCUS_JS``); empty while it loads or on no site."""
+        if not origin_of(str(getattr(page, "url", "") or "")):
+            return {}
+        try:
+            return await page.evaluate(_FOCUS_JS) or {}
+        except Exception:  # noqa: BLE001 - a page loading: nothing focused yet
+            return {}
+
+    async def _reach_login(self, page: Any) -> bool:
+        """Clicks the page's login link or button and waits for a login field (on the same
+        page or the next one); whether one showed. Nothing is typed here."""
+        try:
+            handle = await page.evaluate_handle(_LOGIN_ENTRY_JS)
+        except Exception:  # noqa: BLE001 - the page went away: nothing to click
+            return False
+        element = handle.as_element()
+        if element is None:
+            await handle.dispose()
+            return False
+        try:
+            try:
+                await element.click(timeout=2_000)
+            except Exception:  # noqa: BLE001 - covered by a banner: the element's own click
+                try:
+                    await element.evaluate("(el) => el.click()")
+                except Exception:  # noqa: BLE001 - the page moved on as it was clicked
+                    log.info("Password fill: the login entry went away as it was clicked")
+        finally:
+            try:
+                await handle.dispose()
+            except Exception:  # noqa: BLE001, S110 - the page went away: nothing to free
+                pass
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + REACH_SECONDS
+        while loop.time() < deadline:
+            await asyncio.sleep(STEP_POLL_SECONDS)
+            if (await self._state(page)).get("field"):
+                return True
+        log.info("Password fill: no login field showed after the page's login entry")
+        return False
 
     async def fill(
         self,

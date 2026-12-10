@@ -743,6 +743,9 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   over the chat on it, read and fill the tab the assistant opened (for 30 minutes, while it
   stays open; else the tab the user sees), send `submit: true`, and then say in the chat
   that it is done (or that only the email went in).
+  With `from=chat`, a page with no login field has its own login link or button clicked
+  first (never a log out or a sign up), and `login-field` answers once a field shows, within
+  a few seconds, or with `field: null`.
 - `vault-fill` sends no value: the server looks the login up in its vaults by the page's
   top-level address at that moment (the item's exact host, unless the item's own match rule
   says otherwise: [browser.md](browser.md#logins-from-a-password-vault)), then fills it as

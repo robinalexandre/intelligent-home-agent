@@ -404,6 +404,15 @@ document.getElementById('peek').onclick = () => {
 </script>
 </body></html>"""
 ACCOUNT_PAGE = "<html><body><h1>Your account</h1></body></html>"
+# A ticket page with no login form: its "Se connecter" goes to the login page (in a new tab,
+# as some sites do), its "Déconnexion" and "Créer un compte" must never be clicked.
+EVENT_PAGE = """<html><body>
+<a id="out" href="/deconnexion">Déconnexion</a>
+<a id="new" href="/inscription">Créer un compte</a>
+<a id="in" href="/login" target="_blank">  Se connecter </a>
+<h1>Concert</h1></body></html>"""
+# Only a way out: nothing to click.
+LEAVING_PAGE = """<html><body><a href="/logout">Log out</a><h1>Bye</h1></body></html>"""
 # An email step with nothing but type="email" to say so, then the password on the next
 # screen of the same page, as single-page logins do.
 EMAIL_STEP_PAGE = """<html><body>
@@ -463,6 +472,10 @@ async def real():
                 if url.endswith("/account")
                 else EMAIL_STEP_PAGE
                 if url.endswith("/email-step")
+                else EVENT_PAGE
+                if url.endswith("/event")
+                else LEAVING_PAGE
+                if url.endswith("/leaving")
                 else LOGIN_PAGE
             )
             await route.fulfill(status=200, content_type="text/html", body=body)
@@ -676,6 +689,31 @@ async def test_real_email_step_then_password_screen(real, monkeypatch):
     assert filled == ["username", "password"]
     assert await real.input_value("#p") == PASSWORD
     assert await real.input_value("#search") == ""
+
+
+async def test_real_chat_fill_clicks_the_page_s_own_login_link_first(real, monkeypatch):
+    monkeypatch.setattr(password_fill, "STEP_POLL_SECONDS", 0.05)
+    await real.goto(f"{SHOP}/event")
+    filler = Filler(FakeBrowser(real))
+    # From the browser's own page, nothing is clicked for the user.
+    assert (await filler.focused())["field"] is None
+    assert real.url == f"{SHOP}/event"
+
+    found = await filler.focused(chat=True)
+
+    assert found["field"] == "username" and found["origin"] == SHOP
+    assert real.url == f"{SHOP}/login"
+    assert await filler.fill(SHOP, Secret(USER), Secret(PASSWORD)) == ["username", "password"]
+
+
+async def test_real_chat_fill_never_clicks_a_way_out(real, monkeypatch):
+    monkeypatch.setattr(password_fill, "STEP_POLL_SECONDS", 0.05)
+    monkeypatch.setattr(password_fill, "REACH_SECONDS", 0.3)
+    await real.goto(f"{SHOP}/leaving")
+
+    found = await Filler(FakeBrowser(real)).focused(chat=True)
+
+    assert found["field"] is None and real.url == f"{SHOP}/leaving"
 
 
 async def test_real_page_that_moved_on_gets_nothing(real):

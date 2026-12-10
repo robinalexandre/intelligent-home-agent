@@ -165,7 +165,8 @@ public enum Routes {
         public static func loginField(fromChat: Bool = false) -> Endpoint<LoginField> {
             var query = [QueryItem("lang", HubLanguage.code)]
             if fromChat { query.append(QueryItem("from", "chat")) }
-            return .get("/browser/login-field", query: query, timeout: .seconds(10))
+            // From the chat the hub may first click the page's own "Log in" for the user.
+            return .get("/browser/login-field", query: query, timeout: .seconds(fromChat ? 30 : 10))
         }
 
         /// Types the values into the page, only while it is still on `fill.origin`. Sent once,
