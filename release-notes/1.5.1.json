@@ -1,0 +1,25 @@
+{
+  "version": "1.5.1",
+  "notes": {
+    "en": [
+      "Signing in from the chat works on any page of a site: if it shows no login form, the assistant opens the site's own login first.",
+      "The fill sheet waits for the login form instead of closing at once.",
+      "Only a way in is ever clicked for you: never a log out or a sign up."
+    ],
+    "fr": [
+      "La connexion depuis la discussion marche sur n’importe quelle page d’un site : sans formulaire, l’assistant ouvre d’abord la connexion du site.",
+      "La feuille de remplissage attend le formulaire au lieu de se fermer aussitôt.",
+      "Seule une entrée est cliquée pour toi : jamais une déconnexion ni une inscription."
+    ],
+    "es": [
+      "Iniciar sesión desde el chat funciona en cualquier página de un sitio: si no hay formulario, el asistente abre antes el acceso del sitio.",
+      "La hoja de relleno espera el formulario en lugar de cerrarse enseguida.",
+      "Solo se pulsa por ti un acceso: nunca un cierre de sesión ni un registro."
+    ],
+    "zh-Hans": [
+      "从聊天登录在网站的任何页面都能用：页面上没有登录表单时，助手会先打开网站自己的登录入口。",
+      "填写面板会等待登录表单出现，而不是立刻关闭。",
+      "只会替你点击登录入口：绝不会点退出登录或注册。"
+    ]
+  }
+}
