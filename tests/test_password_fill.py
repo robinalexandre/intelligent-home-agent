@@ -7,6 +7,7 @@ recorded answers only."""
 import asyncio
 import json
 import logging
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -58,6 +59,12 @@ class FakeElement:
     async def evaluate(self, script: str, arg=None) -> None:
         self.page.marked.add(self.kind)
 
+    async def press(self, key: str, **_: object) -> None:
+        self.page.pressed.append((self.kind, key))
+        if self.kind == "username" and self.page.password_next:
+            # The email step went: the next screen asks for the password.
+            self.page.fields.add("password")
+
 
 class FakeHandle:
     def __init__(self, element: FakeElement | None) -> None:
@@ -83,9 +90,12 @@ class FakePage:
         self.marked: set[str] = set()
         self.visible = True
         self.navigate_while_typing = False
+        self.pressed: list[tuple[str, str]] = []
+        self.password_next = False
+        self.closed = False
 
     def is_closed(self) -> bool:
-        return False
+        return self.closed
 
     async def evaluate(self, script: str, arg=None):
         assert script == password_fill._FOCUS_JS
@@ -240,12 +250,73 @@ async def test_no_login_field_is_said():
     assert refused.value.code == "no_field"
 
 
-async def test_a_two_step_login_fills_what_the_page_shows():
+@pytest.fixture
+def quick_steps(monkeypatch):
+    monkeypatch.setattr(password_fill, "STEP_SECONDS", 0.2)
+    monkeypatch.setattr(password_fill, "STEP_POLL_SECONDS", 0.01)
+
+
+async def test_a_two_step_login_fills_what_the_page_shows(quick_steps):
     page = FakePage()
     page.fields = {"username"}
     assert await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD)) == [
         "username"
     ]
+    # The email step was sent, the password field never came: nothing more typed.
+    assert page.pressed == [("username", "Enter")] and page.values == {"username": USER}
+
+
+async def test_the_email_then_the_password_of_the_next_screen(quick_steps):
+    page = FakePage()
+    page.fields = {"username"}
+    page.password_next = True
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username", "password"]
+    assert page.values == {"username": USER, "password": PASSWORD}
+    assert page.pressed == [("username", "Enter")]
+
+
+async def test_a_next_screen_on_another_origin_gets_no_password(quick_steps, monkeypatch):
+    page = FakePage()
+    page.fields = {"username"}
+    real_press = FakeElement.press
+
+    async def leaves(self, key, **kw):
+        await real_press(self, key, **kw)
+        self.page.url = "https://sso.example.net/password"
+        self.page.fields.add("password")
+
+    monkeypatch.setattr(FakeElement, "press", leaves)
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username"] and "password" not in page.values
+
+
+async def test_submit_sends_the_form_once_filled():
+    page = FakePage()
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD), submit=True)
+    assert filled == ["username", "password"]
+    assert page.pressed == [("password", "Enter")]
+
+
+async def test_a_fill_from_the_chat_goes_to_the_tab_the_assistant_asked_on():
+    looked_at = FakePage("https://news.example.org/")
+    asked = FakePage()
+    asked.visible = False
+    filler = Filler(FakeBrowser(looked_at, asked))
+    filler.ask(asked)
+
+    assert (await filler.focused(chat=True))["origin"] == SHOP
+    assert (await filler.focused())["origin"] == "https://news.example.org"
+    assert await filler.fill(SHOP, Secret(USER), None, chat=True) == ["username"]
+    assert asked.values == {"username": USER} and looked_at.values == {}
+    # A closed tab is forgotten: the chat's fill goes to the tab the user sees.
+    asked.closed = True
+    assert filler.asked() is None
+    assert (await filler.focused(chat=True))["origin"] == "https://news.example.org"
 
 
 async def test_the_vault_is_asked_for_the_page_s_exact_site_and_fills_it():
@@ -333,6 +404,21 @@ document.getElementById('peek').onclick = () => {
 </script>
 </body></html>"""
 ACCOUNT_PAGE = "<html><body><h1>Your account</h1></body></html>"
+# An email step with nothing but type="email" to say so, then the password on the next
+# screen of the same page, as single-page logins do.
+EMAIL_STEP_PAGE = """<html><body>
+<form id="f"><input id="search" name="q" type="search"></form>
+<form id="login"><input id="e" type="email"><button>Next</button></form>
+<script>
+document.getElementById('login').onsubmit = (event) => {
+  event.preventDefault();
+  setTimeout(() => {
+    document.getElementById('login').innerHTML =
+      '<input id="p" type="password"><button id="go">Sign in</button>';
+  }, 150);
+};
+</script>
+</body></html>"""
 # A "show" button that copies the password into a span of the page, and into a field of an
 # open shadow root.
 SHOWN_PAGE = """<html><body>
@@ -357,7 +443,9 @@ async def real():
     async_api = pytest.importorskip("patchright.async_api")
     async with async_api.async_playwright() as playwright:
         try:
-            chromium = await playwright.chromium.launch()
+            # A Chromium of the machine's own, when patchright's isn't installed.
+            path = os.environ.get("LINEUP_TEST_CHROMIUM") or None
+            chromium = await playwright.chromium.launch(executable_path=path)
         except Exception as exc:
             pytest.skip(f"no Chromium to run the page scripts: {exc}")
         page = await chromium.new_page()
@@ -373,6 +461,8 @@ async def real():
                 if "/shown" in url
                 else ACCOUNT_PAGE
                 if url.endswith("/account")
+                else EMAIL_STEP_PAGE
+                if url.endswith("/email-step")
                 else LOGIN_PAGE
             )
             await route.fulfill(status=200, content_type="text/html", body=body)
@@ -563,6 +653,31 @@ async def _snapshot(page):
     return await page.evaluate(_SNAPSHOT_JS, {"max": 50, "mark": "data-agent-x"})
 
 
+async def test_real_page_with_nothing_focused_fills_its_login_form(real):
+    await real.evaluate("document.activeElement && document.activeElement.blur()")
+    filler = Filler(FakeBrowser(real))
+    found = await filler.focused()
+    assert found["field"] == "username"
+
+    assert await filler.fill(SHOP, Secret(USER), Secret(PASSWORD)) == ["username", "password"]
+    assert await real.input_value("#u") == USER and await real.input_value("#p") == PASSWORD
+
+
+async def test_real_email_step_then_password_screen(real, monkeypatch):
+    monkeypatch.setattr(password_fill, "STEP_POLL_SECONDS", 0.05)
+    await real.goto(f"{SHOP}/email-step")
+    # The search box has the focus: the page's login form is still the one filled.
+    await real.focus("#search")
+    filler = Filler(FakeBrowser(real))
+    assert (await filler.focused())["field"] == "username"
+
+    filled = await filler.fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username", "password"]
+    assert await real.input_value("#p") == PASSWORD
+    assert await real.input_value("#search") == ""
+
+
 async def test_real_page_that_moved_on_gets_nothing(real):
     await real.focus("#p")
     shown = await Filler(FakeBrowser(real)).focused()
@@ -639,6 +754,26 @@ def test_the_app_fills_and_the_values_go_nowhere_else(hub, caplog):
     assert hub.page.values == {"username": USER, "password": PASSWORD}
     assert USER not in answer.text and PASSWORD not in answer.text
     assert USER not in caplog.text and PASSWORD not in caplog.text
+
+
+def test_the_chat_s_fill_goes_to_the_asked_tab_and_sends_the_form(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    other = FakePage("https://news.example.org/")
+    hub.filler.browser.pages.insert(0, other)
+    hub.page.visible = False
+    hub.filler.ask(hub.page)
+
+    found = hub.client.get(f"{BASE}/browser/login-field", params={"from": "chat"})
+    assert found.json()["origin"] == SHOP
+    body = {"origin": SHOP, "username": USER, "password": PASSWORD}
+    answer = hub.client.post(f"{BASE}/browser/fill", json={**body, "from": "chat", "submit": True})
+
+    assert answer.status_code == 200, answer.text
+    assert hub.page.values == {"username": USER, "password": PASSWORD}
+    assert hub.page.pressed == [("password", "Enter")] and other.values == {}
+    assert PASSWORD not in caplog.text
+    bad = hub.client.post(f"{BASE}/browser/fill", json={**body, "submit": "yes"})
+    assert bad.status_code == 422 and PASSWORD not in bad.text
 
 
 def test_a_moved_page_a_frame_and_bad_values_are_refused_without_the_values(hub, caplog):

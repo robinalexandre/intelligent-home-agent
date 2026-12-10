@@ -307,6 +307,7 @@ from lineup_agent.tools.assistant_notes import (
     build_assistant_note_tools,
 )
 from lineup_agent.tools.base import JobGrant, request_context
+from lineup_agent.tools.browser import LOGIN_ACTION
 from lineup_agent.tools.browser import available as browser_available
 from lineup_agent.tools.capabilities import build_capability_tools
 from lineup_agent.tools.code_runner import build_code_tools
@@ -1022,6 +1023,8 @@ def build_registry(
         if browser is not None
         else None
     )
+    if browser is not None:
+        browser.filler = registry.password_filler
     registry.extend(build_vault_fill_tools(browser, registry.password_filler))
     if browser is not None and browser.vpn is not None:
         # gluetun connects as it starts: the VPN is stopped whenever nothing browses abroad.
@@ -3811,6 +3814,11 @@ def with_waiting(
             if option_chars is None or too_long_for_option(p["number"], p["summary"], option_chars)
         ]
         conv.mark_shown([p["number"] for p in proposals])
+    for login in (a for a in actions if a.get("type") == LOGIN_ACTION):
+        # The fill link of the app's chat (hub_password_fill.py): only the code writes it.
+        fill = s.browser_fill_link.format(site=login["site"])
+        lines += ["", fill] if lines else [fill]
+        break
     if pairing := pairing_lines(actions, language):
         # The model never sees the link nor the code: only the code writes them.
         lines += ["", *pairing] if lines else pairing

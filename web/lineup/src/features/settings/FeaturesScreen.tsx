@@ -26,10 +26,9 @@ import {
 import { commonCopy } from '../../shared/copy';
 import { hub } from '../../api/hub';
 import { isHubError } from '../../api/errors';
-import { unlockWithPasskey } from '../../auth/passkey';
-import { browserDoor, loginField, whatsappLink, type LoginField } from '../../api/services';
+import { browserDoor, whatsappLink } from '../../api/services';
 import { offers } from '../../shared/assistant';
-import { PasswordFillDialog } from './PasswordFillDialog';
+import { useLoginFill } from './useLoginFill';
 import { Icon } from '../../design/Icon';
 import { refreshAbout } from '../../shared/AboutProvider';
 import { localValue } from '../../shared/localValue';
@@ -141,56 +140,16 @@ export function ServerJobRow({ job, restarting }: { job: ServerJob | null; resta
   );
 }
 
-/**
- * Asks the hub which field the remote page has focused; a login field opens the sheet on that
- * page's site, anything else says to tap the field first. A hub without the route hides it.
- */
+/** "Fill from my passwords" for the page the user sees in the remote browser (useLoginFill). */
 function FillLoginButton() {
-  const toast = useToast();
-  const [hidden, setHidden] = useState(false);
-  const [field, setField] = useState<(LoginField & { origin: string }) | null>(null);
-  if (hidden) return null;
-  const start = async (unlocked = false): Promise<void> => {
-    try {
-      const found = await loginField(hub);
-      if (found.in_frame) toast.show({ text: copy.fill.inFrame });
-      else if (found.field && found.origin) setField({ ...found, origin: found.origin });
-      else toast.show({ text: copy.fill.tapField });
-    } catch (error) {
-      if (isHubError(error, 'not_found')) setHidden(true);
-      else if (isHubError(error, 'passkey_required') && !unlocked) {
-        // Logins, like past positions, need this browser's passkey check of the last minutes.
-        try {
-          await unlockWithPasskey(hub);
-        } catch {
-          toast.show({ text: copy.fill.untrusted });
-          return;
-        }
-        await start(true);
-      } else if (
-        isHubError(error, 'passkey_required') ||
-        isHubError(error, 'no_passkey') ||
-        isHubError(error, 'untrusted_pairing')
-      ) {
-        toast.show({ text: copy.fill.untrusted });
-      } else toast.show({ text: copy.browserFailed });
-    }
-  };
+  const fill = useLoginFill();
+  if (fill.hidden) return null;
   return (
     <>
-      <button type="button" className="button button--plain" onClick={() => void start()}>
+      <button type="button" className="button button--plain" onClick={() => void fill.start()}>
         {copy.fill.action}
       </button>
-      {field ? (
-        <PasswordFillDialog
-          field={field}
-          onClose={() => setField(null)}
-          onFilled={() => {
-            setField(null);
-            toast.show({ text: copy.fill.filled });
-          }}
-        />
-      ) : null}
+      {fill.dialog}
     </>
   );
 }

@@ -576,6 +576,7 @@ class Strings:
     # The hub for the Lineup app (hub*.py): the pairing link the code writes under a reply,
     # how its tool's write reads, and the pushes' texts.
     hub_pair_app: str  # {until}
+    browser_fill_link: str  # {site}
     hub_pair_uploader: str  # {until}
     hub_pair_kinds: dict[str, str]
     hub_pair_summary: str  # {what} {name}
@@ -1582,6 +1583,7 @@ LANGUAGES: dict[str, Strings] = {
         sentinel_door_sensor_battery="🪫 Door sensor of “{name}”: critical battery.",
         sentinel_rule_on="Sentinel: turn on the watch “{rule}”",
         sentinel_rule_off="Sentinel: turn off the watch “{rule}”, no more alerts from it",
+        browser_fill_link="🔑 [Fill my login on {site} from my passwords](hub://fill)",
         hub_pair_app="📱 *Pair the Lineup app*: valid until {until}, once",
         hub_pair_uploader="💻 *Session upload*: valid until {until}, once",
         hub_pair_kinds={"app": "the app", "uploader": "the session upload"},
@@ -2695,6 +2697,7 @@ LANGUAGES: dict[str, Strings] = {
         sentinel_door_sensor_battery="🪫 Capteur de porte de « {name} » : batterie critique.",
         sentinel_rule_on="Sentinelle : activer la surveillance « {rule} »",
         sentinel_rule_off="Sentinelle : couper la surveillance « {rule} », plus aucune alerte",
+        browser_fill_link="🔑 [Remplir ma connexion sur {site} depuis mes mots de passe](hub://fill)",
         hub_pair_app="📱 *Appairer l'app Lineup* : valable jusqu'à {until}, une seule fois",
         hub_pair_uploader="💻 *Envoi des sessions* : valable jusqu'à {until}, une seule fois",
         hub_pair_kinds={"app": "l'app", "uploader": "l'envoi des sessions"},
@@ -3784,6 +3787,7 @@ LANGUAGES: dict[str, Strings] = {
         sentinel_door_sensor_battery="🪫 Sensor de puerta de «{name}»: batería crítica.",
         sentinel_rule_on="Centinela: activar la vigilancia «{rule}»",
         sentinel_rule_off="Centinela: desactivar la vigilancia «{rule}», sin más alertas de ella",
+        browser_fill_link="🔑 [Rellenar mi acceso a {site} con mis contraseñas](hub://fill)",
         hub_pair_app="📱 *Vincular la app Lineup*: válido hasta las {until}, una sola vez",
         hub_pair_uploader="💻 *Envío de sesiones*: válido hasta las {until}, una sola vez",
         hub_pair_kinds={"app": "la app", "uploader": "el envío de sesiones"},
@@ -4787,6 +4791,7 @@ LANGUAGES: dict[str, Strings] = {
         sentinel_door_sensor_battery="🪫 “{name}”的门磁：电量严重不足。",
         sentinel_rule_on="哨兵：开启“{rule}”监视",
         sentinel_rule_off="哨兵：关闭“{rule}”监视，不再发出相关提醒",
+        browser_fill_link="🔑 [用我的密码填写 {site} 的登录信息](hub://fill)",
         hub_pair_app="📱 *配对 Lineup 应用*：{until} 前有效，仅限一次",
         hub_pair_uploader="💻 *会话上传*：{until} 前有效，仅限一次",
         hub_pair_kinds={"app": "应用", "uploader": "会话上传"},

@@ -718,12 +718,13 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /browser/login-field` | | `{"field": "username" \| "password" \| null, "origin": "https://www.example.com" \| null, "site": "example.com" \| null, "in_frame": bool, "vaults": ["bitwarden", "onepassword"]}` |
-| `POST /browser/fill` | `{"origin": "<the origin the sheet showed>", "username"?: "…", "password"?: "…"}` | `{"status": "filled", "filled": ["username", "password"]}` |
-| `POST /browser/vault-fill` | `{"origin": "…"}` | `{"status": "filled", "filled": [...], "vault": "bitwarden"}` |
+| `GET /browser/login-field` | `?from=chat` optional | `{"field": "username" \| "password" \| null, "origin": "https://www.example.com" \| null, "site": "example.com" \| null, "in_frame": bool, "vaults": ["bitwarden", "onepassword"]}` |
+| `POST /browser/fill` | `{"origin": "<the origin the sheet showed>", "username"?: "…", "password"?: "…", "from"?: "chat", "submit"?: bool}` | `{"status": "filled", "filled": ["username", "password"]}` |
+| `POST /browser/vault-fill` | `{"origin": "…", "from"?: "chat", "submit"?: bool}` | `{"status": "filled", "filled": [...], "vault": "bitwarden"}` |
 
 - `login-field` reads the tab the user sees (visible and focused) in the browser's page:
-  the kind of its focused field (`null`: none, or not a login field), the page's top-level
+  the kind of its focused login field, else of the page's own login form when the focus is
+  on none (`null`: no login field on the page), the page's top-level
   origin and its registrable domain (`site`, what the sheet names), and whether the focus
   sits in a frame. `404` when no remote browser runs, or neither fill is on.
 - `fill`: at least one value, each text on one line, at most 1024 characters. The server
@@ -731,13 +732,23 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   `https`, and that the focus is in the page itself, then sets the values on the form's login and password fields of the
   top-level document. The values are never stored, logged or echoed, the body's bytes are
   overwritten once read, and an error names a field, never a value. `404` while
-  `password_fill` is off.
+  `password_fill` is off. A login in two steps: with both values and no password field on
+  the page, the server sends the email step (Enter in its field) and waits up to ten
+  seconds for the password field of the next screen, on the same origin, else answers
+  `filled: ["username"]`. `submit: true` then sends the form (Enter in its last field).
+- `from: "chat"` (`?from=chat` on `login-field`): the chat's fill link. The reply of a turn
+  in which the assistant opened a login page (`request_login`, or `browser_sign_in` finding
+  no login in the vault) ends, in the Lineup app's thread only, with a line the code writes,
+  “🔑 Fill my login on <site> from my passwords”, linked to `hub://fill`; the apps open the fill sheet
+  over the chat on it, read and fill the tab the assistant opened (for 30 minutes, while it
+  stays open; else the tab the user sees), send `submit: true`, and then say in the chat
+  that it is done (or that only the email went in).
 - `vault-fill` sends no value: the server looks the login up in its vaults by the page's
   top-level address at that moment (the item's exact host, unless the item's own match rule
   says otherwise: [browser.md](browser.md#logins-from-a-password-vault)), then fills it as
   above. `404 no_vault` when no vault is on.
 - Refusals, nothing typed: `409 origin_changed` (the page is on another origin than
-  `origin`), `409 insecure` (the page is not `https`), `409 in_frame`, `409 no_field` (no login field focused), `409 busy` (the
+  `origin`), `409 insecure` (the page is not `https`), `409 in_frame`, `409 no_field` (no login field on the page), `409 busy` (the
   assistant is using the browser; try again), `409 no_login` and `409 several_logins`
   (vault), `422 invalid` with `field`.
 

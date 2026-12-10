@@ -293,6 +293,40 @@ async def test_behind_the_agents_door_the_model_never_gets_a_link(browser, ctx):
     assert "http" not in json.dumps({k: v for k, v in result.items() if k != "site"})
 
 
+async def test_in_the_app_s_chat_the_login_is_filled_from_a_link_under_the_reply(browser):
+    from lineup_agent import main
+    from lineup_agent.conversations import TAPS_ONLY_CONVERSATION, Conversation
+    from lineup_agent.tools.base import ToolContext
+
+    class Filler:
+        phone, vaults, asked = True, [], None
+
+        def ask(self, page):
+            self.asked = page
+
+    browser.filler = Filler()
+    conv = Conversation(id=TAPS_ONLY_CONVERSATION, turn=1)
+    app = ToolContext(conversation=conv)
+
+    result = await tools(browser)["request_login"].handler(
+        {"url": "https://my.taxoffice.example/home"}, app
+    )
+
+    assert result["fill_from_chat"] is True and "button under your reply" in result["next"]
+    assert browser.filler.asked is browser.fake
+    assert app.actions == [{"type": "browser_login", "site": "my.taxoffice.example"}]
+    said = main.with_waiting("Tap the button below.", app.actions, conv, "fr")
+    assert said.endswith(
+        "🔑 [Remplir ma connexion sur my.taxoffice.example depuis mes mots de passe](hub://fill)"
+    )
+    # Another chat (WhatsApp, Telegram) keeps the login link: no app there to fill from.
+    other = ToolContext(conversation=Conversation(id="whatsapp-1", turn=1))
+    result = await tools(browser)["request_login"].handler(
+        {"url": "https://my.taxoffice.example/home"}, other
+    )
+    assert "login_link" in result["next"] and other.actions == []
+
+
 async def test_a_known_site_gets_its_login_link_in_any_request_a_new_one_does_not(browser, ctx):
     browser.add_site("https://my.taxoffice.example/")
     ctx.tainted = True  # an email said the site asks to log in again

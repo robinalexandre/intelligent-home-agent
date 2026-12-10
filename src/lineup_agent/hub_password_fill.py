@@ -79,6 +79,19 @@ def _origin(body: dict[str, Any]) -> str:
     return origin
 
 
+def _chat(body: dict[str, Any]) -> bool:
+    """``"from": "chat"``: the fill link of the chat, for the tab the assistant asked a
+    login on (Filler.ask); anything else is the tab the user sees."""
+    return body.get("from") == "chat"
+
+
+def _submit(body: dict[str, Any]) -> bool:
+    submit = body.get("submit", False)
+    if not isinstance(submit, bool):
+        raise invalid("submit", "submit is true to send the login form once filled.")
+    return submit
+
+
 def _refused(exc: FillRefused) -> HubError:
     status = 404 if exc.code == "no_vault" else 409
     return HubError(status, exc.code, exc.detail)
@@ -92,7 +105,7 @@ async def login_field(request: Request, me: AppDevice) -> Response:
     if not filler.phone and not filler.vaults:
         raise not_found("Filling logins is turned off on this server.")
     try:
-        found = await filler.focused()
+        found = await filler.focused(chat=request.query_params.get("from") == "chat")
     except FillRefused as exc:
         raise _refused(exc) from None
     found["vaults"] = [vault.name for vault in filler.vaults]
@@ -122,7 +135,14 @@ async def fill(request: Request, me: AppDevice) -> Response:
         if username is None and password is None:
             raise invalid("password", "Send a username, a password or both.")
         try:
-            filled = await filler.fill(origin, username, password)
+            submit = _submit(body)
+        except HubError:
+            for value in (username, password):
+                if value is not None:
+                    value.wipe()
+            raise
+        try:
+            filled = await filler.fill(origin, username, password, chat=_chat(body), submit=submit)
         except FillRefused as exc:
             raise _refused(exc) from None
     finally:
@@ -137,9 +157,10 @@ async def vault_fill(request: Request, me: AppDevice) -> Response:
     check_trusted(request, me)
     if not filler.vaults:
         raise not_found("No password vault is set up on this server.")
-    origin = _origin(await _body(request))
+    body = await _body(request)
+    origin = _origin(body)
     try:
-        vault, filled = await filler.fill_from_vault(origin)
+        vault, filled = await filler.fill_from_vault(origin, chat=_chat(body), submit=_submit(body))
     except FillRefused as exc:
         raise _refused(exc) from None
     return respond(request, {"status": "filled", "filled": filled, "vault": vault})

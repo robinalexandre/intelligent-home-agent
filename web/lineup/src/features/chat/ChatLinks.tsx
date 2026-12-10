@@ -7,7 +7,7 @@
 import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { readOf, type ChatMessage } from '../../api/chat';
-import { BASE_PATH, webPathOf } from '../../app/links';
+import { BASE_PATH, DEEP_LINKS, webPathOf } from '../../app/links';
 import { Dialog } from '../../design/Dialog';
 import type { LinkGuard } from '../handoffs/Markdown';
 import { chatCopy } from './copy';
@@ -30,7 +30,13 @@ function href(url: string): string | null {
   }
 }
 
-export function useChatLinks(messages: ChatMessage[]): { guardFor: (message: ChatMessage) => LinkGuard; dialog: ReactNode } {
+/** `hub://fill`: not a screen, the fill dialog over the chat. */
+const FILL_PATH = `/${DEEP_LINKS.fill}`;
+
+export function useChatLinks(
+  messages: ChatMessage[],
+  { onFill }: { onFill?: () => void } = {},
+): { guardFor: (message: ChatMessage) => LinkGuard; dialog: ReactNode } {
   const navigate = useNavigate();
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState<{ url: string; verdict: LinkVerdict } | null>(null);
@@ -60,7 +66,8 @@ export function useChatLinks(messages: ChatMessage[]): { guardFor: (message: Cha
           case 'app': {
             event.preventDefault();
             const path = webPathOf(url);
-            if (path) navigate(path);
+            if (path === FILL_PATH && onFill) onFill();
+            else if (path) navigate(path);
             return;
           }
           case 'ask':
@@ -72,7 +79,7 @@ export function useChatLinks(messages: ChatMessage[]): { guardFor: (message: Cha
         }
       },
     }),
-    [known, navigate, remember],
+    [known, navigate, onFill, remember],
   );
 
   const dialog = asking ? (
@@ -81,7 +88,8 @@ export function useChatLinks(messages: ChatMessage[]): { guardFor: (message: Cha
       onOpen={() => {
         const inApp = asking.url.trim().toLowerCase().startsWith('hub:') ? webPathOf(asking.url) : null;
         const target = href(asking.url);
-        if (inApp) navigate(inApp);
+        if (inApp === FILL_PATH && onFill) onFill();
+        else if (inApp) navigate(inApp);
         else if (target) window.open(target, '_blank', 'noopener,noreferrer');
         remember(asking.verdict.host);
         setAsking(null);

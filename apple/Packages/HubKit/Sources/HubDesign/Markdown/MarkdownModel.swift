@@ -30,8 +30,10 @@ public struct MarkdownDocument: Sendable, Equatable {
     }
 
     /// The `hub://` hosts a link inside a text may open: screens to read, nothing that pairs,
-    /// starts a workout or opens a form. Everything else stays plain text.
-    public static let inAppRoutes: Set<String> = ["pr", "run", "issue", "reminder", "handoff", "session", "guide", "note", "timers"]
+    /// starts a workout or opens a form, but the sheet that fills a login from the phone's
+    /// passwords (`fill`: it shows the site and sends nothing without the user's own tap).
+    /// Everything else stays plain text.
+    public static let inAppRoutes: Set<String> = ["pr", "run", "issue", "reminder", "handoff", "session", "guide", "note", "timers", "fill"]
 
     static func isLive(_ url: URL, links: LinkPolicy) -> Bool {
         guard links == .enabled, let scheme = url.scheme?.lowercased() else { return false }
@@ -40,6 +42,31 @@ public struct MarkdownDocument: Sendable, Equatable {
         case "hub": return url.host().map { inAppRoutes.contains($0.lowercased()) } ?? false
         default: return false
         }
+    }
+
+    /// Plain text whose bare web addresses (`https://…`, `www.…`) are links, as in any chat:
+    /// the parser only links `[text](url)` and `<url>`, so an address the assistant (or the
+    /// user) wrote as it is stayed dead text. Punctuation closing a sentence stays out of it.
+    public static func autolinked(_ string: String) -> AttributedString {
+        var result = AttributedString()
+        var rest = string[...]
+        while let match = rest.firstMatch(of: /(?i)(?:https?:\/\/|www\.)[^\s<>"]+/) {
+            var found = rest[match.range]
+            // ".", "," or a ")" with no "(" of its own end the sentence, not the address.
+            while let last = found.last, ".,;:!?'»\"]".contains(last)
+                || (last == ")" && found.filter({ $0 == "(" }).count < found.filter({ $0 == ")" }).count)
+            {
+                found = found.dropLast()
+            }
+            result += AttributedString(String(rest[rest.startIndex..<found.startIndex]))
+            var link = AttributedString(String(found))
+            let address = found.lowercased().hasPrefix("www.") ? "https://\(found)" : String(found)
+            if let url = URL(string: address), url.host() != nil { link.link = url }
+            result += link
+            rest = rest[found.endIndex...]
+        }
+        result += AttributedString(String(rest))
+        return result
     }
 
     /// Turns `[[name]]` into the in-app URL of that fiche, or nil when it does not exist.
@@ -137,7 +164,10 @@ private struct Converter {
     func inline(_ markup: Markup, intent: InlinePresentationIntent) -> AttributedString {
         switch markup {
         case let text as Markdown.Text:
-            return styled(text.string, intent)
+            guard links == .enabled, !intent.contains(.code) else { return styled(text.string, intent) }
+            var linked = MarkdownDocument.autolinked(text.string)
+            if !intent.isEmpty { linked.inlinePresentationIntent = intent }
+            return linked
         case let emphasis as Emphasis:
             return inlines(emphasis.children, intent: intent.union(.emphasized))
         case let strong as Strong:

@@ -22,12 +22,20 @@ from urllib.parse import urlsplit
 
 from lineup_agent.password_fill import Filler, FillRefused, origin_of
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
+from lineup_agent.tools.browser import LOGIN_ACTION
 
 log = logging.getLogger(__name__)
 
 FROM_APP = (
     "Tell the user to fill the login from the Lineup app (Remote browser > Fill from my "
     "passwords), then to tell you once it's done."
+)
+
+
+FROM_CHAT = (
+    "A button under your reply lets the user fill this login from their own passwords "
+    "without leaving the chat: tell them in one short sentence to tap it, then to tell you "
+    "once it's done."
 )
 
 
@@ -43,6 +51,15 @@ def _plan_names(plan: str, host: str) -> bool:
 def build_vault_fill_tools(browser: Any, filler: Filler | None) -> list[Tool]:
     if browser is None or filler is None or not filler.vaults:
         return []
+
+    def from_chat(page: Any, site: str, ctx: ToolContext) -> str:
+        """In the app's chat, the fill link under the reply goes to this tab."""
+        if not (filler.phone and ctx.conversation.taps_only):
+            return FROM_APP
+        filler.ask(page)
+        if not any(a.get("type") == LOGIN_ACTION for a in ctx.actions):
+            ctx.actions.append({"type": LOGIN_ACTION, "site": site})
+        return FROM_CHAT
 
     async def sign_in(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         if ctx.abroad:
@@ -67,7 +84,7 @@ def build_vault_fill_tools(browser: Any, filler: Filler | None) -> list[Tool]:
             vault, filled = await filler.fill_from_vault(origin_of(url), page=page)
         except FillRefused as exc:
             if exc.code in ("no_login", "several_logins"):
-                return {"status": "no_login_for_this_site", "next": FROM_APP}
+                return {"status": "no_login_for_this_site", "next": from_chat(page, site, ctx)}
             raise ToolError(f"Nothing was filled ({exc.code}). {FROM_APP}") from None
         log.info("Signed in on %s from the %s vault (%s)", site, vault, ", ".join(filled))
         return {

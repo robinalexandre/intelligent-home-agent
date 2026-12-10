@@ -116,6 +116,50 @@ describe('Links in the chat', () => {
     expect(within(warning).getByText('hub://meals')).toBeInTheDocument();
   });
 
+  it('fills the login the assistant asked for over the chat, then says so in the chat', async () => {
+    const login = [
+      message(1, {
+        read: 'others',
+        text: 'Touche le bouton ci-dessous.\n\n🔑 [Remplir ma connexion sur impots.example depuis mes mots de passe](hub://fill)',
+      }),
+    ];
+    const sent = message(2, { role: 'user', text: 'ok', device: 'd_1' });
+    const { calls } = open(
+      {
+        'GET /hub/v1/browser/login-field': {
+          body: { field: 'username', origin: 'https://www.impots.example', site: 'impots.example', in_frame: false, vaults: [] },
+        },
+        'POST /hub/v1/browser/fill': { body: { status: 'filled', filled: ['username', 'password'] } },
+        'POST /hub/v1/chat/messages': {
+          status: 202,
+          body: { message: sent, turn: { id: 't_1', status: 'queued', message: 'm_2', reply: null } },
+        },
+      },
+      login,
+    );
+    fireEvent.click(await screen.findByRole('link', { name: /Remplir ma connexion sur impots\.example/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remplir depuis mes mots de passe' });
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Tu te connectes à impots.example')).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Identifiant'), 'sam@example.com');
+    await userEvent.type(within(dialog).getByLabelText('Mot de passe'), 'fake-password');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remplir' }));
+
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/hub/v1/chat/messages')).toBe(true));
+    expect(calls.find((c) => c.path === '/hub/v1/browser/login-field?from=chat')).toBeDefined();
+    expect(calls.find((c) => c.path === '/hub/v1/browser/fill')!.body).toEqual({
+      origin: 'https://www.impots.example',
+      username: 'sam@example.com',
+      password: 'fake-password',
+      from: 'chat',
+      submit: true,
+    });
+    expect(calls.find((c) => c.path === '/hub/v1/chat/messages')!.body).toEqual({
+      text: 'C’est fait : ma connexion sur impots.example est remplie et envoyée.',
+    });
+    expect(screen.queryByRole('dialog', { name: 'Remplir depuis mes mots de passe' })).not.toBeInTheDocument();
+  });
+
   it('opens a site the user sent without asking', async () => {
     open({}, thread);
     const known = await screen.findByRole('link', { name: 'le site' });

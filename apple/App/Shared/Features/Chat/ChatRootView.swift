@@ -14,6 +14,7 @@ struct ChatRootView: View {
             case .thread: ChatScreen()
             case .threads: ChatThreadsList()
             case .waiting(let thread): OtherThreadSheet(thread: thread)
+            case .fill: ChatFillSheet()
             }
         }
         .environment(\.hubImageLoader, HubImageLoader { [images = model.images] name in

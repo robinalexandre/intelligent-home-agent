@@ -68,10 +68,14 @@ enum ChatRoute: Hashable, Sendable {
     case threads
     /// What waits for the user's go in another chat (WhatsApp, Telegram), answered here (sheet).
     case waiting(thread: String)
+    /// `hub://fill`: the fill sheet for the login the assistant asked for, over the chat.
+    case fill
 
     var presentation: Route.Presentation {
-        if case .waiting = self { return .sheet }
-        return .push
+        switch self {
+        case .waiting, .fill: .sheet
+        case .thread, .threads: .push
+        }
     }
 }
 
