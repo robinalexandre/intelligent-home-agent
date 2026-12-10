@@ -20,7 +20,7 @@ from lineup_agent.hub_assistant import AssistantRequests
 from lineup_agent.hub_chat import AppChat, AppSession
 from lineup_agent.hub_passkeys import STEP_UP_HEADER, Ceremonies, as_device
 from lineup_agent.hub_space import SpaceSettings
-from lineup_agent.hub_store import HubStore
+from lineup_agent.hub_store import CODE_ALPHABET, CODE_LENGTH, HubStore
 from lineup_agent.i18n import strings
 from lineup_agent.prompts import PromptConfig
 from lineup_agent.tools import ToolRegistry, build_proposal_tools
@@ -226,3 +226,73 @@ async def test_a_reply_without_a_position_is_never_hidden(rig):
     await rig.say("Hi", rig.phone)
     assert (await rig.messages(rig.browser))[-1]["text"] == "Hello!"
     assert "positions" not in (await rig.messages(rig.browser))[-1]
+
+
+async def reply(rig: Rig, text: str, to: str, token: str, **headers: str) -> str:
+    sent = await rig.client.post(
+        f"{BASE}/chat/messages",
+        json={"text": text, "reply_to": to},
+        headers={"Authorization": f"Bearer {token}", **headers},
+    )
+    assert sent.status_code == 202, sent.text
+    for _ in range(500):
+        turn = (
+            await rig.client.get(
+                f"{BASE}/chat/turns/{sent.json()['turn']['id']}",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        ).json()["turn"]
+        if turn["status"] in ("done", "failed", "cancelled"):
+            break
+        await asyncio.sleep(0.01)
+    content = rig.llm.requests[-1]["messages"][-1]["content"]
+    return content if isinstance(content, str) else content[0]["text"]
+
+
+async def told_a_position(rig: Rig) -> dict:
+    asks_where(rig.llm)
+    await rig.say("Where was I yesterday?", rig.phone)
+    return (await rig.messages(rig.phone))[-1]
+
+
+async def test_a_locked_browser_quoting_a_position_reaches_the_model_hidden(rig):
+    told = await told_a_position(rig)
+    rig.llm._responses.append(text_response("Nothing to add."))
+    asked = await reply(rig, "and before that?", told["id"], rig.browser)
+    assert S.chat_positions_hidden in asked and "Here is where you were." not in asked
+
+
+async def test_a_browser_with_a_live_step_up_quotes_a_position_as_it_is(rig):
+    told = await told_a_position(rig)
+    rig.llm._responses.append(text_response("Same place."))
+    asked = await reply(
+        rig, "and before that?", told["id"], rig.browser, **{STEP_UP_HEADER: rig.step_up()}
+    )
+    assert "Here is where you were." in asked
+
+
+async def test_an_answer_to_a_quoted_position_is_hidden_from_a_locked_browser(rig):
+    told = await told_a_position(rig)
+    rig.llm._responses.append(text_response("The same beach, I think."))
+    await reply(rig, "and before that?", told["id"], rig.phone)
+    answer = (await rig.messages(rig.phone))[-1]
+    assert answer["text"] == "The same beach, I think." and answer["positions"] is True
+    assert (await rig.messages(rig.browser))[-1]["text"] == S.chat_positions_hidden
+
+
+async def test_a_quote_of_a_message_without_a_position_tells_none(rig):
+    rig.llm._responses.append(text_response("Hello!"))
+    await rig.say("Hi", rig.phone)
+    first = (await rig.messages(rig.phone))[-1]
+    rig.llm._responses.append(text_response("Hi again."))
+    await reply(rig, "and?", first["id"], rig.phone)
+    assert "positions" not in (await rig.messages(rig.browser))[-1]
+
+
+async def test_a_pairing_code_alone_on_its_line_is_masked_before_the_quote_is_flattened(rig):
+    code = "".join(CODE_ALPHABET[:CODE_LENGTH])
+    await rig.chat.send_report("Pairing", f"Your code:\n{code}\nEnter it in the app.")
+    report = (await rig.messages(rig.phone))[-1]
+    rig.llm._responses.append(text_response("Ok."))
+    asked = await reply(rig, "what was it?", report["id"], rig.phone)
+    assert code not in asked and "Enter it in the app." in asked

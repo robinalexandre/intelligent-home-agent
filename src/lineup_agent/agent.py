@@ -161,6 +161,7 @@ class Agent:
         journal_text: str | None = None,
         locked: bool = False,
         taps_only: bool = False,
+        tells_positions: bool = False,
     ) -> AgentReply:
         """Run one user turn to completion and return the reply.
 
@@ -195,12 +196,13 @@ class Agent:
         user's tap (ToolRegistry.run).
         ``taps_only``: started by a tap in the app on a copy of this chat's question: only a
         card's tap approves what waits, never this turn's words (run_proposals).
+        ``tells_positions``: the request quotes a message that told the user's positions.
         """
         conv.turn += 1
         kept = text if journal_text is None else journal_text
         # The journal keeps another text when this one says where the user went (a zone
         # task's crossing): what the request says is about the user's positions.
-        tells_positions = journal_text is not None and journal_text != text
+        tells_positions = tells_positions or (journal_text is not None and journal_text != text)
         turn = Turn(display, kept, scheduled, quoted, [f.filename for f in files or []])
         started = time.monotonic()
         if progress is not None:

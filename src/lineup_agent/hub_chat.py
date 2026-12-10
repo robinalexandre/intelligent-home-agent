@@ -934,11 +934,14 @@ class AppChat:
         *,
         locked: bool = False,
         quoting: dict[str, Any] | None = None,
+        positions_hidden: bool = False,
     ) -> None:
         """A message of the user's, answered as any chat answers one: a voice message
         transcribed first and, with a voice, answered aloud. ``locked``: sent from a locked
         device, so every write it leads to waits for a tap. ``quoting``: the message it
-        replies to, handed to the model as a quote, data and not instructions."""
+        replies to, handed to the model as a quote, data and not instructions.
+        ``positions_hidden``: a device that may not read positions: a quoted message that
+        told some reaches the model in its hidden form."""
         assert self.session is not None
         aloud = False
         if voice is not None:
@@ -951,14 +954,21 @@ class AppChat:
                 self.changed(self.log.update(turn.message, transcript=said))
             text, aloud = voice_note(said, self.speaker, False)
         note, whose = "", ""
+        tells_positions = False
         if quoting is not None:
+            if quoting.get("positions"):
+                tells_positions = True
+                if positions_hidden:
+                    quoting = self.hidden_positions(quoting)
             whose = "own" if quoting["role"] == "assistant" else "user"
             note = quote_note(whose, _quoted_text(quoting))
         asked = note + (text or NO_CAPTION)
+        options: dict[str, bool] = {}
         if locked:
-            reply = await self.session.answer(asked, files or None, whose, locked=True)
-        else:
-            reply = await self.session.answer(asked, files or None, whose)
+            options["locked"] = True
+        if tells_positions:
+            options["tells_positions"] = True
+        reply = await self.session.answer(asked, files or None, whose, **options)
         if reply:
             await send_answer(
                 reply,
@@ -1138,7 +1148,7 @@ def _quoted_text(message: dict[str, Any]) -> str:
         text = " ".join(
             str(i.get("summary", "")) for i in message.get("items") or [] if isinstance(i, dict)
         )
-    return " ".join(text.split()) or "(a file or a card)"
+    return " ".join(hide_pairing_codes(text).split()) or "(a file or a card)"
 
 
 def _uploads(body: dict[str, Any]) -> list[Attachment]:
@@ -1218,7 +1228,10 @@ async def send_message(request: Request, me: AppDevice) -> Response:
         turn = chat.submit(
             message["id"],
             lambda t: as_device(
-                hidden, chat.answer(t, text, others, voice, locked=locked, quoting=under)
+                hidden,
+                chat.answer(
+                    t, text, others, voice, locked=locked, quoting=under, positions_hidden=hidden
+                ),
             ),
         )
         log.info(
