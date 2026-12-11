@@ -229,7 +229,7 @@ from lineup_agent.server_bricks import open_supervisor
 from lineup_agent.server_bricks import router as server_bricks_router
 from lineup_agent.service_switches import open_switches, watch_settings
 from lineup_agent.shared_links import LINKS
-from lineup_agent.speech import ElevenLabs
+from lineup_agent.speech import APP_OUTPUT_FORMAT, OUTPUT_FORMAT, ElevenLabs
 from lineup_agent.tasks import (
     TaskReports,
     TaskRunner,
@@ -3839,7 +3839,9 @@ def build_transcriber(settings: Settings) -> Transcriber | None:
     )
 
 
-def build_voice(settings: Settings, http: httpx.AsyncClient | None) -> ElevenLabs | None:
+def build_voice(
+    settings: Settings, http: httpx.AsyncClient | None, output_format: str = OUTPUT_FORMAT
+) -> ElevenLabs | None:
     """Voice notes answering voice messages in a chat, when ELEVENLABS_API_KEY is set."""
     if not settings.elevenlabs_api_key:
         return None
@@ -3850,6 +3852,7 @@ def build_voice(settings: Settings, http: httpx.AsyncClient | None) -> ElevenLab
         settings.elevenlabs_model,
         language=settings.language,
         max_chars=settings.elevenlabs_max_chars,
+        output_format=output_format,
     )
 
 
@@ -4070,7 +4073,7 @@ def start_app_chat(app: FastAPI, settings: Settings, http: httpx.AsyncClient) ->
     if getattr(app.state, "hub", None) is None or not settings.app_chat_enabled:
         return None
     transcriber = build_transcriber(settings)
-    speaker = build_voice(settings, http) if transcriber else None
+    speaker = build_voice(settings, http, APP_OUTPUT_FORMAT) if transcriber else None
     chat = open_chat(
         app,
         settings.hub_path,

@@ -6,6 +6,7 @@ import respx
 
 from lineup_agent.speech import (
     API_URL,
+    APP_OUTPUT_FORMAT,
     OUTPUT_FORMAT,
     QUOTA_PAUSE_SECONDS,
     ElevenLabs,
@@ -195,3 +196,36 @@ def test_the_chat_channels_get_the_voice_only_with_transcription(monkeypatch, tm
             loop.close()  # never started here
         (channel,) = built.channels
         assert isinstance(channel._speaker, ElevenLabs) is voiced
+
+
+@pytest.mark.parametrize("key", ["k", ""])
+async def test_the_app_s_chat_is_spoken_to_in_mp3(monkeypatch, tmp_path, key):
+    """Apple's player cuts Ogg Opus short: the Lineup app never gets it."""
+    from types import SimpleNamespace
+
+    from lineup_agent import main
+
+    opened: dict = {}
+    monkeypatch.setattr(main, "voice_available", lambda: True)
+    monkeypatch.setattr(main, "open_chat", lambda app, hub_dir, **kw: opened.update(kw))
+    settings = settings_with(
+        monkeypatch,
+        WHISPER_MODEL="tiny",
+        ELEVENLABS_API_KEY=key,
+        ELEVENLABS_VOICE_ID=VOICE,
+        HUB_ENABLED="true",
+        DATA_DIR=str(tmp_path),
+    )
+    app = SimpleNamespace(state=SimpleNamespace(hub=object(), hub_features=set()))
+    with respx.mock:
+        route = respx.post(URL).mock(return_value=httpx.Response(200, content=b"ID3"))
+        async with httpx.AsyncClient() as http:
+            main.start_app_chat(app, settings, http)
+            if not key:
+                assert opened["speaker"] is None
+                return
+            assert await opened["speaker"].speak("Hello.") == b"ID3"
+            await main.build_voice(settings, http).speak("Hello.")
+    formats = [call.request.url.params["output_format"] for call in route.calls]
+    assert formats == [APP_OUTPUT_FORMAT, OUTPUT_FORMAT]
+    assert APP_OUTPUT_FORMAT.startswith("mp3_")

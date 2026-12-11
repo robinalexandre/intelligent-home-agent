@@ -4,7 +4,8 @@ The text is made fit to be heard first: no chat formatting, emojis, links or lis
 read aloud, and, in French, times, dates, amounts and units written out the way they are
 said (in English, Spanish and Chinese the voice already reads them well; units are spelled
 out). The audio
-comes back as Ogg Opus, the format of a voice note in WhatsApp and Telegram.
+comes back as Ogg Opus, the format of a voice note in WhatsApp and Telegram, or as MP3 for
+the Lineup app.
 
 Speech is a nicety: without a key, when ElevenLabs fails or the plan's monthly characters
 are used up, ``speak`` returns None and the reply goes in writing. After a quota refusal
@@ -28,6 +29,9 @@ log = logging.getLogger(__name__)
 API_URL = "https://api.elevenlabs.io/v1/text-to-speech"
 # Opus at 48 kHz, what WhatsApp and Telegram play as a voice note.
 OUTPUT_FORMAT = "opus_48000_64"
+# What the Lineup app plays: Apple's AVAudioPlayer plays Ogg Opus in whole blocks of
+# 10.24 s and drops the rest, so a reply stopped before its end.
+APP_OUTPUT_FORMAT = "mp3_44100_64"
 # A premade voice ("Sarah"), which the free plan may use through the API (library voices
 # it may not). Premade voices are English and keep their accent in other languages: a
 # voice of the user's own, made with Voice Design, sounds native (ELEVENLABS_VOICE_ID).
@@ -155,14 +159,16 @@ class ElevenLabs:
         *,
         language: str = "en",
         max_chars: int = 400,
+        output_format: str = OUTPUT_FORMAT,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
-        self._headers = {"xi-api-key": api_key, "Accept": "audio/ogg"}
+        self._headers = {"xi-api-key": api_key, "Accept": "audio/*"}
         self._voice_id = voice_id
         self._model_id = model_id
         self._language = language
         self.max_chars = max_chars
+        self._output_format = output_format
         self._clock = clock
         self._paused_until = 0.0
 
@@ -175,7 +181,7 @@ class ElevenLabs:
         try:
             resp = await self._http.post(
                 f"{API_URL}/{self._voice_id}",
-                params={"output_format": OUTPUT_FORMAT},
+                params={"output_format": self._output_format},
                 json={"text": said, "model_id": self._model_id},
                 headers=self._headers,
                 timeout=TIMEOUT_SECONDS,

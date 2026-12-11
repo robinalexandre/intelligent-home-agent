@@ -2915,9 +2915,9 @@ Outcome = {"thread": "lineup",
   `message_changed` once transcribed). Not understood, or no `WHISPER_MODEL`: a `notice`
   asks the user to write instead, and no turn runs (`turn.status` `failed`).
 - **Voice replies**: with `ELEVENLABS_API_KEY` as well, a voice message is answered as on
-  WhatsApp: a `voice` message (its Ogg/Opus note in `files`, what it says in
-  `transcript`), then what reads better than it sounds as a `text` message. Without a
-  voice, or when the voice note cannot be made, the whole answer comes in writing. Typed
+  WhatsApp: a `voice` message (its MP3 note in `files`, Ogg/Opus from a server up
+  to 1.5.1, what it says in `transcript`), then what reads better than it sounds as a
+  `text` message. Without a voice, or when the voice note cannot be made, the whole answer comes in writing. Typed
   messages are always answered in writing. `GET /chat` says what the server offers:
   `"voice": {"transcription": bool, "replies": bool, "max_seconds": 300}`.
 - A message from an `app` device is the user's own words, like one typed on WhatsApp:
