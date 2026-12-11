@@ -173,6 +173,11 @@ there is no pane to approve in yet, only this line.
   allows in `~/.claude/handoff-runs/allowed-ops`; never in a coding job). The runner
   enforces it; the hub only writes it into what it signs.
 
+**A finished review closes by itself.** A review the hub signed (scope `review`, or `read`
+when the assistant wrote it as a review) moves to the done handoffs once its run ends
+`done`: its report stays there, 60 days in the app. A run that failed or asks you something
+stays open, and so does a review you restore.
+
 **No replay.** The runner counts the lines under a note's `## Replies` as attempts and runs
 each attempt once per computer, from a ledger it keeps locally. Every new signature the hub
 makes on a note that ran comes with a new reply line, so a signed note pushed again, or

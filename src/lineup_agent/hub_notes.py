@@ -131,6 +131,9 @@ SCOPES = ("read", "review", "edit", "push", "ops")
 # that job gives a note when it waits for the user.
 ASSISTANT_JOB = "assistant_job"
 JOB_WAITS = frozenset({"needs-you", "failed"})
+# Set on a finished review the hub closed by itself (hub_reviews.py): ``yes``; ``no`` on one
+# the user restored, which is never closed by itself again.
+AUTO_CLOSED = "auto_closed"
 YES = frozenset({"yes", "true"})
 NO = frozenset({"no", "false"})
 # Anchored with \A and \Z: `$` would also accept a trailing newline. ASCII: `\d` would also
@@ -479,6 +482,22 @@ def runs_by_itself(meta: dict[str, str]) -> bool:
     """A run note, as the handoff skill tells one: any ``run`` that is not empty, ``none``
     included."""
     return bool(meta.get("run", "").strip())
+
+
+def finished_review(meta: dict[str, str]) -> bool:
+    """A review the hub signed, run on a computer, whose report is in: not asking, not
+    failed."""
+
+    def value(key: str) -> str:
+        return meta.get(key, "").strip().lower()
+
+    scope = value("scope")
+    return (
+        runs_by_itself(meta)
+        and value("signed_by") == SIGNER
+        and value("status") == "done"
+        and (scope == "review" or (scope == "read" and value("review") in YES))
+    )
 
 
 def launchable(meta: dict[str, str], text: str) -> bool:
@@ -1530,6 +1549,8 @@ async def restore_handoff(note_id: str, request: Request, me: AppDevice) -> Resp
 
     async def change(current: RepoFile) -> tuple[str, str]:
         note = without_field(without_field(current.text, "closed"), "canceled")
+        if finished_review(parse(note)[0]):
+            note = with_field(note, AUTO_CLOSED, "no")
         taken = taken_in(cache, done, but=path)
         return await cache.writer.move(current, cache.handoffs, note, "restore", taken), note
 

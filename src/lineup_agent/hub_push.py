@@ -52,6 +52,7 @@ from lineup_agent.hub import (
 )
 from lineup_agent.hub_apns import MAX_PAYLOAD_BYTES, ApnsResult, Push
 from lineup_agent.hub_cache import PR_WATCH, CachedFile, Change, HubCache
+from lineup_agent.hub_notes import AUTO_CLOSED
 from lineup_agent.hub_prs import (
     ADO_URL,
     ENDED_BY_USER,
@@ -328,6 +329,7 @@ class HandoffView:
     status: str
     run_by: str
     space: str
+    closed_itself: bool = False
 
 
 @dataclass(frozen=True)
@@ -487,6 +489,7 @@ def _handoff(cached: CachedFile, done: bool, space: SpaceRule) -> HandoffView:
         status=meta.get("status", "").strip().lower(),
         run_by=meta.get("run_by", "").strip() or meta.get("for", "").strip(),
         space=space("handoff", {**meta, "body": body}),
+        closed_itself=done and meta.get(AUTO_CLOSED, "").strip().lower() == "yes",
     )
 
 
@@ -851,7 +854,11 @@ def handled_between(before: World, after: World) -> set[tuple[str, str]]:
     for handoff_id, note in before.handoffs.items():
         new = after.handoffs.get(handoff_id)
         waiting_on_you = note.status in ("needs-you", "failed")
-        if note.open and (new is None or not new.open):
+        if note.open and new is not None and new.closed_itself:
+            # Closed by the hub, not read by the user: the news of its report stays.
+            if waiting_on_you:
+                handled.add(("handoff", handoff_id))
+        elif note.open and (new is None or not new.open):
             handled.add(("handoff", handoff_id))
         elif waiting_on_you and (new is None or new.status not in ("needs-you", "failed")):
             handled.add(("handoff", handoff_id))

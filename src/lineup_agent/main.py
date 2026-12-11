@@ -155,6 +155,7 @@ from lineup_agent.hub_push import router as hub_push_router
 from lineup_agent.hub_relay import build_relay
 from lineup_agent.hub_repos import open_followed
 from lineup_agent.hub_repos import router as hub_repos_router
+from lineup_agent.hub_reviews import ReviewCloser
 from lineup_agent.hub_sentinel import router as hub_sentinel_router
 from lineup_agent.hub_sessions import open_sessions
 from lineup_agent.hub_sessions import router as hub_sessions_router
@@ -3185,6 +3186,10 @@ def start_hub(
                 cache.subscribe(wakes.on_changes)
                 tasks.append(asyncio.create_task(wakes.run()))
                 app.state.handoff_wakes = wakes
+            # A review run on a computer closes its note once its report is in.
+            reviews = ReviewCloser(cache, settings.timezone)
+            cache.subscribe(reviews.on_changes)
+            tasks.append(asyncio.create_task(reviews.run()))
     app.state.hub_push = build_hub_push(settings, app)
     app.state.hub_push.start()
     tasks.extend(start_dev(app, settings, http, registry))

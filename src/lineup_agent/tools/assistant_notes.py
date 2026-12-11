@@ -1042,15 +1042,21 @@ def build_assistant_note_tools(
             if sign is None:
                 raise ToolError("This server signs no handoff: none runs by itself.")
             refuse_secrets(text)
+            if flag(args, "review"):
+                # The note closes by itself once the run reports it done (hub_reviews.py).
+                text = with_field(text, "review", "yes")
             text = await sign(with_field(text, "run", "now"))
         path = await repo.create(handoffs_path, title, text, f"{stamp:%Y-%m-%d}")
         if run_now:
             return {"created": path, "runs_on": machine}
         return {"created": path}
 
-    def runs_now(args: dict[str, Any]) -> bool:
-        value = args.get("run_now")
+    def flag(args: dict[str, Any], key: str) -> bool:
+        value = args.get(key)
         return value is True or str(value).strip().lower() == "true"
+
+    def runs_now(args: dict[str, Any]) -> bool:
+        return flag(args, "run_now")
 
     async def machine_arg(args: dict[str, Any]) -> str | None:
         """The computer named, as its file in the runner's machines folder names it."""
@@ -1176,6 +1182,13 @@ def build_assistant_note_tools(
             "description": (
                 "That computer runs it by itself at once (needs machine). Only when the user "
                 "asked for it in their own message."
+            ),
+        }
+        handoff_properties["review"] = {
+            "type": "boolean",
+            "description": (
+                "With run_now and scope read, true when the work is a review of code or of a "
+                "pull request: the note closes by itself once its report is in."
             ),
         }
     return [

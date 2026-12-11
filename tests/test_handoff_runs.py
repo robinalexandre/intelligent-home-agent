@@ -13,6 +13,7 @@ from conftest import NOW, pin_clock
 
 from lineup_agent import main
 from lineup_agent.conversations import Conversation
+from lineup_agent.hub_notes import finished_review
 from lineup_agent.hub_signing import (
     NAMESPACE,
     SIGNER,
@@ -99,6 +100,23 @@ def ssh_keygen_verifies(key, text, tmp_path):
 
 
 # --- create_handoff with run_now ---------------------------------------------------------
+
+
+@respx.mock
+async def test_a_review_run_now_is_marked_so_its_note_closes_by_itself(ctx, tmp_path):
+    key = HandoffKey(tmp_path / "handoff-key")
+    respx.get(f"{CONTENTS}/machines").mock(return_value=httpx.Response(200, json=MACHINES))
+    respx.get(f"{CONTENTS}/machines/lineup.pub").mock(return_value=served(key.public_line))
+    route = respx.put(f"{CONTENTS}/handoffs/{TODAY}-add-the-mail-settings.md").mock(
+        return_value=httpx.Response(201, json={})
+    )
+    review = {**MAC_HANDOFF, "scope": "read", "review": True}
+    async with httpx.AsyncClient() as http:
+        await registry_for(http, key).run("create_handoff", review, ctx)
+    _, text = written(route)
+    meta, _ = parse(text)
+    assert (meta["review"], meta["scope"]) == ("yes", "read") and key.signs(text)
+    assert finished_review({**meta, "status": "done"})
 
 
 @respx.mock

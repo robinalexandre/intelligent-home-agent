@@ -1144,7 +1144,11 @@ Handoff = {
   `status: needs-you`, a failed one `status: failed`: either makes the note wait for you,
   and the reply written in the app then goes to the job too and clears `status` (a job
   that no longer takes answers only gets the line). A job that ended closes the note into
-  `done/`.
+  `done/`, as does a `review` job that links the review it posted and asks nothing.
+- **A finished review closes by itself** (`hub_reviews.py`): an open run note signed by the
+  hub whose `status` is `done` and whose `scope` is `review` (or `read`, with `review: yes`,
+  as `create_handoff` writes it) moves to `done/`, with `closed` and `auto_closed: yes`.
+  `POST /handoffs/{id}/restore` sets `auto_closed: no`, so it then stays open.
 - **Running a job again** (`POST /handoffs/{id}/scope`, `hub_assistant.py`): on a
   `rescopable` note, the user's go with another `scope`, `repo` or `branch` (one at least;
   a new repo without `branch` starts from its default branch) starts a new job on the note
