@@ -1790,7 +1790,9 @@ dictation works in the text field.
 
 **Composer.** "+" (Photos, Appareil photo on iPhone, Fichier: up to 4, 10 Mo each, 15 Mo in
 all), a field growing to six lines, then send (or the microphone while empty). Return sends
-on a hardware keyboard, Shift-Return makes a new line, ⌘↩ sends.
+on a hardware keyboard, Shift-Return makes a new line, ⌘↩ sends. Files pasted (the Paste menu
+on iPhone, ⌘V on the Mac and the web) or dropped on the chat (Mac, web) join the message as
+the ones from "+"; copied text, even with a picture of itself, pastes as text in the apps.
 
 **Links.** Links in replies stay live. A clean one opens at once, a `hub://` one opens its
 screen; a link that may be phishing first shows a small warning: "Ce lien mène à" and the

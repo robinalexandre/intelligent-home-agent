@@ -130,6 +130,21 @@ export function ChatScreen() {
     composer.current?.addFiles([...event.dataTransfer.files]);
   };
 
+  // Files pasted while nothing is being typed elsewhere join the message too.
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable="true"]')) return;
+      const pasted = [...(event.clipboardData?.files ?? [])];
+      if (!pasted.length) return;
+      event.preventDefault();
+      composer.current?.addFiles(pasted);
+      composer.current?.focus();
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, []);
+
   const elsewhere = chat.threads.filter((t) => t.id !== 'lineup' && t.pending > 0);
 
   return (

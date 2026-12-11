@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 /// hardware keyboard, Shift-Return makes a new line.
 struct ChatComposer: View {
     let recorder: VoiceRecorder
+    /// Files dropped on the chat, taken as soon as they arrive.
+    @Binding var dropped: [URL]
     @Environment(ChatStore.self) private var store
     @Environment(HubCapabilities.self) private var capabilities
     @Environment(\.openURL) private var openURL
@@ -28,7 +30,11 @@ struct ChatComposer: View {
     @State private var drag: CGSize = .zero
     @State private var lockTrigger = 0
     @State private var sendTrigger = 0
-    @FocusState private var focused: Bool
+    #if os(iOS)
+        @State private var focused = false
+    #else
+        @FocusState private var focused: Bool
+    #endif
 
     private var canSend: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty
@@ -92,6 +98,11 @@ struct ChatComposer: View {
         .fileImporter(isPresented: $showsFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { addFiles(urls) }
         }
+        .onChange(of: dropped) { _, urls in
+            guard !urls.isEmpty else { return }
+            dropped = []
+            addFiles(urls)
+        }
         #if os(iOS)
             .fullScreenCover(isPresented: $showsCamera) {
                 CameraPicker { data in
@@ -142,29 +153,47 @@ struct ChatComposer: View {
     }
 
     private var field: some View {
-        TextField(
-            ChatCopy.string("chat.composer.send"), text: $draft,
-            prompt: Text(ChatCopy.text("chat.composer.placeholder \(capabilities.assistantName)")), axis: .vertical
-        )
-        .labelsHidden()
-        .textFieldStyle(.plain)
-        .lineLimit(1...6)
-        .focused($focused)
-        .padding(.horizontal, Spacing.m + 2)
-        .padding(.vertical, Spacing.s + 2)
-        .frame(minHeight: HubSize.touchTarget - 4)
-        .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
-        .onKeyPress(keys: [.return]) { press in
-            guard !press.modifiers.contains(.shift) else { return .ignored }
-            send()
-            return .handled
-        }
-        .onChange(of: draft) { _, text in
-            if text.count > ChatMessageIn.textLimit { draft = String(text.prefix(ChatMessageIn.textLimit)) }
-        }
-        .accessibilityLabel(ChatCopy.text("chat.composer.placeholder \(capabilities.assistantName)"))
-        .accessibilityIdentifier("ChatComposer")
+        input
+            .padding(.horizontal, Spacing.m + 2)
+            .padding(.vertical, Spacing.s + 2)
+            .frame(minHeight: HubSize.touchTarget - 4)
+            .background(.fill.quaternary, in: RoundedRectangle(cornerRadius: Radius.hero, style: .continuous))
+            .onChange(of: draft) { _, text in
+                if text.count > ChatMessageIn.textLimit { draft = String(text.prefix(ChatMessageIn.textLimit)) }
+            }
     }
+
+    private var placeholder: String { ChatCopy.text("chat.composer.placeholder \(capabilities.assistantName)") }
+
+    #if os(iOS)
+    private var input: some View {
+        ComposerTextView(text: $draft, isFocused: $focused, label: placeholder, onSend: send, onPaste: addPasted)
+            .background(alignment: .topLeading) {
+                if draft.isEmpty {
+                    Text(placeholder)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .accessibilityHidden(true)
+                }
+            }
+    }
+    #else
+    private var input: some View {
+        TextField(ChatCopy.string("chat.composer.send"), text: $draft, prompt: Text(placeholder), axis: .vertical)
+            .labelsHidden()
+            .textFieldStyle(.plain)
+            .lineLimit(1...6)
+            .focused($focused)
+            .onKeyPress(keys: [.return]) { press in
+                guard !press.modifiers.contains(.shift) else { return .ignored }
+                send()
+                return .handled
+            }
+            .background(PasteKeyReader(isComposing: focused, onPaste: addPasted).accessibilityHidden(true))
+            .accessibilityLabel(placeholder)
+            .accessibilityIdentifier("ChatComposer")
+    }
+    #endif
 
     @ViewBuilder private var trailingButton: some View {
         if recorder.phase == .locked || canSend || !offersVoice {
@@ -349,6 +378,39 @@ struct ChatComposer: View {
             let type = UTType(filenameExtension: url.pathExtension)
             let mime = type?.preferredMIMEType ?? "application/octet-stream"
             add(ChatStore.Attachment(name: url.lastPathComponent, mimetype: mime, data: data))
+        }
+    }
+
+    #if os(iOS)
+    private func addPasted(_ providers: [NSItemProvider]) {
+        for provider in providers {
+            guard let type = provider.pastedFileType else { continue }
+            let name = provider.suggestedName
+            provider.loadPastedFile(type) { data in
+                Task { await addPasted(data, type: type, name: name) }
+            }
+        }
+    }
+    #else
+    private func addPasted() -> Bool {
+        switch ClipboardFiles.read(.general) {
+        case .urls(let urls):
+            addFiles(urls)
+        case .data(let data, let type):
+            Task { await addPasted(data, type: type, name: nil) }
+        case nil:
+            return false
+        }
+        return true
+    }
+    #endif
+
+    private func addPasted(_ data: Data, type: UTType, name: String?) async {
+        if type.conforms(to: .image) {
+            await addPhoto(data)
+        } else {
+            let mime = type.preferredMIMEType ?? "application/octet-stream"
+            add(ChatStore.Attachment(name: PastedFile.name(name, type: type), mimetype: mime, data: data))
         }
     }
 

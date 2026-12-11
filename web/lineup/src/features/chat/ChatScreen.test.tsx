@@ -71,6 +71,70 @@ function open(routes: MockRoutes = {}, messages = history, thread = THREAD) {
 
 const card = () => screen.getByRole('region', { name: /2 actions attendent ton accord/ });
 
+describe('Files pasted or dropped in the chat', () => {
+  const capture = () => new File(['png'], 'capture.png', { type: 'image/png' });
+  const pdf = () => new File(['pdf'], 'offer.pdf', { type: 'application/pdf' });
+  const attached = () => within(screen.getByRole('list', { name: 'Joindre un fichier' })).getAllByRole('listitem');
+  const field = () => screen.findByRole('textbox', { name: 'Message' });
+
+  it('attaches what is pasted in the field and sends it as the picker does', async () => {
+    const user = userEvent.setup();
+    const sent = message(4, { role: 'user', text: '' });
+    const { calls } = open({
+      'POST /hub/v1/chat/messages': { status: 202, body: { message: sent, turn: { id: 't_1', started_at: sent.created_at } } },
+    });
+    const input = await field();
+    expect(fireEvent.paste(input, { clipboardData: { files: [capture(), pdf()] } })).toBe(false);
+    expect(attached().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('capture.png'),
+      expect.stringContaining('offer.pdf'),
+    ]);
+
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    expect(calls.find((c) => c.method === 'POST')!.body).toMatchObject({
+      files: [
+        { name: 'capture.png', mimetype: 'image/png', data: btoa('png') },
+        { name: 'offer.pdf', mimetype: 'application/pdf', data: btoa('pdf') },
+      ],
+    });
+  });
+
+  it('attaches what is pasted while the field has not the focus', async () => {
+    open();
+    const input = await field();
+    expect(fireEvent.paste(document.body, { clipboardData: { files: [capture()] } })).toBe(false);
+    expect(attached()).toHaveLength(1);
+    expect(input).toHaveFocus();
+  });
+
+  it('leaves pasted text to the browser', async () => {
+    const user = userEvent.setup();
+    open();
+    const input = await field();
+    expect(fireEvent.paste(document.body, { clipboardData: { files: [] } })).toBe(true);
+    await user.click(input);
+    await user.paste('Some words');
+    expect(input).toHaveValue('Some words');
+    expect(screen.queryByRole('list', { name: 'Joindre un fichier' })).not.toBeInTheDocument();
+  });
+
+  it('refuses pasted files over the limit', async () => {
+    open();
+    const files = Array.from({ length: 5 }, capture);
+    fireEvent.paste(await field(), { clipboardData: { files } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Quatre fichiers au plus par message.');
+    expect(screen.queryByRole('list', { name: 'Joindre un fichier' })).not.toBeInTheDocument();
+  });
+
+  it('attaches files dropped on the thread', async () => {
+    open();
+    await field();
+    fireEvent.drop(screen.getByRole('log'), { dataTransfer: { files: [pdf()], types: ['Files'] } });
+    expect(attached()[0]).toHaveTextContent('offer.pdf');
+  });
+});
+
 describe('The jump to the newest message', () => {
   const jump = () => screen.queryByRole('button', { name: 'Aller au dernier message' });
 
