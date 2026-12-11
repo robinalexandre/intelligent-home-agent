@@ -25,7 +25,9 @@ enum ShareLoader {
     static func load(_ provider: NSItemProvider) async -> SharedItem? {
         let types = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
         switch SharedItem.kind(conformingTo: types) {
-        case .link?: return await link(provider) ?? text(provider)
+        case .link?:
+            if let item = await link(provider) { return item }
+            return await text(provider)
         case .text?: return await text(provider)
         case .file?: return await file(provider, types: types)
         case nil: return nil
