@@ -78,8 +78,8 @@ Change the App Store answer, docs/privacy.md and `NSPrivacyCollectedDataTypes` i
 | Category | Reason | Where | Targets |
 |---|---|---|---|
 | UserDefaults | `CA92.1`: the app's own defaults (device settings, the Pro lock, the demo choice) | `App/Shared/Stores/SettingsStore.swift`, `Packages/HubKit/Sources/HubStore/DemoMode.swift`, features' screenshot hooks | App |
-| UserDefaults | `1C8F.1`: the App Group shared with the widgets and the notification extension | `HubIntents` (`IntentRuntime`, `HubLinks`, `SpaceFocusFilter`, `WidgetLoader`) | App, widgets, notification service |
-| File timestamp | `C617.1`: modification dates of the app's own cache files, in its container and App Group | `Packages/HubKit/Sources/HubStore/StorageLocation.swift` | App, widgets, notification service |
+| UserDefaults | `1C8F.1`: the App Group shared with the widgets, the notification extension and the share extension | `HubIntents` (`IntentRuntime`, `HubLinks`, `SpaceFocusFilter`, `WidgetLoader`) | App, widgets, notification service, share sheet |
+| File timestamp | `C617.1`: modification dates of the app's own cache files, in its container and App Group | `Packages/HubKit/Sources/HubStore/StorageLocation.swift` | App, widgets, notification service, share sheet |
 
 Not used: system boot time, disk space, active keyboards. Search `App/`, `Extensions/` and
 `Packages/HubKit/Sources/` again when a feature reads file dates, free space or uptime.

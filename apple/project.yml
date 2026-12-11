@@ -40,6 +40,8 @@ targets:
       - { target: HubWidgets-iOS }
       # A18: the Azure DevOps notification service extension, embedded in the app.
       - { target: HubNotificationService }
+      # The share sheet: what another app shares goes to the chat (ARCHITECTURE §12).
+      - { target: HubShare-iOS }
     settings:
       base:
         PRODUCT_NAME: Lineup
@@ -79,6 +81,8 @@ targets:
       - { package: HubKit, product: HubDesignGallery }
       # A19: the widget extension, embedded in the app.
       - { target: HubWidgets-macOS }
+      # The share sheet: what another app shares goes to the chat (ARCHITECTURE §12).
+      - { target: HubShare-macOS }
     settings:
       base:
         PRODUCT_NAME: Lineup
@@ -186,6 +190,52 @@ targets:
         CODE_SIGN_ENTITLEMENTS: $(LINEUP_WIDGETS_MAC_ENTITLEMENTS_$(LINEUP_SIGNED))
         LINEUP_WIDGETS_MAC_ENTITLEMENTS_YES: Extensions/Widgets/Support/WidgetsMac.entitlements
         LINEUP_WIDGETS_MAC_ENTITLEMENTS_NO: Extensions/Widgets/Support/WidgetsMacLocal.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
+        SKIP_INSTALL: YES
+  # The share sheet (ARCHITECTURE §12): Lineup among the apps a picture, a file, a link or a text
+  # can be shared to; the sheet sends it to the chat with a word, on the pairing of the shared Keychain.
+  HubShare-iOS:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Extensions/Share
+        excludes: ["Support/**"]
+    dependencies:
+      - { package: HubKit, product: HubCore }
+      - { package: HubKit, product: HubAPI }
+      - { package: HubKit, product: HubStore }
+      - { package: HubKit, product: HubDesign }
+      - { package: HubKit, product: HubIntents }
+    settings:
+      base:
+        PRODUCT_NAME: HubShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(LINEUP_BUNDLE_ID).share
+        INFOPLIST_FILE: Extensions/Share/Support/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Extensions.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  HubShare-macOS:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Extensions/Share
+        excludes: ["Support/**"]
+    dependencies:
+      - { package: HubKit, product: HubCore }
+      - { package: HubKit, product: HubAPI }
+      - { package: HubKit, product: HubStore }
+      - { package: HubKit, product: HubDesign }
+      - { package: HubKit, product: HubIntents }
+    settings:
+      base:
+        PRODUCT_NAME: HubShare
+        PRODUCT_BUNDLE_IDENTIFIER: $(LINEUP_BUNDLE_ID).share
+        INFOPLIST_FILE: Extensions/Share/Support/Info.plist
+        CODE_SIGN_ENTITLEMENTS: $(LINEUP_SHARE_MAC_ENTITLEMENTS_$(LINEUP_SIGNED))
+        LINEUP_SHARE_MAC_ENTITLEMENTS_YES: Extensions/Share/Support/ShareMac.entitlements
+        LINEUP_SHARE_MAC_ENTITLEMENTS_NO: Extensions/Share/Support/ShareMacLocal.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
         ENABLE_HARDENED_RUNTIME: YES
         SKIP_INSTALL: YES
   # A19: renders every widget family on the fixtures to PNG files (ARCHITECTURE §9.4, §9.5),
