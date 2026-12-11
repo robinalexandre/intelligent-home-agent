@@ -57,6 +57,11 @@ class FakeElement:
         self.page.values[self.kind] = value
 
     async def evaluate(self, script: str, arg=None) -> None:
+        if script == password_fill._SUBMIT_JS:
+            self.page.clicks += 1
+            if self.kind == "username" and self.page.click_next:
+                self.page.fields.add("password")
+            return
         self.page.marked.add(self.kind)
 
     async def press(self, key: str, **_: object) -> None:
@@ -92,6 +97,8 @@ class FakePage:
         self.navigate_while_typing = False
         self.pressed: list[tuple[str, str]] = []
         self.password_next = False
+        self.click_next = False
+        self.clicks = 0
         self.closed = False
 
     def is_closed(self) -> bool:
@@ -254,6 +261,7 @@ async def test_no_login_field_is_said():
 def quick_steps(monkeypatch):
     monkeypatch.setattr(password_fill, "STEP_SECONDS", 0.2)
     monkeypatch.setattr(password_fill, "STEP_POLL_SECONDS", 0.01)
+    monkeypatch.setattr(password_fill, "ENTER_SECONDS", 0.05)
 
 
 async def test_a_two_step_login_fills_what_the_page_shows(quick_steps):
@@ -291,6 +299,98 @@ async def test_a_next_screen_on_another_origin_gets_no_password(quick_steps, mon
     monkeypatch.setattr(FakeElement, "press", leaves)
 
     filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username"] and "password" not in page.values
+
+
+async def test_enter_ignored_the_submit_button_is_clicked_once(quick_steps):
+    page = FakePage()
+    page.fields = {"username"}
+    page.click_next = True
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username", "password"] and page.clicks == 1
+    assert page.values == {"username": USER, "password": PASSWORD}
+
+
+async def test_a_page_that_never_moves_gets_one_click_only(quick_steps):
+    page = FakePage()
+    page.fields = {"username"}
+
+    await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert page.clicks == 1
+
+
+async def test_enter_working_means_no_click(quick_steps):
+    page = FakePage()
+    page.fields = {"username"}
+    page.password_next = True
+
+    await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert page.clicks == 0
+
+
+def _hop_on_enter(monkeypatch, url: str) -> None:
+    real_press = FakeElement.press
+
+    async def hops(self, key, **kw):
+        await real_press(self, key, **kw)
+        self.page.url = url
+        self.page.fields.add("password")
+
+    monkeypatch.setattr(FakeElement, "press", hops)
+
+
+async def test_the_password_screen_on_a_sibling_subdomain_over_https_gets_the_password(
+    quick_steps, monkeypatch
+):
+    page = FakePage()
+    page.fields = {"username"}
+    _hop_on_enter(monkeypatch, "https://auth.example.com/u/login/password")
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username", "password"] and page.values["password"] == PASSWORD
+    assert page.clicks == 0
+
+
+@pytest.mark.parametrize(
+    "url", ["http://auth.example.com/password", "https://auth.example.com:8443/password"]
+)
+async def test_a_sibling_subdomain_not_on_plain_https_gets_no_password(
+    quick_steps, monkeypatch, url
+):
+    page = FakePage()
+    page.fields = {"username"}
+    _hop_on_enter(monkeypatch, url)
+
+    filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username"] and "password" not in page.values
+
+
+async def test_a_vault_s_password_follows_to_a_sibling_subdomain_too(quick_steps, monkeypatch):
+    page = FakePage()
+    page.fields = {"username"}
+    _hop_on_enter(monkeypatch, "https://auth.example.com/password")
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
+
+    _, filled = await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
+
+    assert filled == ["username", "password"] and page.values["password"] == PASSWORD
+
+
+async def test_two_hosts_under_a_private_suffix_are_two_sites(quick_steps, monkeypatch):
+    page = FakePage("https://a.github.io/login")
+    page.fields = {"username"}
+    _hop_on_enter(monkeypatch, "https://b.github.io/password")
+
+    filled = await Filler(FakeBrowser(page)).fill(
+        "https://a.github.io", Secret(USER), Secret(PASSWORD)
+    )
 
     assert filled == ["username"] and "password" not in page.values
 
