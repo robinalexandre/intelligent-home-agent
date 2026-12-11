@@ -206,8 +206,8 @@ const fr = {
       codeLabel: 'Code',
       codeHelp: 'Le site demande un code (SMS, application ou e-mail). Tapé une seule fois dans la page, jamais gardé.',
       codeSend: 'Envoyer le code',
-      codeStill: 'Le site demande encore un code : vérifie-le et réessaie.',
-      codeMissing: 'Plus de champ de code sur la page : rien n’a été tapé.',
+      codeStill: 'Le site demande encore un code : vérifie-le et réessaie.',
+      codeMissing: 'Plus de champ de code sur la page : rien n’a été tapé.',
       chatWaitingCode: (site: string) => `Ma connexion sur ${site} est remplie, et le site attend un code.`,
     },
     configure: {
