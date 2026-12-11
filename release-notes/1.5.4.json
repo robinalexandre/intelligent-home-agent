@@ -1,0 +1,29 @@
+{
+  "version": "1.5.4",
+  "notes": {
+    "en": [
+      "On iPhone, iPad and Mac, you can share to the assistant's chat from the system share sheet, once the app itself is updated.",
+      "You can paste and drop files into a chat message, in the apps and on the web.",
+      "A review's handoff now closes as soon as its report is in.",
+      "Dev activity lists each run of a renamed repository once."
+    ],
+    "fr": [
+      "Sur iPhone, iPad et Mac, tu peux partager vers la discussion de l’assistant depuis la feuille de partage du système, une fois l’app elle-même mise à jour.",
+      "Tu peux coller et déposer des fichiers dans un message du chat, dans les apps et sur le web.",
+      "Le relais d’une revue se ferme maintenant dès que son rapport est arrivé.",
+      "L’activité de dev ne liste plus qu’une fois chaque exécution d’un dépôt renommé."
+    ],
+    "es": [
+      "En iPhone, iPad y Mac, puedes compartir al chat del asistente desde la hoja de compartir del sistema, una vez actualizada la propia app.",
+      "Puedes pegar y soltar archivos en un mensaje del chat, en las apps y en la web.",
+      "El traspaso de una revisión se cierra ahora en cuanto llega su informe.",
+      "La actividad de desarrollo lista una sola vez cada ejecución de un repositorio renombrado."
+    ],
+    "zh-Hans": [
+      "在 iPhone、iPad 和 Mac 上，更新应用本身之后，可以通过系统分享面板分享到助手的聊天。",
+      "可以在聊天消息中粘贴和拖放文件，应用和网页版都支持。",
+      "评审的交接现在会在报告送达后立即关闭。",
+      "开发动态里，改过名的仓库的每次运行只会列出一次。"
+    ]
+  }
+}
