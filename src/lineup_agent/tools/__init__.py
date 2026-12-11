@@ -263,3 +263,8 @@ from lineup_agent.tools.location import build_location_tools  # noqa: E402
 from lineup_agent.tools.place_names import PlaceNamer  # noqa: E402
 
 __all__ += ["PlaceNamer", "build_location_tools"]
+
+# The server's updates from the chat (self_update.py).
+from lineup_agent.tools.server_update import build_server_update_tools  # noqa: E402
+
+__all__ += ["build_server_update_tools"]

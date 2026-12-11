@@ -350,7 +350,7 @@ Tenu par le code, quoi qu'on dise au modèle : ce qu'il lit ne peut pas le faire
 - **Les codes restent hors des journaux** : un code à usage unique, un mot de passe ou tout argument qu'un outil marque secret est masqué dans le journal du serveur et le journal des requêtes. _Intégré._ [En savoir plus](../README.md#security-model)
 - **Les serveurs de mail saisis restent dehors** : un serveur de mail ou d'agenda saisi dans l'app n'est appelé que sur ses ports habituels et seulement quand toutes ses adresses sont publiques, jamais le réseau de votre propre serveur. _Intégré._ [En savoir plus](accounts.md)
 - **Un tableau par fonction** : ce que chaque fonction peut faire et ne pas faire, sur sa propre page. _Intégré._ [En savoir plus](../README.md#security-model)
-- **Des mises à jour sur votre oui** : chaque nouvelle version proposée dans votre discussion avec ses nouveautés, dans votre langue ; installée quand vous touchez le bouton (ou toute seule, si vous l'avez choisi), vérifiée, et annulée si elle échoue. _En option : un serveur du script d'installation ou du lien Hostinger (allumé par défaut)._ [En savoir plus](updates.md)
+- **Des mises à jour sur votre oui** : chaque nouvelle version proposée dans votre discussion avec ses nouveautés, dans votre langue ; installée quand vous touchez le bouton (ou toute seule, si vous l'avez choisi), vérifiée, et annulée si elle échoue. _En option : un serveur du script d'installation ou du lien Hostinger (allumé par défaut)._ [En savoir plus](updates.md) <!-- tools: server_update -->
 
 ## Auto-hébergement
 

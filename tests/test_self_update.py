@@ -401,3 +401,8 @@ def test_the_routes_need_a_paired_app(client):
     del client.headers["Authorization"]
     assert client.get("/hub/v1/updates").status_code == 401
     assert client.put("/hub/v1/updates", json={"mode": "never"}).status_code == 401
+
+
+def test_the_agent_gets_the_tools_of_the_same_updates(client):
+    names = client.app.state.agent.tools.names()
+    assert {"server_version", "install_server_update"} <= names

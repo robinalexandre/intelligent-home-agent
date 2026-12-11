@@ -1,6 +1,6 @@
 ---
 source: docs/updates.md
-source-sha256: 39778c2b6e550004151d8c437dcb0bf62b80a9757eb884c3a61280046b4b081d
+source-sha256: 8656c32357bb0f3310afea51fdaa952f50c0b36d99d9b4d981937f79946f07af
 ---
 
 # Mises à jour : votre serveur se met à jour, quand vous le dites
@@ -45,6 +45,19 @@ Dans l'app web, **Réglages › Mises à jour** (aussi `PUT /hub/v1/updates`,
   s'installe aussitôt, entre 9 h et 20 h. Une version qui a dû être annulée n'est pas
   réessayée toute seule ; elle vous est proposée à la place.
 - **Jamais** (`never`) : rien n'est cherché.
+
+## Demander dans la discussion
+
+Vous pouvez aussi le demander à votre assistant à tout moment : « quelle version tournes-tu ? »,
+« es-tu à jour ? », « mets-toi à jour ». Il lit la version qu'il fait vraiment tourner (le code
+qui vous répond, pas un réglage) et cherche tout de suite la dernière version publiée, avec ses
+nouveautés (`server_version`). Si vous lui demandez de se mettre à jour, il propose d'installer
+cette version (`install_server_update`) et attend votre feu vert, comme pour toute autre
+action ; sur votre oui, il dépose la même demande que le bouton **Installer**, vous prévient
+qu'il redémarre, et vous dit comment ça s'est passé une fois revenu. Il ne le lance jamais à
+partir de quelque chose qu'il a lu, et un serveur mis à jour à la main reçoit seulement le lien
+vers cette page. Quel que soit le mode ci-dessus, cela marche dès que le serveur sait installer
+les mises à jour.
 
 ## Ce que fait le serveur
 

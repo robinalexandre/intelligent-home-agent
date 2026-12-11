@@ -90,7 +90,13 @@ DOMAINS: dict[str, tuple[str, ...]] = {
     "goals": ("tools.goals",),
     "watches": ("watches",),
     "lineup": ("tools.hub_pairing",),
-    "assistant": ("tools.general", "tools.proposals", "tools.long_results", "tools.capabilities"),
+    "assistant": (
+        "tools.general",
+        "tools.proposals",
+        "tools.long_results",
+        "tools.capabilities",
+        "tools.server_update",
+    ),
 }
 
 # Modules under lineup_agent.tools that define no tool: helpers of the others.

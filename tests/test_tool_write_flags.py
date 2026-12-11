@@ -34,6 +34,7 @@ READ_ONLY = {
     "get_calendar_events",
     "take_camera_snapshot",
     "what_i_can_do",
+    "server_version",
     "get_car_state",
     "get_car_location",
     "list_deliveries",
