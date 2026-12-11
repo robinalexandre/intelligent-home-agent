@@ -57,6 +57,13 @@ class FakeElement:
         self.page.values[self.kind] = value
 
     async def evaluate(self, script: str, arg=None) -> None:
+        if script == password_fill._ARM_SUBMIT_JS:
+            self.page.armed += 1
+            return
+        if script == password_fill._SUBMIT_FALLBACK_JS:
+            if not self.page.enter_submits:
+                self.page.fallback_clicks += 1
+            return
         if script == password_fill._SUBMIT_JS:
             self.page.clicks += 1
             if self.kind == "username" and self.page.click_next:
@@ -100,6 +107,11 @@ class FakePage:
         self.click_next = False
         self.clicks = 0
         self.closed = False
+        self.code_boxes = 0
+        self.entry_asked = False
+        self.armed = 0
+        self.enter_submits = True
+        self.fallback_clicks = 0
 
     def is_closed(self) -> bool:
         return self.closed
@@ -112,13 +124,23 @@ class FakePage:
             "focused": self.visible,
             "in_frame": self.in_frame,
             "field": None if self.in_frame else self.focus,
+            "code": self.code_boxes > 0 and not self.in_frame,
         }
 
     async def evaluate_handle(self, script: str, arg=None) -> FakeHandle:
+        if script == password_fill._LOGIN_ENTRY_JS:
+            self.entry_asked = True
+            return FakeHandle(None)
         assert script == password_fill._TARGET_JS
         if origin_of(self.url) != arg["expect"] or self.in_frame:
             return FakeHandle(None)
         want = arg["want"]
+        if want == "code":
+            if arg["index"] >= self.code_boxes:
+                return FakeHandle(None)
+            return FakeHandle(
+                FakeElement(self, "code" if self.code_boxes == 1 else f"code{arg['index']}")
+            )
         return FakeHandle(FakeElement(self, want) if want in self.fields else None)
 
 
@@ -183,6 +205,7 @@ async def test_the_focused_field_of_the_page_the_user_sees():
 
     assert found == {
         "field": "username",
+        "code": False,
         "origin": SHOP,
         "site": "example.com",
         "in_frame": False,
@@ -255,6 +278,11 @@ async def test_no_login_field_is_said():
     with pytest.raises(FillRefused) as refused:
         await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
     assert refused.value.code == "no_field"
+
+
+@pytest.fixture(autouse=True)
+def quick_submit_check(monkeypatch):
+    monkeypatch.setattr(password_fill, "SUBMIT_CHECK_SECONDS", 0)
 
 
 @pytest.fixture
@@ -874,6 +902,7 @@ def test_the_app_reads_the_focused_field_and_the_vaults(hub):
     assert answer.status_code == 200, answer.text
     assert answer.json() == {
         "field": "username",
+        "code": False,
         "origin": SHOP,
         "site": "example.com",
         "in_frame": False,
@@ -888,7 +917,11 @@ def test_the_app_fills_and_the_values_go_nowhere_else(hub, caplog):
     answer = hub.client.post(f"{BASE}/browser/fill", json=body)
 
     assert answer.status_code == 200, answer.text
-    assert answer.json() == {"status": "filled", "filled": ["username", "password"]}
+    assert answer.json() == {
+        "status": "filled",
+        "filled": ["username", "password"],
+        "code_step": True,
+    }
     assert hub.page.values == {"username": USER, "password": PASSWORD}
     assert USER not in answer.text and PASSWORD not in answer.text
     assert USER not in caplog.text and PASSWORD not in caplog.text
@@ -956,11 +989,128 @@ def test_the_vault_fills_on_the_app_s_tap_with_no_value_through_the_phone(hub):
         "status": "filled",
         "filled": ["username", "password"],
         "vault": "bitwarden",
+        "code_step": True,
     }
     assert USER not in answer.text and PASSWORD not in answer.text
     hub.vault.logins_by_site.clear()
     none = hub.client.post(f"{BASE}/browser/vault-fill", json={"origin": SHOP})
     assert (none.status_code, none.json()["code"]) == (409, "no_login")
+
+
+CODE = "482915"
+
+
+def test_the_app_learns_the_page_asks_a_code_and_never_clicks_a_way_in_for_it(hub):
+    hub.page.focus = None
+    hub.page.fields = set()
+    hub.page.code_boxes = 1
+    hub.filler.ask(hub.page)
+
+    asked = hub.client.get(f"{BASE}/browser/login-field", params={"from": "chat"}).json()
+    hub.page.code_boxes = 0
+    waiting = hub.client.get(
+        f"{BASE}/browser/login-field", params={"from": "chat", "expect": "code"}
+    ).json()
+    plain = hub.client.get(f"{BASE}/browser/login-field", params={"from": "chat"}).json()
+
+    assert asked["code"] is True and asked["field"] is None
+    assert waiting["code"] is False and plain["code"] is False
+    # Only the plain read on a page with no login at all went looking for the way in.
+    assert hub.page.entry_asked is True
+    hub.page.entry_asked = False
+    hub.client.get(f"{BASE}/browser/login-field", params={"from": "chat", "expect": "code"})
+    hub.page.code_boxes = 1
+    hub.client.get(f"{BASE}/browser/login-field", params={"from": "chat"})
+    assert hub.page.entry_asked is False
+
+
+def test_a_code_is_typed_and_sent_on_the_origin_shown_and_goes_nowhere_else(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    hub.page.focus = None
+    hub.page.fields = set()
+    hub.page.code_boxes = 1
+
+    answer = hub.client.post(
+        f"{BASE}/browser/fill",
+        json={"origin": SHOP, "code": "482 915", "submit": True},
+    )
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == {"status": "filled", "filled": ["code"], "code_step": True}
+    assert hub.page.values == {"code": CODE}
+    assert hub.page.pressed == [("code", "Enter")] and hub.page.armed == 1
+    assert hub.page.marked == {"code"}
+    assert CODE not in answer.text and CODE not in caplog.text
+
+
+def test_a_code_split_in_boxes_goes_one_character_each(hub):
+    hub.page.fields = set()
+    hub.page.code_boxes = 6
+
+    answer = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": CODE})
+    short = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": "1234"})
+
+    assert answer.status_code == 200, answer.text
+    assert hub.page.values == {f"code{i}": c for i, c in enumerate(CODE)}
+    assert (short.status_code, short.json()["code"]) == (409, "no_field")
+
+
+def test_a_code_is_refused_with_a_login_on_a_moved_page_a_frame_or_no_field(hub, caplog):
+    caplog.set_level(logging.DEBUG)
+    hub.page.fields = set()
+    hub.page.code_boxes = 1
+    both = hub.client.post(
+        f"{BASE}/browser/fill", json={"origin": SHOP, "code": CODE, "password": PASSWORD}
+    )
+    long = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": "1" * 33})
+    lines = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": "12\n34"})
+    hub.page.url = "https://login.example.com/"
+    sibling = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": CODE})
+    hub.page.url = f"http://{HOST}/login"
+    clear = hub.client.post(f"{BASE}/browser/fill", json={"origin": f"http://{HOST}", "code": CODE})
+    hub.page.url = f"{SHOP}/login"
+    hub.page.in_frame = True
+    framed = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": CODE})
+    hub.page.in_frame = False
+    hub.page.code_boxes = 0
+    none = hub.client.post(f"{BASE}/browser/fill", json={"origin": SHOP, "code": CODE})
+
+    assert (both.status_code, both.json()["field"]) == (422, "code")
+    assert (long.status_code, long.json()["field"]) == (422, "code")
+    assert (lines.status_code, lines.json()["field"]) == (422, "code")
+    assert (sibling.status_code, sibling.json()["code"]) == (409, "origin_changed")
+    assert (clear.status_code, clear.json()["code"]) == (409, "insecure")
+    assert (framed.status_code, framed.json()["code"]) == (409, "in_frame")
+    assert (none.status_code, none.json()["code"]) == (409, "no_field")
+    assert hub.page.values == {}
+    for answer in (both, long, lines, sibling, clear, framed, none):
+        assert CODE not in answer.text and PASSWORD not in answer.text
+    assert CODE not in caplog.text and PASSWORD not in caplog.text
+
+
+async def test_the_final_submit_clicks_the_button_once_only_when_enter_did_nothing():
+    swallowed = FakePage()
+    swallowed.enter_submits = False
+    moved = FakePage()
+    moved.enter_submits = False
+
+    real_press = FakeElement.press
+
+    async def navigates(self, key, **kw):
+        await real_press(self, key, **kw)
+        self.page.url = f"{SHOP}/account"
+
+    await Filler(FakeBrowser(swallowed)).fill(SHOP, None, Secret(PASSWORD), submit=True)
+    FakeElement.press = navigates
+    try:
+        await Filler(FakeBrowser(moved)).fill(SHOP, None, Secret(PASSWORD), submit=True)
+    finally:
+        FakeElement.press = real_press
+    worked = FakePage()
+    await Filler(FakeBrowser(worked)).fill(SHOP, None, Secret(PASSWORD), submit=True)
+
+    assert swallowed.fallback_clicks == 1
+    assert moved.fallback_clicks == 0 and worked.fallback_clicks == 0
 
 
 def test_only_a_paired_app_reaches_the_routes(hub):

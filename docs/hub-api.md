@@ -718,7 +718,7 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
 
 | Method + path | Request | Response |
 |---|---|---|
-| `GET /browser/login-field` | `?from=chat` optional | `{"field": "username" \| "password" \| null, "origin": "https://www.example.com" \| null, "site": "example.com" \| null, "in_frame": bool, "vaults": ["bitwarden", "onepassword"]}` |
+| `GET /browser/login-field` | `?from=chat`, `?expect=code` optional | `{"field": "username" \| "password" \| null, "code": bool, "origin": "https://www.example.com" \| null, "site": "example.com" \| null, "in_frame": bool, "vaults": ["bitwarden", "onepassword"]}` |
 | `POST /browser/fill` | `{"origin": "<the origin the sheet showed>", "username"?: "…", "password"?: "…", "from"?: "chat", "submit"?: bool}` | `{"status": "filled", "filled": ["username", "password"]}` |
 | `POST /browser/vault-fill` | `{"origin": "…", "from"?: "chat", "submit"?: bool}` | `{"status": "filled", "filled": [...], "vault": "bitwarden"}` |
 
@@ -748,6 +748,19 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   With `from=chat`, a page with no login field has its own login link or button clicked
   first (never a log out or a sign up), and `login-field` answers once a field shows, within
   a few seconds, or with `field: null`.
+- Two-factor code: `login-field` also answers `code: bool` (the top-level document shows a
+  one-time code field, or a row of 4 to 8 single-character boxes, and no password field;
+  `autocomplete=one-time-code`, a name saying otp, 2fa, verification or security code in
+  several languages, or a `code` field that is numeric or 4 to 10 long; never promo, coupon,
+  postal or phone-country codes). When `code` is true, or with `?expect=code`, the server
+  never clicks the page's login link. `fill` takes `{"origin", "code": "…", "from"?, "submit"?}`
+  alone (with a username or password: `422 invalid`, field `code`): one line, at most 32
+  characters, spaces removed, typed on exactly `origin` (no same-site relaxation) into the
+  field, or one character into each box, answering `filled: ["code"]` (`409 no_field` when
+  none shows or the length does not fit the boxes). The fill answers carry `code_step: true`:
+  this server takes a code, so the apps only look for one when they see it. Every final submit
+  presses Enter and, if the form was not submitted a second later and the page did not move,
+  clicks its submit button once. Verified by automated tests only.
 - `vault-fill` sends no value: the server looks the login up in its vaults by the page's
   top-level address at that moment (the item's exact host, unless the item's own match rule
   says otherwise: [browser.md](browser.md#logins-from-a-password-vault)), then fills it as

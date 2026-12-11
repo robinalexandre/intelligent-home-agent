@@ -47,6 +47,23 @@ struct PasswordFillTests {
         #expect(Set(encoded.keys) == ["origin", "password"])
     }
 
+    @Test("A code goes alone, spaces taken out, and an older hub says no code and no code step")
+    func code() throws {
+        let fill = PasswordFill(origin: "https://a.org", username: nil, password: nil, fromChat: true, code: "482 915")
+        #expect(fill.code == "482915" && fill.isSendable && fill.submit == true && fill.from == "chat")
+        #expect(!PasswordFill(origin: "https://a.org", username: "sam", password: nil, code: "1").isSendable)
+        #expect(!PasswordFill(origin: "https://a.org", username: nil, password: nil, code: String(repeating: "1", count: 33)).isSendable)
+        #expect(Set(bodyObject(try HubJSON.encoder().encode(fill)).keys) == ["origin", "code", "from", "submit"])
+
+        let older = try HubJSON.decode(LoginField.self, from: Data(#"{"field": null, "origin": "https://a.org"}"#.utf8))
+        #expect(!older.code && !older.canEnterCode)
+        let asks = try HubJSON.decode(LoginField.self, from: Data(#"{"field": null, "code": true, "origin": "https://a.org"}"#.utf8))
+        #expect(asks.code && asks.canEnterCode && !asks.canFill)
+        let answer = try HubJSON.decode(FillAnswer.self, from: Data(#"{"status": "filled", "filled": ["password"]}"#.utf8))
+        #expect(!answer.codeStep)
+        #expect(try HubJSON.decode(FillAnswer.self, from: Data(#"{"filled": ["password"], "code_step": true}"#.utf8)).codeStep)
+    }
+
     @Test("A fill never shows its values in a description, a debug print or a mirror")
     func noValuesInDescriptions() {
         let fill = PasswordFill(origin: "https://www.example.com", username: "sam@example.com", password: "hunter2-fake")

@@ -3,6 +3,7 @@ import Foundation
 import HubAPI
 import HubCore
 import HubFixtures
+import HubStore
 import ImageIO
 import Testing
 import UniformTypeIdentifiers

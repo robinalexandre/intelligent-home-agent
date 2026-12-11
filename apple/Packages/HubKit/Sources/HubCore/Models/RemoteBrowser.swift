@@ -22,17 +22,20 @@ public struct LoginField: Codable, Hashable, Sendable {
     public var inFrame: Bool
     /// The server-side vaults on (`bitwarden`, `onepassword`), in the hub's order.
     public var vaults: [String]
+    /// The page asks a two-factor code (absent from an older hub: false).
+    public var code: Bool
 
-    public init(field: Kind?, origin: String?, site: String?, inFrame: Bool = false, vaults: [String] = []) {
+    public init(field: Kind?, origin: String?, site: String?, inFrame: Bool = false, vaults: [String] = [], code: Bool = false) {
         self.field = field
         self.origin = origin
         self.site = site
         self.inFrame = inFrame
         self.vaults = vaults
+        self.code = code
     }
 
     enum CodingKeys: String, CodingKey {
-        case field, origin, site, vaults
+        case field, origin, site, vaults, code
         case inFrame = "in_frame"
     }
 
@@ -43,11 +46,18 @@ public struct LoginField: Codable, Hashable, Sendable {
         site = try? values.decodeIfPresent(String.self, forKey: .site)
         inFrame = (try? values.decodeIfPresent(Bool.self, forKey: .inFrame)) ?? false
         vaults = (try? values.decodeIfPresent([String].self, forKey: .vaults)) ?? []
+        code = (try? values.decodeIfPresent(Bool.self, forKey: .code)) ?? false
     }
 
     /// A field the sheet can fill: a known kind, in the page itself, on a web origin.
     public var canFill: Bool {
         guard let field, field != .unknown, !inFrame, let origin else { return false }
+        return origin.hasPrefix("https://") || origin.hasPrefix("http://")
+    }
+
+    /// A code field the sheet can fill: the page asks a code, on a web origin, not in a frame.
+    public var canEnterCode: Bool {
+        guard code, !inFrame, let origin else { return false }
         return origin.hasPrefix("https://") || origin.hasPrefix("http://")
     }
 
@@ -68,24 +78,34 @@ public struct PasswordFill: Encodable, Sendable {
     public var from: String?
     /// Send the login form once filled (the chat's fill: the user never sees the page).
     public var submit: Bool?
+    /// A two-factor code, alone (never with a username or a password), its spaces taken out.
+    public var code: String?
 
-    public init(origin: String, username: String?, password: String?, fromChat: Bool = false) {
+    public init(origin: String, username: String?, password: String?, fromChat: Bool = false, code: String? = nil) {
         self.origin = origin
         self.username = username.flatMap { $0.isEmpty ? nil : $0 }
         self.password = password.flatMap { $0.isEmpty ? nil : $0 }
+        self.code = code.map { $0.replacingOccurrences(of: " ", with: "") }.flatMap { $0.isEmpty ? nil : $0 }
         if fromChat {
             from = "chat"
+        }
+        if fromChat || self.code != nil {
             submit = true
         }
     }
 
-    /// At least one value, each on one line and at most `limit` characters (the hub's own rule).
+    /// At least one value, each on one line and at most `limit` characters (the hub's own rule);
+    /// a code goes alone and is at most `codeLimit` long.
     public var isSendable: Bool {
+        if let code {
+            return username == nil && password == nil && code.count <= Self.codeLimit && !code.contains(where: \.isNewline)
+        }
         let values = [username, password].compactMap { $0 }
         return !values.isEmpty && values.allSatisfy { $0.count <= Self.limit && !$0.contains(where: \.isNewline) }
     }
 
     public static let limit = 1024
+    public static let codeLimit = 32
 
     /// No value ever shows in a log line or a debug print.
     public var description: String { "PasswordFill(origin: \(origin))" }
@@ -116,11 +136,15 @@ public struct FillAnswer: Codable, Hashable, Sendable {
     public var status: String
     public var filled: [String]
     public var vault: String?
+    /// This hub can take a code once the password is in (absent from an older hub: false, and
+    /// the app then never looks for a code).
+    public var codeStep: Bool
 
-    public init(status: String = "filled", filled: [String], vault: String? = nil) {
+    public init(status: String = "filled", filled: [String], vault: String? = nil, codeStep: Bool = false) {
         self.status = status
         self.filled = filled
         self.vault = vault
+        self.codeStep = codeStep
     }
 
     public init(from decoder: any Decoder) throws {
@@ -128,10 +152,12 @@ public struct FillAnswer: Codable, Hashable, Sendable {
         status = (try? values.decodeIfPresent(String.self, forKey: .status)) ?? "filled"
         filled = (try? values.decodeIfPresent([String].self, forKey: .filled)) ?? []
         vault = try? values.decodeIfPresent(String.self, forKey: .vault)
+        codeStep = (try? values.decodeIfPresent(Bool.self, forKey: .codeStep)) ?? false
     }
 
     enum CodingKeys: String, CodingKey {
         case status, filled, vault
+        case codeStep = "code_step"
     }
 }
 

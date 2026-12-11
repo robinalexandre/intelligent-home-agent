@@ -162,9 +162,12 @@ public enum Routes {
 
         /// The login field focused in the page now, its origin and the vaults on.
         /// `fromChat`: the chat's fill link, for the tab the assistant asked a login on.
-        public static func loginField(fromChat: Bool = false) -> Endpoint<LoginField> {
+        /// `expectCode`: the caller waits for a code field, so the hub never clicks the page's
+        /// way in to look for one.
+        public static func loginField(fromChat: Bool = false, expectCode: Bool = false) -> Endpoint<LoginField> {
             var query = [QueryItem("lang", HubLanguage.code)]
             if fromChat { query.append(QueryItem("from", "chat")) }
+            if expectCode { query.append(QueryItem("expect", "code")) }
             // From the chat the hub may first click the page's own "Log in" for the user.
             return .get("/browser/login-field", query: query, timeout: .seconds(fromChat ? 30 : 10))
         }

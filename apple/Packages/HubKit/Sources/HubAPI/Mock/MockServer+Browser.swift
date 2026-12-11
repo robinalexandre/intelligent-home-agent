@@ -16,10 +16,25 @@ extension MockServer {
         case ("GET", "login-field"):
             var field = db.loginField
             field.vaults = vaultsOn()
+            field.code = db.loginCode
             return .json(field)
 
         case ("POST", "fill"):
             let fill = try request.decode(FillIn.self)
+            if let code = fill.code {
+                guard fill.username == nil, fill.password == nil, code.count <= PasswordFill.codeLimit, !code.contains(where: \.isNewline) else {
+                    throw .invalid(field: "code", detail: "A code alone, one line of at most 32 characters.")
+                }
+                guard db.loginField.origin == fill.origin else {
+                    throw .server(status: 409, code: FillRefusal.originChanged.rawValue, detail: "The page is on another site now: nothing was typed.")
+                }
+                guard db.loginCode else {
+                    throw .server(status: 409, code: FillRefusal.noField.rawValue, detail: "No code field on the page.")
+                }
+                db.loginCode = false
+                db.browserFills += 1
+                return .json(FillAnswer(filled: ["code"], codeStep: true))
+            }
             try checkFill(origin: fill.origin)
             let filled = [("username", fill.username), ("password", fill.password)].compactMap { name, value in
                 value.map { _ in name }
@@ -30,14 +45,14 @@ extension MockServer {
                 throw .invalid(field: "password", detail: "One line of at most 1024 characters.")
             }
             db.browserFills += 1
-            return .json(FillAnswer(filled: filled))
+            return .json(FillAnswer(filled: filled, codeStep: true))
 
         case ("POST", "vault-fill"):
             let vaults = vaultsOn()
             guard let vault = vaults.first else { throw .notFound }
             try checkFill(origin: try request.decode(VaultFill.self).origin)
             db.browserFills += 1
-            return .json(FillAnswer(filled: ["username", "password"], vault: vault))
+            return .json(FillAnswer(filled: ["username", "password"], vault: vault, codeStep: true))
 
         default:
             throw .notFound
@@ -72,5 +87,6 @@ extension MockServer {
         var origin: String
         var username: String?
         var password: String?
+        var code: String?
     }
 }

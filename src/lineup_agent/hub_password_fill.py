@@ -20,7 +20,7 @@ from fastapi import APIRouter, Request, Response
 from lineup_agent.hub import ROUTE, AppDevice, HubError, bad_request, invalid, not_found, respond
 from lineup_agent.hub_passkeys import positions_refusal
 from lineup_agent.hub_store import Device
-from lineup_agent.password_fill import Filler, FillRefused, check_value
+from lineup_agent.password_fill import MAX_CODE, Filler, FillRefused, Secret, check_value
 
 router = APIRouter(prefix=ROUTE, include_in_schema=False)
 
@@ -92,6 +92,26 @@ def _submit(body: dict[str, Any]) -> bool:
     return submit
 
 
+def _code(body: dict[str, Any]) -> Secret | None:
+    """The one-time code, its spaces taken out; ``ValueError("code")`` when it is not one
+    line of text of at most MAX_CODE characters."""
+    value = body.get("code")
+    if value is None:
+        return None
+    if not isinstance(value, str) or any(c in value for c in "\r\n"):
+        raise ValueError("code")
+    value = value.replace(" ", "")
+    if len(value) > MAX_CODE:
+        raise ValueError("code")
+    return check_value(value, "code")
+
+
+def _wipe(*values: Secret | None) -> None:
+    for value in values:
+        if value is not None:
+            value.wipe()
+
+
 def _refused(exc: FillRefused) -> HubError:
     status = 404 if exc.code == "no_vault" else 409
     return HubError(status, exc.code, exc.detail)
@@ -105,7 +125,10 @@ async def login_field(request: Request, me: AppDevice) -> Response:
     if not filler.phone and not filler.vaults:
         raise not_found("Filling logins is turned off on this server.")
     try:
-        found = await filler.focused(chat=request.query_params.get("from") == "chat")
+        found = await filler.focused(
+            chat=request.query_params.get("from") == "chat",
+            expect=request.query_params.get("expect"),
+        )
     except FillRefused as exc:
         raise _refused(exc) from None
     found["vaults"] = [vault.name for vault in filler.vaults]
@@ -122,32 +145,39 @@ async def fill(request: Request, me: AppDevice) -> Response:
     body = await _body(request)
     try:
         origin = _origin(body)
-        username = password = None
+        username = password = code = None
         try:
             username = check_value(body.get("username"), "username")
             password = check_value(body.get("password"), "password")
+            code = _code(body)
         except ValueError as exc:
-            if username is not None:
-                username.wipe()
+            _wipe(username, password, code)
+            limit = MAX_CODE if str(exc) == "code" else 1024
             raise invalid(
-                str(exc), f"{exc} must be text on one line, at most 1024 characters."
+                str(exc), f"{exc} must be text on one line, at most {limit} characters."
             ) from None
-        if username is None and password is None:
-            raise invalid("password", "Send a username, a password or both.")
+        if code is not None and (username is not None or password is not None):
+            _wipe(username, password, code)
+            raise invalid("code", "Send a code alone, not with a username or a password.")
+        if username is None and password is None and code is None:
+            raise invalid("password", "Send a username, a password, both or a code.")
         try:
             submit = _submit(body)
         except HubError:
-            for value in (username, password):
-                if value is not None:
-                    value.wipe()
+            _wipe(username, password, code)
             raise
         try:
-            filled = await filler.fill(origin, username, password, chat=_chat(body), submit=submit)
+            if code is not None:
+                filled = await filler.fill_code(origin, code, chat=_chat(body), submit=submit)
+            else:
+                filled = await filler.fill(
+                    origin, username, password, chat=_chat(body), submit=submit
+                )
         except FillRefused as exc:
             raise _refused(exc) from None
     finally:
         body.clear()
-    return respond(request, {"status": "filled", "filled": filled})
+    return respond(request, {"status": "filled", "filled": filled, "code_step": True})
 
 
 @router.post("/browser/vault-fill")
@@ -163,4 +193,6 @@ async def vault_fill(request: Request, me: AppDevice) -> Response:
         vault, filled = await filler.fill_from_vault(origin, chat=_chat(body), submit=_submit(body))
     except FillRefused as exc:
         raise _refused(exc) from None
-    return respond(request, {"status": "filled", "filled": filled, "vault": vault})
+    return respond(
+        request, {"status": "filled", "filled": filled, "vault": vault, "code_step": True}
+    )

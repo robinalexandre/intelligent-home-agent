@@ -54,6 +54,7 @@ export function ChatScreen() {
       const emailOnly = passwordSent && !answer.filled.includes('password');
       void chat.send(emailOnly ? featuresCopy.fill.chatEmailOnly(site) : featuresCopy.fill.chatDone(site), []);
     },
+    onWaitingCode: (site) => void chat.send(featuresCopy.fill.chatWaitingCode(site), []),
   });
   const links = useChatLinks(chat.messages, { onFill: () => void fill.start() });
   const [params, setParams] = useSearchParams();
