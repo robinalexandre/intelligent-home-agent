@@ -171,8 +171,7 @@ private struct TranscriptContent: View {
                 }
             }
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.containerSize.height
-                    >= geometry.contentSize.height + geometry.contentInsets.bottom - 48
+                ScrollEnd(geometry).isReached
             } action: { _, end in
                 nearEnd = end
             }

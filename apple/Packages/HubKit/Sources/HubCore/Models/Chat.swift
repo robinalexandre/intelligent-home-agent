@@ -350,6 +350,15 @@ public struct ChatMessage: Codable, Hashable, Sendable, Identifiable {
     public var pendingItems: [ChatItem] { items.filter { $0.status == .pending } }
 }
 
+extension Sequence<ChatMessage> {
+    /// What the assistant wrote after the message `seen`, its progress lines left out; none
+    /// while nothing has been seen.
+    public func unread(after seen: Int?) -> Int {
+        guard let seen else { return 0 }
+        return count(where: { $0.seq > seen && !$0.isFromUser && $0.kind != .progress })
+    }
+}
+
 /// `GET /chat/messages`: oldest first; `before` is the cursor of the next older page.
 public struct ChatMessagesPage: Codable, Hashable, Sendable {
     public var messages: [ChatMessage]

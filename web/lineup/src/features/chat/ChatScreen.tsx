@@ -13,7 +13,7 @@ import { JumpToBottom } from '../../design/JumpToBottom';
 import { commonCopy } from '../../shared/copy';
 import { useOnline } from '../../shared/hooks';
 import { useNow } from '../../shared/hooks';
-import { clockOf, entries } from './chatModel';
+import { clockOf, entries, lastSeq, unreadAfter } from './chatModel';
 import { Composer, type ComposerHandle } from './Composer';
 import { chatCopy } from './copy';
 import { MessageView, Steps } from './parts';
@@ -41,7 +41,11 @@ export function ChatScreen() {
   const rows = useMemo(() => entries(chat.messages, chat.state.turn), [chat.messages, chat.state.turn]);
   const lastId = chat.messages[chat.messages.length - 1]?.id;
   /** The last message the reader has seen: the ones after it are unread while they scroll up. */
-  const seen = useRef(lastId);
+  const seen = useRef(lastSeq(chat.messages));
+  const markSeen = () => {
+    seen.current = lastSeq(chat.messages);
+    setUnread(0);
+  };
   // The fill link under a reply asking for a login: the dialog over the chat; once filled,
   // the chat tells the assistant, which goes on with the site.
   const fill = useLoginFill({
@@ -71,12 +75,9 @@ export function ChatScreen() {
     if (!element) return;
     if (atEnd) {
       element.scrollTop = element.scrollHeight;
-      seen.current = lastId;
-      setUnread(0);
-    } else if (lastId !== seen.current) {
-      const from = chat.messages.findIndex((message) => message.id === seen.current);
-      setUnread((count) => count + (from === -1 ? 1 : chat.messages.length - from - 1));
-      seen.current = lastId;
+      markSeen();
+    } else {
+      setUnread(unreadAfter(chat.messages, seen.current));
     }
     // Only a new last message, or the working dots, move the view.
   }, [lastId, chat.state.working]);
@@ -98,13 +99,11 @@ export function ChatScreen() {
     if (!element) return;
     const end = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
     setAtEnd(end);
-    if (end) {
-      seen.current = lastId;
-      setUnread(0);
-    }
+    if (end) markSeen();
   };
 
   const toEnd = () => {
+    markSeen();
     const element = list.current;
     if (element) element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
   };

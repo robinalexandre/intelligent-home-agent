@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sseParser, type ChatEvent } from '../../api/chat';
-import { cardRead, clockOf, defaultSelection, entries, filesProblem, merge } from './chatModel';
+import { cardRead, clockOf, defaultSelection, entries, filesProblem, merge, unreadAfter } from './chatModel';
 import { item, message } from './testing';
 import { pickFormat, problemOf } from './voice';
 
@@ -31,6 +31,20 @@ describe('the card', () => {
     expect([...defaultSelection([item(1, 'others'), item(2, 'hostile')])]).toEqual([]);
     // What no longer waits does not warn.
     expect(cardRead([item(1, 'hostile', 'done'), item(2, 'none')])).toBe('none');
+  });
+});
+
+describe('what arrived while the reader was up', () => {
+  it('counts the messages after the last one seen, never older history or a reload', () => {
+    const thread = [message(1), message(2), message(3)];
+    expect(unreadAfter(thread, 1)).toBe(2);
+    expect(unreadAfter(thread, 3)).toBe(0);
+    expect(unreadAfter(thread, null)).toBe(0);
+  });
+
+  it('leaves out progress lines and the user’s own words', () => {
+    const steps = Array.from({ length: 10 }, (_, i) => message(3 + i, { kind: 'progress' }));
+    expect(unreadAfter([message(1), message(2, { role: 'user' }), ...steps, message(13)], 1)).toBe(1);
   });
 });
 
