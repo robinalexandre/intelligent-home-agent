@@ -1,0 +1,25 @@
+{
+  "version": "1.5.6",
+  "notes": {
+    "en": [
+      "When a site asks for a code after your password, you now type it right in Lineup (on iPhone, iPad and Mac, once the app itself is updated).",
+      "If the code screen shows up later, the key link in the chat opens straight on the code.",
+      "Signing in no longer stops when a site ignores the Enter key after your password."
+    ],
+    "fr": [
+      "Quand un site demande un code après ton mot de passe, tu le saisis maintenant dans Lineup (sur iPhone, iPad et Mac, une fois l’app mise à jour).",
+      "Si l’écran du code arrive plus tard, le lien avec la clé dans le chat ouvre directement la saisie du code.",
+      "La connexion ne s’arrête plus quand un site ignore la touche Entrée après ton mot de passe."
+    ],
+    "es": [
+      "Cuando un sitio pide un código después de tu contraseña, ahora lo escribes en Lineup (en iPhone, iPad y Mac, una vez actualizada la app).",
+      "Si la pantalla del código aparece más tarde, el enlace con la llave en el chat abre directamente el código.",
+      "El inicio de sesión ya no se detiene cuando un sitio ignora la tecla Intro después de tu contraseña."
+    ],
+    "zh-Hans": [
+      "网站在输入密码后要求验证码时，现在可以直接在 Lineup 中输入，无需打开远程浏览器（iPhone、iPad 和 Mac 需先更新应用本身）。",
+      "如果验证码页面稍后才出现，聊天中的钥匙链接会直接打开验证码输入。",
+      "网站在输入密码后不响应回车键时，登录不会再中断。"
+    ]
+  }
+}
