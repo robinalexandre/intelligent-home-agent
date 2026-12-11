@@ -1,6 +1,6 @@
 ---
 source: docs/updates.md
-source-sha256: 178e097e4d7b3436b737869c33a82b208e1afac4d8bef38b0c6fd646313ef98d
+source-sha256: 89f0dcf25c385f674b6d1aba3ed38691aca8f70edfd2a2f789b8d46440d6b5dc
 ---
 
 # Mises à jour : votre serveur se met à jour, quand vous le dites
@@ -82,6 +82,48 @@ main :
   « Deploy on Hostinger », pour que son fichier Compose ait l'updater.
 
 Ensuite, il propose chaque version tout seul.
+
+## Un overlay privé
+
+Un serveur qui fait tourner Lineup avec ses propres fichiers Compose (un dépôt privé qui
+construit l'agent depuis un commit figé de celui-ci, avec ses propres services à côté) n'a
+pas de clone de ce dépôt à mettre sur un tag. Il peut pourtant prendre les versions de la même
+façon : il lance la partie root (`deploy/self_update.py`) en **mode overlay**, avec une
+commande à vous qui applique une version.
+
+```sh
+python3 deploy/self_update.py take --requests /var/lib/lineup/update/request \
+  --status /var/lib/lineup/update/status --dir /path/to/overlay \
+  --apply-command '/path/to/overlay/scripts/apply-release'
+```
+
+`--apply-command` (ou `LINEUP_APPLY_COMMAND` dans l'environnement de l'unité) est découpé
+comme une ligne de shell, jamais passé à un shell. La demande de l'agent est lue et vérifiée
+exactement comme plus haut. Ensuite, au lieu d'un checkout et de `lineup start` :
+
+1. le tag de la version est résolu en son commit sur le dépôt public
+   (`git ls-remote`, le commit pointé par le tag ; `--repo` en nomme un autre) ;
+2. `<commande> <version> <commit>` s'exécute dans `--dir` et doit reconstruire et redémarrer
+   tout ce qui vient de ce dépôt à ce commit, en sortant avec un code non nul s'il ne peut pas ;
+3. la même vérification suit : l'agent dans `scripts/dc exec -T agent` (donc `--dir` a besoin
+   d'un `scripts/dc` qui atteint le service `agent`) répond et dit qu'il est cette version ;
+4. sinon, la commande se relance avec la version et le commit d'avant, et le résultat est
+   `rolled_back` (ou `broken` si cela échoue aussi), écrit dans le même fichier d'état.
+
+Ce qui tourne est gardé dans `current` (`<version> <commit>`, à root, lisible par tous) dans
+le dossier d'état, `--state` (par défaut : le dossier au-dessus de `--status`), une fois une
+version confirmée. Vos fichiers Compose peuvent le lire pour choisir le commit à construire ;
+la commande peut aussi l'écrire avant de construire. Tant qu'il n'existe pas (premier
+passage), la version que dit l'agent en marche et le commit du tag de cette version en
+tiennent lieu, et c'est aussi là qu'un retour en arrière revient. Pour nommer un commit exact :
+`echo '1.5.4 <commit>' > /var/lib/lineup/update/current`.
+
+L'agent a besoin des deux mêmes choses que sur un serveur installé par `deploy/install.sh` :
+le dossier des demandes (qu'il peut écrire) et celui de l'état (en lecture seule), montés
+comme dans `compose/deploy.yml`, avec `SELF_UPDATE_REQUESTS` et `SELF_UPDATE_STATUS`.
+Installez `deploy/lineup-update.path` tel quel, et `deploy/lineup-update.service` avec son
+`ExecStart` réglé sur la commande ci-dessus (sous `Environment=LINEUP_APPLY_COMMAND=...` si
+vous préférez).
 
 ## Le chemin Hostinger : pourquoi l'updater a le socket Docker
 
