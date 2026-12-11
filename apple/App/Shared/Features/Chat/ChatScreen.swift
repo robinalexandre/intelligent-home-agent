@@ -13,8 +13,10 @@ struct ChatScreen: View {
     @State private var player = VoicePlayer()
     @State private var recorder = VoiceRecorder()
     @State private var atEnd = true
-    /// The last message the reader has seen: what comes after it is unread while they are up.
-    @State private var seen: String?
+    @State private var scroll = ScrollPosition(idType: String.self)
+    @State private var scrollsByHand = false
+    /// The `seq` of the last message seen: what comes after it is unread while the reader is up.
+    @State private var seen: Int?
 
     var body: some View {
         content
@@ -73,83 +75,79 @@ struct ChatScreen: View {
     }
 
     private var thread: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: Spacing.l) {
-                    if store.olderCursor != nil {
-                        Button(ChatCopy.string("chat.older")) { Task { await store.loadOlder() } }
-                            .buttonStyle(.borderless)
-                            .font(.hub.footnote)
-                            .frame(maxWidth: .infinity)
-                            .disabled(store.isLoadingOlder)
-                    }
-                    let shown = store.shown
-                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, message in
-                        if let previous = index > 0 ? shown[index - 1] : nil, Self.startsNewMoment(message, after: previous) {
-                            MomentSeparator(date: message.createdAt)
-                        } else if index == 0 {
-                            MomentSeparator(date: message.createdAt)
-                        }
-                        ChatMessageRow(message: message)
-                            .id(message.id)
-                    }
-                    ForEach(store.outgoing) { entry in
-                        OutgoingRow(entry: entry)
-                    }
-                    if store.state.working {
-                        WorkingRow(state: store.state)
-                            .transition(.opacity)
-                    }
-                    Color.clear.frame(height: 1).id(Self.bottomID)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Spacing.l) {
+                if store.olderCursor != nil {
+                    Button(ChatCopy.string("chat.older")) { Task { await store.loadOlder() } }
+                        .buttonStyle(.borderless)
+                        .font(.hub.footnote)
+                        .frame(maxWidth: .infinity)
+                        .disabled(store.isLoadingOlder)
                 }
-                .frame(maxWidth: HubSize.readingWidth)
-                .padding(.horizontal, Spacing.screenMargin)
-                .padding(.vertical, Spacing.l)
-                .frame(maxWidth: .infinity)
-                .animation(HubMotion.spring, value: store.messages.count)
-                .animation(HubMotion.crossFade, value: store.state.working)
-            }
-            .defaultScrollAnchor(.bottom)
-            .defaultScrollAnchor(.bottom, for: .sizeChanges)
-            .scrollDismissesKeyboard(.interactively)
-            .refreshable { await store.load() }
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.containerSize.height
-                    >= geometry.contentSize.height + geometry.contentInsets.bottom - 48
-            } action: { _, end in
-                atEnd = end
-            }
-            .onChange(of: atEnd) { _, end in
-                if end { seen = store.shown.last?.id }
-            }
-            .onChange(of: store.shown.last?.id, initial: true) { _, last in
-                if atEnd { seen = last }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if !atEnd {
-                    JumpToBottomButton(unread: unread(in: store.shown)) {
-                        withAnimation(HubMotion.spring) { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
+                let shown = store.shown
+                ForEach(Array(shown.enumerated()), id: \.element.id) { index, message in
+                    if let previous = index > 0 ? shown[index - 1] : nil, Self.startsNewMoment(message, after: previous) {
+                        MomentSeparator(date: message.createdAt)
+                    } else if index == 0 {
+                        MomentSeparator(date: message.createdAt)
                     }
-                    .padding(Spacing.screenMargin)
-                    .transition(.scale.combined(with: .opacity))
+                    ChatMessageRow(message: message)
+                        .id(message.id)
+                }
+                ForEach(store.outgoing) { entry in
+                    OutgoingRow(entry: entry)
+                }
+                if store.state.working {
+                    WorkingRow(state: store.state)
+                        .transition(.opacity)
                 }
             }
-            .animation(HubMotion.spring, value: atEnd)
+            .frame(maxWidth: HubSize.readingWidth)
+            .padding(.horizontal, Spacing.screenMargin)
+            .padding(.vertical, Spacing.l)
+            .frame(maxWidth: .infinity)
+            .animation(HubMotion.spring, value: store.messages.count)
+            .animation(HubMotion.crossFade, value: store.state.working)
         }
-    }
-
-    /// The messages after the last one the reader saw; none while the end is in view.
-    private func unread(in shown: [ChatMessage]) -> Int {
-        guard let seen, let index = shown.firstIndex(where: { $0.id == seen }) else { return 0 }
-        return shown.count - 1 - index
+        .defaultScrollAnchor(.bottom)
+        .defaultScrollAnchor(.bottom, for: .sizeChanges)
+        .scrollDismissesKeyboard(.interactively)
+        .refreshable { await store.load() }
+        .scrollPosition($scroll)
+        .onScrollPhaseChange { _, phase in
+            scrollsByHand = [.tracking, .interacting, .decelerating].contains(phase)
+        }
+        .onScrollGeometryChange(for: ScrollEnd.self) { ScrollEnd($0) } action: { old, new in
+            switch new.step(from: old, atEnd: atEnd, byHand: scrollsByHand) {
+            case .reached: atEnd = true
+            case .left: atEnd = false
+            case .outgrown: scroll.scrollTo(edge: .bottom)
+            case .unchanged: break
+            }
+        }
+        .onChange(of: atEnd) { _, end in
+            if end { seen = store.lastSeq }
+        }
+        .onChange(of: store.lastSeq, initial: true) { _, last in
+            if atEnd { seen = last }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !atEnd {
+                JumpToBottomButton(unread: store.shown.unread(after: seen)) {
+                    seen = store.lastSeq
+                    withAnimation(HubMotion.spring) { scroll.scrollTo(edge: .bottom) }
+                }
+                .padding(Spacing.screenMargin)
+                .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(HubMotion.spring, value: atEnd)
     }
 
     /// A time line between messages more than 30 minutes apart.
     static func startsNewMoment(_ message: ChatMessage, after previous: ChatMessage) -> Bool {
         message.createdAt.timeIntervalSince(previous.createdAt) > 30 * 60
     }
-
-    private static let bottomID = "chat.bottom"
 }
 
 /// "Aujourd'hui 15:58", "hier 09:12", "mardi 24 novembre 18:40".

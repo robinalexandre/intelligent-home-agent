@@ -20,6 +20,12 @@ export function lastSeq(messages: ChatMessage[]): number | null {
   return messages.length ? messages[messages.length - 1]!.seq : null;
 }
 
+/** What the assistant wrote after the message `seen`, its progress lines left out. */
+export function unreadAfter(messages: ChatMessage[], seen: number | null): number {
+  if (seen === null) return 0;
+  return messages.filter((m) => m.seq > seen && m.role !== 'user' && m.kind !== 'progress').length;
+}
+
 /** One entry of the list: a message, or the progress lines of a turn folded together. */
 export type Entry =
   | { kind: 'message'; message: ChatMessage; first: boolean }

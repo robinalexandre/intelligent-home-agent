@@ -71,6 +71,50 @@ function open(routes: MockRoutes = {}, messages = history, thread = THREAD) {
 
 const card = () => screen.getByRole('region', { name: /2 actions attendent ton accord/ });
 
+describe('The jump to the newest message', () => {
+  const jump = () => screen.queryByRole('button', { name: 'Aller au dernier message' });
+
+  it('counts only what arrives while the reader is up, and nothing once the end is back', async () => {
+    chatTiming.pollMs = 20;
+    let messages = [message(1), message(2)];
+    open({ 'GET /hub/v1/chat/messages': () => ({ body: { messages, before: null } }) }, messages);
+    await screen.findByText('text 2');
+    const log = screen.getByRole('log');
+    const scrollTo = vi.fn();
+    Object.defineProperties(log, {
+      scrollHeight: { value: 2000 },
+      clientHeight: { value: 500 },
+      scrollTo: { value: scrollTo },
+    });
+
+    messages = [...messages, message(3)];
+    await screen.findByText('text 3');
+    expect(jump()).not.toBeInTheDocument();
+
+    log.scrollTop = 100;
+    fireEvent.scroll(log);
+    expect(jump()).toBeInTheDocument();
+    expect(jump()).toHaveTextContent('');
+
+    messages = [
+      ...messages,
+      ...[4, 5, 6].map((seq) => message(seq, { kind: 'progress', turn: 't_1' })),
+      message(7, { role: 'user' }),
+      message(8),
+    ];
+    await screen.findByText('text 8');
+    expect(jump()).toHaveTextContent(/^1$/);
+
+    fireEvent.click(jump()!);
+    expect(scrollTo).toHaveBeenCalled();
+    expect(jump()).toHaveTextContent('');
+
+    log.scrollTop = 1500;
+    fireEvent.scroll(log);
+    expect(jump()).not.toBeInTheDocument();
+  });
+});
+
 describe('Links in the chat', () => {
   const thread = [
     message(1, { role: 'user', kind: 'text', text: 'Regarde example.org', device: 'd_1', read: 'none' }),
