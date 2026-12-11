@@ -1,0 +1,25 @@
+{
+  "version": "1.5.5",
+  "notes": {
+    "en": [
+      "Filling a login from your passwords now also works on sites that ask for the password on a second screen.",
+      "When a site ignores the Enter key after your email, your assistant presses the site's own button to go on.",
+      "A server with its own private setup can now install Lineup's updates by itself too."
+    ],
+    "fr": [
+      "Le remplissage depuis tes mots de passe marche maintenant aussi sur les sites qui demandent le mot de passe sur un deuxième écran.",
+      "Quand un site ignore la touche Entrée après ton e-mail, ton assistant appuie sur le bouton du site pour continuer.",
+      "Un serveur qui a sa propre installation privée peut maintenant lui aussi installer seul les mises à jour de Lineup."
+    ],
+    "es": [
+      "Rellenar un inicio de sesión con tus contraseñas ahora también funciona en los sitios que piden la contraseña en una segunda pantalla.",
+      "Cuando un sitio ignora la tecla Intro después de tu correo, tu asistente pulsa el botón del sitio para continuar.",
+      "Un servidor con su propia instalación privada ahora también puede instalar solo las actualizaciones de Lineup."
+    ],
+    "zh-Hans": [
+      "用你的密码填写登录信息，现在也适用于在第二个页面才要求输入密码的网站。",
+      "输入邮箱后如果网站不响应回车键，助手会点击网站自己的按钮继续。",
+      "使用自有私密部署的服务器，现在也能自行安装 Lineup 的更新。"
+    ]
+  }
+}
