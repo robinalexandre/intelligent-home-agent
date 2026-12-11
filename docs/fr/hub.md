@@ -1,6 +1,6 @@
 ---
 source: docs/hub.md
-source-sha256: b5365a3eac497a8dcbb9ef55c8d3becfc9352db7456d93f0de1e516e8e592d49
+source-sha256: 985e84da47b4801ad934b157c7889e825c4e6bafb549103dd289fed1fbd68d2f
 ---
 
 # Le hub : l'API de l'app Lineup
@@ -196,6 +196,12 @@ ordinateur, c'est l'exécuteur de claude-code-kit tel qu'il est (`trust`, `sign`
   note nomme, avec seulement les commandes que cet ordinateur autorise dans
   `~/.claude/handoff-runs/allowed-ops` ; jamais dans une tâche de code). C'est l'exécuteur qui
   le fait respecter ; le hub se contente de l'écrire dans ce qu'il signe.
+
+**Une relecture terminée se ferme d'elle-même.** Une relecture signée par le hub (périmètre
+`review`, ou `read` quand l'assistant l'a écrite comme une relecture) passe dans les handoffs
+terminés dès que son exécution finit en `done` : son compte rendu y reste, 60 jours dans
+l'app. Une exécution en échec ou qui vous demande quelque chose reste ouverte, comme une
+relecture que vous restaurez.
 
 **Pas de rejeu.** L'exécuteur compte les lignes sous le `## Replies` d'une note comme autant
 de tentatives, et lance chaque tentative une seule fois par ordinateur, d'après un registre

@@ -417,6 +417,50 @@ async def test_a_job_that_waits_leaves_its_handoff_waiting_and_the_reply_answers
     assert answer.json()["handoff"]["waits_for_you"] is False
 
 
+REVIEW_URL = "https://github.com/acme/widgets/pull/3#pullrequestreview-42"
+
+
+async def _review_sent(hub) -> None:  # noqa: F811
+    await _rewrite(hub, PLAIN, scope="review", pr="https://github.com/acme/widgets/pull/3")
+    await _sent(hub)
+
+
+async def test_a_job_that_posted_its_review_closes_its_handoff(assist):
+    await _review_sent(assist)
+    job = _stopped_job(status="idle", report="Approved.")
+    job.stop, job.review_url = "report", REVIEW_URL
+    await job_stopped(assist.app, job)
+    assert PLAIN not in assist.github.files
+    meta, body = parse(assist.github.text(PLAIN_DONE))
+    assert meta["closed"] == "2026-11-26 10:00" and "status" not in meta
+    assert body.endswith("nova: Approved.")
+
+
+@pytest.mark.parametrize(
+    ("status", "stop", "url", "left"),
+    [
+        ("idle", "question", REVIEW_URL, "needs-you"),
+        ("idle", "report", "", "needs-you"),
+        ("idle", "unfinished", "", "needs-you"),
+        ("failed", "report", REVIEW_URL, "failed"),
+    ],
+)
+async def test_a_review_job_that_did_not_finish_stays_open(assist, status, stop, url, left):
+    await _review_sent(assist)
+    job = _stopped_job(status=status, report="Stuck.")
+    job.stop, job.review_url = stop, url
+    await job_stopped(assist.app, job)
+    assert parse(assist.github.text(PLAIN))[0]["status"] == left
+
+
+async def test_another_job_that_links_a_review_stays_open(assist):
+    await _sent(assist)
+    job = _stopped_job(status="idle")
+    job.stop, job.review_url = "report", REVIEW_URL
+    await job_stopped(assist.app, job)
+    assert parse(assist.github.text(PLAIN))[0]["status"] == "needs-you"
+
+
 async def test_a_failed_job_keeps_its_handoff_open_and_a_reply_only_adds_a_line(assist):
     jobs = await _sent(assist)
     await job_stopped(assist.app, _stopped_job(status="failed", report="Boom."))

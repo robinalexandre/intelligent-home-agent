@@ -157,6 +157,25 @@ async def test_a_job_briefs_the_coder_and_reports_when_it_stops(tmp_path):
     assert jobs.console_url(kept) == f"http://coder/jobs/s-{job.id}"
 
 
+async def test_a_job_keeps_the_review_its_last_message_links_to(tmp_path):
+    backend, reports = FakeBackend(), Reports()
+    jobs = runner(tmp_path, backend, reports)
+    pull = "https://github.com/me/shop/pull/12"
+    job = await jobs.start("Review", "Review it.", "me/shop")
+    said = f"Approved: {pull}#pullrequestreview-42"
+    backend.feed(job.session_id, Event("said", said), stopped())
+    await reports.wait()
+    kept = JobStore(tmp_path / "jobs.json").get(job.id)
+    assert (kept.review_url, kept.pr_url) == (f"{pull}#pullrequestreview-42", pull)
+
+    backend.feed(
+        job.session_id, Event("said", f"Nothing to add on {pull}."), stopped("2026-10-23T11:00:00Z")
+    )
+    await reports.wait(2)
+    await jobs.aclose()
+    assert JobStore(tmp_path / "jobs.json").get(job.id).review_url == ""
+
+
 async def test_a_job_takes_another_rubric_and_its_stops_are_heard(tmp_path):
     backend, reports = FakeBackend(), Reports()
     jobs = runner(tmp_path, backend, reports)

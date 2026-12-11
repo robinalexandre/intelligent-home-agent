@@ -178,6 +178,7 @@ src/lineup_agent/
                     (release_notes.py), asked of the server's root side (deploy/self_update.py,
                     or the warden and the updater on the Hostinger path), how it went told
                     once; GET/PUT /updates and POST /updates/install for the app
+  hub_reviews.py    closes a review run on a computer once its report is in (docs/hub.md)
   hub_portrait.py   what the assistant learned of the user, in Lineup: the portrait line by
                     line, the memory's facts, the guesses (docs/hub-api.md §21);
                     hub_dreams.py its nights, dreams and ideas kept or dropped (§22)

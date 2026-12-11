@@ -62,6 +62,7 @@ MODELS = {SIMPLE: "claude-sonnet-5-5", NORMAL: "claude-opus-5-5", COMPLEX: "clau
 # Until the tracker has timed some: how long a job runs before its first report.
 JOB_SECONDS = {SIMPLE: 10 * 60, NORMAL: 25 * 60, COMPLEX: 45 * 60, "follow_up": 10 * 60}
 PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+REVIEW_URL = re.compile(PR_URL.pattern + r"#pullrequestreview-\d+")
 # Why the coder stopped, from what it said: it asks the user, it answers their follow-up, it
 # reports its work (a pull request), it stopped without a report or a question, it said
 # nothing at all.
@@ -208,6 +209,8 @@ class Job:
     # The last thing the coder said when it stopped, and the pull request once it has one.
     report: str = ""
     pr_url: str = ""
+    # The pull request review its last message links to: "" when it names none.
+    review_url: str = ""
     # The runner's time of the last stop reported, so a restart reports only newer ones.
     reported_at: str = ""
     # The user asked to stop it: the next stop closes it.
@@ -592,6 +595,8 @@ class JobRunner:
         said.clear()
         self._last_said.pop(job.id, None)
         job.stop, job.asked, job.nudges = kind, False, 0
+        reviews = REVIEW_URL.findall(last_message(messages))
+        job.review_url = reviews[-1] if reviews else ""
         # It stopped to report or to wait for the user: what they waited for is over.
         if run := self._runs.pop(job.id, None):
             run.end(ok=status != FAILED)

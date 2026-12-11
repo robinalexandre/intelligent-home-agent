@@ -154,6 +154,15 @@ def test_what_was_handled_is_cleared():
     assert handled_between(before, after) == {("handoff", "a"), ("reminder", "r")}
 
 
+def test_the_news_of_a_review_stays_when_the_hub_closes_it():
+    before = world(files(**{"handoffs/a.md": note(title="Review", run="now", status="done")}))
+    closed = {"title": "Review", "run": "now", "status": "done", "closed": "2026-11-26 14:00"}
+    by_hub = world(files(**{"handoffs/done/a.md": note(**closed, auto_closed="yes")}))
+    assert handled_between(before, by_hub) == set()
+    by_user = world(files(**{"handoffs/done/a.md": note(**closed)}))
+    assert handled_between(before, by_user) == {("handoff", "a")}
+
+
 def test_the_badge_counts_what_waits_for_this_device_in_its_scope(tmp_path):
     found = files(
         **{
