@@ -70,6 +70,47 @@ A server on 1.3.0 or before has none of this yet. Update it once by hand:
 
 From then on, it proposes each release by itself.
 
+## A private overlay
+
+A server that runs Lineup through its own Compose files (a private repository that builds the
+agent from a pinned commit of this one, with its own services next to it) has no clone of this
+repository to check out. It can still take the releases the same way: run the root side
+(`deploy/self_update.py`) in **overlay mode**, with a command of yours that applies a release.
+
+```sh
+python3 deploy/self_update.py take --requests /var/lib/lineup/update/request \
+  --status /var/lib/lineup/update/status --dir /path/to/overlay \
+  --apply-command '/path/to/overlay/scripts/apply-release'
+```
+
+`--apply-command` (or `LINEUP_APPLY_COMMAND` in the unit's environment) is split like a shell
+line, never run through a shell. The agent's request is read and checked exactly as above.
+Then, instead of a checkout and `lineup start`:
+
+1. the release's tag is resolved to its commit on the public repository
+   (`git ls-remote`, the peeled commit of the tag; `--repo` names another one);
+2. `<command> <version> <commit>` runs in `--dir` and must rebuild and restart everything that
+   comes from this repository at that commit, exiting non-zero if it cannot;
+3. the same health check follows: the agent in `scripts/dc exec -T agent` (so `--dir` needs a
+   `scripts/dc` that reaches the `agent` service) answers and says it is that version;
+4. if not, the command runs again with the previous version and commit, and the outcome is
+   `rolled_back` (or `broken` if that fails too), written to the same status file.
+
+What is current is kept in `current` (`<version> <commit>`, root's, readable by all) in the
+state folder, `--state` (default: the folder above `--status`), once a release is confirmed.
+Your Compose files can read it to pick the commit to build; the command may write it too
+before building. It is the only baseline for "later than the one running" and for the rollback,
+and the agent is never asked (it is the side that is not trusted): you seed it once, as root,
+with the version and commit you run (`echo '1.5.4 <commit>' > /var/lib/lineup/update/current`).
+Missing or invalid, every request is refused (`failed`, reason `refused`). It is left at the
+last known-good release when an update is rolled back or broken.
+
+The agent needs the same two things as on a server installed by `deploy/install.sh`: the
+requests folder (writable by it) and the status folder (read-only), mounted as in
+`compose/deploy.yml`, and `SELF_UPDATE_REQUESTS` / `SELF_UPDATE_STATUS` set. Install
+`deploy/lineup-update.path` as it is, and `deploy/lineup-update.service` with its `ExecStart`
+set to the command above (under `Environment=LINEUP_APPLY_COMMAND=...` if you prefer).
+
 ## The Hostinger path: why the updater has the Docker socket
 
 Hostinger's Docker Manager runs a Compose file and nothing else, and no component of

@@ -240,6 +240,132 @@ def test_by_hand_the_newest_release_of_the_major_is_installed(tmp_path):
     assert updates.latest() is None
 
 
+class Overlay:
+    """A server that runs the release through its own apply command, no clone of the project."""
+
+    TAGS = {"1.3.0": "3" * 40, "1.4.0": "4" * 40}
+
+    def __init__(self, healthy: tuple[str, ...] = (), *, tags: dict | None = None):
+        self.healthy, self.tags = set(healthy), tags or self.TAGS
+        self.running = "1.3.0"
+        self.commands: list[list[str]] = []
+
+    def __call__(self, command: list[str]) -> subprocess.CompletedProcess:
+        self.commands.append(command)
+        out, code = "", 0
+        if command[:2] == ["git", "ls-remote"]:
+            wanted = command[3].removeprefix("refs/tags/v")
+            if wanted in self.tags:
+                tag = f"refs/tags/v{wanted}"
+                out = f"{'f' * 40}\t{tag}\n{self.tags[wanted]}\t{tag}^{{}}\n"
+        elif command[0] == "/opt/apply":
+            self.running = command[2]
+        elif command[-1] == root.HEALTH:
+            code = 0 if self.running in self.healthy else 1
+        elif command[-1] == root.VERSION:
+            out = self.running + "\n"
+        return subprocess.CompletedProcess(command, code, out, "")
+
+
+def overlay(tmp_path: Path, server: Overlay, opener=None, *, seed: bool = True):
+    clock = Clock()
+    (tmp_path / "update" / "status").mkdir(parents=True, exist_ok=True)
+    if seed:
+        (tmp_path / "update" / "current").write_text(f"1.3.0 {'3' * 40}\n")
+    return root.Updater(
+        tmp_path / "overlay",
+        tmp_path / "update" / "status",
+        run=server,
+        opener=opener or opener_of("v1.3.0", "v1.4.0"),
+        clock=clock,
+        sleep=clock.sleep,
+        minutes=1,
+        agent_gid=os.getgid(),
+        apply_command=["/opt/apply", "--quiet"],
+    )
+
+
+def current_of(tmp_path: Path) -> str:
+    return (tmp_path / "update" / "current").read_text().strip()
+
+
+def test_overlay_applies_the_tags_commit_and_keeps_it(tmp_path):
+    server = Overlay(healthy=("1.3.0", "1.4.0"))
+    assert overlay(tmp_path, server).install("1.4.0") == "done"
+    assert ["/opt/apply", "--quiet", "1.4.0", "4" * 40] in server.commands
+    assert not [c for c in server.commands if c[0] in ("deploy/lineup", "git") and "checkout" in c]
+    assert current_of(tmp_path) == f"1.4.0 {'4' * 40}"
+    assert status_of(tmp_path / "update")["state"] == "done"
+    assert status_of(tmp_path / "update")["from"] == "1.3.0"
+
+
+def test_overlay_rolls_back_to_what_was_kept(tmp_path):
+    server = Overlay(healthy=("1.3.0",))
+    updates = overlay(tmp_path, server)
+    (tmp_path / "update" / "current").write_text(f"1.3.0 {'a' * 40}\n")
+    assert updates.install("1.4.0") == "rolled_back"
+    applied = [c[2:] for c in server.commands if c[0] == "/opt/apply"]
+    assert applied == [["1.4.0", "4" * 40], ["1.3.0", "a" * 40]]
+    assert current_of(tmp_path) == f"1.3.0 {'a' * 40}"
+    assert status_of(tmp_path / "update")["reason"] == "unhealthy"
+
+
+def test_overlay_that_cannot_come_back_is_broken(tmp_path):
+    server = Overlay(healthy=())
+    assert overlay(tmp_path, server).install("1.4.0") == "broken"
+    assert status_of(tmp_path / "update")["state"] == "broken"
+    assert current_of(tmp_path) == f"1.3.0 {'3' * 40}"
+
+
+def test_overlay_without_a_commit_for_a_tag_changes_nothing(tmp_path):
+    server = Overlay(healthy=("1.3.0", "1.4.0"), tags={"1.3.0": "3" * 40})
+    assert overlay(tmp_path, server).install("1.4.0") == "failed"
+    assert not [c for c in server.commands if c[0] == "/opt/apply"]
+
+
+@pytest.mark.parametrize("content", [None, "", "1.3.0\n", "1.3.0 zz\n", "v1.3.0 " + "3" * 40])
+def test_overlay_without_a_valid_current_refuses_and_never_asks_the_agent(tmp_path, content):
+    server = Overlay(healthy=("1.3.0", "1.4.0"))
+    updates = overlay(tmp_path, server, seed=False)
+    if content is not None:
+        (tmp_path / "update" / "current").write_text(content)
+    assert updates.install("1.4.0") == "failed"
+    assert status_of(tmp_path / "update")["reason"] == "refused"
+    assert server.commands == []
+
+
+def test_overlay_checks_the_request_as_before(tmp_path, monkeypatch):
+    monkeypatch.setattr(root, "AGENT_UID", os.getuid())
+    server = Overlay(healthy=("1.3.0", "1.4.0"))
+    updates = overlay(tmp_path, server)
+    for version in ("1.3.0", "2.0.0", "1.9.9", "../../x"):
+        assert updates.install(version) == "failed"
+    requests = tmp_path / "request"
+    requests.mkdir()
+    (requests / "update").write_text("v1.4.0; reboot")
+    assert updates.take(requests) == "failed"
+    assert not [c for c in server.commands if c[0] == "/opt/apply"]
+    (requests / "update").write_text("v1.4.0\n")
+    assert updates.take(requests) == "done"
+
+
+def test_the_apply_command_comes_from_the_option_or_the_environment(tmp_path, monkeypatch):
+    seen = {}
+
+    class Fake(root.Updater):
+        def take(self, requests):
+            seen["command"] = self.apply_command
+            return None
+
+    monkeypatch.setattr(root, "Updater", Fake)
+    args = ["take", "--requests", str(tmp_path), "--status", str(tmp_path), "--dir", str(tmp_path)]
+    monkeypatch.setenv("LINEUP_APPLY_COMMAND", "/opt/apply 'a b'")
+    assert root.main(args) == 0 and seen["command"] == ["/opt/apply", "a b"]
+    monkeypatch.delenv("LINEUP_APPLY_COMMAND")
+    assert root.main(args) == 0 and seen["command"] is None
+    assert root.main([*args, "--apply-command", "/x"]) == 0 and seen["command"] == ["/x"]
+
+
 @pytest.mark.parametrize(
     ("repo", "answer", "expected"),
     [
