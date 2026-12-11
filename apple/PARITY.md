@@ -25,7 +25,8 @@ Last compared: 2026-12-07, file by file, after renaming the earlier build's pers
 | `HubWidgets-iOS`, `HubWidgets-macOS` (widgets, controls, Live Activities) | same |
 | `HubNotificationService` (rewrites work pushes, picks a reminder's buttons, relayed pushes) | same |
 | `MacSnapshots`, `WidgetSnapshots-iOS/-macOS`, `Lineup-macOS-Snapshots` (test targets) | same |
-| Share extension, notification content extension, Watch app | none in either build |
+| `HubShare-iOS`, `HubShare-macOS` (Lineup in the share sheet: pictures, files, links and text sent to the chat with a word) | here only (ARCHITECTURE §12) |
+| Notification content extension, Watch app | none in either build |
 | App Store kit (`apple/AppStore/`: store texts, review notes, privacy answers and pages, screenshots, release steps) | **ported** in #81, generic: "Lineup - Home Agent", English, French, Spanish and Chinese |
 | TestFlight notes (`TestFlight/WhatToTest.fr-FR.txt`), Xcode Cloud `ci_post_clone.sh` | same |
 

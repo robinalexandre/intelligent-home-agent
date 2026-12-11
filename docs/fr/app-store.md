@@ -1,6 +1,6 @@
 ---
 source: docs/app-store.md
-source-sha256: d448398c19bc5b10bae07c82a65843b0bbb9592632496d0a8279847934744f79
+source-sha256: 5f6517ee6ad67e6f1c4bc06b179a2ee1de397315fab7ba20c738cfd57fbc8423
 ---
 
 # Publier Lineup sur l'App Store
@@ -83,7 +83,7 @@ jour le 16 octobre 2026). Refaites la recherche dans `apple/App`, `apple/Extensi
 | 2.5.1 API publiques | Aucune API privée | Aucune en Release : le seul `dlsym` (captures Mac) ne compile qu'en Debug ; ni `NSSelectorFromString`, ni `NSClassFromString`, ni framework privé |
 | 2.5.4 Modes d'arrière-plan | Chaque mode déclaré sert à son usage | `location` ne sert qu'une fonction visible de l'utilisateur, le « Suivi régulier » (désactivé par défaut, son propre interrupteur avec une note sur la batterie, l'indicateur bleu affiché pendant qu'il tourne) : l'historique de l'utilisateur avec les trajets courts, et une dernière position récente en cas de téléphone perdu, les deux sur le serveur de l'utilisateur. Les changements significatifs, les visites et la surveillance de régions n'ont besoin d'aucun mode. Les notes disent où est l'interrupteur. `audio` joue les annonces vocales d'une séance guidée écran verrouillé ; `fetch` et `remote-notification` rafraîchissent les listes et les widgets |
 | 2.5.6 Navigation web | WebKit pour tout navigateur intégré | Aucune vue web : les liens s'ouvrent dans Safari. Le navigateur à distance du serveur n'est jamais montré dans l'app |
-| 4.2 Fonctionnalité minimale | Plus qu'un site web, utile seule | App native iPhone, iPad et Mac (widgets, activités en direct, commandes, Raccourcis, barre des menus, copie hors ligne). Elle a besoin du serveur de l'utilisateur, et la démo montre tout sans lui |
+| 4.2 Fonctionnalité minimale | Plus qu'un site web, utile seule | App native iPhone, iPad et Mac (widgets, activités en direct, commandes, Raccourcis, feuille de partage, barre des menus, copie hors ligne). Elle a besoin du serveur de l'utilisateur, et la démo montre tout sans lui |
 | 4.5.4 Notifications | Pas nécessaires au fonctionnement | L'app marche entièrement sans elles ; elles sont demandées à la dernière étape de l'accueil, facultatives |
 | 5.1.1(i) Politique de confidentialité | Un lien dans App Store Connect **et dans l'app** | Il manquait dans l'app : Réglages › À propos renvoie maintenant à la politique de confidentialité et à la page d'assistance (`LINEUP_SITE_HOST`) |
 | 5.1.1(ii), (iii) Autorisations | Des textes d'usage, seulement ce que la fonction demande | Chaque texte d'usage est présent et dit où vont les données (appareil photo, photos, micro, Face ID, position pendant l'utilisation et toujours, AlarmKit, réseau local) |

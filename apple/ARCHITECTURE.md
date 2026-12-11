@@ -11,7 +11,7 @@ How the native app, **Lineup** (iPhone, iPhone Duo and Mac), is built. The desig
 | Xcode project | `Lineup` (`apple/Lineup.xcodeproj`, generated, never committed) |
 | App targets and schemes | `Lineup-iOS`, `Lineup-macOS` (both build `Lineup.app`) |
 | Bundle id | `$(LINEUP_BUNDLE_ID)`, default `org.example.lineup` (both platforms) |
-| Extension bundle ids | `$(LINEUP_BUNDLE_ID).widgets`, `$(LINEUP_BUNDLE_ID).notifications` |
+| Extension bundle ids | `$(LINEUP_BUNDLE_ID).widgets`, `$(LINEUP_BUNDLE_ID).notifications`, `$(LINEUP_BUNDLE_ID).share` |
 | App group | `$(LINEUP_APP_GROUP)`, default `group.org.example.lineup` |
 | Keychain service | `$(LINEUP_KEYCHAIN_SERVICE)`, default the bundle id; access group `$(AppIdentifierPrefix)$(LINEUP_BUNDLE_ID)` |
 | Widget and control kinds, quick action types, Spotlight index | `$(LINEUP_ID_PREFIX).<name>` (`lineup.attention`, `lineup.control.timer`, `lineup.compose.reminder`), index `$(LINEUP_ID_PREFIX)`; default prefix `lineup` |
@@ -129,6 +129,7 @@ apple/
   Extensions/
     Widgets/                       widgets, controls, WorkoutActivity, TimersActivity (ActivityKit, iOS)
     NotificationService/           fetches the text of an Azure DevOps notification
+    Share/                         the share sheet: what another app shares, sent to the chat (§12)
   UITests/
     HubUITests/                    smoke flows against MockHubClient
   SnapshotTests/
@@ -1024,7 +1025,7 @@ project); TestFlight drops notes over 1,000 bytes.
   "Annuler", "Enregistrer", "Réessayer", relative ages, and `ErrorCopy`. It is written
   by A6 and closed after A7; a feature that misses a shared word keeps it in its own
   table and says so in its report. Extensions have their own tables
-  (`Widgets.xcstrings`, `NotificationService.xcstrings`). `HubCore/Resources/Core.xcstrings`
+  (`Widgets.xcstrings`, `NotificationService.xcstrings`, `Share.xcstrings`). `HubCore/Resources/Core.xcstrings`
   (table `Core`, written by A3) holds the words of the ported logic (durations, phases,
   efforts, feelings, moments, day titles); it is read through a wrapper, so every entry is
   marked `"extractionState": "manual"`, and `Package.swift` carries
@@ -1088,3 +1089,42 @@ arguments differ from French.
   another one in a test. The snapshot and UI test schemes run in French (`language: fr`).
 - **Not translated.** The palette's and the menu bar's quick reminders ("rappel demain 9h")
   parse French words only; the other languages' placeholders do not promise them.
+
+## 12. Share extension
+
+Lineup is in the system's share sheet (Photos, Files, Safari, Mail, the Finder…): `HubShare-iOS`
+and `HubShare-macOS` (`Extensions/Share`, bundle id `$(LINEUP_BUNDLE_ID).share`, extension point
+`com.apple.share-services`), embedded in each app like the widgets. What is shared goes to the
+app's chat as the composer's import button sends it (hub-api.md §20.3), with a small field for a
+word with it.
+
+- **What it takes** (`Support/Info.plist`, `NSExtensionActivationRule`): text, one web link, up
+  to four pictures or files, four attachments in all. The hub's limits apply before anything is
+  sent (`ShareDraft.check`: 4 files, 10 MiB each, 15 MiB together, a voice message alone); a
+  refused draft says why under the field and the button stays grey.
+- **How it reads them** (`ShareLoader`): each `NSItemProvider` is a link, words or a file by the
+  types it registers (`SharedItem.kind`, `HubIntents/Share`): a file URL is a file whatever else
+  it says, a web address a link even when it also comes as text, plain text words, anything
+  else a file. A picture in a format the hub and the model do not read (HEIC from Photos, a
+  TIFF), or over the size limit, is re-encoded as JPEG, 2048 px on the long side (`ShareImage`,
+  as the meal photos are). Every value crosses from the provider's callback as a String, a URL
+  or Data.
+- **What leaves** (`ShareDraft`): the words typed, then each link, then each shared text on its
+  own line, cut at the chat's limit after the links; the files as the message's uploads. One
+  `POST /chat/messages` with one idempotency key per sheet, so "Réessayer" never doubles a
+  message the hub kept. Like the composer and unlike a widget's write, it goes now or not at
+  all (`ShareSend`): nothing of it enters an outbox nobody would see from the sheet.
+- **Pairing.** The extension reads the pairing from the shared Keychain and the App Group
+  through `IntentRuntime.current()`, as the widgets and the notification service do: the same
+  `Config/Extensions.entitlements` on iOS (App Group, Keychain access group), `ShareMac` or
+  `ShareMacLocal.entitlements` on the Mac by `LINEUP_SIGNED`. No secret is written anywhere;
+  the sheet says "not paired" when the Keychain holds none (or cannot be read, an unsigned Mac
+  build), "chat turned off" when the hub does not serve `chat` (`FeatureAvailability`), and
+  sends to the fixtures in demo mode. The assistant's name comes from `AssistantName.saved`.
+- **Signing.** The `.share` App ID needs the App Groups and Keychain Sharing capabilities, as
+  the `.widgets` and `.notifications` ones do; automatic signing registers it on the first
+  signed build (`-allowProvisioningUpdates`, Xcode or Xcode Cloud). A manual profile needs one
+  more for it.
+- **Words** in `Extensions/Share/Share.xcstrings` (table `Share`, `ShareCopy`), four languages,
+  checked by `CatalogTests`. The logic is tested in `HubIntentsTests/ShareTests`; the sheet
+  itself was not run on a device from this repository yet.

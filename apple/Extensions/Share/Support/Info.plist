@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>LineupAppGroup</key>
+	<string>$(LINEUP_APP_GROUP)</string>
+	<key>LineupKeychainService</key>
+	<string>$(LINEUP_KEYCHAIN_SERVICE)</string>
+	<key>LineupIDPrefix</key>
+	<string>$(LINEUP_ID_PREFIX)</string>
+	<key>CFBundleDisplayName</key>
+	<string>Lineup</string>
+	<key>NSExtension</key>
+	<dict>
+		<key>NSExtensionPointIdentifier</key>
+		<string>com.apple.share-services</string>
+		<key>NSExtensionPrincipalClass</key>
+		<string>$(PRODUCT_MODULE_NAME).ShareViewController</string>
+		<key>NSExtensionAttributes</key>
+		<dict>
+			<key>NSExtensionActivationRule</key>
+			<dict>
+				<key>NSExtensionActivationSupportsText</key>
+				<true/>
+				<key>NSExtensionActivationSupportsWebURLWithMaxCount</key>
+				<integer>1</integer>
+				<key>NSExtensionActivationSupportsImageWithMaxCount</key>
+				<integer>4</integer>
+				<key>NSExtensionActivationSupportsFileWithMaxCount</key>
+				<integer>4</integer>
+				<key>NSExtensionActivationSupportsAttachmentsWithMaxCount</key>
+				<integer>4</integer>
+			</dict>
+		</dict>
+	</dict>
+</dict>
+</plist>
