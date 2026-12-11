@@ -365,6 +365,7 @@ from lineup_agent.tools.qonto import build_qonto_tools
 from lineup_agent.tools.repos import Repositories, build_repository_tools
 from lineup_agent.tools.ridexp import RideXP
 from lineup_agent.tools.scheduled_tasks import build_task_tools
+from lineup_agent.tools.server_update import build_server_update_tools
 from lineup_agent.tools.standing_approvals import build_standing_approval_tools
 from lineup_agent.tools.startups import (
     FAILURES,
@@ -1670,6 +1671,11 @@ def start_self_update(app: FastAPI, http: httpx.AsyncClient, background: list) -
 
     main.answers(answer)
     background.append(updates.run)
+    # The same updates asked from the chat: the version running, and the install on the
+    # user's go.
+    registry = getattr(app.state.agent, "tools", None)
+    if isinstance(registry, ToolRegistry):
+        registry.extend(build_server_update_tools(updates, settings.language))
     return updates
 
 

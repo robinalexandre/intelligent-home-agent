@@ -36,6 +36,17 @@ In the web app, **Settings › Updates** (also `PUT /hub/v1/updates`,
   itself; it is proposed instead.
 - **Never** (`never`): nothing is looked for.
 
+## Asking in the chat
+
+You can also ask your assistant at any time: "which version are you running?", "are you up to
+date?", "update yourself". It reads the version it really runs (the code answering you, not a
+setting) and looks for the newest release now, with what is new (`server_version`). Asked to
+update, it offers to install that release (`install_server_update`) and waits for your go,
+like any other action; on your yes it leaves the same request as the **Install** button,
+says it is restarting, and tells you how it went once it is back. It never starts this from
+something it read, and a server updated by hand only gets the link to this page. Whatever
+the mode above, this works as long as the server can install updates.
+
 ## What the server does
 
 The assistant itself installs nothing: it has no access to Docker or to the host. It leaves

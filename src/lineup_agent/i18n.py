@@ -681,6 +681,7 @@ class Strings:
     update_broken: str  # {version} {link}
     update_reason_unknown: str
     update_gone: str  # {version}
+    update_tool_summary: str  # {version} {current}
     # Startup reviews (tools/startups.py, main.report_startup_review).
     startup_review_title: str
     startup_review_head: str  # {name} {verdict}
@@ -1722,6 +1723,8 @@ LANGUAGES: dict[str, Strings] = {
         "before failed too: the server needs a look ({link}).",
         update_reason_unknown="an unexpected error",
         update_gone="Version {version} is no longer the one to install: nothing was done.",
+        update_tool_summary="Update the server to Lineup {version} (now {current}): I restart "
+        "and am away a few minutes",
         startup_review_title="Startup review",
         startup_review_head="📈 {name}: {verdict}",
         startup_verdicts={"invest": "invest", "dig_deeper": "dig deeper", "pass": "pass"},
@@ -2828,6 +2831,8 @@ LANGUAGES: dict[str, Strings] = {
         "version d'avant a échoué aussi : le serveur a besoin d'un coup d'œil ({link}).",
         update_reason_unknown="une erreur inattendue",
         update_gone="La {version} n'est plus celle à installer : rien n'a été fait.",
+        update_tool_summary="Mettre le serveur à jour vers Lineup {version} (actuellement "
+        "{current}) : je redémarre et m'absente quelques minutes",
         startup_review_title="Analyse de startup",
         startup_review_head="📈 {name} : {verdict}",
         startup_verdicts={"invest": "investir", "dig_deeper": "à creuser", "pass": "passer"},
@@ -3927,6 +3932,8 @@ LANGUAGES: dict[str, Strings] = {
         "({link}).",
         update_reason_unknown="un error inesperado",
         update_gone="La {version} ya no es la que hay que instalar: no se ha hecho nada.",
+        update_tool_summary="Actualizar el servidor a Lineup {version} (ahora {current}): "
+        "me reinicio y me ausento unos minutos",
         startup_review_title="Análisis de startup",
         startup_review_head="📈 {name}: {verdict}",
         startup_verdicts={"invest": "invertir", "dig_deeper": "a profundizar", "pass": "pasar"},
@@ -4929,6 +4936,9 @@ LANGUAGES: dict[str, Strings] = {
         ),
         update_reason_unknown="意外错误",
         update_gone="{version} 已不再是要安装的版本：什么都没做。",
+        update_tool_summary=(
+            "将服务器更新到 Lineup {version}（当前 {current}）：我会重启并离开几分钟"
+        ),
         startup_review_title="初创公司分析",
         startup_review_head="📈 {name}：{verdict}",
         startup_verdicts={"invest": "投资", "dig_deeper": "需深入了解", "pass": "放弃"},

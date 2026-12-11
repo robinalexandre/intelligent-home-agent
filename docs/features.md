@@ -349,7 +349,7 @@ Enforced in the code, whatever the model is told: what it reads can't make it ac
 - **Codes stay out of the logs**: a one-time code, a password or any argument a tool marks secret is masked in the server's log and the journal. _Built in._ [More](../README.md#security-model)
 - **Mail servers you type stay outside**: a mail or calendar server typed in the app is called only on its usual ports and only when every address it resolves to is public, never your server's own network. _Built in._ [More](accounts.md)
 - **A per-feature table**: what each feature may and may not do, on its own page. _Built in._ [More](../README.md#security-model)
-- **Updates on your yes**: each new release proposed in your chat with what's new, in your language; installed on your tap (or by itself, if you chose), checked, and rolled back if it fails. _Optional: a server of the install script or the Hostinger link (on by default there)._ [More](updates.md)
+- **Updates on your yes**: each new release proposed in your chat with what's new, in your language; installed on your tap (or by itself, if you chose), checked, and rolled back if it fails. _Optional: a server of the install script or the Hostinger link (on by default there)._ [More](updates.md) <!-- tools: server_update -->
 
 ## Self-hosting
 
