@@ -5,6 +5,7 @@ import type { ChatMessage, Proposal, Thread } from '../../api/chat';
 import { fixtures } from '../../test/fixtures';
 import { mockFetch, renderApp, signIn, type MockRoutes } from '../../test/renderApp';
 import { item, message } from './testing';
+import { codeTiming } from '../settings/PasswordFillDialog';
 import { chatTiming } from './useChat';
 
 const THREAD: Thread = {
@@ -266,6 +267,67 @@ describe('Links in the chat', () => {
       text: 'C’est fait : ma connexion sur impots.example est remplie et envoyée.',
     });
     expect(screen.queryByRole('dialog', { name: 'Remplir depuis mes mots de passe' })).not.toBeInTheDocument();
+  });
+
+  it('asks the code the site wants after the password, types it, and says so when cancelled', async () => {
+    Object.assign(codeTiming, { pollMs: 5, polls: 8, afterSendMs: 5 });
+    const login = [message(1, { read: 'others', text: '🔑 [Remplir ma connexion sur impots.example](hub://fill)' })];
+    const sent = message(2, { role: 'user', text: 'ok', device: 'd_1' });
+    let reads = 0;
+    let codeStill = true;
+    const { calls } = open(
+      {
+        'GET /hub/v1/browser/login-field': () => {
+          reads += 1;
+          const code = reads >= 3 && codeStill;
+          return {
+            body: { field: reads === 1 ? 'username' : null, code, origin: 'https://auth.impots.example', site: 'impots.example', in_frame: false, vaults: [] },
+          };
+        },
+        'POST /hub/v1/browser/fill': { body: { status: 'filled', filled: ['username', 'password'], code_step: true } },
+        'POST /hub/v1/chat/messages': {
+          status: 202,
+          body: { message: sent, turn: { id: 't_1', status: 'queued', message: 'm_2', reply: null } },
+        },
+      },
+      login,
+    );
+    fireEvent.click(await screen.findByRole('link', { name: /Remplir ma connexion sur impots\.example/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remplir depuis mes mots de passe' });
+    await userEvent.type(within(dialog).getByLabelText('Mot de passe'), 'fake-password');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remplir' }));
+
+    const step = await screen.findByRole('dialog', { name: 'Saisir le code' });
+    expect(calls.some((c) => c.path === '/hub/v1/browser/login-field?from=chat&expect=code')).toBe(true);
+    expect(within(step).getByTestId('fill-site')).toHaveTextContent('impots.example');
+    expect(within(step).getByText(/https:\/\/auth\.impots\.example/)).toBeInTheDocument();
+    const input = within(step).getByLabelText('Code');
+    expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(input).toHaveAttribute('inputmode', 'numeric');
+    await userEvent.type(input, '482915');
+    await userEvent.click(within(step).getByRole('button', { name: 'Envoyer le code' }));
+    expect(await within(step).findByText('Le site demande encore un code : vérifie-le et réessaie.')).toBeInTheDocument();
+    expect(input).toHaveValue('');
+    const posts = calls.filter((c) => c.path === '/hub/v1/browser/fill');
+    expect(posts[1]?.body).toEqual({ origin: 'https://auth.impots.example', code: '482915', submit: true, from: 'chat' });
+
+    await userEvent.click(within(step).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(calls.find((c) => c.path === '/hub/v1/chat/messages')).toBeDefined());
+    expect(calls.find((c) => c.path === '/hub/v1/chat/messages')!.body).toEqual({
+      text: 'Ma connexion sur impots.example est remplie, et le site attend un code.',
+    });
+
+    // Opened again straight on the code, and taken this time: the login is done.
+    codeStill = true;
+    await userEvent.click(screen.getByRole('link', { name: /Remplir ma connexion sur impots\.example/ }));
+    const again = await screen.findByRole('dialog', { name: 'Saisir le code' });
+    await userEvent.type(within(again).getByLabelText('Code'), '482915');
+    codeStill = false;
+    await userEvent.click(within(again).getByRole('button', { name: 'Envoyer le code' }));
+    await waitFor(() => expect(calls.filter((c) => c.path === '/hub/v1/chat/messages')).toHaveLength(2));
+    const last = calls.filter((c) => c.path === '/hub/v1/chat/messages')[1]!.body as { text: string };
+    expect(last.text).not.toContain('Seul');
+    expect(last.text).not.toContain('attend un code');
   });
 
   it('opens a site the user sent without asking', async () => {

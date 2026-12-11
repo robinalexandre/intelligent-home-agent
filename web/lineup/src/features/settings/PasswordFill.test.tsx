@@ -119,6 +119,24 @@ describe('fill a login in the remote browser', () => {
     expect(calls.some((c) => c.method === 'POST')).toBe(false);
   });
 
+  it('opens straight on the code step when the page already asks a code', async () => {
+    signIn();
+    let sent: unknown = null;
+    hub({
+      field: () => ({ field: null, code: true, origin: 'https://www.example.com', site: 'example.com', in_frame: false, vaults: [] }) as unknown as Field,
+      fill: (body) => {
+        sent = body;
+        return { body: { status: 'filled', filled: ['code'], code_step: true } };
+      },
+    });
+    renderApp('/settings/features');
+    await userEvent.click(await screen.findByRole('button', { name: 'Remplir depuis mes mots de passe' }));
+    const step = await screen.findByRole('dialog', { name: 'Saisir le code' });
+    await userEvent.type(within(step).getByLabelText('Code'), '123456');
+    await userEvent.click(within(step).getByRole('button', { name: 'Envoyer le code' }));
+    await waitFor(() => expect(sent).toEqual({ origin: 'https://www.example.com', code: '123456', submit: true }));
+  });
+
   it('is hidden on a hub without the feature', async () => {
     signIn();
     const calls = hub({ features: BASE });

@@ -17,8 +17,11 @@ import { featuresCopy as copy } from './copy';
 export function useLoginFill({
   fromChat = false,
   onFilled,
+  onWaitingCode,
 }: {
   fromChat?: boolean;
+  /** The user cancelled on the code step: the site is waiting for a code. */
+  onWaitingCode?: (site: string) => void;
   /** What the hub answered, the site, and whether a password was sent with it. */
   onFilled?: (answer: Filled, site: string, passwordSent: boolean) => void;
 } = {}): { start: () => Promise<void>; hidden: boolean; dialog: ReactNode } {
@@ -30,7 +33,7 @@ export function useLoginFill({
     try {
       const found = await loginField(hub, fromChat);
       if (found.in_frame) toast.show({ text: copy.fill.inFrame });
-      else if (found.field && found.origin) setField({ ...found, origin: found.origin });
+      else if ((found.field || found.code) && found.origin) setField({ ...found, origin: found.origin });
       else toast.show({ text: copy.fill.tapField });
     } catch (error) {
       if (isHubError(error, 'not_found')) {
@@ -60,6 +63,7 @@ export function useLoginFill({
       field={field}
       fromChat={fromChat}
       onClose={() => setField(null)}
+      onWaitingCode={onWaitingCode}
       onFilled={(answer, passwordSent) => {
         const site = field.site ?? new URL(field.origin).hostname;
         setField(null);

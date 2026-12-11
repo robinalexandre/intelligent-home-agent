@@ -106,6 +106,8 @@ struct MockDatabase: Sendable {
     var handoffTrust: HandoffTrust = MockServer.demoTrust
     /// The remote browser's page: a password field focused on a demo site.
     var loginField = LoginField(field: .password, origin: "https://www.example.com", site: "example.com")
+    /// The page asks a two-factor code (a test sets it; a code fill clears it).
+    var loginCode = false
     /// How many logins the demo filled; never what was typed.
     var browserFills = 0
     /// The app and WhatsApp set up and main, Telegram not set up.

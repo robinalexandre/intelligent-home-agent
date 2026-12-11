@@ -52,6 +52,12 @@ LOCK_SECONDS = 20.0
 STEP_SECONDS = 10.0
 STEP_POLL_SECONDS = 0.25
 ENTER_SECONDS = 1.5
+# The final submit: how long after Enter the filler looks for a submit, before it clicks the
+# form's button once.
+SUBMIT_CHECK_SECONDS = 1.0
+# Longest code accepted, and most single-character boxes a code is split into.
+MAX_CODE = 32
+MAX_BOXES = 8
 # A page opened from the chat with no login form: how long the filler waits for a login
 # field once it clicked the page's way in, inside the app's wait for its answer (10 s).
 REACH_SECONDS = 6.0
@@ -75,14 +81,48 @@ _FIELD_HELPERS_JS = """
   const NAMED = /user|login|e-?mail|mail|account|compte|identifi|usuario|correo|cuenta|帐|账|用户/i;
   const textual = (el) => el instanceof HTMLInputElement &&
     ['text', 'email', 'tel', ''].includes((el.getAttribute('type') || '').toLowerCase());
-  const userLike = (el) => textual(el) && (
-    (el.getAttribute('type') || '').toLowerCase() === 'email' ||
-    (el.getAttribute('inputmode') || '').toLowerCase() === 'email' ||
-    /username|email/.test((el.autocomplete || '').toLowerCase()) ||
-    NAMED.test([el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' ')));
+  const CODE_NAMED = new RegExp('(?<![a-z])t?otp(?![a-z])|2fa|mfa|one-?time|'
+    + '(verification|security|confirmation|authenticat\\\\w*)[ _-]?code|'
+    + 'code[ _-]?(de[ _-]?)?(v[eé]rification|s[eé]curit[eé]|confirmation)|'
+    + 'c[oó]digo[ _-]?(de[ _-]?)?(verificaci[oó]n|seguridad)|验证码', 'i');
+  const NOT_CODE =
+    /promo|coupon|voucher|discount|gift|referral|invit|post(al)?[ _-]?code|zip|country|dial|phone/i;
+  const hintOf = (el) => [el.name, el.id, el.placeholder, el.getAttribute('aria-label')].join(' ');
   const isPassword = (el) => el instanceof HTMLInputElement && el.type === 'password';
   const scopeOf = (el) => (el && (el.form || el.closest('form'))) || document;
   const inputs = (scope) => Array.from(scope.querySelectorAll('input')).filter(shown);
+  // The page's one-time code field (or the row of single-character boxes of one form), in the
+  // top-level document and only where no password field shows.
+  const codeFields = () => {
+    const all = inputs(document);
+    if (all.some(isPassword)) return [];
+    const typed = all.filter((el) =>
+      ['text', 'tel', 'number', ''].includes((el.getAttribute('type') || '').toLowerCase()));
+    const rows = new Map();
+    for (const el of typed.filter((e) => e.maxLength === 1 && !NOT_CODE.test(hintOf(e)))) {
+      const scope = scopeOf(el);
+      rows.set(scope, (rows.get(scope) || []).concat([el]));
+    }
+    const boxes = Array.from(rows.values()).find((row) => row.length >= 4 && row.length <= 8);
+    if (boxes) return boxes;
+    const single = typed.find((el) => {
+      if (/one-time-code/i.test(el.autocomplete || '')) return true;
+      const hint = hintOf(el);
+      if (NOT_CODE.test(hint)) return false;
+      if (CODE_NAMED.test(hint)) return true;
+      const own = [el.name, el.id].map((s) => (s || '').toLowerCase());
+      return own.includes('code') && (
+        (el.getAttribute('inputmode') || '').toLowerCase() === 'numeric' ||
+        (el.maxLength >= 4 && el.maxLength <= 10));
+    });
+    return single ? [single] : [];
+  };
+  const isCode = (el) => codeFields().includes(el);
+  const userLike = (el) => textual(el) && !isCode(el) && (
+    (el.getAttribute('type') || '').toLowerCase() === 'email' ||
+    (el.getAttribute('inputmode') || '').toLowerCase() === 'email' ||
+    /username|email/.test((el.autocomplete || '').toLowerCase()) ||
+    NAMED.test(hintOf(el)));
   const kindOf = (el) => {
     if (isPassword(el)) return 'password';
     if (!textual(el)) return null;
@@ -106,19 +146,21 @@ _FOCUS_JS = (
   const el = deepFocus();
   return {origin: location.origin, visible: document.visibilityState === 'visible',
           focused: document.hasFocus(), in_frame: framed(el),
-          field: el && !framed(el) ? kindOf(el) || pageKind() : null};
+          field: el && !framed(el) ? kindOf(el) || pageKind() : null,
+          code: !framed(el) && codeFields().length > 0};
 }"""
 )
 
 # The field to fill, in the top-level document, checked against the origin the user was
-# shown in the same run: a page that moved on answers null.
+# shown in the same run: a page that moved on answers null. A code is `index`-th box.
 _TARGET_JS = (
-    "({expect, want}) => {"
+    "({expect, want, index}) => {"
     + _FIELD_HELPERS_JS
     + """
   if (location.origin !== expect) return null;
   const el = deepFocus();
   if (el && framed(el)) return null;
+  if (want === 'code') return codeFields()[index || 0] || null;
   // The focused login field and its form, else the page's own login form.
   const own = el && kindOf(el) ? el : null;
   const fields = inputs(own ? scopeOf(own) : document);
@@ -179,13 +221,13 @@ _MARK_FILLED_JS = """(el) => {
 
 # The email step's own submit button, by script click: a password manager's popup may cover
 # it. Nothing when the field left the page, a password field already shows, or no button.
-_SUBMIT_JS = """(el) => {
+_SUBMIT_HEAD_JS = """(el) => {
   if (!el.isConnected) return;
   const shown = (e) => {
     const r = e.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && !e.disabled;
-  };
-  if (Array.from(document.querySelectorAll('input[type=password]')).some(shown)) return;
+  };"""
+_SUBMIT_CLICK_JS = """
   const form = el.form || el.closest('form');
   if (!form) return;
   const button = Array.from(form.querySelectorAll('button, input[type=submit]')).find(
@@ -193,6 +235,30 @@ _SUBMIT_JS = """(el) => {
       === 'submit' && shown(b));
   if (button) button.click();
 }"""
+_SUBMIT_JS = (
+    _SUBMIT_HEAD_JS
+    + """
+  if (Array.from(document.querySelectorAll('input[type=password]')).some(shown)) return;"""
+    + _SUBMIT_CLICK_JS
+)
+
+# The final submit: before Enter, a one-shot capturing listener on the form flags that it
+# was submitted (in the scripts' own world); a second look a moment later clicks the form's
+# button once when Enter did nothing (a popup of an extension can swallow it).
+_ARM_SUBMIT_JS = """(el) => {
+  window.__lineupSubmitted = false;
+  const form = el.form || el.closest('form');
+  if (form) {
+    form.addEventListener('submit', () => { window.__lineupSubmitted = true; },
+      {capture: true, once: true});
+  }
+}"""
+_SUBMIT_FALLBACK_JS = (
+    _SUBMIT_HEAD_JS
+    + """
+  if (window.__lineupSubmitted) return;"""
+    + _SUBMIT_CLICK_JS
+)
 
 
 # --- Which tabs hold a filled login ------------------------------------------------------
@@ -599,19 +665,24 @@ class Filler:
             ) from exc
         return self.browser.lock
 
-    async def focused(self, page: Any = None, *, chat: bool = False) -> dict[str, Any]:
+    async def focused(
+        self, page: Any = None, *, chat: bool = False, expect: str | None = None
+    ) -> dict[str, Any]:
         """The login field of the page the user sees (``chat``: the tab the assistant asked
         a login on): the focused one, else the page's own login form; its kind
-        (``username``, ``password`` or None), the page's origin and site, and whether focus
-        is in a frame."""
+        (``username``, ``password`` or None), whether the page asks a one-time ``code``, the
+        page's origin and site, and whether focus is in a frame. The page's way in is never
+        clicked when it asks a code or the caller ``expect``s one."""
         lock = await self._locked()
         try:
             page = page or await self._page(chat)
             state = await self._state(page)
             if (
                 chat
+                and expect != "code"
                 and state.get("origin")
                 and not state.get("field")
+                and not state.get("code")
                 and not state.get("in_frame")
             ):
                 # Opened from the chat on a page with no login form: the page's own way
@@ -621,12 +692,19 @@ class Filler:
             url = str(getattr(page, "url", "") or "")
             origin = origin_of(url)
             if not origin:
-                return {"field": None, "origin": None, "site": None, "in_frame": False}
+                return {
+                    "field": None,
+                    "code": False,
+                    "origin": None,
+                    "site": None,
+                    "in_frame": False,
+                }
         finally:
             lock.release()
         same = state.get("origin") == origin
         return {
             "field": state.get("field") if same else None,
+            "code": bool(state.get("code")) and same,
             "origin": origin,
             "site": registrable(urlsplit(url).hostname or "") or (urlsplit(url).hostname or ""),
             "in_frame": bool(state.get("in_frame")) and same,
@@ -709,25 +787,7 @@ class Filler:
         *,
         submit: bool = False,
     ) -> list[str]:
-        current = origin_of(str(getattr(page, "url", "") or ""))
-        if not origin or current != origin:
-            raise FillRefused(
-                "origin_changed",
-                f"The page is now on {current or 'no site'}, not {origin}: nothing was typed.",
-            )
-        _check_secure(origin)
-        try:
-            state = await page.evaluate(_FOCUS_JS)
-        except Exception as exc:  # noqa: BLE001 - the page went away under us
-            raise FillRefused("origin_changed", "The page changed: nothing was typed.") from exc
-        if state.get("origin") != origin:
-            raise FillRefused("origin_changed", "The page changed: nothing was typed.")
-        if state.get("in_frame"):
-            raise FillRefused(
-                "in_frame",
-                "The focused field is inside a frame of the page: logins are only typed into "
-                "the page itself.",
-            )
+        await self._guard(page, origin)
         filled: list[str] = []
         last = None
         handles: list[Any] = []
@@ -753,18 +813,96 @@ class Filler:
                     "no_field", "No login field on the page: open the site's login page first."
                 )
             if submit and last is not None:
-                await self._press_enter(last)
+                await self._send(page, last)
         finally:
-            for handle in handles:
-                try:
-                    await handle.dispose()
-                except Exception:  # noqa: BLE001, S110 - the page went away: nothing to free
-                    pass
+            await self._dispose(handles)
         return filled
 
-    async def _target(self, page: Any, origin: str, want: str) -> tuple[Any, Any] | None:
+    async def _guard(self, page: Any, origin: str) -> None:
+        """Nothing is typed unless the tab is on exactly ``origin``, over https, and the
+        focus is not in a frame."""
+        current = origin_of(str(getattr(page, "url", "") or ""))
+        if not origin or current != origin:
+            raise FillRefused(
+                "origin_changed",
+                f"The page is now on {current or 'no site'}, not {origin}: nothing was typed.",
+            )
+        _check_secure(origin)
+        try:
+            state = await page.evaluate(_FOCUS_JS)
+        except Exception as exc:  # noqa: BLE001 - the page went away under us
+            raise FillRefused("origin_changed", "The page changed: nothing was typed.") from exc
+        if state.get("origin") != origin:
+            raise FillRefused("origin_changed", "The page changed: nothing was typed.")
+        if state.get("in_frame"):
+            raise FillRefused(
+                "in_frame",
+                "The focused field is inside a frame of the page: logins are only typed into "
+                "the page itself.",
+            )
+
+    @staticmethod
+    async def _dispose(handles: list[Any]) -> None:
+        for handle in handles:
+            try:
+                await handle.dispose()
+            except Exception:  # noqa: BLE001, S110 - the page went away: nothing to free
+                pass
+
+    async def fill_code(
+        self,
+        origin: str,
+        code: Secret,
+        *,
+        page: Any = None,
+        chat: bool = False,
+        submit: bool = False,
+    ) -> list[str]:
+        """Types a one-time code into the page's code field (or one character into each of its
+        split boxes), only on ``origin``, never relaxed to the same site; ``submit`` then sends
+        the form. The code is wiped whatever happens."""
+        try:
+            lock = await self._locked()
+            try:
+                page = page or await self._page(chat)
+                await self._guard(page, origin)
+                handles: list[Any] = []
+                elements: list[Any] = []
+                try:
+                    for index in range(MAX_BOXES):
+                        found = await self._target(page, origin, "code", index)
+                        if found is None:
+                            break
+                        handles.append(found[0])
+                        elements.append(found[1])
+                    if not elements:
+                        raise FillRefused("no_field", "No code field on the page: nothing typed.")
+                    text = code.reveal()
+                    parts = [text] if len(elements) == 1 else list(text)
+                    if len(parts) != len(elements):
+                        raise FillRefused(
+                            "no_field", "The code does not fit the page's boxes: nothing typed."
+                        )
+                    hold_login(page, code.fingerprint(), password=False)
+                    for element, part in zip(elements, parts, strict=True):
+                        await self._set(element, part, "code")
+                    if submit:
+                        await self._send(page, elements[-1])
+                finally:
+                    await self._dispose(handles)
+                return ["code"]
+            finally:
+                lock.release()
+        finally:
+            code.wipe()
+
+    async def _target(
+        self, page: Any, origin: str, want: str, index: int = 0
+    ) -> tuple[Any, Any] | None:
         """The page's field for ``want``, resolved in the script that checks the origin."""
-        handle = await page.evaluate_handle(_TARGET_JS, {"expect": origin, "want": want})
+        handle = await page.evaluate_handle(
+            _TARGET_JS, {"expect": origin, "want": want, "index": index}
+        )
         element = handle.as_element()
         if element is None:
             await handle.dispose()
@@ -772,17 +910,41 @@ class Filler:
         return handle, element
 
     async def _type(self, page: Any, element: Any, value: Secret, want: str) -> Any:
-        print_ = value.fingerprint()
-        hold_login(page, print_, password=want == "password")
+        hold_login(page, value.fingerprint(), password=want == "password")
+        await self._set(element, value.reveal(), want)
+        return element
+
+    @staticmethod
+    async def _set(element: Any, text: str, want: str) -> None:
         try:
-            await element.fill(value.reveal(), timeout=5_000)
+            await element.fill(text, timeout=5_000)
             await element.evaluate(_MARK_FILLED_JS)
         except Exception:  # noqa: BLE001 - its message may quote what was typed
             log.warning("Password fill: the %s field refused the value", want)
             raise FillRefused(
                 "origin_changed", "The page changed while typing: try again."
             ) from None
-        return element
+
+    async def _send(self, page: Any, element: Any) -> None:
+        """Sends the form: Enter in its last field, then, when nothing was submitted a moment
+        later (a popup swallowing the key) and the page did not move, its button once."""
+        url = str(getattr(page, "url", "") or "")
+        armed = True
+        try:
+            await element.evaluate(_ARM_SUBMIT_JS)
+        except Exception as exc:  # noqa: BLE001 - the page moved on already
+            armed = False
+            log.info("Password fill: arming the submit gave %s", type(exc).__name__)
+        await self._press_enter(element)
+        if not armed:
+            return
+        await asyncio.sleep(SUBMIT_CHECK_SECONDS)
+        if str(getattr(page, "url", "") or "") != url:
+            return
+        try:
+            await element.evaluate(_SUBMIT_FALLBACK_JS)
+        except Exception as exc:  # noqa: BLE001 - the page moved on as the form went
+            log.info("Password fill: the submit check gave %s", type(exc).__name__)
 
     async def _press_enter(self, element: Any) -> None:
         try:

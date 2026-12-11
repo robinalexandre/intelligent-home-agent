@@ -30,21 +30,30 @@ export interface LoginField {
   origin: string | null;
   site: string | null;
   in_frame: boolean;
+  /** The page asks a one-time code (absent from older servers: false). */
+  code: boolean;
   vaults: VaultName[];
 }
 
 export interface Filled {
   status: 'filled';
-  filled: ('username' | 'password')[];
+  filled: ('username' | 'password' | 'code')[];
   vault?: VaultName;
+  /** This server can take a code once the password is in (absent from older servers). */
+  code_step?: boolean;
 }
 
-/** `fromChat`: the chat's fill link, for the tab the assistant asked a login on. */
-export async function loginField(client: HubClient, fromChat = false): Promise<LoginField> {
-  const answer = await client.request<Partial<LoginField>>(fromChat ? '/browser/login-field?from=chat' : '/browser/login-field');
+/**
+ * `fromChat`: the chat's fill link, for the tab the assistant asked a login on. `expectCode`: the
+ * caller waits for a code field, so the server never clicks the page's way in to look for one.
+ */
+export async function loginField(client: HubClient, fromChat = false, expectCode = false): Promise<LoginField> {
+  const query = [fromChat ? 'from=chat' : '', expectCode ? 'expect=code' : ''].filter(Boolean).join('&');
+  const answer = await client.request<Partial<LoginField>>(`/browser/login-field${query ? `?${query}` : ''}`);
   const known: VaultName[] = ['bitwarden', 'onepassword'];
   return {
     field: answer.field === 'username' || answer.field === 'password' ? answer.field : null,
+    code: answer.code === true,
     origin: typeof answer.origin === 'string' ? answer.origin : null,
     site: typeof answer.site === 'string' ? answer.site : null,
     in_frame: answer.in_frame === true,
@@ -64,6 +73,13 @@ export function fillLogin(client: HubClient, origin: string, username?: string, 
   if (username) body.username = username;
   if (password) body.password = password;
   // A login in two steps waits for its next screen on the hub.
+  return client.request<Filled>('/browser/fill', { method: 'POST', body, timeoutMs: 45_000 });
+}
+
+/** A one-time code, typed into the page's code field on the origin the user was shown, then sent. */
+export function fillCode(client: HubClient, origin: string, code: string, fromChat = false): Promise<Filled> {
+  const body: Record<string, string | boolean> = { origin, code, submit: true };
+  if (fromChat) body.from = 'chat';
   return client.request<Filled>('/browser/fill', { method: 'POST', body, timeoutMs: 45_000 });
 }
 

@@ -20,17 +20,35 @@ struct PasswordFillSheet: View {
     var fromChat = false
     /// What the hub answered a fill, and whether a password was sent with it.
     var onAnswer: ((_ answer: FillAnswer, _ passwordSent: Bool) -> Void)?
+    /// Cancelled on the code step, from the chat: the site is waiting for a code (its name).
+    var onWaitingCode: ((_ site: String) -> Void)?
     let done: (_ filled: Bool) -> Void
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var username = ""
     @State private var password = ""
+    @State private var code = ""
     @State private var working = false
     @State private var problem: String?
+    @State private var step: Step?
+    /// The page the code is for: the one the last answer showed, not the one the sheet opened on.
+    @State private var codeField: LoginField?
+    /// The fill being checked for a code step: leaving the check does not undo it.
+    @State private var checked: (answer: FillAnswer, passwordSent: Bool)?
+    @State private var closed = false
     @FocusState private var focused: Field?
 
-    private enum Field: Hashable { case username, password }
+    private enum Field: Hashable { case username, password, code }
+    private enum Step { case login, checking, code }
+
+    /// How long the sheet looks for a code field after a fill, and after a code was sent.
+    private static let polls = 8
+    private static let pause = Duration.seconds(1)
+    private static let afterSend = Duration.seconds(3)
+
+    private var currentStep: Step { step ?? (field.canEnterCode ? .code : .login) }
+    private var shown: LoginField { currentStep == .login ? field : (codeField ?? field) }
 
     var body: some View {
         NavigationStack {
@@ -38,13 +56,13 @@ struct PasswordFillSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Label {
-                            Text(BrowserCopy.string("browser.fill.signing_in \(field.shownSite)"))
+                            Text(BrowserCopy.string("browser.fill.signing_in \(shown.shownSite)"))
                                 .font(.hub.cardTitle)
                         } icon: {
                             Image(systemName: "lock.fill").foregroundStyle(Color.hub.tint)
                         }
                         .accessibilityIdentifier("fill.site")
-                        if let origin = field.origin {
+                        if let origin = shown.origin {
                             Text(BrowserCopy.string("browser.fill.origin \(origin)"))
                                 .font(.hub.ref(.footnote))
                                 .foregroundStyle(.secondary)
@@ -55,6 +73,89 @@ struct PasswordFillSheet: View {
                     .padding(.vertical, Spacing.xxs)
                 }
 
+                switch currentStep {
+                case .login: loginSections
+                case .checking:
+                    Section {
+                        HStack(spacing: Spacing.s) {
+                            ProgressView()
+                            Text(BrowserCopy.string("browser.fill.checking"))
+                        }
+                        .accessibilityIdentifier("fill.checking")
+                    }
+                case .code:
+                    Section {
+                        TextField(BrowserCopy.string("browser.fill.code.label"), text: $code)
+                            .textContentType(.oneTimeCode)
+                            .autocorrectionDisabled()
+                            .focused($focused, equals: .code)
+                            .submitLabel(.done)
+                            .onSubmit { Task { await sendCode() } }
+                            #if os(iOS)
+                                .keyboardType(.numbersAndPunctuation)
+                                .textInputAutocapitalization(.never)
+                            #endif
+                            .privacySensitive()
+                            .accessibilityIdentifier("fill.code")
+                    } footer: {
+                        SettingsFooter(BrowserCopy.string("browser.fill.code.footer"))
+                    }
+                }
+
+                if let problem {
+                    Section {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Color.hub.statusAttentionText)
+                            .accessibilityIdentifier("fill.problem")
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle(BrowserCopy.string(currentStep == .code ? "browser.fill.code.title" : "browser.fill"))
+            #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(CommonCopy.cancel) { close(filled: false) }
+                }
+                switch currentStep {
+                case .login:
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(BrowserCopy.string("browser.fill.button")) { Task { await fill() } }
+                            .disabled(!sendable || working)
+                            .accessibilityIdentifier("fill.send")
+                    }
+                case .code:
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(BrowserCopy.string("browser.fill.code.send")) { Task { await sendCode() } }
+                            .disabled(!codeSendable || working)
+                            .accessibilityIdentifier("fill.code.send")
+                    }
+                case .checking:
+                    ToolbarItem(placement: .confirmationAction) { EmptyView() }
+                }
+            }
+        }
+        #if os(macOS)
+            .frame(minWidth: 440, idealWidth: 480, minHeight: 380, idealHeight: 440)
+        #endif
+        .interactiveDismissDisabled(working)
+        .onAppear {
+            if currentStep == .code { focused = .code } else {
+                focused = field.field == .password && field.vaults.isEmpty ? .password : .username
+            }
+        }
+        .onDisappear {
+            if !closed { sayLeft() }
+            closed = true
+            wipe()
+        }
+    }
+
+    @ViewBuilder
+    private var loginSections: some View {
+        Group {
                 Section {
                     TextField(BrowserCopy.string("browser.fill.username"), text: $username)
                         .textContentType(.username)
@@ -97,42 +198,18 @@ struct PasswordFillSheet: View {
                         SettingsFooter(BrowserCopy.string("browser.fill.vault.footer"))
                     }
                 }
-
-                if let problem {
-                    Section {
-                        Label(problem, systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.hub.statusAttentionText)
-                            .accessibilityIdentifier("fill.problem")
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .navigationTitle(BrowserCopy.string("browser.fill"))
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(CommonCopy.cancel) { close(filled: false) }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(BrowserCopy.string("browser.fill.button")) { Task { await fill() } }
-                        .disabled(!sendable || working)
-                        .accessibilityIdentifier("fill.send")
-                }
-            }
         }
-        #if os(macOS)
-            .frame(minWidth: 440, idealWidth: 480, minHeight: 380, idealHeight: 440)
-        #endif
-        .interactiveDismissDisabled(working)
-        .onAppear { focused = field.field == .password && field.vaults.isEmpty ? .password : .username }
-        .onDisappear(perform: wipe)
     }
 
     private var sendable: Bool {
         guard field.origin != nil else { return false }
         return PasswordFill(origin: field.origin ?? "", username: username, password: password).isSendable
+    }
+
+    private var codeSendable: Bool {
+        guard let origin = shown.origin else { return false }
+        let request = PasswordFill(origin: origin, username: nil, password: nil, code: code)
+        return request.code != nil && request.isSendable
     }
 
     private func fill() async {
@@ -145,10 +222,71 @@ struct PasswordFillSheet: View {
         defer { working = false }
         do {
             let answer = try await model.repository.client.send(Routes.Browser.fill(request))
-            onAnswer?(answer, passwordSent)
-            close(filled: true)
+            await answered(answer, passwordSent: passwordSent)
         } catch {
             problem = BrowserCopy.message(for: error)
+        }
+    }
+
+    private func answered(_ answer: FillAnswer, passwordSent: Bool) async {
+        if fromChat, answer.codeStep, answer.filled.contains("password") {
+            working = false
+            await watchForCode(answer, passwordSent: passwordSent)
+        } else {
+            onAnswer?(answer, passwordSent)
+            close(filled: true)
+        }
+    }
+
+    /// After the password went in from the chat: the site may ask a code on the next screen.
+    private func watchForCode(_ answer: FillAnswer, passwordSent: Bool) async {
+        checked = (answer, passwordSent)
+        step = .checking
+        for _ in 0..<Self.polls {
+            try? await Task.sleep(for: Self.pause)
+            if closed || Task.isCancelled { return }
+            if let found = await codeShowing() {
+                if closed { return }
+                codeField = found
+                step = .code
+                focused = .code
+                return
+            }
+        }
+        if closed { return }
+        onAnswer?(answer, passwordSent)
+        close(filled: true)
+    }
+
+    /// The page as the hub sees it now, when it asks a code (never clicks its way in).
+    private func codeShowing() async -> LoginField? {
+        guard let found = try? await model.repository.client.send(Routes.Browser.loginField(fromChat: fromChat, expectCode: true)),
+            found.canEnterCode
+        else { return nil }
+        return found
+    }
+
+    private func sendCode() async {
+        guard codeSendable, !working, let origin = shown.origin else { return }
+        let request = PasswordFill(origin: origin, username: nil, password: nil, fromChat: fromChat, code: code)
+        wipe()
+        working = true
+        problem = nil
+        defer { working = false }
+        do {
+            let answer = try await model.repository.client.send(Routes.Browser.fill(request))
+            try? await Task.sleep(for: Self.afterSend)
+            if closed { return }
+            if await codeShowing() != nil {
+                problem = BrowserCopy.string("browser.fill.code.still")
+                focused = .code
+            } else {
+                onAnswer?(answer, false)
+                close(filled: true)
+            }
+        } catch {
+            problem = error.fillRefusal == .noField
+                ? BrowserCopy.string("browser.fill.code.missing") : BrowserCopy.message(for: error)
         }
     }
 
@@ -159,8 +297,7 @@ struct PasswordFillSheet: View {
         defer { working = false }
         do {
             let answer = try await model.repository.client.send(Routes.Browser.vaultFill(origin: origin, fromChat: fromChat))
-            onAnswer?(answer, true)
-            close(filled: true)
+            await answered(answer, passwordSent: true)
         } catch {
             problem = BrowserCopy.message(for: error, vault: vault)
         }
@@ -169,10 +306,22 @@ struct PasswordFillSheet: View {
     private func wipe() {
         username = ""
         password = ""
+        code = ""
+    }
+
+    /// Left before the end: the password already went in, and the site may wait for a code.
+    private func sayLeft() {
+        if currentStep == .checking, let checked {
+            onAnswer?(checked.answer, checked.passwordSent)
+        } else if fromChat, currentStep == .code {
+            onWaitingCode?(shown.shownSite)
+        }
     }
 
     private func close(filled: Bool) {
         wipe()
+        if !filled { sayLeft() }
+        closed = true
         if filled { model.toasts.show(ToastItem(BrowserCopy.string("browser.fill.done"), symbol: "checkmark.circle.fill")) }
         done(filled)
         dismiss()
@@ -192,7 +341,7 @@ enum PasswordFillStart {
     static func check(_ model: AppModel, fromChat: Bool = false) async -> Outcome {
         do {
             let field = try await model.repository.client.send(Routes.Browser.loginField(fromChat: fromChat))
-            if field.canFill { return .sheet(field) }
+            if field.canFill || field.canEnterCode { return .sheet(field) }
             return .message(BrowserCopy.string(field.inFrame ? "browser.fill.in_frame" : "browser.fill.no_field"))
         } catch {
             return .message(BrowserCopy.message(for: error))
@@ -222,6 +371,9 @@ struct ChatFillSheet: View {
                 let key: String.LocalizationValue = passwordSent && !answer.filled.contains("password")
                     ? "browser.fill.chat.email_only \(site)" : "browser.fill.chat.done \(site)"
                 let text = BrowserCopy.string(key)
+                Task { _ = await chat.send(text: text, attachments: []) }
+            }, onWaitingCode: { site in
+                let text = BrowserCopy.string("browser.fill.chat.waiting_code \(site)")
                 Task { _ = await chat.send(text: text, attachments: []) }
             }) { _ in }
         } else {

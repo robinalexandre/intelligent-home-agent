@@ -120,6 +120,13 @@ several forms; otherwise the page's own login form is the one filled.
    keystrokes a page could send elsewhere), and overwrites its copy. You press the site's
    own button to sign in.
 
+A site that asks a two-factor code after the password: once a fill from the chat put the
+password in, the app looks for a code field for up to eight seconds and the same sheet turns
+into **Enter the code** (site and origin shown again). The code is typed once, on exactly that
+origin, and the form is sent; if the site still asks for one a few seconds later the sheet says
+so and lets you retry, and cancelling tells the chat the site is waiting for a code. Checked by
+automated tests only, not yet against a real site.
+
 Refused, with nothing typed: the page moved to another origin between the sheet and the
 fill (`origin_changed`), the page is served over plain `http` (`insecure`: anyone on the
 way could read the login, or swap the page for one that sends it elsewhere), the focused
