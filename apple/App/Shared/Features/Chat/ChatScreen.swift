@@ -12,6 +12,7 @@ struct ChatScreen: View {
     @Environment(Router.self) private var router
     @State private var player = VoicePlayer()
     @State private var recorder = VoiceRecorder()
+    @State private var dropped: [URL] = []
     @State private var atEnd = true
     @State private var scroll = ScrollPosition(idType: String.self)
     @State private var scrollsByHand = false
@@ -22,12 +23,20 @@ struct ChatScreen: View {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if !store.isOff {
-                    ChatComposer(recorder: recorder)
+                    ChatComposer(recorder: recorder, dropped: $dropped)
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) {
                 OthersWaitingBanner()
             }
+            #if os(macOS)
+                .dropDestination(for: URL.self) { urls, _ in
+                    let files = urls.filter(\.isFileURL)
+                    guard !store.isOff, !files.isEmpty else { return false }
+                    dropped = files
+                    return true
+                }
+            #endif
             .environment(player)
             .navigationTitle(capabilities.assistantName)
             #if os(iOS)
