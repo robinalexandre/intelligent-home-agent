@@ -91,7 +91,8 @@ page has no login form (a ticket page, a home page), the server first clicks the
 **Log in** / **Se connecter** / **My account** link or button for you (never a log out or a
 sign up) and waits a few seconds for the form. Your phone's AutoFill gives the email and password; the server fills the email, and on a login
 in two steps (the email first, the password on the next screen) sends that step and fills
-the password once its field shows, on the same origin; then it sends the form. The chat
+the password once its field shows, on the same origin or on another `https` host of the
+same site (a login subdomain); then it sends the form. The chat
 then tells the assistant it's done, and it goes on with the site.
 
 **From anywhere else**: **Fill from my passwords** in Lineup (Settings > Features > Remote

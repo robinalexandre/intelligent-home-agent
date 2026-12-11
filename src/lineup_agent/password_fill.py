@@ -15,7 +15,8 @@ Either way the filler, at fill time and not when the sheet opened:
 
 - takes the tab the user sees in the remote browser (or the agent's own, for a plan);
 - refuses unless that tab's top-level origin is exactly the origin the user was shown, and
-  is ``https``: a login never goes into a page served in clear text;
+  is ``https``: a login never goes into a page served in clear text (only the filler's own
+  email step may land the password step on another https host of the same site);
 - refuses when the focused field sits in a frame: values go into fields of the top-level
   document only, resolved in the same script that checks ``location.origin``, and are set
   on those elements themselves (never as keystrokes a page could steer into a frame);
@@ -46,8 +47,11 @@ MAX_VALUE = 1024
 LOCK_SECONDS = 20.0
 # A login in two steps (the email, then the password on the next screen): how long the
 # filler waits for the password field once it sent the email step, and how often it looks.
+# After ENTER_SECONDS on the same screen, Enter is taken as ignored: the submit button is
+# clicked once (the wait stays STEP_SECONDS in all).
 STEP_SECONDS = 10.0
 STEP_POLL_SECONDS = 0.25
+ENTER_SECONDS = 1.5
 # A page opened from the chat with no login form: how long the filler waits for a login
 # field once it clicked the page's way in, inside the app's wait for its answer (10 s).
 REACH_SECONDS = 6.0
@@ -171,6 +175,23 @@ _MARK_FILLED_JS = """(el) => {
   filled.add(el);
   secret.add(el);
   for (const input of document.querySelectorAll('input[type=password]')) secret.add(input);
+}"""
+
+# The email step's own submit button, by script click: a password manager's popup may cover
+# it. Nothing when the field left the page, a password field already shows, or no button.
+_SUBMIT_JS = """(el) => {
+  if (!el.isConnected) return;
+  const shown = (e) => {
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && !e.disabled;
+  };
+  if (Array.from(document.querySelectorAll('input[type=password]')).some(shown)) return;
+  const form = el.form || el.closest('form');
+  if (!form) return;
+  const button = Array.from(form.querySelectorAll('button, input[type=submit]')).find(
+    (b) => (b.getAttribute('type') || (b.tagName === 'BUTTON' ? 'submit' : '')).toLowerCase()
+      === 'submit' && shown(b));
+  if (button) button.click();
 }"""
 
 
@@ -721,7 +742,7 @@ class Filler:
                 found = await self._target(page, origin, "password")
                 if found is None and last is not None:
                     # A login in two steps: the email goes first, the password field shows
-                    # on the next screen, of the same origin or nothing is typed there.
+                    # on the next screen, of the same origin or the same site over https.
                     found = await self._next_step(page, origin, last)
                 if found is not None:
                     handles.append(found[0])
@@ -769,23 +790,40 @@ class Filler:
         except Exception as exc:  # noqa: BLE001 - the page moved on as the form went
             log.info("Password fill: Enter on the form gave %s", type(exc).__name__)
 
+    async def _click_submit(self, element: Any) -> None:
+        try:
+            await element.evaluate(_SUBMIT_JS)
+        except Exception as exc:  # noqa: BLE001 - the page moved on as the form went
+            log.info("Password fill: the form's submit button gave %s", type(exc).__name__)
+
     async def _next_step(self, page: Any, origin: str, element: Any) -> tuple[Any, Any] | None:
-        """Sends the email step and waits for the password field of the next screen,
-        on the same origin; None when it doesn't show in time, or the page left."""
+        """Sends the email step and waits for the password field of the next screen: on the
+        same origin, or on another host of the same site over https (an identity provider's
+        own subdomain). Enter ignored (a popup swallowing the key), the form's submit button
+        is clicked once. None when the field doesn't show in time, or the page left the site."""
         await self._press_enter(element)
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + STEP_SECONDS
+        started = loop.time()
+        deadline = started + STEP_SECONDS
+        clicked = False
         while loop.time() < deadline:
             await asyncio.sleep(STEP_POLL_SECONDS)
-            if origin_of(str(getattr(page, "url", "") or "")) != origin:
+            url = str(getattr(page, "url", "") or "")
+            current = origin_of(url)
+            if current != origin and not (
+                current.startswith("https://") and site_of(url) and site_of(url) == site_of(origin)
+            ):
                 log.info("Password fill: the email step left %s: no password typed", origin)
                 return None
             try:
-                found = await self._target(page, origin, "password")
+                found = await self._target(page, current, "password")
             except Exception:  # noqa: BLE001, S112 - the next screen is loading
                 continue
             if found is not None:
                 return found
+            if not clicked and current == origin and loop.time() - started >= ENTER_SECONDS:
+                clicked = True
+                await self._click_submit(element)
         return None
 
     async def vault_logins(self, url: str) -> list[tuple[str, VaultLogin]]:

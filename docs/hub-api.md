@@ -733,8 +733,10 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   top-level document. The values are never stored, logged or echoed, the body's bytes are
   overwritten once read, and an error names a field, never a value. `404` while
   `password_fill` is off. A login in two steps: with both values and no password field on
-  the page, the server sends the email step (Enter in its field) and waits up to ten
-  seconds for the password field of the next screen, on the same origin, else answers
+  the page, the server sends the email step (Enter in its field, then a click on the
+  form's submit button if the page is still there after a moment) and waits up to ten
+  seconds for the password field of the next screen, on the same origin or another host of
+  the same site over `https` (a login subdomain), else answers
   `filled: ["username"]`. `submit: true` then sends the form (Enter in its last field).
 - `from: "chat"` (`?from=chat` on `login-field`): the chat's fill link. The reply of a turn
   in which the assistant opened a login page (`request_login`, or `browser_sign_in` finding
