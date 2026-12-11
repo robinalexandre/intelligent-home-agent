@@ -1,6 +1,6 @@
 ---
 source: docs/chat.md
-source-sha256: d0d33afd9277566fb58013bc7634866e4ca519f2ffb3a38c77a115a0fa209e7c
+source-sha256: 20e45dee11814912be588d6d6aa4b86583c8df83aa463d39d41ac118d92d144b
 ---
 
 # Les messageries
@@ -201,10 +201,11 @@ Essayé avec le vrai service : rien encore ; testé avec de fausses discussions
 ## Réponses vocales
 
 Avec `WHISPER_MODEL` et `ELEVENLABS_API_KEY` définis, un message vocal de votre part
-reçoit un message vocal en retour, dans WhatsApp comme dans Telegram. L'agent dit à voix
+reçoit un message vocal en retour, dans WhatsApp, dans Telegram comme dans l'app Lineup. L'agent dit à voix
 haute la courte partie parlée grâce à l'API REST de synthèse vocale
-d'[ElevenLabs](https://elevenlabs.io) (Ogg Opus, ce que les deux apps lisent comme un
-message vocal), et ce qui se lit mieux que ça ne s'écoute (une liste, un lien, un choix,
+d'[ElevenLabs](https://elevenlabs.io) (Ogg Opus, ce que les deux messageries lisent comme
+un message vocal ; MP3 dans l'app Lineup, dont le lecteur d'Apple coupe la fin de l'Ogg
+Opus), et ce qui se lit mieux que ça ne s'écoute (une liste, un lien, un choix,
 des chiffres ou un code à copier, une commande) suit par écrit. Les messages tapés et
 transférés reçoivent toujours une réponse écrite.
 

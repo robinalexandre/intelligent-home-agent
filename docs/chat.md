@@ -170,9 +170,10 @@ Run against the real service: nothing yet; tested with fake chats
 ## Voice replies
 
 With `WHISPER_MODEL` and `ELEVENLABS_API_KEY` set, a voice message of yours is answered
-by a voice note, in WhatsApp and Telegram alike. The agent says the short spoken part
+by a voice note, in WhatsApp, Telegram and the Lineup app alike. The agent says the short spoken part
 aloud through [ElevenLabs](https://elevenlabs.io)' text-to-speech REST API (Ogg Opus,
-what both apps play as a voice note), and what reads better than it sounds (a list, a
+what both messaging apps play as a voice note; MP3 in the Lineup app, whose Apple player
+cuts Ogg Opus short), and what reads better than it sounds (a list, a
 link, a choice, figures or a code to copy, a command) follows in writing. Typed and
 forwarded messages are still answered in writing.
 

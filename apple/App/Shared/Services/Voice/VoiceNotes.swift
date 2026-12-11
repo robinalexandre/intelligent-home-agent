@@ -164,7 +164,7 @@ final class VoiceRecorder {
 }
 
 /// Plays one voice note at a time: the user's or the assistant's, with its position for the
-/// scrubber. Ogg/Opus, the hub's format for spoken replies, plays through Core Audio like MP4.
+/// scrubber. The hub's spoken replies are MP3: `AVAudioPlayer` drops the end of Ogg/Opus.
 @Observable @MainActor
 final class VoicePlayer: NSObject, AVAudioPlayerDelegate {
     private(set) var current: String?

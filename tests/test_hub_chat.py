@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import respx
 from conftest import FakeLLM, text_response, tool_response
 from fastapi import FastAPI, Request
 
@@ -24,6 +25,7 @@ from lineup_agent.i18n import strings
 from lineup_agent.llm import LLMResponse
 from lineup_agent.main import with_waiting
 from lineup_agent.prompts import PromptConfig
+from lineup_agent.speech import API_URL, APP_OUTPUT_FORMAT, ElevenLabs, for_speech
 from lineup_agent.tasks import SILENT_REPLY
 from lineup_agent.tools import Tool, ToolRegistry, build_proposal_tools
 from lineup_agent.tools.base import ToolContext, ToolError
@@ -761,10 +763,52 @@ async def test_a_voice_message_is_transcribed_and_answered_aloud(rig):
     user, spoken, written = await rig.messages()
     assert user["transcript"] == "what's the weather"
     assert spoken["kind"] == "voice" and spoken["transcript"] == "Sunny all day."
-    assert spoken["files"][0]["mimetype"] == "audio/ogg"
+    assert spoken["files"][0]["mimetype"] == "audio/mpeg"
     assert written["kind"] == "text" and written["text"] == "- 21 degrees"
     thread = (await rig.get("/chat")).json()["thread"]
     assert thread["voice"] == {"transcription": True, "replies": True, "max_seconds": 300}
+
+
+LONG_REPLY = (
+    "Demain, tu as trois rendez-vous. Le premier est à 9h05 avec Sam, pour le contrat de 1 240 €, "
+    "et il dure 45 min. Le deuxième est à 14h30, à 12 km de chez toi : pars vers 13h50, la "
+    "route est chargée. Il fera 15°C avec 30 % de risque de pluie. "
+    "Le dernier est à 18h15, au club de tennis. "
+    "La liste complète est écrite juste en dessous."
+)
+
+
+@respx.mock
+async def test_a_long_spoken_reply_reaches_the_app_whole(rig):
+    async def transcribe(audio: bytes) -> str:
+        return "what's on tomorrow"
+
+    mp3 = b"ID3" + bytes(range(256)) * 900
+    tts = respx.post(url__startswith=API_URL).mock(
+        side_effect=lambda request: httpx.Response(200, content=mp3)
+    )
+    async with httpx.AsyncClient() as http:
+        rig.chat.transcribe = transcribe
+        rig.chat.speaker = ElevenLabs(http, "k", language="fr", output_format=APP_OUTPUT_FORMAT)
+        script(rig.llm, text_response(f"<voice>{LONG_REPLY}</voice>\n\n- 9h05 Sam"))
+        answer = await rig.post(
+            "/chat/messages",
+            {"files": [{"name": "note.m4a", "mimetype": "audio/mp4", "data": "AAEC"}]},
+        )
+        await rig.finished(answer.json()["turn"]["id"])
+
+    said = json.loads(tts.calls.last.request.content)["text"]
+    assert said == for_speech(LONG_REPLY, "fr") and 380 <= len(said) <= 400
+    assert said.startswith("Demain, tu as trois rendez-vous.")
+    assert "9 heures 5" in said and "1240 euros" in said and "14 heures 30" in said
+    assert said.endswith("La liste complète est écrite juste en dessous.")
+    _, spoken, written = await rig.messages()
+    assert spoken["transcript"] == LONG_REPLY
+    (note,) = spoken["files"]
+    assert (note["name"], note["mimetype"], note["size"]) == ("reply.mp3", "audio/mpeg", len(mp3))
+    got = await rig.get(f"/chat/files/{note['sha256']}")
+    assert got.content == mp3 and got.headers["content-type"] == "audio/mpeg"
+    assert written["text"] == "- 9h05 Sam"
 
 
 async def test_a_voice_message_without_transcription_asks_to_write(rig):

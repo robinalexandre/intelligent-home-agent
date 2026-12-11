@@ -69,7 +69,7 @@ THANKS_EMOJIS = frozenset(
 )
 
 Transcribe = Callable[[bytes], Awaitable[str]]
-# Sends a voice note (Ogg Opus), quoting ``reply_to`` when given; ``said`` is its text,
+# Sends a voice note (the Speaker's audio), quoting ``reply_to`` when given; ``said`` is its text,
 # for the channel to remember. Returns the new message's id.
 SendVoice = Callable[[bytes, str | None, str], Awaitable[str | None]]
 Send = Callable[[str, str | None], Awaitable[str | None]]
@@ -82,7 +82,8 @@ class Speaker(Protocol):
     max_chars: int
 
     async def speak(self, text: str) -> bytes | None:
-        """Ogg Opus audio saying text, or None when there is none to be had."""
+        """Audio saying text, in the format the channel plays (Ogg Opus in the messaging
+        apps, MP3 in the Lineup app), or None when there is none to be had."""
         ...
 
 

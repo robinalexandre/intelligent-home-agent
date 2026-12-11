@@ -38,8 +38,6 @@ from fastapi.responses import StreamingResponse
 
 from lineup_agent.chat import (
     NO_CAPTION,
-    VOICE_FILENAME,
-    VOICE_MIMETYPE,
     Speaker,
     Transcribe,
     quote_note,
@@ -77,6 +75,10 @@ from lineup_agent.tools.base import (
 from lineup_agent.transcription import MAX_MINUTES
 
 log = logging.getLogger(__name__)
+
+# A spoken reply, in speech.APP_OUTPUT_FORMAT.
+APP_VOICE_FILENAME = "reply.mp3"
+APP_VOICE_MIMETYPE = "audio/mpeg"
 
 LINEUP = "lineup"
 LABELS = {LINEUP: "Lineup", "whatsapp": "WhatsApp", "telegram": "Telegram"}
@@ -438,7 +440,7 @@ class AppChat:
         self.add("assistant", "text", files=[kept])
 
     async def send_voice(self, audio: bytes, reply_to: str | None, said: str) -> str | None:
-        kept = self.log.keep_file(VOICE_FILENAME, VOICE_MIMETYPE.split(";")[0], audio)
+        kept = self.log.keep_file(APP_VOICE_FILENAME, APP_VOICE_MIMETYPE, audio)
         return self.add("assistant", "voice", files=[kept], transcript=said)["id"]
 
     async def send_choices(
