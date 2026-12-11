@@ -372,7 +372,7 @@ async def test_a_sibling_subdomain_not_on_plain_https_gets_no_password(
     assert filled == ["username"] and "password" not in page.values
 
 
-async def test_a_vault_s_password_never_goes_to_a_sibling_subdomain(quick_steps, monkeypatch):
+async def test_a_vault_s_password_follows_to_a_sibling_subdomain_too(quick_steps, monkeypatch):
     page = FakePage()
     page.fields = {"username"}
     _hop_on_enter(monkeypatch, "https://auth.example.com/password")
@@ -380,7 +380,7 @@ async def test_a_vault_s_password_never_goes_to_a_sibling_subdomain(quick_steps,
 
     _, filled = await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
 
-    assert filled == ["username"] and "password" not in page.values
+    assert filled == ["username", "password"] and page.values["password"] == PASSWORD
 
 
 async def test_two_hosts_under_a_private_suffix_are_two_sites(quick_steps, monkeypatch):

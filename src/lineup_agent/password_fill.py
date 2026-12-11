@@ -16,7 +16,7 @@ Either way the filler, at fill time and not when the sheet opened:
 - takes the tab the user sees in the remote browser (or the agent's own, for a plan);
 - refuses unless that tab's top-level origin is exactly the origin the user was shown, and
   is ``https``: a login never goes into a page served in clear text (only the filler's own
-  email step, from the phone, may lead to a password on another https host of the site);
+  email step may lead to a password on another https host of the same site);
 - refuses when the focused field sits in a frame: values go into fields of the top-level
   document only, resolved in the same script that checks ``location.origin``, and are set
   on those elements themselves (never as keystrokes a page could steer into a frame);
@@ -692,9 +692,7 @@ class Filler:
             lock = await self._locked()
             try:
                 page = page or await self._page(chat)
-                return await self._fill(
-                    page, origin, username, password, submit=submit, same_site=True
-                )
+                return await self._fill(page, origin, username, password, submit=submit)
             finally:
                 lock.release()
         finally:
@@ -710,10 +708,7 @@ class Filler:
         password: Secret | None,
         *,
         submit: bool = False,
-        same_site: bool = False,
     ) -> list[str]:
-        """``same_site``: the password of a login in two steps may go to another https host
-        of the site. The user's own fills only: a vault's login was matched to one address."""
         current = origin_of(str(getattr(page, "url", "") or ""))
         if not origin or current != origin:
             raise FillRefused(
@@ -747,8 +742,8 @@ class Filler:
                 found = await self._target(page, origin, "password")
                 if found is None and last is not None:
                     # A login in two steps: the email goes first, the password field shows
-                    # on the next screen.
-                    found = await self._next_step(page, origin, last, same_site)
+                    # on the next screen, of the same origin or the same site over https.
+                    found = await self._next_step(page, origin, last)
                 if found is not None:
                     handles.append(found[0])
                     last = await self._type(page, found[1], password, "password")
@@ -801,11 +796,9 @@ class Filler:
         except Exception as exc:  # noqa: BLE001 - the page moved on as the form went
             log.info("Password fill: the form's submit button gave %s", type(exc).__name__)
 
-    async def _next_step(
-        self, page: Any, origin: str, element: Any, same_site: bool
-    ) -> tuple[Any, Any] | None:
+    async def _next_step(self, page: Any, origin: str, element: Any) -> tuple[Any, Any] | None:
         """Sends the email step and waits for the password field of the next screen: on the
-        same origin, or (``same_site``) on another host of the same site over https, an
+        same origin, or on another host of the same site over https, an
         identity provider's own subdomain say. Enter ignored (a popup swallowing the
         key), the form's submit button is clicked once. None when the field doesn't show in
         time, or the page left the site."""
@@ -819,8 +812,7 @@ class Filler:
             url = str(getattr(page, "url", "") or "")
             current = origin_of(url)
             if current != origin and not (
-                same_site
-                and current.startswith("https://")
+                current.startswith("https://")
                 and urlsplit(current).port is None
                 and site_of(url)
                 and site_of(url) == site_of(origin)
