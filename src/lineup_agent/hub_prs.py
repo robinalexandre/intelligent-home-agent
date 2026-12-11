@@ -54,6 +54,9 @@ GITHUB_URL = re.compile(r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/p
 GITHUB_ISSUE_URL = re.compile(
     r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/issues/(?P<id>\d+)"
 )
+GITHUB_RUN_URL = re.compile(
+    r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/actions/runs/(?P<run>\d+)", re.IGNORECASE
+)
 # A merge request, a pipeline or an issue on gitlab.com or a self-managed GitLab: the path
 # before "/-/" is the project's, its last part the "repo".
 GITLAB_URL = re.compile(
@@ -503,6 +506,21 @@ def recent_enough(stamp: str, now: datetime) -> bool:
     return ended is not None and (now - ended).total_seconds() <= BUILD_HOURS * 3600
 
 
+def run_key(url: str) -> str:
+    """What tells a pipeline run from another: on GitHub its id, the same under each name its
+    repo had (a rename, another case); elsewhere its link."""
+    match = GITHUB_RUN_URL.match(url)
+    return f"github/{match['run']}" if match else url
+
+
+def unique_builds(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each run once, as its first row has it."""
+    found: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        found.setdefault(run_key(row["url"]), row)
+    return list(found.values())
+
+
 def order_builds(rows: list[dict[str, Any]], now: datetime) -> list[dict[str, Any]]:
     """Running ones first (newest queued first), then those ended in the last 24 hours."""
     running = sorted(
@@ -813,7 +831,7 @@ def status(watch: Watch, now: datetime, today: str) -> dict[str, Any]:
     if "builds" not in off:
         rows = [row for row in watch.shared_rows("builds", watch.builds) if is_build(row)]
         limit, count = watch.runs_per_repo(), {}
-        for row in order_builds(rows, now):
+        for row in order_builds(unique_builds(rows), now):
             count[row["repo"]] = count.get(row["repo"], 0) + 1
             if count[row["repo"]] <= limit:
                 kept = steps_name(row["url"])
