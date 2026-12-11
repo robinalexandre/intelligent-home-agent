@@ -357,12 +357,28 @@ async def test_the_password_screen_on_a_sibling_subdomain_over_https_gets_the_pa
     assert page.clicks == 0
 
 
-async def test_a_sibling_subdomain_over_http_gets_no_password(quick_steps, monkeypatch):
+@pytest.mark.parametrize(
+    "url", ["http://auth.example.com/password", "https://auth.example.com:8443/password"]
+)
+async def test_a_sibling_subdomain_not_on_plain_https_gets_no_password(
+    quick_steps, monkeypatch, url
+):
     page = FakePage()
     page.fields = {"username"}
-    _hop_on_enter(monkeypatch, "http://auth.example.com/password")
+    _hop_on_enter(monkeypatch, url)
 
     filled = await Filler(FakeBrowser(page)).fill(SHOP, Secret(USER), Secret(PASSWORD))
+
+    assert filled == ["username"] and "password" not in page.values
+
+
+async def test_a_vault_s_password_never_goes_to_a_sibling_subdomain(quick_steps, monkeypatch):
+    page = FakePage()
+    page.fields = {"username"}
+    _hop_on_enter(monkeypatch, "https://auth.example.com/password")
+    vault = FakeVault({HOST: [(USER, PASSWORD)]})
+
+    _, filled = await Filler(FakeBrowser(page), [vault]).fill_from_vault(SHOP)
 
     assert filled == ["username"] and "password" not in page.values
 

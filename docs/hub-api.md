@@ -736,7 +736,7 @@ for `vaults` in the answer below (a server-side vault the user turned on: the fe
   the page, the server sends the email step (Enter in its field, then a click on the
   form's submit button if the page is still there after a moment) and waits up to ten
   seconds for the password field of the next screen, on the same origin or another host of
-  the same site over `https` (a login subdomain), else answers
+  the same site over `https` (a login subdomain; never for a vault's login), else answers
   `filled: ["username"]`. `submit: true` then sends the form (Enter in its last field).
 - `from: "chat"` (`?from=chat` on `login-field`): the chat's fill link. The reply of a turn
   in which the assistant opened a login page (`request_login`, or `browser_sign_in` finding
