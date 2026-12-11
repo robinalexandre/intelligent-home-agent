@@ -264,9 +264,11 @@ class Wiring:
         )
         return SimpleNamespace(app=SimpleNamespace(state=state))
 
+    def context(self) -> hub_dev.Context:
+        return hub_dev.Context(self.clock(), ZoneInfo("Europe/Paris"), [], False)
+
     def view(self) -> hub_dev.DevView:
-        ctx = hub_dev.Context(self.clock(), ZoneInfo("Europe/Paris"), [], False)
-        return hub_dev.dev_view_now(self.request(), ctx)
+        return hub_dev.dev_view_now(self.request(), self.context())
 
 
 def sync_files() -> dict[str, str]:
@@ -427,6 +429,49 @@ async def test_a_repo_that_does_not_answer_keeps_its_runs_marked_stale(wired):
     rows = wired.sync.section["builds"]
     assert [(r["number"], r.get("stale")) for r in rows] == [("900", True)]
     assert any("pipeline runs of acme/widgets" in e for e in wired.github.freshness()["errors"])
+
+
+async def test_a_renamed_repos_runs_are_listed_once(wired):
+    # A pushed event still names the repo as it was: GitHub answers both names alike.
+    wired.host.events = [
+        {"type": "PushEvent", "repo": {"name": name}, "created_at": wired.clock().isoformat()}
+        for name in ("acme/old-widgets", "Acme/Widgets", "acme/widgets")
+    ]
+
+    def github_shows(*runs: dict) -> None:
+        wired.host.runs[("acme", "widgets")] = list(runs)
+        wired.host.runs[("acme", "old-widgets")] = list(runs)
+
+    github_shows(_run(2, "push", None, head_branch="ci/x"), _run(1, "push", "success"))
+    await wired.github.refresh("poll")
+    assert [(b["number"], b["repo"]) for b in wired.sync.section["builds"]] == [
+        ("2", "widgets"),
+        ("1", "widgets"),
+    ]
+    overview = hub_overview.dev_sections(wired.view(), wired.context())
+    assert len(overview["running"]) == len(overview["news"]) == 1
+    asked = [p for p in wired.host.got() if p.lower() == "repos/acme/widgets/actions/runs"]
+    assert len(asked) == 1
+    # The new name's webhook speaks, so the poll reads the old name alone: what it finds
+    # replaces the rows kept, the run that ended included.
+    await kicked(wired, "workflow_run", _delivery("workflow_run", workflow_run={}))
+    github_shows(_run(2, "push", "success", head_branch="ci/x"), _run(1, "push", "success"))
+    for _ in range(3):
+        wired.clock.now += timedelta(minutes=3)
+        await wired.github.refresh("poll")
+    assert [(b["number"], b["status"]) for b in wired.sync.section["builds"]] == [
+        ("2", "succeeded"),
+        ("1", "succeeded"),
+    ]
+
+
+async def test_runs_saved_twice_before_are_shown_once(wired):
+    await wired.github.refresh("poll")
+    row = hub_github_sync._run_row(_run(1, "push", None), "widgets")
+    renamed = {**row, "repo": "old", "url": row["url"].replace("acme/widgets", "Acme/old")}
+    wired.sync.section["builds"] = [row, row, renamed]
+    shown = [b for b in wired.view().builds if b["host"] == "github"]
+    assert [(b["repo"], b["number"]) for b in shown] == [("widgets", "1")]
 
 
 async def test_a_review_approved_from_the_app_leaves_the_list_at_once(wired):

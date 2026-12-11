@@ -1286,7 +1286,9 @@ class GitHubSync:
         started by their pushes outside a PR, in the repos of the tracked and ended PRs, those
         they pushed to lately and ``githubRepos``; ``only`` those repos (a webhook's), without
         the events, and never the ``quiet`` ones (their webhook speaks). A repo not asked
-        keeps its runs last found while they are recent, marked stale when it did not answer."""
+        keeps its runs last found while they are recent, marked stale when it did not answer.
+        A renamed repo answers under its old name too (GitHub redirects it), with the same
+        runs: they are the new name's, each listed once."""
         limit = hub_prs.Watch(config=config).runs_per_repo()
         if limit == 0:
             return Found(rows=[])
@@ -1316,7 +1318,8 @@ class GitHubSync:
                 errors.append(f"pipeline runs: {exc}")
         if only is None:
             repos |= self._followed_for("ci")
-        repos = {r for r in repos if self._follows(f"https://github.com/{r}", "ci")}
+        by_name = {r.lower(): r for r in sorted(repos)}
+        repos = {r for r in by_name.values() if self._follows(f"https://github.com/{r}", "ci")}
         kept = {r for r in repos if r.lower() in (quiet or set())}
         repos -= kept
         gate = asyncio.Semaphore(FETCH_CONCURRENCY)
@@ -1339,34 +1342,37 @@ class GitHubSync:
         places = sorted(repos)
         found = await asyncio.gather(*(runs(p) for p in places), return_exceptions=True)
         rows: list[dict[str, Any]] = []
+        asked = {p.lower() for p in places}
         failed: set[str] = set()
         limited = False
         for place, result in zip(places, found, strict=True):
             if isinstance(result, RateLimited):
                 limited = True
-                failed.add(place)
+                failed.add(place.lower())
             elif isinstance(result, HostDown | HostRefused):
                 errors.append(f"pipeline runs of {place}: {result}")
-                failed.add(place)
+                failed.add(place.lower())
             elif isinstance(result, BaseException):
                 raise result
             else:
-                self._looked_runs[place.lower()] = now
+                answered = {place.lower(), *(_run_place(row["url"]).lower() for row in result)}
+                self._looked_runs.update(dict.fromkeys(answered, now))
+                asked |= answered
                 rows += result
         if limited:
             errors.append(f"pipeline runs: {RateLimited(self.host.blocked() or now)}")
-        asked = {p.lower() for p in places}
         for row in last:
-            place = _run_place(str(row.get("url") or ""))
+            place = _run_place(str(row.get("url") or "")).lower()
             when = row.get("ended") or row.get("queued") or ""
             if not hub_prs.recent_enough(str(when), now):
                 continue
             if place in failed:
                 rows.append({**row, "stale": True})
-            elif place.lower() not in asked:
+            elif place not in asked:
                 rows.append(row)
         rows = [row for row in rows if hub_prs.is_build(row)]
-        return Found(rows=hub_prs.order_builds(rows, now), errors=errors, limited=limited)
+        rows = hub_prs.order_builds(hub_prs.unique_builds(rows), now)
+        return Found(rows=rows, errors=errors, limited=limited)
 
 
 def _name(url: str) -> str:
@@ -1446,7 +1452,8 @@ def _issue_row(item: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _run_row(run: dict[str, Any], repo: str) -> dict[str, Any] | None:
-    """A workflow run as pr-watch's ``github_my_runs`` lists it."""
+    """A workflow run as pr-watch's ``github_my_runs`` lists it; its own link names the repo
+    as it is now, where ``repo`` may be a name it had before."""
     url = run.get("html_url")
     if not isinstance(url, str) or not url.startswith("https://github.com/"):
         return None
@@ -1456,7 +1463,7 @@ def _run_row(run: dict[str, Any], repo: str) -> dict[str, Any] | None:
     commit = (run.get("head_commit") or {}).get("message") or run.get("display_title") or ""
     return {
         "url": url,
-        "repo": repo,
+        "repo": _run_place(url).partition("/")[2] or repo,
         "pipeline": str(run.get("name") or run.get("path") or "workflow"),
         "number": str(run.get("id") or ""),
         "branch": str(run.get("head_branch") or ""),
@@ -1471,7 +1478,7 @@ def _run_row(run: dict[str, Any], repo: str) -> dict[str, Any] | None:
 
 
 def _run_place(url: str) -> str:
-    match = re.match(r"https://github\.com/(?P<owner>[^/]+)/(?P<repo>[^/]+)/actions/runs/", url)
+    match = hub_prs.GITHUB_RUN_URL.match(url)
     return f"{match['owner']}/{match['repo']}" if match else ""
 
 

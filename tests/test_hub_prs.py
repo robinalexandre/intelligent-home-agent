@@ -318,6 +318,14 @@ def test_runs_ended_over_a_day_ago_are_left_out():
     assert [r["status"] for r in hub_prs.order_builds(rows, NOW)] == ["running", "succeeded"]
 
 
+def test_a_run_is_told_by_its_id_whatever_its_repos_name():
+    github = "https://github.com/{}/actions/runs/{}".format
+    other = "https://dev.azure.com/acme/Shop/_build/results?buildId=1"
+    urls = [github("acme/new", 1), github("Acme/old", 1), github("acme/new", 2), other, other]
+    rows = [{"url": url} for url in urls]
+    assert [r["url"] for r in hub_prs.unique_builds(rows)] == [urls[0], urls[2], other]
+
+
 # --- Names -------------------------------------------------------------------------------
 
 
