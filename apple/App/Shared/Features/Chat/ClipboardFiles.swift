@@ -67,7 +67,8 @@ struct PasteKeyReader: NSViewRepresentable {
             }
         }
 
-        private func handle(_ event: NSEvent) -> Bool {
+        /// `true` when the event was used.
+        func handle(_ event: NSEvent) -> Bool {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
             guard let window, event.window === window, flags == .command,
                 event.charactersIgnoringModifiers?.lowercased() == "v"

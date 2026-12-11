@@ -35,4 +35,30 @@ final class ClipboardFilesTests: XCTestCase {
         pasteboard.setData(Data([1, 2, 3]), forType: .png)
         XCTAssertNil(ClipboardFiles.read(pasteboard))
     }
+
+    func testCommandVGoesToTheComposerOrToNoField() throws {
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 200, height: 100), styleMask: .titled, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let reader = PasteKeyReader.ReaderView()
+        let otherField = NSTextView()
+        window.contentView?.addSubview(reader)
+        window.contentView?.addSubview(otherField)
+        reader.onPaste = { true }
+        XCTAssertTrue(reader.handle(try key("v", in: window)))
+        XCTAssertFalse(reader.handle(try key("c", in: window)))
+
+        XCTAssertTrue(window.makeFirstResponder(otherField))
+        XCTAssertFalse(reader.handle(try key("v", in: window)))
+        reader.isComposing = true
+        XCTAssertTrue(reader.handle(try key("v", in: window)))
+        reader.onPaste = { false }
+        XCTAssertFalse(reader.handle(try key("v", in: window)))
+    }
+
+    private func key(_ character: String, in window: NSWindow) throws -> NSEvent {
+        try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: 9))
+    }
 }
