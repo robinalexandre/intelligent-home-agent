@@ -1,0 +1,25 @@
+{
+  "version": "1.5.3",
+  "notes": {
+    "en": [
+      "The assistant's spoken replies in the app now play to the very end.",
+      "On the web, the chat's down arrow counts only the assistant's messages you haven't seen, and one tap clears the count.",
+      "On iPhone, iPad and Mac, the arrow and its count go away at the end of the chat, once the app itself is updated."
+    ],
+    "fr": [
+      "Les réponses vocales de l’assistant dans l’app se jouent maintenant jusqu’au bout.",
+      "Sur le web, la flèche vers le bas ne compte que les messages de l’assistant que tu n’as pas vus, et un geste remet le compteur à zéro.",
+      "Sur iPhone, iPad et Mac, la flèche et son compteur disparaissent à la fin de la discussion, une fois l’app elle-même mise à jour."
+    ],
+    "es": [
+      "Las respuestas de voz del asistente en la app ya se reproducen hasta el final.",
+      "En la web, la flecha hacia abajo cuenta solo los mensajes del asistente que no has visto, y un toque pone el contador a cero.",
+      "En iPhone, iPad y Mac, la flecha y su contador desaparecen al final del chat, una vez actualizada la propia app."
+    ],
+    "zh-Hans": [
+      "助手在应用里的语音回复现在会完整播放到最后。",
+      "在网页版中，聊天的向下箭头只计算你还没看过的助手消息，点一下计数就会清零。",
+      "在 iPhone、iPad 和 Mac 上，更新应用本身之后，到达聊天末尾时箭头和计数会消失。"
+    ]
+  }
+}
