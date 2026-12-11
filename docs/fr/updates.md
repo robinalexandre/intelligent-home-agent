@@ -1,6 +1,6 @@
 ---
 source: docs/updates.md
-source-sha256: 89f0dcf25c385f674b6d1aba3ed38691aca8f70edfd2a2f789b8d46440d6b5dc
+source-sha256: 39778c2b6e550004151d8c437dcb0bf62b80a9757eb884c3a61280046b4b081d
 ---
 
 # Mises à jour : votre serveur se met à jour, quand vous le dites
@@ -113,10 +113,12 @@ exactement comme plus haut. Ensuite, au lieu d'un checkout et de `lineup start` 
 Ce qui tourne est gardé dans `current` (`<version> <commit>`, à root, lisible par tous) dans
 le dossier d'état, `--state` (par défaut : le dossier au-dessus de `--status`), une fois une
 version confirmée. Vos fichiers Compose peuvent le lire pour choisir le commit à construire ;
-la commande peut aussi l'écrire avant de construire. Tant qu'il n'existe pas (premier
-passage), la version que dit l'agent en marche et le commit du tag de cette version en
-tiennent lieu, et c'est aussi là qu'un retour en arrière revient. Pour nommer un commit exact :
-`echo '1.5.4 <commit>' > /var/lib/lineup/update/current`.
+la commande peut aussi l'écrire avant de construire. C'est la seule base pour « plus récente
+que celle qui tourne » et pour le retour en arrière, et l'agent n'est jamais interrogé (c'est le
+côté qui n'est pas de confiance) : vous l'écrivez une fois, en root, avec la version et le
+commit que vous faites tourner (`echo '1.5.4 <commit>' > /var/lib/lineup/update/current`).
+Absent ou invalide, toute demande est refusée (`failed`, raison `refused`). Il reste sur la
+dernière version qui marchait quand une mise à jour est annulée ou cassée.
 
 L'agent a besoin des deux mêmes choses que sur un serveur installé par `deploy/install.sh` :
 le dossier des demandes (qu'il peut écrire) et celui de l'état (en lecture seule), montés

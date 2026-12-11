@@ -99,9 +99,11 @@ Then, instead of a checkout and `lineup start`:
 What is current is kept in `current` (`<version> <commit>`, root's, readable by all) in the
 state folder, `--state` (default: the folder above `--status`), once a release is confirmed.
 Your Compose files can read it to pick the commit to build; the command may write it too
-before building. When it does not exist yet (the first run), the running agent's version and
-the commit of that release's tag stand in for it, which is also what a rollback goes back to.
-Seed it to name an exact commit: `echo '1.5.4 <commit>' > /var/lib/lineup/update/current`.
+before building. It is the only baseline for "later than the one running" and for the rollback,
+and the agent is never asked (it is the side that is not trusted): you seed it once, as root,
+with the version and commit you run (`echo '1.5.4 <commit>' > /var/lib/lineup/update/current`).
+Missing or invalid, every request is refused (`failed`, reason `refused`). It is left at the
+last known-good release when an update is rolled back or broken.
 
 The agent needs the same two things as on a server installed by `deploy/install.sh`: the
 requests folder (writable by it) and the status folder (read-only), mounted as in

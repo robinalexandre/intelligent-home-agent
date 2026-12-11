@@ -267,9 +267,11 @@ class Overlay:
         return subprocess.CompletedProcess(command, code, out, "")
 
 
-def overlay(tmp_path: Path, server: Overlay, opener=None):
+def overlay(tmp_path: Path, server: Overlay, opener=None, *, seed: bool = True):
     clock = Clock()
     (tmp_path / "update" / "status").mkdir(parents=True, exist_ok=True)
+    if seed:
+        (tmp_path / "update" / "current").write_text(f"1.3.0 {'3' * 40}\n")
     return root.Updater(
         tmp_path / "overlay",
         tmp_path / "update" / "status",
@@ -290,7 +292,6 @@ def current_of(tmp_path: Path) -> str:
 def test_overlay_applies_the_tags_commit_and_keeps_it(tmp_path):
     server = Overlay(healthy=("1.3.0", "1.4.0"))
     assert overlay(tmp_path, server).install("1.4.0") == "done"
-    # No state yet: the running version's tag stands for the commit to come back to.
     assert ["/opt/apply", "--quiet", "1.4.0", "4" * 40] in server.commands
     assert not [c for c in server.commands if c[0] in ("deploy/lineup", "git") and "checkout" in c]
     assert current_of(tmp_path) == f"1.4.0 {'4' * 40}"
@@ -300,9 +301,9 @@ def test_overlay_applies_the_tags_commit_and_keeps_it(tmp_path):
 
 def test_overlay_rolls_back_to_what_was_kept(tmp_path):
     server = Overlay(healthy=("1.3.0",))
-    (tmp_path / "update").mkdir()
+    updates = overlay(tmp_path, server)
     (tmp_path / "update" / "current").write_text(f"1.3.0 {'a' * 40}\n")
-    assert overlay(tmp_path, server).install("1.4.0") == "rolled_back"
+    assert updates.install("1.4.0") == "rolled_back"
     applied = [c[2:] for c in server.commands if c[0] == "/opt/apply"]
     assert applied == [["1.4.0", "4" * 40], ["1.3.0", "a" * 40]]
     assert current_of(tmp_path) == f"1.3.0 {'a' * 40}"
@@ -313,14 +314,24 @@ def test_overlay_that_cannot_come_back_is_broken(tmp_path):
     server = Overlay(healthy=())
     assert overlay(tmp_path, server).install("1.4.0") == "broken"
     assert status_of(tmp_path / "update")["state"] == "broken"
-    assert not (tmp_path / "update" / "current").exists()
+    assert current_of(tmp_path) == f"1.3.0 {'3' * 40}"
 
 
-@pytest.mark.parametrize("tags", [{"1.3.0": "3" * 40}, {"1.4.0": "4" * 40}], ids=["new", "old"])
-def test_overlay_without_a_commit_for_a_tag_changes_nothing(tmp_path, tags):
-    server = Overlay(healthy=("1.3.0", "1.4.0"), tags=tags)
+def test_overlay_without_a_commit_for_a_tag_changes_nothing(tmp_path):
+    server = Overlay(healthy=("1.3.0", "1.4.0"), tags={"1.3.0": "3" * 40})
     assert overlay(tmp_path, server).install("1.4.0") == "failed"
     assert not [c for c in server.commands if c[0] == "/opt/apply"]
+
+
+@pytest.mark.parametrize("content", [None, "", "1.3.0\n", "1.3.0 zz\n", "v1.3.0 " + "3" * 40])
+def test_overlay_without_a_valid_current_refuses_and_never_asks_the_agent(tmp_path, content):
+    server = Overlay(healthy=("1.3.0", "1.4.0"))
+    updates = overlay(tmp_path, server, seed=False)
+    if content is not None:
+        (tmp_path / "update" / "current").write_text(content)
+    assert updates.install("1.4.0") == "failed"
+    assert status_of(tmp_path / "update")["reason"] == "refused"
+    assert server.commands == []
 
 
 def test_overlay_checks_the_request_as_before(tmp_path, monkeypatch):

@@ -24,7 +24,9 @@ project's code through its own Compose files rather than a clone of this reposit
 release's tag is resolved to its commit with ``git ls-remote`` on the public repository, then
 ``<command> <version> <commit>`` applies it, and the same health check follows. On failure the
 command runs again with the previous version and commit, which this file keeps in
-``--state``/current (``<version> <commit>``) once a release is confirmed.
+``--state``/current (``<version> <commit>``) once a release is confirmed. That file, root's
+own and seeded by the operator, is the only baseline: missing or invalid, every request is
+refused.
 
 Standard library only: it runs on the host. Loaded whole before the checkout changes this
 file, so the run that started finishes with the code it started with.
@@ -138,10 +140,8 @@ class Updater:
                 return version, commit
         except (OSError, ValueError):
             pass
-        # Nothing kept yet: what the agent says it is, at the commit of that release's tag.
-        said = self.run(["scripts/dc", "exec", "-T", "agent", "python", "-c", VERSION])
-        version = said.stdout.strip() if said.returncode == 0 else ""
-        return version, self.commit_of(version) if version_of(version) else ""
+        # Never asked of the agent: it is the side that is not trusted. The operator seeds it.
+        return "", ""
 
     def commit_of(self, version: str) -> str:
         """The commit of the release's tag on the public repository, or an empty string."""
