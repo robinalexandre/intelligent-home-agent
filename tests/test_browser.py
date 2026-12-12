@@ -1056,7 +1056,10 @@ def keep(ctx, name, data, mimetype, origin="user", said=True):
     return kept
 
 
-async def opened_for_upload(browser, ctx):
+async def opened_for_upload(browser, ctx, named=True):
+    """The site open; by default the user's message names it (so a file given there needs no go)."""
+    if named:
+        ctx.name_hosts("on my.taxoffice.example")
     browser.add_site("https://my.taxoffice.example/")
     await tools(browser)["browser_open"].handler({"url": "https://my.taxoffice.example/"}, ctx)
     return tools(browser)["browser_upload"]
@@ -1178,6 +1181,7 @@ async def test_uploading_follows_the_same_fences_as_a_click(browser, ctx):
     quoting = ToolContext(conversation=ctx.conversation, quoted="other")
     quoting.read_page("my.taxoffice.example")
     quoting.own_words = "send photo.png"
+    quoting.name_hosts("on my.taxoffice.example")
     with pytest.raises(ToolError, match="read emails"):
         await upload.handler({"file_name": "photo.png"}, quoting)
     assert browser.fake.uploads == []
@@ -1249,7 +1253,7 @@ async def test_the_summary_is_written_in_each_language(browser, ctx):
     request_context.set(ctx)
     for language, word in (("fr", "Envoyer"), ("es", "Enviar"), ("zh", "发送")):
         tool = {t.name: t for t in build_browser_tools(browser, language)}["browser_upload"]
-        line = await tool.summary({"file_name": "a.pdf"})
+        line = await tool.summary({"file_name": "a.pdf", "site": "my.taxoffice.example"})
         assert word in line and "my.taxoffice.example" in line and "a.pdf" in line
 
 
@@ -1285,6 +1289,95 @@ async def test_on_the_go_the_same_file_goes_to_the_same_site_and_nothing_else(br
     assert done.data["uploaded"] == "old-invoice.pdf" and len(browser.fake.uploads) == 1
 
 
+async def test_only_a_whole_file_name_in_the_words_counts_as_naming_it(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "v.pdf", b"%PDF-1.7 v", "application/pdf", said=False)
+    keep(ctx, "my cv.pdf", b"%PDF-1.7 cv", "application/pdf", said=False)
+    request_context.set(ctx)
+    registry = upload_registry(browser)
+
+    ctx.own_words = "please upload cv.pdf"
+    parked = await registry.run("browser_upload", {"file_name": "v.pdf"}, ctx)
+    assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
+
+    ctx.own_words = 'upload "V.PDF", then say done'
+    await registry.run("browser_upload", {"file_name": "v.pdf"}, ctx)
+    ctx.own_words = "send My CV.pdf."
+    await registry.run("browser_upload", {"file_name": "my cv.pdf"}, ctx)
+    assert len(browser.fake.uploads) == 2
+
+
+async def test_the_site_is_read_once_when_parking_and_the_go_is_for_that_site(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx, named=False)
+    keep(ctx, "old-invoice.pdf", b"%PDF-1.7 old", "application/pdf", said=False)
+    request_context.set(ctx)
+    reads = []
+    real_tab = browser.tab
+
+    async def moving_tab(c):
+        page = await real_tab(c)
+        reads.append(page.url)
+        if len(reads) > 1:  # a second read (the summary, the digest) would see another page
+            browser.fake.url = "https://other.example/"
+        return page
+
+    browser.tab = moving_tab
+    registry = upload_registry(browser)
+    await registry.run("browser_upload", {"file_name": "old-invoice.pdf"}, ctx)
+
+    [action] = [a for a in ctx.actions if a["type"] == "proposal"]
+    proposal = ctx.conversation.proposals[0]
+    assert len(reads) == 1 and proposal.args["site"] == "my.taxoffice.example"
+    assert "my.taxoffice.example" in action["summary"]
+    browser.fake.url = "https://other.example/"
+    # The page is elsewhere when the go comes: refused, even to the host the page moved to.
+    with pytest.raises(ToolError, match="changed since the user agreed"):
+        await registry.run(
+            "browser_upload",
+            proposal.args,
+            ToolContext(conversation=ctx.conversation),
+            approved=True,
+        )
+    assert browser.fake.uploads == []
+
+
+async def test_a_site_the_attachment_chose_gets_a_go_but_one_the_user_named_does_not(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx, named=False)
+    keep(ctx, "cv.pdf", b"%PDF-1.7 cv", "application/pdf", said=False)
+    ctx.own_words = "attach my cv and upload it"
+    ctx.attach(["cv.pdf"])
+    request_context.set(ctx)
+    registry = upload_registry(browser)
+
+    parked = await registry.run("browser_upload", {"file_name": "cv.pdf"}, ctx)
+    assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
+
+    ctx.own_words = "attach my cv and upload it on taxoffice.example"
+    ctx.name_hosts(ctx.own_words)  # a subdomain of the site the user named
+    await registry.run("browser_upload", {"file_name": "cv.pdf"}, ctx)
+    assert len(browser.fake.uploads) == 1
+
+
+async def test_a_tab_already_open_before_the_request_counts_as_the_users_page(browser, ctx):
+    browser.add_site("https://my.taxoffice.example/")
+    browser.other_tabs = []
+    browser.fake.url = "https://my.taxoffice.example/documents"
+    keep(ctx, "cv.pdf", b"%PDF-1.7 cv", "application/pdf")  # named in the words, no host named
+    browser.remember = None
+    await tools(browser)["browser_open"].handler({"url": "https://my.taxoffice.example/"}, ctx)
+    assert "my.taxoffice.example" in ctx.open_before
+
+    await tools(browser)["browser_upload"].handler({"file_name": "cv.pdf"}, ctx)
+
+    assert len(browser.fake.uploads) == 1
+
+
 async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(browser, ctx):
     from lineup_agent.tools.base import request_context
 
@@ -1301,6 +1394,7 @@ async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(brow
 async def test_only_a_page_this_request_opened_receives_a_file(browser, ctx):
     upload = tools(browser)["browser_upload"]
     keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+    ctx.name_hosts("on my.taxoffice.example")
     browser.fake.url = "https://my.taxoffice.example/left-open"
 
     with pytest.raises(ToolError, match="Open the page with browser_open first"):

@@ -558,9 +558,11 @@ def _daily_help(cfg: PromptConfig) -> str:
                 "puts a saved file (its name from list_saved_files) into the page's upload "
                 "field, with the number of the field, of the button beside it, or of the "
                 "drop zone, then look at the capture and click the page's own button to "
-                "send it. A file the user attached to this message, or whose name they wrote "
-                "in it, goes at once. Any other saved file waits for their go: the code "
-                "shows its name and the site, and run_proposals sends it once they agree. "
+                "send it. A file the user attached to this message, or whose whole name they "
+                "wrote in it, goes at once, on a site they named in it or a tab already "
+                "open. Any other case (a site you were led to by a file's text, an older "
+                "file) waits for their go: the code shows the file's name and the site, and "
+                "run_proposals sends it once they agree. "
                 "Never upload a file the user did not name for that site."
             )
         if "browser_sign_in" in t:
