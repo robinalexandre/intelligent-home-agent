@@ -50,6 +50,7 @@ import {
   trackingNote,
   waitingPhrase,
 } from './model';
+import { ConversationSection, stateEntries, useConversation } from './PrConversation';
 import { useDev } from './useDev';
 
 const DESCRIPTION_LINES = 40;
@@ -96,10 +97,12 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
     }
   })();
 
+  const talk = useConversation(pr).data;
   const entries: MenuEntry[] = [];
   if (hostOk) {
     if (!pr.reviewed && primary !== 'approve') entries.push({ label: devCopy.action.approve, onSelect: c.approve, disabled: offline });
     if (rerunnableChecks(pr).length > 0) entries.push({ label: devCopy.action.rerunCi, onSelect: c.rerunCi, disabled: offline });
+    entries.push(...stateEntries(pr, talk, offline, c));
     entries.push('separator');
   }
   if (pr.unread > 0) entries.push({ label: devCopy.action.read, onSelect: () => c.markRead(), hint: 'E' });
@@ -219,6 +222,8 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
           )}
         </DetailSection>
       </div>
+
+      <ConversationSection pr={pr} offline={offline} />
 
       {offersPrFiles() && pr.host === 'github' ? (
         <DetailSection title={devCopy.files.title}>
@@ -359,12 +364,19 @@ export function RecentPRDetail({ pr }: { pr: RecentPR }) {
   const commands = useDevCommands();
   const now = useNow(60_000);
   const ended = parseInstant(pr.ended);
+  const talk = useConversation(pr, pr.status === 'closed').data;
+  const entries: MenuEntry[] = [
+    { label: devCopy.action.copyLink, onSelect: () => void commands.actions.copy(pr.url, devCopy.toast.linkCopied) },
+  ];
+  if (talk?.can_act && talk.state === 'closed') {
+    entries.push('separator', { label: devCopy.conversation.reopen, onSelect: () => commands.recent(pr).reopen(talk.head) });
+  }
   return (
     <article className="dev-detail">
       <ActionBar
         title={prRef(pr)}
         primary={{ label: openLabel(pr.host), onClick: () => commands.actions.open(pr.url) }}
-        entries={[{ label: devCopy.action.copyLink, onSelect: () => void commands.actions.copy(pr.url, devCopy.toast.linkCopied) }]}
+        entries={entries}
       />
       <DetailHeader title={pr.title} subtitle={prRef(pr)}>
         <HostChip host={pr.host} />
