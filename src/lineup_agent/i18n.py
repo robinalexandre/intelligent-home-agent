@@ -422,6 +422,9 @@ class Strings:
     draft_last_steps: dict[str, str]
     draft_ops_step: str
     draft_words: dict[str, str]
+    # A message the app offers to send a coding session about a pull request or a run
+    # (POST /hub/v1/sessions/remote/draft, hub_session_drafts.py), with draft_words' rules.
+    session_words: dict[str, str]
     job_said_nothing: str
     job_said_masked: str
     job_head: str
@@ -1283,6 +1286,31 @@ LANGUAGES: dict[str, Strings] = {
             "suggestion_scope": ", scope {words}",
             "where_heading": "Where it stands:",
             "steps_heading": "Next steps:",
+        },
+        session_words={
+            "ci_head": "CI failed on {ref}{on}.",
+            "run_head": "The run {number} failed{on}.",
+            "run_head_plain": "A pipeline run failed{on}.",
+            "comment_head": "New review comment on {ref}{on}.",
+            "conflict_head": "{ref} has merge conflicts with {target}{on}.",
+            "on_branch": " (branch `{branch}`)",
+            "fix_ask": "Read the failure below, fix it on this branch, run the tests and say "
+            "what you changed.",
+            "comment_ask": "Address it on this branch, or say why it should stay as it is.",
+            "conflict_ask": "Bring {target} into this branch, resolve the conflicts, run the "
+            "tests and say what you did.",
+            "job_fact": "Failed job: {url}",
+            "comment_fact": "Comment: {url}",
+            "line_fact": "Line {line}.",
+            "lines_fact": "Lines {start} to {line}.",
+            "check": "Check: ",
+            "step": "Failed step: ",
+            "error": "Error: ",
+            "author": "Comment by: ",
+            "file": "File: ",
+            "log_head": "The end of the failed step's log ({lines} lines, secrets masked):",
+            "no_log": "Its log could not be read from here: open the job's link.",
+            "no_steps": "No step details were kept: open the run's link for its log.",
         },
         job_said_nothing="(said nothing)",
         job_said_masked="(answer masked: it looked like a key or token)",
@@ -2382,6 +2410,35 @@ LANGUAGES: dict[str, Strings] = {
             "suggestion_scope": ", portée {words}",
             "where_heading": "Où ça en est\N{NARROW NO-BREAK SPACE}:",
             "steps_heading": "Prochaines étapes\N{NARROW NO-BREAK SPACE}:",
+        },
+        session_words={
+            "ci_head": "La CI a échoué sur {ref}{on}.",
+            "run_head": "Le run {number} a échoué{on}.",
+            "run_head_plain": "Un run de pipeline a échoué{on}.",
+            "comment_head": "Nouveau commentaire de revue sur {ref}{on}.",
+            "conflict_head": "{ref} a des conflits de fusion avec {target}{on}.",
+            "on_branch": " (branche `{branch}`)",
+            "fix_ask": "Lis l'échec ci-dessous, corrige-le sur cette branche, lance les tests "
+            "et dis ce que tu as changé.",
+            "comment_ask": "Traite-le sur cette branche, ou dis pourquoi le code doit rester "
+            "tel quel.",
+            "conflict_ask": "Intègre {target} dans cette branche, résous les conflits, lance "
+            "les tests et dis ce que tu as fait.",
+            "job_fact": "Job en échec\N{NARROW NO-BREAK SPACE}: {url}",
+            "comment_fact": "Commentaire\N{NARROW NO-BREAK SPACE}: {url}",
+            "line_fact": "Ligne {line}.",
+            "lines_fact": "Lignes {start} à {line}.",
+            "check": "Check\N{NARROW NO-BREAK SPACE}: ",
+            "step": "Étape en échec\N{NARROW NO-BREAK SPACE}: ",
+            "error": "Erreur\N{NARROW NO-BREAK SPACE}: ",
+            "author": "Commentaire de\N{NARROW NO-BREAK SPACE}: ",
+            "file": "Fichier\N{NARROW NO-BREAK SPACE}: ",
+            "log_head": "La fin du log de l'étape en échec ({lines} lignes, secrets masqués)"
+            "\N{NARROW NO-BREAK SPACE}:",
+            "no_log": "Son log n'a pas pu être lu d'ici\N{NARROW NO-BREAK SPACE}: ouvre le "
+            "lien du job.",
+            "no_steps": "Aucun détail d'étape n'a été gardé\N{NARROW NO-BREAK SPACE}: ouvre le "
+            "lien du run pour son log.",
         },
         job_said_nothing="(rien dit)",
         job_said_masked="(réponse masquée : elle ressemblait à une clé ou un jeton)",
@@ -3487,6 +3544,32 @@ LANGUAGES: dict[str, Strings] = {
             "where_heading": "En qué punto está:",
             "steps_heading": "Próximos pasos:",
         },
+        session_words={
+            "ci_head": "La CI falló en {ref}{on}.",
+            "run_head": "La ejecución {number} falló{on}.",
+            "run_head_plain": "Una ejecución de pipeline falló{on}.",
+            "comment_head": "Nuevo comentario de revisión en {ref}{on}.",
+            "conflict_head": "{ref} tiene conflictos de fusión con {target}{on}.",
+            "on_branch": " (rama `{branch}`)",
+            "fix_ask": "Lee el fallo de abajo, corrígelo en esta rama, ejecuta las pruebas y "
+            "di qué cambiaste.",
+            "comment_ask": "Atiéndelo en esta rama, o di por qué debe quedarse como está.",
+            "conflict_ask": "Trae {target} a esta rama, resuelve los conflictos, ejecuta las "
+            "pruebas y di qué hiciste.",
+            "job_fact": "Job fallido: {url}",
+            "comment_fact": "Comentario: {url}",
+            "line_fact": "Línea {line}.",
+            "lines_fact": "Líneas {start} a {line}.",
+            "check": "Check: ",
+            "step": "Paso fallido: ",
+            "error": "Error: ",
+            "author": "Comentario de: ",
+            "file": "Archivo: ",
+            "log_head": "El final del log del paso fallido ({lines} líneas, secretos ocultos):",
+            "no_log": "Su log no se pudo leer desde aquí: abre el enlace del job.",
+            "no_steps": "No se guardó ningún detalle de los pasos: abre el enlace de la "
+            "ejecución para ver su log.",
+        },
         job_said_nothing="(no ha dicho nada)",
         job_said_masked="(respuesta oculta: parecía una clave o un token)",
         job_head="🛠️ Job {id} «{title}»",
@@ -4534,6 +4617,29 @@ LANGUAGES: dict[str, Strings] = {
             "suggestion_scope": "，范围：{words}",
             "where_heading": "进展：",
             "steps_heading": "后续步骤：",
+        },
+        session_words={
+            "ci_head": "{ref} 的 CI 失败了{on}。",
+            "run_head": "运行 {number} 失败了{on}。",
+            "run_head_plain": "一次流水线运行失败了{on}。",
+            "comment_head": "{ref} 有新的审查评论{on}。",
+            "conflict_head": "{ref} 与 {target} 有合并冲突{on}。",
+            "on_branch": "（分支 `{branch}`）",
+            "fix_ask": "阅读下面的失败信息，在这个分支上修复，运行测试，并说明你改了什么。",
+            "comment_ask": "在这个分支上处理它，或者说明为什么应保持原样。",
+            "conflict_ask": "把 {target} 合入这个分支，解决冲突，运行测试，并说明你做了什么。",
+            "job_fact": "失败的作业：{url}",
+            "comment_fact": "评论：{url}",
+            "line_fact": "第 {line} 行。",
+            "lines_fact": "第 {start} 至 {line} 行。",
+            "check": "检查：",
+            "step": "失败的步骤：",
+            "error": "错误：",
+            "author": "评论者：",
+            "file": "文件：",
+            "log_head": "失败步骤日志的末尾（{lines} 行，密钥已隐藏）：",
+            "no_log": "无法从这里读取它的日志：请打开作业的链接。",
+            "no_steps": "没有保留任何步骤详情：请打开运行的链接查看日志。",
         },
         job_said_nothing="（什么也没说）",
         job_said_masked="（回答已隐藏：看起来像密钥或令牌）",

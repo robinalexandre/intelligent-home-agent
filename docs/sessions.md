@@ -154,6 +154,16 @@ browser without that check, or an app paired with a browser's code, may read and
 and turn a computer off, but never send, start, answer a prompt or turn a computer on. A
 runner's pairing code comes from the agent's token or a trusted native app only.
 
+**From the Pull requests and Pipelines screens.** With the dev activity on too
+([dev-activity.md](dev-activity.md#sending-a-failure-to-the-prs-session)), a failed check,
+a review comment, a conflict or a failed run can be sent to the session of its branch in
+one tap. The hub writes the message from what the PR shows (the failed job and its log's
+tail, the comment with its file and lines, the base branch), others' words quoted as data,
+and finds the newest session on that branch in that repository on a computer turned on; with
+none, the app offers to start one there. The app shows the message first and sends it only
+when you tap, through the same queue, once
+([hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)).
+
 **The coder** runs the same runner (`coder/entrypoint.sh`), quiet until paired and turned
 on inside the container (`scripts/dc exec coder python -I
 /app/clients/session_upload/session_remote.py pair … --machine coder`, then `allow` its

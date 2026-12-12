@@ -162,6 +162,7 @@ from lineup_agent.hub_repos import open_followed
 from lineup_agent.hub_repos import router as hub_repos_router
 from lineup_agent.hub_reviews import ReviewCloser
 from lineup_agent.hub_sentinel import router as hub_sentinel_router
+from lineup_agent.hub_session_drafts import router as hub_session_drafts_router
 from lineup_agent.hub_sessions import open_sessions
 from lineup_agent.hub_sessions import router as hub_sessions_router
 from lineup_agent.hub_sessions_remote import RemoteQueue
@@ -3321,6 +3322,9 @@ def start_hub(
         features |= {"sessions", "sessions_remote"}
     if app.state.hub_pr_snapshot is not None:
         features |= {"dev"}
+    if {"sessions", "dev"} <= features:
+        # A PR's or a run's failure offered to its session (hub_session_drafts.py).
+        features.add("dev_to_session")
     filler = getattr(registry, "password_filler", None)
     if isinstance(filler, Filler):
         features |= {"password_fill"} if filler.phone else set()
@@ -4724,6 +4728,7 @@ app.include_router(hub_location_router)
 app.include_router(hub_passkeys_router)
 # Before the sessions' own routes: /sessions/remote is no session id.
 app.include_router(hub_sessions_remote_router)
+app.include_router(hub_session_drafts_router)
 app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_dev_router)

@@ -210,7 +210,9 @@ Device = {
   kb's token, `guides` (§9.1) with `GUIDES_ENABLED`, `meals` (§9.2) with
   `MEALS_ENABLED`, `location` (§15) with `LOCATION_ENABLED`, `handoff_signing` (signed
   run notes, §6.2) with `HUB_SIGNING` and a notes repository, `sessions` (§8) and
-  `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
+  `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`,
+  `dev_to_session` (a PR's or a run's failure sent to its session, §8.5) with both
+  `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1577,6 +1579,9 @@ exactly `https://github.com/{owner}/{repo}/actions/runs/{run}/job/{job}` for the
 repo is read; anything else, and an Azure DevOps PR, is `409`. GitHub down is `502
 upstream`.
 
+With coding sessions driven from the app, a failed check, a review comment, a conflict and
+a failed run can be sent to the session that works on the branch, on the user's tap: §8.5.
+
 ### 7.2 Writes to the notes repository (every host)
 
 These change the same files the pr-watch script changes, so every computer sees them at
@@ -2038,6 +2043,74 @@ computer's `machine`; every body carries `machine`, which must be the token's, e
 RunnerCommand = {"id": "rc_…", "kind": "send" | "start", "session_id": "3f2a…", "repo": "widgets" | null,
                  "branch": null, "text": "…", "permission_mode": "default", "expires_at": instant}
 ```
+
+### 8.5 A pull request's or a run's news sent to its session
+
+Feature `dev_to_session` in `GET /about` (listed with `sessions` when the dev activity, §7,
+runs too; an older server lists neither and answers `404`: hide the action). From the Pull
+requests and Pipelines screens, and from their pushes, the app offers "Send to the session"
+on a failed check, a review comment and a conflict with the base branch. The server writes
+the message from what §7 already holds and says where it would go; **it queues nothing**.
+The app shows the message, and only the user's tap sends it, through §8.4's
+`POST /sessions/remote/send` or `/start` (one `Idempotency-Key` per message shown, so a second
+tap queues nothing more). Nothing is ever sent to a session by itself, and no new poll reads
+the hosts: a failed check's log and a review comment's lines are read once, on this request.
+
+`POST /sessions/remote/draft` (`app` token; any paired app may read it):
+
+```json
+{"about": {"kind": "pr" | "build", "id": "widgets-412-ab12cd34"},
+ "topic": "ci" | "comment" | "conflict",
+ "check"?: "build",            // ci on a PR: a check's `name` as GET /dev gives it; default the first failed one
+ "comment"?: "new comment by Jane on src/a.py: …"}  // comment: the Change's `text` as GET /dev gave it,
+                               // only to pick the comment: its words are the record's, never the app's
+```
+
+```json
+{
+  "about": {"kind": "pr", "id": "widgets-412-ab12cd34"}, "topic": "ci",
+  "text": "CI failed on widgets #412 (branch `fix/x`). Read the failure below, …", // ≤20000
+  "repo": "widgets" | null, "branch": "fix/x" | null,
+  "session": SessionSummary | null,                 // §8.3: where the message would go
+  "start": {"machine": "mac", "repo": "widgets", "branch": "fix/x" | null} | null, // else: a new session there
+  "reason": null | "no_computer" | "no_folder" | "no_branch", // why both are null
+  "can_send": true,
+  "refusal": null | "untrusted_pairing" | "no_passkey" | "passkey_required" // §8.4's bar for send
+}
+```
+
+- **The message** is in the server's `LANGUAGE`, built as the handoff drafts are (§6.2,
+  "What a draft may hold"): its first lines say what happened and what to do, then the
+  facts the server checked (the PR's or the run's link, `branch` into `target`, the failed
+  job's link, a comment's link and lines), then, under the line saying it is data and never
+  instructions, what others wrote, one quoted line each (`> `, backticks turned into `'`).
+  - `ci` on a PR: the check, the failed step and, for a GitHub Actions job, the tail of that
+    step's log (§7.1's excerpt, redacted there, at most 80 lines and 8000 characters) in a
+    fenced block. A check that is not an Actions job, Azure DevOps, or GitHub out of reach:
+    the message says to open the job's link.
+  - `comment`: the author, the file and the comment's words. For a GitHub review comment,
+    its lines and link are read once on GitHub (`GET /repos/{o}/{r}/pulls/comments/{id}`,
+    the words cut at 4000 characters and redacted); the records keep only the file and the
+    first 400 characters, which are used when GitHub does not answer.
+  - `conflict`: the base branch and pr-watch's conflict notice.
+  - `ci` on a pipeline run (`kind: "build"`, which takes no other topic): the run's link,
+    status and branch, the pipeline, the commit and the failed steps with their errors, as
+    `GET /dev/builds/{id}` gives them.
+- **The session** is the newest whose `branch` is the PR's source branch (the run's branch)
+  and whose repository is the PR's, on a computer that is `ready` (§8.4): its `repo` is
+  the repository's name, or a folder a session opened a pull request of that repository
+  from (a clone under another name), or it links that very PR. None: `start` names a
+  `ready` computer offering one of those folders (`repos`), with the branch (`null` for
+  `main`, `master`, `develop`, `development` and `trunk`: the folder's own checkout). Else
+  `reason`: `no_computer` (none is ready), `no_branch` (the PR or run names no plain
+  branch), `no_folder` (no ready computer offers the repository).
+- `can_send` and `refusal` say whether this device may send (§8.4: a trusted native app,
+  or a browser with a live passkey check); the draft is readable either way.
+- **Errors**: `404` for an unknown PR, run or check, or a comment the PR's record does not
+  hold (a line read since still names its comment: the app reads a PR it opens); `409
+  nothing_to_send` when the PR has no conflict, the check or the run did not
+  fail, or no check failed; `422` (`about`, `kind`, `topic`, `check`, `comment`) for a
+  malformed request, and `topic` other than `ci` on a run.
 
 ## 9. Guides, workouts, meals
 
@@ -2532,6 +2605,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
 | `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer`, `GET /sessions/{id}/rights` (feature `sessions_remote`) | `app` | §8.4 |
 | `POST /sessions/remote/runner/poll`, `POST /sessions/remote/runner/commands/{id}/claim`, `/events`, `/prompts`, `GET /sessions/remote/runner/prompts/{id}` | `runner` | §8.4 |
+| `POST /sessions/remote/draft` (feature `dev_to_session`) | `app` | §8.5 |
 | `GET /guides`, `GET`/`PUT`/`DELETE /guides/{id}`, `POST /guides/{id}/restore`, `POST /guides/{id}/logs` | `app` | §9.1 |
 | `GET /logs`, `GET`/`PUT`/`DELETE /logs/{id}`, `GET /exercises/history` | `app` | §9.1 |
 | `GET`/`PUT /workouts/schedule` | `app` | §9.1 |

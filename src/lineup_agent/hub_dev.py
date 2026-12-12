@@ -855,6 +855,21 @@ async def get_dev(request: Request, me: AppDevice, scope: SpaceScope) -> Respons
 async def get_build(build_id: str, request: Request, me: AppDevice) -> Response:
     view = await dev_view(request)
     row = view.row("builds", build_id)
+    steps, available, live = await build_steps(request, row)
+    content = {
+        "build": next(b for b in view.builds if b["id"] == build_id),
+        "steps": steps,
+        "steps_available": available,
+        **live,
+    }
+    return respond(request, content)
+
+
+async def build_steps(
+    request: Request, row: dict[str, Any]
+) -> tuple[list[dict[str, Any]], bool, dict[str, Any]]:
+    """A run's steps as ``GET /dev/builds/{id}`` serves them, whether any were found, and
+    where they come from (``live`` and, read on GitHub, ``ended`` and ``fetched``)."""
     cache = cache_of(request)
     kept = cache.file(f"{FOLDER}/steps/{hub_prs.steps_name(row['url'])}")
     data = kept.data if kept is not None else None
@@ -874,13 +889,7 @@ async def get_build(build_id: str, request: Request, me: AppDevice) -> Response:
                 "errors": [hub_prs.plain(line, hub_prs.EXCERPT) for line in errors[:8]],
             }
         )
-    content = {
-        "build": next(b for b in view.builds if b["id"] == build_id),
-        "steps": steps,
-        "steps_available": isinstance(data, dict),
-        **live,
-    }
-    return respond(request, content)
+    return steps, isinstance(data, dict), live
 
 
 async def _live_steps(request: Request, url: str) -> tuple[dict[str, Any] | None, dict[str, Any]]:
@@ -904,6 +913,16 @@ async def get_check(pr_id: str, name: str, request: Request, me: AppDevice) -> R
     """A GitHub Actions check of a PR: its job, steps and failed step's log (§7.1)."""
     ctx = context_of(request)
     view = await dev_view(request, ctx)
+    shown, details = await check_job(request, view, ctx, pr_id, name)
+    log.info("Hub: job %s of PR %s read from device %s", details["job"]["id"], pr_id, me.id)
+    return respond(request, {"check": shown, **details})
+
+
+async def check_job(
+    request: Request, view: DevView, ctx: Context, pr_id: str, name: str
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A PR's check as ``GET /dev`` shows it and its GitHub Actions job read on GitHub (its
+    steps and failed step's log); ``HubError`` for anything that is not such a job."""
     pr = view.pr(pr_id, ctx)
     if pr["host"] != "github":
         raise HubError(
@@ -931,8 +950,7 @@ async def get_check(pr_id: str, name: str, request: Request, me: AppDevice) -> R
         raise HubError(502, "upstream", str(exc)) from exc
     except HostRefused as exc:
         raise HubError(409, "host_refused", str(exc)) from exc
-    log.info("Hub: job %s of %s read from device %s", linked[1], ref.label, me.id)
-    return respond(request, {"check": shown, **details})
+    return shown, details
 
 
 def _in_repo(body: dict[str, Any]) -> Callable[[str], bool]:

@@ -600,8 +600,9 @@ FEATURES: tuple[Feature, ...] = (
         ),
         paths=("/sessions",),
         # Talking to a session and starting one from the app (hub_sessions_remote.py),
-        # each computer turned on in the app and on the computer itself.
-        also=("sessions_remote",),
+        # each computer turned on in the app and on the computer itself; with the dev
+        # activity, a PR's or a run's failure offered to its session (hub_session_drafts.py).
+        also=("sessions_remote", "dev_to_session"),
     ),
     Feature(
         "dev",
