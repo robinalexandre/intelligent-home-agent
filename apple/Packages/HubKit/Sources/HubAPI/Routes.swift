@@ -160,6 +160,16 @@ public enum Routes {
             .send(.post, "/browser/door", body: [String: String](), query: [QueryItem("lang", HubLanguage.code)])
         }
 
+        /// The exits and the rule of each site (hub-api.md §31); `404` on a hub without them.
+        public static func exits() -> Endpoint<BrowserExits> {
+            .get("/browser/exits", query: [QueryItem("lang", HubLanguage.code)])
+        }
+
+        /// Replaces the exits and the rules; the answer is what `exits()` now says.
+        public static func saveExits(_ update: BrowserExitsUpdate) -> Endpoint<BrowserExits> {
+            .send(.put, "/browser/exits", body: update, query: [QueryItem("lang", HubLanguage.code)], timeout: .seconds(30))
+        }
+
         /// The login field focused in the page now, its origin and the vaults on.
         /// `fromChat`: the chat's fill link, for the tab the assistant asked a login on.
         /// `expectCode`: the caller waits for a code field, so the hub never clicks the page's

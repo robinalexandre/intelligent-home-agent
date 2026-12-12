@@ -1,5 +1,6 @@
 import Foundation
 import HubCore
+import HubFixtures
 
 // The remote browser (hub-api.md §2.5, "Fill a login"): its door, the login field in focus, and
 // a fill as the hub checks it. The demo never keeps a value it was sent.
@@ -12,6 +13,18 @@ extension MockServer {
         switch (request.method, parts.dropFirst().joined(separator: "/")) {
         case ("POST", "door"):
             return .json(BrowserDoorLink(link: Self.demoBrowserPage, expiresIn: 600))
+
+        case ("GET", "exits"):
+            return .json(db.browserExits)
+
+        case ("PUT", "exits"):
+            let update = try request.decode(BrowserExitsUpdate.self)
+            try checkExits(update)
+            var exits = update.exits
+            if !exits.contains(where: { $0.kind == .direct }) { exits.insert(BrowserExit(kind: .direct), at: 0) }
+            db.browserExits.exits = exits
+            db.browserExits.rules = update.rules
+            return .json(db.browserExits)
 
         case ("GET", "login-field"):
             var field = db.loginField
@@ -56,6 +69,28 @@ extension MockServer {
 
         default:
             throw .notFound
+        }
+    }
+
+    /// The demo's exits and rules (Fixtures "browser-exits").
+    static let demoBrowserExits: BrowserExits =
+        (try? Fixtures.decode(BrowserExits.self, from: "browser-exits")) ?? BrowserExits(exits: [BrowserExit(kind: .direct)])
+
+    /// The hub's checks on a save: one exit of each kind, a rule per site pointing at an exit of
+    /// the list, a node of the tailnet.
+    private func checkExits(_ update: BrowserExitsUpdate) throws(APIError) {
+        let kinds = update.exits.map(\.kind)
+        guard !kinds.contains(.unknown), Set(kinds).count == kinds.count else {
+            throw .invalid(field: "exits", detail: "At most one exit of each kind.")
+        }
+        let ids = Set(update.exits.map(\.id)).union(["direct"])
+        guard update.rules.allSatisfy({ ids.contains($0.exit) }), Set(update.rules.map(\.domain)).count == update.rules.count else {
+            throw .invalid(field: "rules", detail: "A site has one rule, pointing at an exit of the list.")
+        }
+        if let node = update.exits.first(where: { $0.kind == .home })?.node, !node.isEmpty,
+            !(db.browserExits.nodes ?? []).contains(where: { $0.id == node })
+        {
+            throw .invalid(field: "exits", detail: "That is not an exit node of your tailnet.")
         }
     }
 

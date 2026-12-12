@@ -1,0 +1,16 @@
+{
+  "exits": [
+    {"id": "direct", "kind": "direct"},
+    {"id": "vpn", "kind": "vpn", "country": "France"},
+    {"id": "home", "kind": "home", "node": "100.64.0.7"}
+  ],
+  "rules": [
+    {"domain": "shop.example", "exit": "vpn"},
+    {"domain": "bank.example", "exit": "home"}
+  ],
+  "available": ["home", "vpn"],
+  "nodes": [
+    {"id": "100.64.0.7", "name": "pi", "dns": "pi.example.ts.net", "os": "linux", "online": true, "selected": true, "type": "kernel"},
+    {"id": "100.64.0.9", "name": "living-room-tv", "dns": "living-room-tv.example.ts.net", "os": "tvOS", "online": true, "selected": false, "type": "userspace"}
+  ]
+}
