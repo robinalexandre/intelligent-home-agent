@@ -3676,8 +3676,8 @@ Provider = {
             "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
             "redirect_uri": "com.googleusercontent.apps.…:/oauth2redirect",
             "scopes": {"base": "openid email",  // "mail" only with GOOGLE_MAIL_OAUTH
-                       "calendar_read": "https://www.googleapis.com/auth/calendar.readonly",
-                       "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}
+                       "calendar_read": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+                       "calendar_write": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly"}  // the same, always
            } | null,                             // Google with GOOGLE_IOS_CLIENT_ID
     "web": true | false                          // POST …/google/web works here
   } | null

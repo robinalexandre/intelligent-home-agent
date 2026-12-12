@@ -1,6 +1,6 @@
 ---
 source: docs/accounts.md
-source-sha256: ff2553fccf83ce1f5f8ce08cebd7f51bcabbd66ff593983b74cc061958369720
+source-sha256: 7e54d491ac6f4b5723258ae9a5a9a330ff678deb25ad0a99c78fe603b4773ee2
 ---
 
 # Comptes : vos boîtes mail, agendas et contacts dans une seule liste
@@ -175,11 +175,12 @@ Dans la [console Google Cloud](https://console.cloud.google.com/) :
    validation, les utilisateurs voient « Google n'a pas validé cette application » et
    continuent par **Paramètres avancés** ; 100 utilisateurs au plus peuvent se connecter.
 5. **Accès aux données** : ajoutez les champs d'application `openid`,
-   `.../auth/userinfo.email`, `https://www.googleapis.com/auth/calendar.readonly`,
-   `https://www.googleapis.com/auth/calendar.events`,
-   `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (tous trois
-   *sensibles*). Pas `https://mail.google.com/` : Gmail reste en mot de passe
-   d'application.
+   `.../auth/userinfo.email`, `https://www.googleapis.com/auth/calendar.events`,
+   `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (tous deux
+   *sensibles*). Google compare mot pour mot les champs demandés à cette liste : Lineup
+   demande donc toujours ces deux-là, même pour un agenda en lecture seule (il n'écrit alors
+   jamais), et jamais `calendar.readonly`. Pas `https://mail.google.com/` : Gmail reste en
+   mot de passe d'application.
 6. **Clients > Créer un client > iOS** : l'identifiant de bundle de l'app Lineup (le
    `LINEUP_BUNDLE_ID` de votre build, ou celui de l'app de l'App Store). Son identifiant
    de client (`….apps.googleusercontent.com`) est `GOOGLE_IOS_CLIENT_ID` ; il n'y a pas de

@@ -71,8 +71,13 @@ def test_pkce_matches_rfc_7636_and_makes_valid_verifiers():
 
 
 def test_scopes_follow_the_services_ticked():
-    read = scopes_for(GOOGLE_SCOPES, {"calendar": "read"})
-    assert read == "openid email https://www.googleapis.com/auth/calendar.readonly"
+    wanted = (
+        "openid email https://www.googleapis.com/auth/calendar.events "
+        "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+    )
+    assert scopes_for(GOOGLE_SCOPES, {"calendar": "read"}) == wanted
+    assert scopes_for(GOOGLE_SCOPES, {"calendar": "write"}) == wanted
+    assert "calendar.readonly" not in " ".join(GOOGLE_SCOPES.values())
     both = scopes_for(MICROSOFT_SCOPES, {"mail": "write", "calendar": "write"}).split()
     assert "https://outlook.office.com/IMAP.AccessAsUser.All" in both
     assert "https://graph.microsoft.com/Calendars.ReadWrite" in both

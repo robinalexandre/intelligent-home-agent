@@ -1,6 +1,6 @@
 ---
 source: docs/privacy.md
-source-sha256: 1b06f4d04e6d48c9f03113b934a91837d5d09f161ffd70ca2d1d88ca5627feba
+source-sha256: b3f7aa6dab9f1c3fea93b200c9300e2e73a47df17911c882c7dda71a49af6730
 ---
 
 # Politique de confidentialité de l'app Lineup
@@ -87,14 +87,17 @@ Google, et seulement ce dont vos choix ont besoin :
 
 - **votre adresse e-mail** (`openid`, `userinfo.email`) : pour nommer le compte dans l'écran
   Comptes et distinguer vos comptes Google ;
-- **la liste de vos agendas** (`calendar.readonly`, ou `calendar.calendarlist.readonly`
-  quand vous laissez Lineup ajouter des événements) : pour que vous choisissiez quels
-  agendas s'affichent et dans lequel vont les nouveaux événements ;
-- **vos événements** (`calendar.readonly` pour les lire, ou `calendar.events` quand vous
-  laissez Lineup ajouter des événements) : pour afficher votre agenda dans l'app et à votre
+- **la liste de vos agendas** (`calendar.calendarlist.readonly`) : pour que vous choisissiez
+  quels agendas s'affichent et dans lequel vont les nouveaux événements ;
+- **vos événements** (`calendar.events`) : pour afficher votre agenda dans l'app et à votre
   assistant, vérifier si quelque chose y est déjà, et créer ou modifier un événement une
   fois que vous l'avez accepté. Lineup vous demande avant de créer ou de modifier un
   événement, et attend votre oui.
+
+Ces deux champs d'application sont toujours demandés ensemble, toujours les mêmes. Les
+événements sont demandés avec le droit de les modifier même si vous choisissez la lecture
+seule : Lineup n'écrit alors jamais dans votre agenda, c'est un choix de Lineup et non une
+limite imposée par Google.
 
 Lineup ne demande pas votre Gmail, vos contacts, votre Drive ni aucune autre donnée Google
 avec cette connexion. Gmail, si vous l'ajoutez, passe par un mot de passe d'application en
