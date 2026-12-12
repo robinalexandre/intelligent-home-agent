@@ -21,8 +21,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-Kind = Literal["app", "uploader"]
-KINDS: tuple[Kind, ...] = ("app", "uploader")
+Kind = Literal["app", "uploader", "runner"]
+KINDS: tuple[Kind, ...] = ("app", "uploader", "runner")
 PLATFORMS = ("ios", "macos", "windows", "linux")
 TOKEN_PREFIX = "hub_"  # noqa: S105 - the visible prefix of a device token, not a secret
 # No 0/O, 1/I/L or U/V lookalikes: a code may be typed from a screen.
@@ -434,6 +434,9 @@ class HubStore:
                 )
                 return None
             kind, code_name, minter, trusted = spent
+            if kind == "runner" and not trusted:
+                # Never minted so (hub.mint_pairing_code); a runner's code must be trusted.
+                return None
             device_name = name or code_name or default_name
             enroll_until = (
                 iso(self.now() + ENROLLMENT_WINDOW)

@@ -55,7 +55,12 @@ routes are described.
 A feature the user can turn off needs no level: an app finds it by its name in `features`,
 which an older server simply does not list. The Watches screen is one (`watches`,
 [hub-api.md §26](hub-api.md#26-watches)): its routes are new, so an older app never calls
-them, and a newer app shows no Watches screen on a server without the name.
+them, and a newer app shows no Watches screen on a server without the name. Talking to a
+session from the app is another (`sessions_remote`, listed with `sessions`,
+[hub-api.md §8.4](hub-api.md#84-talking-to-a-session-from-the-app)): without the name the
+app shows the sessions read-only, as before. Its token kind `runner` is new too: an older
+app lists such a device as it lists an uploader, and an older uploader never sees a
+command, since only a `runner` token reads the queue.
 
 Settings that an app can now change keep working from `.env` both ways too. The accounts
 (feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,

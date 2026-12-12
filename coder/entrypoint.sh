@@ -20,5 +20,8 @@ if [ -n "${GH_TOKEN:-}" ] && [ "${CODER_SYNC_REPOS:-false}" = "true" ]; then
 fi
 python -s -m coder.cleanup --loop &
 python -s -m coder.hub_report --loop &
+# What the Lineup app sends to the coder's sessions: asks nothing until it is paired and
+# turned on in the container (docs/sessions.md, "From the app").
+python -I /app/clients/session_upload/session_remote.py run &
 python -s -m coder.remote_control &
 exec python -s -m uvicorn coder.app:app --host 0.0.0.0 --port 8100

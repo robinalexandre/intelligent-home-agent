@@ -16,11 +16,15 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from lineup_agent.hub import AGENT, NAME_LIMIT, folded, pair_url
-from lineup_agent.hub_store import KINDS, HubStore, grouped
+from lineup_agent.hub_store import HubStore, grouped
 from lineup_agent.i18n import strings
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
 
 log = logging.getLogger(__name__)
+
+# A runner (hub_sessions_remote.py) runs what the app sends on a computer: its code is
+# minted from the app or with AGENT_API_TOKEN only, never by the assistant.
+KINDS = ("app", "uploader")
 
 TOOL_NAME = "send_hub_pairing_link"
 # The action the code lists under the reply (main.with_waiting).

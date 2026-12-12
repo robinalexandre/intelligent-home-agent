@@ -226,6 +226,47 @@ the platform. (`~/.claude-sync/.machine` is where the config sync of
   and drops the records of transcripts Claude Code has deleted. A record of the wrong
   shape is dropped and rebuilt from its transcript (the Hub upserts what it already has).
 
+## The runner
+
+`session_remote.py`, beside the uploader, runs on this computer what the Lineup app sends
+to its sessions: a message to a session, or a new session ([docs/sessions.md](../../docs/sessions.md#from-the-app),
+API §8.4). Standard library only, Python 3.9 or later, macOS, Linux and Windows (Git Bash
+with a native Windows Python). It loads `session_upload.py` from its own folder (for the
+hub client, the files and the redaction), so the two are installed together.
+
+| Command | Does |
+|---|---|
+| `pair --url URL --code CODE [--machine] [--name]` | Pairs with a `runner` code (never an uploader's), stores `runner-token` (mode 600). Still off here afterwards |
+| `on` / `off` | This computer's own switch (`remote.json`); says it to the hub once. Off, `run` asks the hub for nothing |
+| `allow FOLDER [--name ID] [--default]` / `disallow ID` | The folders the app may start a session in, by name (`[A-Za-z0-9._-]`); a message goes only to a session that started inside one. The first is the default |
+| `status` | The switch, the hub, the folders |
+| `run [--once]` | Long-polls the hub and runs what comes. Keep it running (launchd, systemd user unit, a scheduled task at logon); not paired or off, it looks again every minute |
+| `permission --command ID --run ID --home DIR` | The `PermissionRequest` hook the runner writes into each run's settings; not for you to call |
+
+What it runs, and nothing else: `claude -p --output-format stream-json --verbose
+--permission-mode <default|acceptEdits|plan> --settings <the run's file> --resume <id>` (a
+message) or `--session-id <id>` (a new session), the message on standard input. The
+`claude` found on `PATH`, or `remote.json`'s `claude`. With a branch: `git check-ref-format
+--branch`, then `git worktree add` under `<folder>/.claude/worktrees/lineup-<branch>` when
+the branch has no worktree yet. Each command it gets is checked again here (ids, mode,
+folder, branch) whatever the hub said. As a run starts, it tells the hub the rights the
+session gets in that folder (the permission rules, the default mode and the hooks of
+`.claude/settings.json` and `.claude/settings.local.json`, and its own hook), each with
+its file, redacted, for the app's page about them. The run carries `LINEUP_RUNNER=1`, so
+the coder's own permission hook leaves its prompts to the runner; Claude Code starts in a
+process group of its own (`claude.exe` before `claude.cmd` on Windows) and a stop ends its
+whole tree.
+
+| Path (in `~/.claude/session-upload/`) | What |
+|---|---|
+| `runner-token` | The runner token and the hub origin it was paired with |
+| `remote.json` | `url`, `machine`, `enabled`, `repos` (name to folder), `default`; optional `claude`, `max_runs` (2), `max_minutes` (120) |
+| `remote-runs/` | A run's settings file and its error output, while it runs only |
+| `remote.log` | Errors, one line each |
+
+`tests/test_session_remote.py` runs it against a fake hub, with a stand-in for Claude Code
+that calls its permission hook as Claude Code would.
+
 ## Tests
 
 `tests/test_session_upload.py` runs the script against a fake Hub on localhost: line
