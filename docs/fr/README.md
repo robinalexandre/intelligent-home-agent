@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 05ced523f7a0323ebbf526c054ec27e0b2c4ab121483b976459a3c47ee194c5a
+source-sha256: 3da5f14169677256c20a9bf66f35837840c42c64f0d06c739371808611bd1fd3
 ---
 
 # Lineup
@@ -417,6 +417,10 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
 - **Comptes Google et Microsoft** : leurs connexions, Google Agenda, Microsoft Graph et le
   mail Outlook (IMAP, et SMTP pour l'envoi) par XOAUTH2 ont été écrits d'après leur documentation et testés seulement face à des
   réponses enregistrées ([accounts.md](accounts.md)).
+- **Apple Santé** : le côté serveur (les routes d'envoi, la fusion avec Withings) a tourné
+  face à une app simulée seulement ; les lectures HealthKit de l'app et la livraison en
+  arrière-plan n'ont jamais tourné sur un appareil depuis ce dépôt
+  ([apple-health.md](apple-health.md)).
 - **Mises à jour du serveur** : la proposition, l'installation, la vérification et le
   retour en arrière ont tourné seulement face à un GitHub, un clone, une pile et une API
   Docker simulés ; la première vraie version après elles sera leur premier vrai essai
