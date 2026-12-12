@@ -20,6 +20,8 @@ enum Route: Hashable, Sendable {
     case meals(MealsRoute)
     /// Activité: the long-term goals and this week at a glance (hub-api.md §30). `hub://activity`.
     case activity
+    /// Projets: plans of dated steps, and the goals as measured projects (hub-api.md §32).
+    case projects(ProjectsRoute)
     /// Veilles: searches and prices followed across sites (hub-api.md §26).
     case watches(WatchesRoute)
     case knowledge(KnowledgeRoute)
@@ -51,7 +53,7 @@ enum Route: Hashable, Sendable {
         case .recipes(let route): route.presentation
         case .timers: .sheet
         case .meals(let route): route.presentation
-        case .watches, .activity: .push
+        case .watches, .activity, .projects: .push
         case .knowledge(let route): route.presentation
         case .search: .push
         case .onboarding: .cover
@@ -266,6 +268,13 @@ enum MealsRoute: Hashable, Sendable {
         case .photo: .cover
         }
     }
+}
+
+enum ProjectsRoute: Hashable, Sendable {
+    /// The projects of a space: its plans, and in Perso the goals.
+    case list(space: Space)
+    /// One plan's steps; `space` is the list it was opened from.
+    case plan(id: String, space: Space)
 }
 
 enum WatchesRoute: Hashable, Sendable {

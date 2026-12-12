@@ -41,6 +41,8 @@ export const FEATURES = [
   'password_fill',
   // Long-term goals and the Activity view (docs/hub-api.md §30): absent from a hub that predates it.
   'goals',
+  // Projects: plans of dated steps whose validated ones are reminders (§33); absent before.
+  'projects',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

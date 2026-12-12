@@ -107,6 +107,8 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     case goals
     /// What the app reads from Apple Health, sent to this hub only (§32). iPhone and iPad.
     case appleHealth = "apple_health"
+    /// Projects: long tasks planned in dated steps whose validated ones are reminders (§33).
+    case projects
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).
@@ -134,6 +136,7 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
         case "/accounts": self = .accounts
         case "/goals", "/activity": self = .goals
         case "/health": self = .appleHealth
+        case "/projects": self = .projects
         default: return nil
         }
     }

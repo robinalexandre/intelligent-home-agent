@@ -1,0 +1,42 @@
+{
+  "projects": [
+    {
+      "id": "p0123456789ab", "kind": "plan", "title": "Week in Lisbon", "notes": "Two of us, in May.",
+      "space": "perso", "created_at": "2026-11-20T09:00:00+0100", "updated_at": "2026-11-20T09:00:00+0100",
+      "steps": [
+        {"id": "s0000001", "title": "Look at flights", "on": "2026-12-18", "details": "Compare two airlines",
+         "state": "validated", "reminder": "2026-11-20-look-at-flights"},
+        {"id": "s0000002", "title": "Choose a hotel", "on": "2026-12-20 18:00", "details": "",
+         "state": "draft", "reminder": null}
+      ],
+      "progress": {"steps": 2, "drafts": 1, "validated": 1, "done": 0, "next": "2026-12-18"}
+    },
+    {
+      "id": "p0123456789ac", "kind": "plan", "title": "Office move", "notes": "",
+      "space": "pro", "created_at": "2026-11-21T09:00:00+0100", "updated_at": "2026-11-21T09:00:00+0100",
+      "steps": [],
+      "progress": {"steps": 0, "drafts": 0, "validated": 0, "done": 0, "next": null}
+    },
+    {
+      "id": "p0123456789ad", "kind": "plan", "title": "Winter clear-out", "notes": "Both homes.",
+      "space": null, "created_at": "2026-11-22T09:00:00+0100", "updated_at": "2026-11-22T09:00:00+0100",
+      "steps": [
+        {"id": "s0000003", "title": "Book the van", "on": "2026-12-27", "details": "", "state": "draft",
+         "reminder": null}
+      ],
+      "progress": {"steps": 1, "drafts": 1, "validated": 0, "done": 0, "next": "2026-12-27"}
+    },
+    {
+      "id": "g0123456789ab", "kind": "measured", "title": "Sport", "metric": "sessions", "period": "week",
+      "target": 3, "label": "Sport", "start": null, "created_at": "2026-11-20T08:00:00Z",
+      "progress": {
+        "value": 2, "target": 3, "unit": "sessions", "fraction": 0.667,
+        "status": "on_track", "period": {"first": "2026-12-07", "last": "2026-12-13"}, "elapsed": 0.43,
+        "mention": false
+      }
+    },
+    {"id": "x1", "kind": "voyage", "title": "A kind from a newer hub"}
+  ],
+  "kinds": ["measured", "plan"],
+  "reminders": true
+}

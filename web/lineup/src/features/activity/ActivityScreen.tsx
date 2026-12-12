@@ -6,16 +6,20 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { newIdempotencyKey } from '../../api/client';
 import { createGoal, deleteGoal, activityQuery, updateGoal, type ActivityWeek, type Goal } from '../../api/goals';
 import { hub } from '../../api/hub';
 import { EmptyState, SkeletonRow } from '../../design/components';
 import { ConfirmDialog } from '../../design/Dialog';
 import { Icon } from '../../design/Icon';
+import { paths } from '../../app/links';
+import { offers } from '../../shared/assistant';
 import { commonCopy } from '../../shared/copy';
 import { number } from '../../shared/format';
 import { useToast } from '../../shared/toast';
 import { AssistantProblem, assistantErrorText } from '../settings/AssistantParts';
+import { sportCopy } from '../sport/copy';
 import { barsOf, goalName, goalSentence, progressText, ringFraction, statusOf, type BarKind } from './activityModel';
 import { activityCopy as copy } from './copy';
 import { GoalDialog, problemOf, type GoalSave, type SaveProblem } from './GoalDialog';
@@ -85,6 +89,11 @@ export function ActivityScreen() {
           </h1>
           <p className="t-footnote t-secondary">{copy.subtitle}</p>
         </div>
+        {offers('guides') ? (
+          <Link className="button button--plain" to={paths.sport()}>
+            {sportCopy.title}
+          </Link>
+        ) : null}
         <button
           type="button"
           className="button button--icon"

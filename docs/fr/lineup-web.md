@@ -1,6 +1,6 @@
 ---
 source: docs/lineup-web.md
-source-sha256: 5d53cdcb8bbd8f00e32b86f909d5a1e98925615914b0845bb6f06e2339fe6faa
+source-sha256: f9029e15a430bc4e7eaf216e7da9aa9f6b3aba3c2dd4da3e1ec11ac93a195e1b
 ---
 
 # Lineup sur le web
@@ -62,7 +62,7 @@ L'API du hub est décrite dans `docs/hub-api.md`. En plus, l'app lit une petite 
 - `features` : les parties du hub que ce serveur propose. Chacune, quand elle est absente,
   cache une partie de l'app : `dev` (pull requests, demandes de relecture, pipelines,
   tickets), `reminders`, `handoffs`, `sessions`, `knowledge`, `tasks` (les tâches de
-  l'assistant), `guides` (programmes, recettes, guides), `meals`, `goals` (Activité : objectifs et semaine en un coup d'œil), `watches` (Veilles), `requests` (« Envoyer
+  l'assistant), `guides` (programmes, recettes, guides), `meals`, `goals` (Activité : objectifs et semaine en un coup d'œil, depuis la ligne Sport et activité), `projects` (plans en étapes datées, en Perso et en Pro), `watches` (Veilles), `requests` (« Envoyer
   à… », « Demander à… »), `jobs` (une passation envoyée à une tâche de code), `followups`,
   `sentinel` et `autonomy` (les trois écrans de Réglages), `chat` (Discussion), et
   `main_channels` (Réglages › Discussion principale : les discussions où l'assistant écrit

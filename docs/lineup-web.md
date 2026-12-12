@@ -53,7 +53,7 @@ The hub API is described in `docs/hub-api.md`. Beyond it, the app reads one smal
 - `features`: the parts of the hub this server offers. Each hides a part of the app when
   absent: `dev` (pull requests, review requests, pipelines, issues), `reminders`,
   `handoffs`, `sessions`, `knowledge`, `tasks` (the assistant's tasks), `guides`
-  (programmes, recipes, guides), `meals`, `goals` (Activity: goals and this week at a glance), `watches` (Veilles), `requests` (« Envoyer à… », « Demander à… »),
+  (programmes, recipes, guides), `meals`, `goals` (Activity: goals and this week at a glance, reached from the Sport and activity line), `projects` (plans of dated steps, in Perso and Pro), `watches` (Veilles), `requests` (« Envoyer à… », « Demander à… »),
   `jobs` (a handoff sent to a coding job), `followups`, `sentinel` and `autonomy` (the
   three screens of Réglages), `chat` (Discussion), and `main_channels` (Réglages ›
   Discussion principale: the chats where the assistant writes by itself and asks its

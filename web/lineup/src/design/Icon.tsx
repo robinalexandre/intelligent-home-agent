@@ -226,6 +226,11 @@ const PATHS = {
       <path d="M12 12h.01" />
     </>
   ),
+  projects: (
+    <>
+      <path d="M5.5 21V4M5.5 4.5h12l-2.5 4 2.5 4h-12" />
+    </>
+  ),
   meals: (
     <>
       <path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10" />

@@ -68,6 +68,8 @@ struct MockDatabase: Sendable {
     /// the hub can measure.
     var goals: [Goal] = []
     var goalCatalog = GoalCatalog()
+    /// Projects (§33): the plans of dated steps.
+    var plans: [ProjectPlan] = []
     /// Sending emails: the mailboxes' switches, the sends, the sends held after their tap.
     var mailSend = MockMailSend()
     /// The Accounts screen (§28): the providers this hub signs in to, the accounts, and the
@@ -182,6 +184,7 @@ struct MockDatabase: Sendable {
         let goalsPage = try? Fixtures.decode(GoalsPage.self, from: "goals")
         goals = empty ? [] : (goalsPage?.goals ?? [])
         goalCatalog = goalsPage?.catalog ?? GoalCatalog()
+        plans = empty ? [] : (try? Fixtures.decode(ProjectsPage.self, from: "projects"))?.plans ?? []
         mailSend.accounts = load("mail-send-accounts", as: MailSendAccounts.self) ?? MailSendAccounts()
         mailSend.activity = load("mail-send-activity", as: MailSendActivity.self) ?? MailSendActivity()
         accounts = load("accounts", as: AccountsPage.self) ?? AccountsPage()
