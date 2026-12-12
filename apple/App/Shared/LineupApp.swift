@@ -33,9 +33,15 @@ struct LineupApp: App {
             for await model in Observations({ session.model }) where model !== previous {
                 previous?.notifications.stop()
                 previous?.location.stop()
+                #if os(iOS)
+                    previous?.health.stop()
+                #endif
                 previous = model
                 Task { await model.notifications.start(model: model) }
                 model.location.start(model: model)
+                #if os(iOS)
+                    model.health.start(model: model)
+                #endif
             }
         }
     }

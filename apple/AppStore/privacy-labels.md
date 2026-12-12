@@ -54,6 +54,11 @@ The publisher's relay, as it runs today (keep docs/privacy.md in step when it ch
 Every other type: **not collected**. In particular Location, Photos, Health and Fitness,
 User Content, Contacts, Browsing and Search History, Usage Data and Diagnostics are not
 collected: they go to the user's own server only, which the publisher cannot reach.
+Health and Fitness is read on the iPhone and iPad (Settings › Health, type by type, with
+the HealthKit entitlements) but goes to the user's own hub only, never to the publisher,
+never to iCloud: not collected in Apple's sense, like Location. The privacy policy has an
+"Apple Health" section, `NSHealthShareUsageDescription` says it, and the app writes nothing
+to Health.
 Location includes regular tracking (a position about every 100 m in the background, with the
 battery level, `LocationService.swift`): every request goes through the paired hub's client,
 none to the publisher, the relay included. The hub's silent pushes that ask the phone to

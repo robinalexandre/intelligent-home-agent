@@ -33,6 +33,8 @@ targets:
       - { package: HubKit, product: HubStore }
       - { package: HubKit, product: HubDesign }
       - { package: HubKit, product: HubIntents }
+      # Apple Health, read type by type and sent to the paired hub (iPhone and iPad only).
+      - { package: HubKit, product: HubHealth }
       # Debug tooling: the component gallery opens with the -Gallery… launch arguments in
       # Debug builds only (LineupApp); XcodeGen links a package product in every configuration.
       - { package: HubKit, product: HubDesignGallery }

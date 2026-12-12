@@ -2,8 +2,7 @@
 
 *This policy covers the Lineup app for iPhone and Mac as published on the App Store, its
 Google and Microsoft sign-ins, and this site. Its publisher is the seller named on the app's
-App Store page. Last change: 9 December 2026 (Google user data, Microsoft data, a contact
-address).*
+App Store page. Last change: 12 December 2026 (Apple Health).*
 
 ## In short
 
@@ -20,6 +19,9 @@ address).*
   what Lineup reads from it goes to your hub only: we never receive it, never sell it and
   never use it for advertising ([Google user data](#google-user-data),
   [Microsoft data](#microsoft-data)).
+- On an iPhone or iPad, you may let the app read types of data from Apple Health, one by
+  one. They go to your hub only, never to iCloud and never to us, and your hub forgets
+  them when you turn the type off ([Apple Health](#apple-health)).
 - The demo ("Try the demo" on the first screen) runs on sample data built into the app and
   sends nothing anywhere.
 
@@ -142,6 +144,39 @@ hub, and remove Lineup's access in your Microsoft account
 account; [myapps.microsoft.com](https://myapps.microsoft.com) or your administrator for a
 work or school account).
 
+## Apple Health
+
+Only on an iPhone or iPad (Health does not exist on the Mac), only if you turn it on, and
+only for what you choose. In Settings › Health you tick the types one by one: steps,
+workouts, sleep, heart rate, resting heart rate, heart rate variability, weight and active
+energy. Nothing is read from Health before you tick a type, and iOS asks for your permission
+for each one, which you can withdraw at any time in Settings › Health › Data Access &
+Devices.
+
+- **Where it goes.** To your hub, the server you host and paired the app with, and nowhere
+  else: not to iCloud, not to us (the publisher), not to our push relay, not to any
+  analytics or advertising, and the app never uses it for advertising or marketing.
+  Your hub keeps it with your other data, in a file of its own that only the hub reads, and
+  uses it to answer you: your assistant reads it when you ask about your week, your sleep,
+  your training or your weight, and when it writes a report you asked for. If you connect a
+  Withings account to your hub, the two are merged on your hub.
+- **What is sent.** The figures and their moments: for example an hour's steps, a night's
+  sleep stages, a workout's sport, length, energy, distance and average heart rate, a
+  weight. Never your name, your device's name, the app a figure came from, a location or a
+  medical record.
+- **In the background.** Once a type is ticked, iOS wakes the app when new data of that type
+  arrives, and the app sends it to your hub, without you opening it.
+- **Your hub and the AI model.** What your hub reads, including this data, may be passed on
+  to the AI model provider you set up there when you ask a question that needs it
+  ([What your hub does with it](#what-your-hub-does-with-it)). Lineup itself never sends it
+  to a model provider.
+- **Turning it off.** Unticking a type stops reading it and asks your hub to delete what it
+  holds of that type; "Turn everything off and delete it from the hub" does it for all of
+  them, and unpairing the device asks the hub to forget it too. What is in the Health app
+  itself is never changed or deleted: Lineup only reads, and never writes to Health.
+  If your hub cannot be reached at that moment, you can delete the data on the hub yourself
+  ([Your rights and contact](#your-rights-and-contact)).
+
 ## Notifications
 
 Apple only delivers notifications to the App Store app when they are signed with the
@@ -206,6 +241,8 @@ your device's settings.
   background, with the battery level, so your history shows short trips and your hub knows
   where your phone last was. Positions go to your hub only. If your phone goes quiet with
   regular tracking on, your hub tells you so in your own chats, with that last position.
+- **Health** (iPhone and iPad): to read, type by type, the data you tick in Settings ›
+  Health, and send it to your hub only ([Apple Health](#apple-health)).
 - **Local network**: to reach your hub when it runs at home, on your network.
 
 ## The demo

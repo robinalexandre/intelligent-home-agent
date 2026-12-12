@@ -1869,6 +1869,7 @@ sentence.
 | **Comptes** (while the hub serves `accounts`, hub-api.md §28) | One row per account: the provider's tile, its name, the address, what it is used for ("Mails · Agendas", "En pause") and a warning line when it must sign in again. A row opens the account: "Compte utilisé" (the account's pause), then one section per service it offers: on, "Lecture seule" or read and write, "En pause"; for mail "Nouveaux mails dès leur arrivée" (and "Envoyer après ton accord" once the hub can send); for calendars each one's switch (in the agenda), "Relire la liste des agendas", and with write access "Nouveaux événements" (where events may go, "Agenda par défaut"); "Anniversaires des contacts". "Retirer le compte" asks first. "Ajouter un compte" opens a sheet: the providers this hub signs in to, then "À utiliser" (the services, read or write) and the sign-in: a password form (address, app password in a `SecureField` emptied once sent, a link to make one, the servers for "Autre hébergeur"), "Se connecter avec Google" (`ASWebAuthenticationSession`, PKCE; the code goes to the hub), or "Se connecter avec Microsoft" (the code in large monospaced type, "Copier", "Ouvrir la page", the hub followed every few seconds). Every switch applies at once; a refusal puts it back with the hub's reason in words |
 | **Notifications** | One toggle per type (§11.1). "Masquer les titres Azure DevOps" (on). Badge: "À traiter" in Pro / Les deux / Aucun |
 | **Séance** | Sons, Voix (voice and rate), Haptique, "Sons même en mode silencieux", "Garder l'écran allumé", "Préparation : 10 s" (read-only), Live Activity |
+| **Santé** (iPhone and iPad only; while the hub serves `apple_health`, hub-api.md §32; not in the demo) | "Ce que Lineup peut lire": one switch per type the hub takes (Pas, Séances de sport, Sommeil, Fréquence cardiaque, au repos, Variabilité, Poids, Énergie active); a footer says it goes to the hub alone, never iCloud, and that unticking deletes it from the hub. Ticking one asks iOS for read access to that type (`HKHealthStore.requestAuthorization`, read only, never write), then reads and sends it in the background (observer query, background delivery, anchored queries; an anchor moves only once the hub took the samples). Refused or unavailable, the switch goes back with "Impossible d'activer Santé" and where to allow it in Réglages. Once one is on: "Dernier envoi", "Envoyer maintenant", and "Tout désactiver et l'effacer du hub" (asks first). Unpairing also has the hub forget it. The row's value reads "2 sur 8 activés" |
 | **Journal alimentaire** | Targets, read-only: "100 à 125 g · 2 300 à 2 500 kcal, réglées côté serveur" |
 | **Sessions** | "Afficher les automatisations" default; upload state per computer ("mac : envoyé il y a 5 min") |
 | **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser". "Envoi des mails" (while the hub serves `mail_send`): "L'assistant envoie un mail seulement après que tu as touché Envoyer sur ce mail précis…", one switch per mailbox (off by default; greyed with the hub's `why` where it cannot send), "10 mails par heure au plus · 10 s pour annuler après ta touche", then the sends of the last 30 days (subject, recipients, Envoyé / Pas envoyé / Annulé, the mailbox, when, the files, where the copy and the draft went) |
@@ -2249,7 +2250,7 @@ Savoir, the V1 list of §7.12.14.
 
 **After v1** (designed for, not built first): "Progression" per exercise (Swift Charts:
 load and effort over time); pinned sessions; a "Tendances" strip in Historique;
-menu-bar-only mode; a pipeline Live Activity; Apple Watch app and HealthKit; Azure DevOps host
+menu-bar-only mode; a pipeline Live Activity; an Apple Watch app; Azure DevOps host
 actions through a queue the PC executes; signed handoffs written by the server so
 "Confier à Claude" can run by itself; the V2 list of Savoir (§7.12.14). The decisions
 behind this split are recorded in §18.
@@ -2396,8 +2397,9 @@ is retired: its address (`/guides/<token>/`) redirects to the Lineup web app
 4. **The one-time `space:` pass over the existing reminders is prepared as a script and
    not run.** It ships with backend item B2, defaults to a dry run that prints what it
    would write, and waits for Sam to run it. Until then rule 6 of §2.1 guesses.
-5. **Apple Watch and HealthKit are out of v1.** The Live Activities still show on a
-   paired Watch's Smart Stack with no work (§11.2).
+5. **An Apple Watch app is out of v1.** The Live Activities still show on a
+   paired Watch's Smart Stack with no work (§11.2). HealthKit came after v1, read only, on
+   iPhone and iPad, type by type, sent to the user's hub alone (§9.3, hub-api.md §32).
 
 **Still open**
 

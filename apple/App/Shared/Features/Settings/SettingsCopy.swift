@@ -20,6 +20,7 @@ enum SettingsCopy {
         case .notifications: string("settings.section.notifications")
         case .workout: string("settings.section.workout")
         case .meals: string("settings.section.meals")
+        case .health: HealthCopy.string("health.title")
         case .sessions: string("settings.section.sessions")
         case .assistant: HubCapabilities.savedAssistantName
         case .security: string("settings.section.security")

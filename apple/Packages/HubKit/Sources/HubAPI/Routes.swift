@@ -979,6 +979,30 @@ extension Routes {
         public static func delete(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/goals/\(segment(id))") }
     }
 
+    /// Apple Health (§32): what the app reads from Health on an iPhone or iPad, type by type as the
+    /// person allows it, sent to this hub only. A sample is kept under its id, so every write here
+    /// is safe to send again.
+    public enum Health {
+        public static func page() -> Endpoint<HealthPage> { .get("/health") }
+
+        /// At most `HealthPage.maxBatch` samples; `{"stored": n}` whether they were new or not.
+        public static func samples(_ batch: HealthSampleBatch) -> Endpoint<HealthStored> {
+            .send(.post, "/health/samples", body: batch, timeout: .seconds(60))
+        }
+
+        /// The samples the person deleted in Health; an id the hub never had is ignored.
+        public static func deleted(_ ids: HealthDeleted) -> Endpoint<HealthDeletedCount> {
+            .send(.post, "/health/deleted", body: ids)
+        }
+
+        /// What the hub holds of these types is gone for good (all of them without `types`): the
+        /// person turned them off.
+        public static func forget(_ types: [HealthDataType] = []) -> Endpoint<NoContent> {
+            let query = types.isEmpty ? [] : [QueryItem("types", types.map(\.rawValue).joined(separator: ","))]
+            return .send(.delete, "/health", query: query)
+        }
+    }
+
     /// The Watches screen (§26): searches and prices followed across sites. The hub sends data
     /// only; the app writes the words.
     public enum Watches {

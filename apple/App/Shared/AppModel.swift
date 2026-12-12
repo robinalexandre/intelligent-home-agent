@@ -82,6 +82,10 @@ final class AppModel {
     let haptics = Haptics()
     let notifications = Notifications()
     let location = LocationService()
+    #if os(iOS)
+        /// Apple Health, type by type as the person allows it, sent to this hub only.
+        let health: HealthSync
+    #endif
     let backgroundRefresh = BackgroundRefresh()
     let spotlight = Spotlight()
     let appLock = AppLock()
@@ -120,6 +124,9 @@ final class AppModel {
             client: client, isOffered: { capabilities.offersUpdates },
             proposes: !mode.isMock || UserDefaults.standard.bool(forKey: "UpdateOffer"),
             defaults: DeviceSettingsStorage.defaults)
+        #if os(iOS)
+            health = HealthSync(client: client)
+        #endif
         workout = WorkoutEngine(local: stores.local)
         timers = TimerEngine(local: stores.local)
         let guides = guides
@@ -259,6 +266,9 @@ final class AppModel {
         capabilities.forget()
         serverUpdates.forget()
         chat.forget()
+        #if os(iOS)
+            await health.forgetPairedData()
+        #endif
         await notifications.unregister()
         await spotlight.removeAll()
         PendingWrites.shared?.removeAll()

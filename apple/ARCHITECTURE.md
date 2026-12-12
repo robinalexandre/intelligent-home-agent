@@ -53,7 +53,7 @@ read as `hide_work_titles` (`Preferences.legacyHideTitles`). `apple/PARITY.md` l
 store and surface.
 
 "Hub" stays where it is a code name and not something a person reads: the package
-`HubKit` and its targets (`HubCore`, `HubAPI`, `HubStore`, `HubDesign`, `HubIntents`),
+`HubKit` and its targets (`HubCore`, `HubAPI`, `HubStore`, `HubDesign`, `HubIntents`, and `HubHealth` for the iPhone and iPad's Apple Health sync),
 type prefixes (`HubClient`, `HubImage`), the extension targets (`HubWidgets-iOS`,
 `HubNotificationService`), the URL scheme `hub://`, the API path `/hub/v1`, and the
 launch argument `-HubMock 1`. Older text that says "Hub" for the app means Lineup.
@@ -65,7 +65,7 @@ launch argument `-HubMock 1`. Older text that says "Hub" for the app means Lineu
 | UI | SwiftUI, one codebase for iOS 27.0 and macOS 27.0, built with the iOS 27.2 SDK | One user, a Mac and an iPhone Duo; system components carry the design, and only an app built with the 27.1 SDK or later gets the Duo's system layout (DESIGN §19) |
 | Language | Swift 6, strict concurrency | Actors for the network, the cache and the outbox |
 | Project file | XcodeGen (`apple/project.yml`); the `.xcodeproj` is generated and not committed | Text diffs, no merge conflicts between agents |
-| Shared code | A local Swift package, `HubKit`, with five library targets | `swift test` runs the logic on a Mac without a simulator; app and extensions share it |
+| Shared code | A local Swift package, `HubKit`, with six library targets | `swift test` runs the logic on a Mac without a simulator; app and extensions share it |
 | State | Observation (`@Observable`), one store per domain, injected with `@Environment` | No third-party architecture library |
 | Offline cache | **A file cache of Codable snapshots**, not SwiftData | See §5 |
 | Networking | `URLSession` with async/await, one `actor HubClient` | No dependency |

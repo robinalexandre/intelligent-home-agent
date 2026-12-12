@@ -96,6 +96,8 @@
 	<string>Lineup dit à l’assistant où tu es : à la maison, à un spot, ou à quelle distance. Ta position ne va qu’à ton hub ; si les noms de lieux y sont activés, il la transmet hors de tes lieux à un service de cartes pour nommer l’endroit.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Avec « Toujours », Lineup prévient l’assistant quand tu arrives à un lieu ou le quittes, même fermée. Si tu actives le suivi régulier (désactivé par défaut), elle envoie aussi une position tous les 100 m environ, pour ton historique et un téléphone perdu. Ta position ne va qu’à ton hub ; si les noms de lieux y sont activés, il la transmet hors de tes lieux à un service de cartes pour nommer l’endroit.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Lineup lit dans Santé les types que tu coches dans ses réglages (pas, séances, sommeil, fréquence cardiaque, poids…) pour que l’assistant sache comment tu vas. Ces données ne vont qu’à ton propre hub, jamais à iCloud ni à nous.</string>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Lineup sonne à la fin de tes minuteurs, même quand l’iPhone est en silencieux.</string>
 	<key>NSLocalNetworkUsageDescription</key>
