@@ -44,6 +44,13 @@ Things only the publisher can do, outside the repository:
 - [ ] **A test hub, optional but recommended**: the review notes offer App Review a live hub
   on request. Have one ready with fictional data and a pairing code you can make on the
   day (never your own hub).
+- [ ] **HealthKit on the App ID**: Certificates, Identifiers & Profiles › the app's identifier
+  › Capabilities › HealthKit, with "Background Delivery" ticked, before the first build that
+  carries `com.apple.developer.healthkit` and `com.apple.developer.healthkit.background-delivery`
+  (`apple/Config/Lineup.entitlements`, `LineupLinks.entitlements`). Without it Xcode Cloud's
+  export fails ("provisioning profile doesn't include the entitlement"). Then answer App
+  Store Connect's Health questions: the app reads Health, writes nothing, shares nothing with
+  third parties, and the policy says so ([privacy.md](privacy.md#apple-health)).
 - [ ] **The EU trader status** (Digital Services Act), in App Store Connect › Business:
   without it the app is not distributed in the European Union. A trader's address and
   contact are shown on the store page.
@@ -78,6 +85,7 @@ Checked on 2026-12-08 against the [App Review Guidelines](https://developer.appl
 | 5.1.1(ii), (iii) Permissions | Purpose strings, only what the feature needs | Every purpose string is present and says where the data goes (camera, photos, microphone, Face ID, location when in use and always, AlarmKit, local network) |
 | 5.1.1(v) Account deletion | Deletion in the app when it creates accounts | No account is created. Unpairing deletes the device's token and data |
 | 5.1.2(i) Third-party AI | Disclose where personal data goes, including to a third-party AI, and get permission | The app sends nothing to an AI provider: the user's own hub calls the model provider the user chose, with their own account. Settings › About says so, as do the privacy policy and the review notes. Residual risk: a reviewer may still ask for an in-app consent; the answer is that the user configured that provider on their own server |
+| 5.1.3 Health and health research | Health data not used for advertising or marketing, not stored in iCloud, not shared with third parties without consent; the policy says what is read and why | The app only reads Health, type by type as the user ticks it (Settings › Health, iOS asks for each), writes nothing, and sends what it reads to the user's own hub only: never iCloud, never the publisher, never an ad or analytics SDK. The privacy policy has an "Apple Health" section and the purpose string says the same. Unticking a type, leaving Health or unpairing has the hub delete it. HealthKit and its background delivery are entitlements (`com.apple.developer.healthkit`, `…healthkit.background-delivery`) that need the capability on the App ID. The demo has no Health screen: the review notes say so and offer a test hub where it is on |
 | 1.2 User-generated content | Filtering and reporting for content shared between users | Nothing is shared between users: each person sees only their own hub's data |
 | 5.2.1 Third-party marks | No marks without permission | The description names WhatsApp, Telegram, Home Assistant and Hostinger only to say what Lineup works with (`description_marks.txt`); no AI provider is named, and the name, subtitle, keywords and promotional text carry no mark at all (`forbidden_words.txt`, guideline 2.3.7). In the app, GitHub and Azure DevOps name the sources of the Work lists, and "Claude" the coding agent the user's own computers run (five strings, such as "Confier à Claude…"): they say what the user connected, not who made the app. A reviewer could still ask; then word them generically |
 | Export compliance | Encryption declared | `ITSAppUsesNonExemptEncryption` is `NO`: only Apple's HTTPS stack, the Keychain and a SHA-256 hash, all exempt. No question per build |
@@ -328,36 +336,40 @@ HOW TO REVIEW (iPhone)
 2. Tap "Try the demo" ("Essayer la démo"), the text button under "Pair this device".
 3. The app opens on sample data. A banner at the top of the lists says it is a demo and that nothing is sent.
 4. Every tab can be explored: Today, Work (Pro), Personal (Perso), the assistant's chat, Places, Search. Settings is the gear button at the top of Today.
-5. Settings > About has the privacy policy and support links, and "Leave the demo", which returns to the first screen. The banner has the same button.
+5. Settings > About has the privacy policy and support links, and "Leave the demo" (the banner too).
 The interface follows the device language: English, French, Spanish or Simplified Chinese.
 
 ON THE MAC
-The same "Try the demo" button is in the welcome window. Leave the demo from the banner, or Lineup > Settings (Cmd-,) > About.
+The same "Try the demo" button is in the welcome window; Lineup > Settings (Cmd-,) > About leaves it.
 
 A LIVE SERVER, IF YOU PREFER
-If you would rather pair with a real hub, reply in App Store Connect and we will send the address of a test hub and a pairing code valid during your review.
+Reply in App Store Connect and we will send a test hub's address and a pairing code valid during your review.
 
 THE ASSISTANT AND AI
-The assistant's answers are written by the AI model the user chose on their own server, with their own provider account or a model running on their own machine. The app only shows them. The publisher runs no AI service and receives no content; Settings > About and the privacy policy say so. In the demo the assistant's answers are canned sample text.
+The assistant's answers are written by the AI model the user chose on their own server (their own provider account or a local model). The app only shows them. The publisher runs no AI service and receives no content; the privacy policy says so. In the demo the answers are canned.
+
+HEALTH (iPhone and iPad only)
+Settings > Health appears only when the app is paired with a hub that has it on, so not in the demo: reply and we will send a test hub where it is on. The user ticks each type (steps, workouts, sleep, heart rate, resting heart rate, HRV, weight, active energy) and iOS asks for each. The app only reads Health, never writes, and sends what it reads to the user's own hub only (not to iCloud, not to us), in the background through HealthKit background delivery. Unticking a type deletes it from the hub. It lets the user's assistant answer about their week, sleep and training.
 
 PERMISSIONS
 All optional, asked when the feature is first used:
-- Notifications and alarms: the onboarding's last step (not shown in the demo). Alarms ring kitchen and workout timers.
+- Notifications and alarms: the onboarding's last step (not in the demo). Alarms ring kitchen and workout timers.
 - Camera: photographing a meal, scanning the pairing QR code.
 - Photo library: attaching a photo to a meal.
 - Microphone: a voice message to the assistant.
 - Face ID: optional lock of the work space and of the position history.
-- Location: off by default, turned on by the user in Settings > Devices > Location (or the top of Places). It uses region monitoring for the user's own places, visits and significant location changes, and sends positions only to the user's own hub; the publisher receives none.
+- Location: off by default, turned on in Settings > Devices > Location. Region monitoring, visits and significant changes for the user's own places; positions go only to the user's own hub.
+- Health: see above.
 - Local network: reaching a hub that runs at home.
 
 BACKGROUND MODES
-- location: only for "Regular tracking" ("Suivi régulier"), a switch in Settings > Devices > Location, off by default. When on, the app gets background updates about every 100 m (paused by iOS when still, blue indicator shown) so the history on the user's own server keeps short trips, and that server can give them the phone's last known position, on another device, if it goes silent for hours. Off: no background updates.
-- audio: the spoken cues of a guided workout keep playing while the screen is locked (Personal > a workout programme > start the guided session, then lock the phone).
+- location: only for "Regular tracking" ("Suivi régulier"), a switch in Settings > Devices > Location, off by default: a position about every 100 m (blue indicator shown) for the history on the user's own server and to find a phone that went silent.
+- audio: a guided workout's spoken cues keep playing while the screen is locked.
 - fetch and remote-notification: refresh the lists and widgets when the hub reports a change.
-Notifications are optional: the app works fully without them.
+Notifications are optional.
 
 PUSH NOTIFICATIONS
-A user's hub cannot sign pushes for this app, so, unless it has an Apple push key of its own, it hands them to our push relay (lineup-agent.tech), which signs them and passes them to APNs. The relay gets only a generic text ("Something new for you"), the kind of event, a badge and an opaque reference; the app's Notification Service Extension fetches the real text from the user's own hub. The relay keeps a SHA-256 hash of the push token, declared in App Privacy as Device ID, not linked to the user, not used for tracking.
+Unless the user's hub has an Apple push key of its own, it hands pushes to our push relay (lineup-agent.tech), which signs them and passes them to APNs. The relay gets only a generic text, the kind of event, a badge and an opaque reference; the app's Notification Service Extension fetches the real text from the user's hub. The relay keeps a SHA-256 hash of the push token, declared in App Privacy as Device ID, not linked, not used for tracking.
 
 ENCRYPTION
 Only Apple's HTTPS stack, Keychain and a SHA-256 hash (exempt). ITSAppUsesNonExemptEncryption is NO.

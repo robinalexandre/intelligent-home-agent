@@ -12,6 +12,8 @@ let package = Package(
         .library(name: "HubStore", targets: ["HubStore"]),
         .library(name: "HubDesign", targets: ["HubDesign"]),
         .library(name: "HubIntents", targets: ["HubIntents"]),
+        // Apple Health: what the iPhone and iPad app reads, type by type, and sends to the paired hub.
+        .library(name: "HubHealth", targets: ["HubHealth"]),
         // Developer tools: the component gallery and the Mac snapshot helper, kept out of
         // HubDesign. The apps link the library in every configuration (XcodeGen has no
         // per-configuration package product) but only reach it in Debug (LineupApp).
@@ -43,10 +45,12 @@ let package = Package(
         ),
         .target(name: "HubDesignGallery", dependencies: ["HubDesign"]),
         .target(name: "HubIntents", dependencies: ["HubCore", "HubAPI", "HubStore", "HubDesign"]),
+        .target(name: "HubHealth", dependencies: ["HubCore", "HubAPI"]),
         .testTarget(name: "HubCoreTests", dependencies: ["HubCore", "HubFixtures"]),
         .testTarget(name: "HubAPITests", dependencies: ["HubAPI", "HubCore", "HubFixtures"]),
         .testTarget(name: "HubStoreTests", dependencies: ["HubStore", "HubAPI", "HubCore", "HubFixtures"]),
         .testTarget(name: "HubDesignTests", dependencies: ["HubDesign", "HubDesignGallery"]),
+        .testTarget(name: "HubHealthTests", dependencies: ["HubHealth", "HubAPI", "HubCore"]),
         .testTarget(name: "HubIntentsTests", dependencies: ["HubIntents", "HubStore", "HubAPI", "HubCore", "HubFixtures"]),
     ],
     swiftLanguageModes: [.v6]

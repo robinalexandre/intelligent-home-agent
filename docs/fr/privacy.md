@@ -1,14 +1,13 @@
 ---
 source: docs/privacy.md
-source-sha256: 18411e29fe9c14f8f6e8aba912c9965fcb874df7de516a10cadc48920c9280dd
+source-sha256: 1b06f4d04e6d48c9f03113b934a91837d5d09f161ffd70ca2d1d88ca5627feba
 ---
 
 # Politique de confidentialité de l'app Lineup
 
 *Cette politique couvre l'app Lineup pour iPhone et Mac telle que publiée sur l'App Store,
 ses connexions Google et Microsoft, et ce site. Son éditeur est le vendeur indiqué sur la
-page App Store de l'app. Dernière modification : 9 décembre 2026 (données utilisateur
-Google, données Microsoft, une adresse de contact).*
+page App Store de l'app. Dernière modification : 12 décembre 2026 (Apple Santé).*
 
 ## En bref
 
@@ -29,6 +28,9 @@ Google, données Microsoft, une adresse de contact).*
   le vendons jamais et ne nous en servons jamais pour de la publicité
   ([Données utilisateur Google](#données-utilisateur-google),
   [Données Microsoft](#données-microsoft)).
+- Sur un iPhone ou un iPad, vous pouvez laisser l'app lire des types de données d'Apple
+  Santé, un par un. Elles ne vont qu'à votre hub, jamais à iCloud ni à nous, et votre hub
+  les oublie quand vous désactivez le type ([Apple Santé](#apple-santé)).
 - La démo (« Essayer la démo » sur le premier écran) tourne sur des données d'exemple
   intégrées à l'app et n'envoie rien nulle part.
 
@@ -172,6 +174,41 @@ compte Microsoft ([account.live.com/consent/Manage](https://account.live.com/con
 pour un compte personnel ; [myapps.microsoft.com](https://myapps.microsoft.com) ou votre
 administrateur pour un compte professionnel ou scolaire).
 
+## Apple Santé
+
+Seulement sur un iPhone ou un iPad (Santé n'existe pas sur le Mac), seulement si vous
+l'activez, et seulement pour ce que vous choisissez. Dans Réglages › Santé, vous cochez les
+types un par un : pas, séances, sommeil, fréquence cardiaque, fréquence cardiaque au repos,
+variabilité de la fréquence cardiaque, poids et énergie active. Rien n'est lu dans Santé
+avant que vous cochiez un type, et iOS demande votre accord pour chacun, que vous pouvez
+retirer à tout moment dans Réglages › Santé › Accès aux données et appareils.
+
+- **Où cela va.** Vers votre hub, le serveur que vous hébergez et avec lequel vous avez
+  appairé l'app, et nulle part ailleurs : pas vers iCloud, pas vers nous (l'éditeur), pas
+  vers notre relais de notifications, pas vers une mesure d'audience ou de la publicité, et
+  l'app ne s'en sert jamais pour de la publicité ni du marketing. Votre hub le garde avec vos
+  autres données, dans un fichier à part que seul le hub lit, et s'en sert pour vous
+  répondre : votre assistant le lit quand vous l'interrogez sur votre semaine, votre
+  sommeil, votre entraînement ou votre poids, et quand il écrit un bilan que vous avez
+  demandé. Si vous connectez un compte Withings à votre hub, les deux sont fusionnés sur
+  votre hub.
+- **Ce qui est envoyé.** Les chiffres et leurs instants : par exemple les pas d'une heure,
+  les phases d'une nuit, le sport, la durée, l'énergie, la distance et la fréquence
+  cardiaque moyenne d'une séance, un poids. Jamais votre nom, le nom de votre appareil,
+  l'app d'où vient un chiffre, un lieu ni un dossier médical.
+- **En arrière-plan.** Une fois un type coché, iOS réveille l'app quand de nouvelles
+  données de ce type arrivent, et l'app les envoie à votre hub sans que vous l'ouvriez.
+- **Votre hub et le modèle d'IA.** Ce que lit votre hub, y compris ces données, peut être
+  transmis au fournisseur de modèle d'IA que vous y avez configuré quand vous posez une
+  question qui en a besoin ([Ce que votre hub en fait](#ce-que-votre-hub-en-fait)).
+  Lineup lui-même ne l'envoie jamais à un fournisseur de modèle.
+- **Désactiver.** Décocher un type arrête de le lire et demande à votre hub d'effacer ce
+  qu'il en garde ; « Tout désactiver et l'effacer du hub » le fait pour tous, et désappairer
+  l'appareil demande aussi au hub de les oublier. Ce qui est dans l'app Santé elle-même
+  n'est jamais modifié ni supprimé : Lineup lit seulement, et n'écrit jamais dans Santé. Si
+  votre hub est injoignable à ce moment, vous pouvez effacer les données sur le hub vous-même
+  ([Vos droits et contact](#vos-droits-et-contact)).
+
 ## Notifications
 
 Apple ne livre des notifications à l'app de l'App Store que si elles sont signées avec la
@@ -245,6 +282,8 @@ modifiables à tout moment dans les réglages de votre appareil.
   dernier. Les positions ne vont qu'à votre hub. Si votre téléphone se tait avec le suivi
   régulier activé, votre hub vous le dit dans vos propres discussions, avec cette dernière
   position.
+- **Santé** (iPhone et iPad) : pour lire, type par type, les données que vous cochez dans
+  Réglages › Santé, et les envoyer à votre hub seulement ([Apple Santé](#apple-santé)).
 - **Réseau local** : pour joindre votre hub quand il tourne chez vous, sur votre réseau.
 
 ## La démo

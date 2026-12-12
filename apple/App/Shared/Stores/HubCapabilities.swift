@@ -214,6 +214,7 @@ extension SettingsRoute.Section {
         switch self {
         case .workout: .guides
         case .meals: .meals
+        case .health: .appleHealth
         case .sessions: .sessions
         case .accounts: .accounts
         default: nil

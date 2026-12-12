@@ -13,6 +13,7 @@ extension SettingsRoute.Section {
         case .notifications: "bell.badge.fill"
         case .workout: "figure.strengthtraining.traditional"
         case .meals: "fork.knife"
+        case .health: "heart.fill"
         case .sessions: "text.bubble.fill"
         case .assistant: "sparkles"
         case .security: "lock.fill"
@@ -32,6 +33,7 @@ extension SettingsRoute.Section {
         case .notifications: .hub.statusAttention
         case .workout: .hub.domainSport
         case .meals: .hub.domainMeals
+        case .health: .pink
         case .sessions: .hub.domainHandoffs
         case .assistant: .indigo
         case .security: .hub.statusOk
@@ -48,16 +50,18 @@ extension SettingsRoute.Section {
     /// safe, and the rest.
     static var groups: [[Self]] {
         [
-            [.spaces, .features, .notifications, .appearance], [.accounts], [.workout, .meals, .sessions], [.assistant],
+            [.spaces, .features, .notifications, .appearance], [.accounts], [.workout, .meals, .health, .sessions], [.assistant],
             [.security, .devices, .data], [.updates, .about],
         ]
     }
 
     /// The groups without the sections of a feature the hub does not serve (turned off there).
-    @MainActor static func groups(offered capabilities: HubCapabilities) -> [[Self]] {
+    /// `health`: Santé is on this device and the hub takes it (iPhone and iPad only).
+    @MainActor static func groups(offered capabilities: HubCapabilities, health: Bool = false) -> [[Self]] {
         groups
             .map { group in
                 group.filter { section in
+                    if section == .health { return health }
                     if section == .assistant {
                         return capabilities.offers(Place.assistant) || capabilities.offers(.mainChannels)
                     }

@@ -88,6 +88,35 @@
         }
       }
     },
+    "NSHealthShareUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup reads from Health the types you tick in its settings (steps, workouts, sleep, heart rate, weight…) so your assistant knows how you are doing. This data goes only to your own hub, never to iCloud or to us."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup lee de Salud los tipos que marcas en sus ajustes (pasos, entrenamientos, sueño, frecuencia cardíaca, peso…) para que tu asistente sepa cómo estás. Estos datos solo van a tu propio hub, nunca a iCloud ni a nosotros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup lit dans Santé les types que tu coches dans ses réglages (pas, séances, sommeil, fréquence cardiaque, poids…) pour que l’assistant sache comment tu vas. Ces données ne vont qu’à ton propre hub, jamais à iCloud ni à nous."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup 会从“健康”读取你在其设置中勾选的类型（步数、训练、睡眠、心率、体重等），让助手了解你的状况。这些数据只发送到你自己的 hub，绝不发往 iCloud，也不发给我们。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {

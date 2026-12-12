@@ -5,36 +5,40 @@ HOW TO REVIEW (iPhone)
 2. Tap "Try the demo" ("Essayer la démo"), the text button under "Pair this device".
 3. The app opens on sample data. A banner at the top of the lists says it is a demo and that nothing is sent.
 4. Every tab can be explored: Today, Work (Pro), Personal (Perso), the assistant's chat, Places, Search. Settings is the gear button at the top of Today.
-5. Settings > About has the privacy policy and support links, and "Leave the demo", which returns to the first screen. The banner has the same button.
+5. Settings > About has the privacy policy and support links, and "Leave the demo" (the banner too).
 The interface follows the device language: English, French, Spanish or Simplified Chinese.
 
 ON THE MAC
-The same "Try the demo" button is in the welcome window. Leave the demo from the banner, or Lineup > Settings (Cmd-,) > About.
+The same "Try the demo" button is in the welcome window; Lineup > Settings (Cmd-,) > About leaves it.
 
 A LIVE SERVER, IF YOU PREFER
-If you would rather pair with a real hub, reply in App Store Connect and we will send the address of a test hub and a pairing code valid during your review.
+Reply in App Store Connect and we will send a test hub's address and a pairing code valid during your review.
 
 THE ASSISTANT AND AI
-The assistant's answers are written by the AI model the user chose on their own server, with their own provider account or a model running on their own machine. The app only shows them. The publisher runs no AI service and receives no content; Settings > About and the privacy policy say so. In the demo the assistant's answers are canned sample text.
+The assistant's answers are written by the AI model the user chose on their own server (their own provider account or a local model). The app only shows them. The publisher runs no AI service and receives no content; the privacy policy says so. In the demo the answers are canned.
+
+HEALTH (iPhone and iPad only)
+Settings > Health appears only when the app is paired with a hub that has it on, so not in the demo: reply and we will send a test hub where it is on. The user ticks each type (steps, workouts, sleep, heart rate, resting heart rate, HRV, weight, active energy) and iOS asks for each. The app only reads Health, never writes, and sends what it reads to the user's own hub only (not to iCloud, not to us), in the background through HealthKit background delivery. Unticking a type deletes it from the hub. It lets the user's assistant answer about their week, sleep and training.
 
 PERMISSIONS
 All optional, asked when the feature is first used:
-- Notifications and alarms: the onboarding's last step (not shown in the demo). Alarms ring kitchen and workout timers.
+- Notifications and alarms: the onboarding's last step (not in the demo). Alarms ring kitchen and workout timers.
 - Camera: photographing a meal, scanning the pairing QR code.
 - Photo library: attaching a photo to a meal.
 - Microphone: a voice message to the assistant.
 - Face ID: optional lock of the work space and of the position history.
-- Location: off by default, turned on by the user in Settings > Devices > Location (or the top of Places). It uses region monitoring for the user's own places, visits and significant location changes, and sends positions only to the user's own hub; the publisher receives none.
+- Location: off by default, turned on in Settings > Devices > Location. Region monitoring, visits and significant changes for the user's own places; positions go only to the user's own hub.
+- Health: see above.
 - Local network: reaching a hub that runs at home.
 
 BACKGROUND MODES
-- location: only for "Regular tracking" ("Suivi régulier"), a switch in Settings > Devices > Location, off by default. When on, the app gets background updates about every 100 m (paused by iOS when still, blue indicator shown) so the history on the user's own server keeps short trips, and that server can give them the phone's last known position, on another device, if it goes silent for hours. Off: no background updates.
-- audio: the spoken cues of a guided workout keep playing while the screen is locked (Personal > a workout programme > start the guided session, then lock the phone).
+- location: only for "Regular tracking" ("Suivi régulier"), a switch in Settings > Devices > Location, off by default: a position about every 100 m (blue indicator shown) for the history on the user's own server and to find a phone that went silent.
+- audio: a guided workout's spoken cues keep playing while the screen is locked.
 - fetch and remote-notification: refresh the lists and widgets when the hub reports a change.
-Notifications are optional: the app works fully without them.
+Notifications are optional.
 
 PUSH NOTIFICATIONS
-A user's hub cannot sign pushes for this app, so, unless it has an Apple push key of its own, it hands them to our push relay (lineup-agent.tech), which signs them and passes them to APNs. The relay gets only a generic text ("Something new for you"), the kind of event, a badge and an opaque reference; the app's Notification Service Extension fetches the real text from the user's own hub. The relay keeps a SHA-256 hash of the push token, declared in App Privacy as Device ID, not linked to the user, not used for tracking.
+Unless the user's hub has an Apple push key of its own, it hands pushes to our push relay (lineup-agent.tech), which signs them and passes them to APNs. The relay gets only a generic text, the kind of event, a badge and an opaque reference; the app's Notification Service Extension fetches the real text from the user's hub. The relay keeps a SHA-256 hash of the push token, declared in App Privacy as Device ID, not linked, not used for tracking.
 
 ENCRYPTION
 Only Apple's HTTPS stack, Keychain and a SHA-256 hash (exempt). ITSAppUsesNonExemptEncryption is NO.

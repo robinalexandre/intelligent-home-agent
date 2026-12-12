@@ -72,6 +72,12 @@ struct SettingsSectionView: View {
             case .notifications: NotificationSettings()
             case .workout: WorkoutSettings()
             case .meals: MealsSettings()
+            case .health:
+                #if os(iOS)
+                HealthSettings()
+                #else
+                EmptyView()
+                #endif
             case .sessions: SessionsSettings()
             case .assistant: AssistantSettings()
             case .security: SecuritySettings()
@@ -124,6 +130,8 @@ struct SettingsHome: View {
     @Environment(Router.self) private var router
     @State private var selection: SettingsRoute?
 
+    private var health: HealthSync { model.health }
+
     var body: some View {
         if SettingsDemo.showsLockCover(model: model) {
             NavigationStack {
@@ -157,7 +165,10 @@ struct SettingsHome: View {
             if model.mode.isDemo {
                 LeaveDemoSection()
             }
-            ForEach(Array(SettingsRoute.Section.groups(offered: model.capabilities).enumerated()), id: \.offset) { _, group in
+            ForEach(
+                Array(SettingsRoute.Section.groups(offered: model.capabilities, health: HealthSync.offers(model)).enumerated()),
+                id: \.offset
+            ) { _, group in
                 Section {
                     ForEach(group, id: \.self) { section in
                         PaneLink(value: SettingsRoute.section(section)) {
@@ -209,6 +220,9 @@ struct SettingsHome: View {
                 ? model.serverUpdates.updates?.latest.map { SettingsCopy.string("settings.updates.available \($0.version)") }
                 : nil
         case .about: SettingsAppInfo.shortVersion
+        case .health:
+            health.enabled.isEmpty
+                ? nil : HealthCopy.string("health.home.count \(health.enabled.count) \(HealthDataType.allCases.count)")
         case .workout, .meals, .sessions, .assistant, .features, .accounts: nil
         }
     }

@@ -1,0 +1,222 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "health.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Health" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Salud" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Santé" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "健康" } }
+      }
+    },
+    "health.home.count %lld %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld of %2$lld on" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld de %2$lld activados" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "%1$lld sur %2$lld activés" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已开启 %1$lld/%2$lld" } }
+      }
+    },
+    "health.types.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "What Lineup may read" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lo que Lineup puede leer" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce que Lineup peut lire" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Lineup 可以读取的内容" } }
+      }
+    },
+    "health.types.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tick what you want your assistant to know. Each type asks iOS for your permission, is sent to your own hub only (never to iCloud, never to us) and is forgotten by the hub when you untick it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Marca lo que quieres que tu asistente sepa. Cada tipo pide tu permiso a iOS, se envía solo a tu propio hub (nunca a iCloud ni a nosotros) y el hub lo olvida cuando lo desmarcas." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Coche ce que ton assistant peut savoir. Chaque type demande ton accord à iOS, part vers ton hub seulement (jamais vers iCloud, jamais vers nous) et le hub l’oublie quand tu le décoches." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "勾选你希望助手了解的内容。每一类都会向 iOS 申请你的许可，只发送到你自己的 hub（绝不发往 iCloud，也不发给我们），取消勾选后 hub 会将其忘掉。" } }
+      }
+    },
+    "health.type.steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pasos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步数" } }
+      }
+    },
+    "health.type.workout" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Workouts" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Entrenamientos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Séances de sport" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "训练" } }
+      }
+    },
+    "health.type.sleep" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sleep" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Sueño" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Sommeil" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "睡眠" } }
+      }
+    },
+    "health.type.heart_rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heart rate" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Frecuencia cardíaca" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fréquence cardiaque" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "心率" } }
+      }
+    },
+    "health.type.resting_heart_rate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Resting heart rate" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Frecuencia cardíaca en reposo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Fréquence cardiaque au repos" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "静息心率" } }
+      }
+    },
+    "health.type.hrv" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Heart rate variability" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Variabilidad de la frecuencia cardíaca" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Variabilité de la fréquence cardiaque" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "心率变异性" } }
+      }
+    },
+    "health.type.weight" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Weight" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Peso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Poids" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "体重" } }
+      }
+    },
+    "health.type.active_energy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Active energy" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Energía activa" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Énergie active" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "活动能量" } }
+      }
+    },
+    "health.sync.last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last sent" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Último envío" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Dernier envoi" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "上次发送" } }
+      }
+    },
+    "health.sync.never" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Nothing sent yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no se ha enviado nada" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rien envoyé pour l’instant" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未发送" } }
+      }
+    },
+    "health.sync.now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Send now" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Enviar ahora" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Envoyer maintenant" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "立即发送" } }
+      }
+    },
+    "health.sync.working" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sending…" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Enviando…" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Envoi…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "正在发送…" } }
+      }
+    },
+    "health.sync.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New data is sent in the background when iOS wakes Lineup, usually within the hour. If nothing arrives, check Settings › Health › Data Access & Devices › Lineup." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los datos nuevos se envían en segundo plano cuando iOS despierta Lineup, normalmente en la hora siguiente. Si no llega nada, revisa Ajustes › Salud › Acceso a datos y dispositivos › Lineup." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les nouvelles données partent en arrière-plan quand iOS réveille Lineup, en général dans l’heure. Si rien n’arrive, vérifie Réglages › Santé › Accès aux données et appareils › Lineup." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "iOS 唤醒 Lineup 时，新数据会在后台发送，通常在一小时内。如果没有收到，请检查“设置 › 健康 › 数据访问与设备 › Lineup”。" } }
+      }
+    },
+    "health.off.all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn everything off and delete it from the hub" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desactivar todo y borrarlo del hub" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout désactiver et l’effacer du hub" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部关闭并从 hub 删除" } }
+      }
+    },
+    "health.off.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stops every read and deletes what your hub holds from Apple Health. Your data in the Health app is untouched." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Detiene toda lectura y borra lo que tu hub guarda de Apple Salud. Tus datos en la app Salud no se tocan." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Arrête toute lecture et efface ce que ton hub garde d’Apple Santé. Tes données dans l’app Santé ne sont pas touchées." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "停止所有读取，并删除 hub 中来自苹果健康的数据。“健康”App 中的数据不受影响。" } }
+      }
+    },
+    "health.off.confirm.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off Health?" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Desactivar Salud?" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Désactiver Santé ?" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭健康？" } }
+      }
+    },
+    "health.off.confirm.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn off and delete" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Desactivar y borrar" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Désactiver et effacer" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "关闭并删除" } }
+      }
+    },
+    "health.off.confirm.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Your hub forgets everything it received from Apple Health. This can’t be undone, but you can tick the types again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tu hub olvida todo lo que recibió de Apple Salud. No se puede deshacer, pero puedes volver a marcar los tipos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ton hub oublie tout ce qu’il a reçu d’Apple Santé. C’est définitif, mais tu peux recocher les types." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "你的 hub 会忘掉从苹果健康收到的一切。此操作无法撤销，但你可以重新勾选这些类型。" } }
+      }
+    },
+    "health.refused.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Health could not be turned on" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo activar Salud" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Impossible d’activer Santé" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "无法开启健康" } }
+      }
+    },
+    "health.refused.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Health is not available here, or access was not given. You can allow it in Settings › Health › Data Access & Devices › Lineup." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Salud no está disponible aquí o no se dio acceso. Puedes permitirlo en Ajustes › Salud › Acceso a datos y dispositivos › Lineup." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Santé n’est pas disponible ici, ou l’accès n’a pas été donné. Tu peux l’autoriser dans Réglages › Santé › Accès aux données et appareils › Lineup." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此处无法使用健康，或未授予访问权限。你可以在“设置 › 健康 › 数据访问与设备 › Lineup”中允许。" } }
+      }
+    }
+  },
+  "version" : "1.0"
+}
