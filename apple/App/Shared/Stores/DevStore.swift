@@ -43,6 +43,8 @@ final class DevStore {
     private(set) var checkJobs: [String: Loadable<CheckJob>] = [:]
     /// `GET /dev/prs/{id}/files`, by PR.
     private(set) var pullRequestFiles: [String: Loadable<PullRequestFiles>] = [:]
+    /// `GET /dev/prs/{id}/conversation`, by PR.
+    private(set) var conversations: [String: Loadable<PullRequestConversation>] = [:]
     private(set) var isRefreshing = false
     /// The last proposal for each request, so the handoff sheet reopens on its text at once.
     private(set) var drafts: [HandoffDraftRequest: HandoffDraft] = [:]
@@ -160,6 +162,17 @@ final class DevStore {
 
     func files(pr id: String) -> Loadable<PullRequestFiles> {
         pullRequestFiles[id] ?? .empty
+    }
+
+    /// A GitHub PR's conversation as GitHub shows it now, with the head every action sends back.
+    func loadConversation(pr id: String) async {
+        await repository.load(Routes.Dev.conversation(pr: id), current: conversations[id] ?? .empty) {
+            self.conversations[id] = $0
+        }
+    }
+
+    func conversation(pr id: String) -> Loadable<PullRequestConversation> {
+        conversations[id] ?? .empty
     }
 
     // MARK: Lookups
@@ -283,6 +296,76 @@ final class DevStore {
         if let detail = runDetails[id]?.value {
             runDetails[id] = .fresh(BuildDetail(build: answer.build, steps: [], stepsAvailable: detail.stepsAvailable), at: HubClock.now)
         }
+    }
+
+    // MARK: A PR's conversation and its actions (§7.4), GitHub only, never queued
+
+    // Each names the head commit shown; a push in between answers `409 head_moved`, nothing is
+    // done, and the conversation is read again. After a success, the list is read again too.
+
+    /// `key` is the comment sheet's own, so a second tap on the same text posts once.
+    func comment(pr id: String, _ request: PullRequestCommentRequest, key: String) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(Routes.Dev.comment(pr: id, request, idempotencyKey: key))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        await reloadAfterAction(pr: id)
+    }
+
+    func react(pr id: String, head: String, on target: String, _ reaction: PullRequestReaction) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(
+                Routes.Dev.react(pr: id, PullRequestReactionRequest(head: head, on: target, content: reaction)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        await loadConversation(pr: id)
+    }
+
+    /// `draft` false: ready for review; true: back to draft.
+    func setDraft(pr id: String, head: String, draft: Bool) async throws(APIError) {
+        let answer: PRResponse
+        do throws(APIError) {
+            answer = try await repository.client.send(Routes.Dev.ready(pr: id, PullRequestReadyRequest(head: head, draft: draft)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        edit { $0.replace(answer.pr) }
+        await reloadAfterAction(pr: id)
+    }
+
+    func setState(pr id: String, head: String, _ state: PullRequestStateRequest.State) async throws(APIError) {
+        let answer: PRResponse
+        do throws(APIError) {
+            answer = try await repository.client.send(Routes.Dev.state(pr: id, PullRequestStateRequest(head: head, state: state)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        edit { $0.replace(answer.pr) }
+        await reloadAfterAction(pr: id)
+    }
+
+    private func reloadAfterAction(pr id: String) async {
+        await loadConversation(pr: id)
+        await refresh()
+    }
+
+    /// A push came in between: what the screen shows is read again, the files too.
+    private func reloadAfterRefusal(pr id: String, _ error: APIError) async {
+        guard Self.isHeadMoved(error) else { return }
+        await loadConversation(pr: id)
+        if pullRequestFiles[id] != nil { await loadFiles(pr: id) }
+    }
+
+    /// `409 head_moved`: the PR got a push after the head the app sent.
+    static func isHeadMoved(_ error: APIError) -> Bool {
+        if case .server(_, "head_moved"?, _) = error { return true }
+        return false
     }
 
     // MARK: The handoff sheet (docs/hub-api.md §6.2)

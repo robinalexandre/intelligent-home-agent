@@ -630,6 +630,33 @@ is sent with the draft's `permission_mode`. A push since the files were read
 (`409 head_moved`) says "La PR a reçu un push depuis : recharge ses fichiers." with
 "Recharger les fichiers".
 
+**Conversation** (with the hub's `dev_pr_actions`, API §7.4; GitHub PRs only). A section
+under "Fichiers modifiés", read again when the PR moves: "Cette PR est un brouillon." when
+it is one, then the threads in the order they started. A review thread opens with its
+place in monospaced ("src/a.py, ligne 12 · obsolète"), then its comments, replies indented;
+a conversation comment stands alone. Each comment: author (semibold), "bot", relative time,
+the text as plain quoted lines (never markdown, links not live), its reaction counts as
+small capsules ("👍 2", read "Pouce levé : 2"). Where the server may act (`can_act`):
+"Répondre" under a review thread, "Commenter" and "Réagir à la PR" under the list, and a
+`face.smiling` menu on each comment with GitHub's eight reactions, each read by its name.
+Without it: "Lecture seule : les actions sur GitHub sont coupées sur le serveur." The comment
+sheet ("Commenter sur GitHub", "Répondre sur GitHub") names what it answers, holds the text
+(10 000 characters at most) and "Publier"; its footnote says it is posted on GitHub as you,
+at commit `3f9c012`, and refused if a push comes in between. One key per text. A push in
+between (`409 head_moved`) says inline "La PR a reçu un push entre-temps : rien n’a été
+fait. Regarde-la de nouveau.", reloads the conversation, and a reply or a comment takes the
+new commit for another try; a reaction or a menu action says it in a toast. On the files
+screen of an open PR, a line's numbers (tinted) and its context menu offer "Commenter cette
+ligne": the new line number, or a removed line's old number on the left side, at the files'
+head commit. Every success shows a toast and reads the conversation and the list again.
+
+**Ready, draft, close, reopen.** On an open PR where the server may act, the menu gains a
+section: "Marquer prête pour revue" (`eye`) on a draft, else "Repasser en brouillon"
+(`pencil.circle`), then "Fermer la PR" (`xmark.circle`, destructive). A PR closed lately
+without being merged offers "Rouvrir la PR" in its `ellipsis` menu. Each asks first, the
+dialog naming the PR and the commit: "Fermer widgets #412 sans la fusionner, au commit
+3f9c012 ?"
+
 **Sheets**
 
 - *Acquitter*: optional "Jusqu'au" date, optional note, toggle "Créer aussi un rappel".
@@ -686,6 +713,8 @@ of the PR and run details, and the palette's actions (⌘Return), use these word
   3. The generated text, editable, its steps written for the option picked; then
      "Copier le prompt". PR data is sanitised by the server before it enters the text.
 - *Approuver / Fusionner / Relancer*: confirmation dialog naming the PR and target.
+- *Prête pour revue / Brouillon / Fermer / Rouvrir*: confirmation dialog naming the PR and
+  its head commit (7 characters); "Fermer la PR" is destructive.
 
 **Azure DevOps PRs.** Approuver, Fusionner and Relancer are hidden in v1 (§18): they appear
 neither in the action bar, nor in the menu, nor as a swipe. A caption says "Depuis le
