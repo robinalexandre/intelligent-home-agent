@@ -8,6 +8,8 @@ After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
+# Root units get no HOME, and the Doppler CLI behind scripts/dc refuses to run without one.
+Environment=HOME=/root
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/local/bin/lineup start --boot
