@@ -5,9 +5,11 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { DraftKind, DraftMode } from '../../api/delegate';
+import type { SessionDraftRequest } from '../../api/sessionFeedback';
 import type { Space } from '../../api/types';
 import { ConfirmDialog } from './components';
 import { DelegateSheet } from './DelegateSheet';
+import { SessionSheet } from './SessionSheet';
 import { AckSheet, ParkSheet } from './sheets';
 import { useDevActions } from './useDev';
 
@@ -16,6 +18,7 @@ export type DevSheet =
   | { kind: 'ackRun'; runId: string; title: string }
   | { kind: 'park'; prId: string; ref: string }
   | { kind: 'delegate'; about: { kind: DraftKind; id: string }; mode: DraftMode; space?: Space | undefined }
+  | { kind: 'toSession'; request: SessionDraftRequest }
   | { kind: 'confirm'; title: string; button: string; destructive?: boolean; onConfirm: () => void };
 
 interface DevUiValue {
@@ -52,6 +55,9 @@ export function DevUiProvider({ children }: { children: ReactNode }) {
         break;
       case 'delegate':
         shown = <DelegateSheet about={sheet.about} initialMode={sheet.mode} space={sheet.space} onClose={close} />;
+        break;
+      case 'toSession':
+        shown = <SessionSheet request={sheet.request} onClose={close} />;
         break;
       case 'confirm':
         shown = (

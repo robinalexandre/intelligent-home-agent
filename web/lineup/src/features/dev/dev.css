@@ -326,6 +326,15 @@ a.dev-chip--tint:hover {
   font-size: var(--text-footnote);
   overflow-wrap: anywhere;
 }
+.dev-change__action {
+  justify-self: start;
+  margin-top: var(--space-xxs);
+  padding-inline: 0;
+}
+.dev-session-target {
+  margin: 0;
+  font-weight: 600;
+}
 .dev-quote {
   margin: var(--space-xxs) 0 0;
   padding-left: var(--space-m);

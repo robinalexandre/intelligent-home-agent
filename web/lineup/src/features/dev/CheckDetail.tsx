@@ -10,6 +10,7 @@ import { Link } from 'react-router';
 import { checkJobQuery, type Check, type CheckJob, type PullRequest } from '../../api/dev';
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
+import { offersSessionFeedback } from '../../api/sessionFeedback';
 import { paths } from '../../app/links';
 import { EmptyState, SkeletonRow, type ItemStatus } from '../../design/components';
 import { Icon } from '../../design/Icon';
@@ -30,7 +31,7 @@ import {
 import { useDevCommands } from './commands';
 import { devCopy, formatDuration } from './copy';
 import { Mark } from './DevIcon';
-import { capitalized, checkWord, machineLine, prRef, readsJob, safeUrl } from './model';
+import { capitalized, checkWord, isFinal, machineLine, prRef, readsJob, safeUrl } from './model';
 
 function status(check: Check, job: CheckJob['job'] | undefined): ItemStatus {
   switch (job?.state) {
@@ -110,6 +111,9 @@ export function CheckDetail({ pr, check }: { pr: PullRequest; check: Check }) {
   const completed = parseInstant(job?.job.completed);
   const notGithub = isHubError(query.error, 'not_github');
   const offline = isHubError(query.error, 'offline') || isHubError(query.error, 'timeout');
+  const c = commands.pr(pr);
+  const failedCheck = check.state === 'failed' || check.state === 'broken' || check.state === 'expired';
+  const toSession = offersSessionFeedback() && failedCheck && !isFinal(pr.status);
 
   const entries: MenuEntry[] = link
     ? [
@@ -117,6 +121,10 @@ export function CheckDetail({ pr, check }: { pr: PullRequest; check: Check }) {
         { label: devCopy.action.copyLink, onSelect: () => void commands.actions.copy(link, devCopy.toast.linkCopied) },
       ]
     : [];
+  if (toSession) {
+    if (entries.length > 0) entries.push('separator');
+    entries.push({ label: devCopy.toSession.menuCi, onSelect: () => c.sendCi(check.name) });
+  }
 
   return (
     <article className="dev-detail">
@@ -136,6 +144,11 @@ export function CheckDetail({ pr, check }: { pr: PullRequest; check: Check }) {
       <StateCard status={status(check, job?.job)} sentence={sentence(check, job)}>
         {completed ? <StateLine icon="clock">{devCopy.check.ended(agoAge(completed, now))}</StateLine> : null}
         {reads && job && offline ? <StateLine icon="dot">{devCopy.check.offlineCached}</StateLine> : null}
+        {toSession ? (
+          <StateLine icon="code" action={{ label: devCopy.toSession.action, onClick: () => c.sendCi(check.name) }}>
+            {devCopy.toSession.checkLine}
+          </StateLine>
+        ) : null}
       </StateCard>
 
       {!reads || (notGithub && !job) ? (
