@@ -80,6 +80,14 @@ final class HubCapabilities {
     static var readingPullRequestFiles: Bool { current?.readsPullRequestFiles ?? false }
     static var askingAboutHunks: Bool { current?.asksAboutHunks ?? false }
 
+    /// A GitHub PR's conversation, and reply, comment, react, ready or draft, close and reopen:
+    /// the hub lists `dev_pr_actions` (hub-api.md §7.4).
+    var actsOnPullRequests: Bool {
+        (about?.actsOnPullRequests ?? false) && offers(HubFeature.dev)
+    }
+
+    static var actingOnPullRequests: Bool { current?.actsOnPullRequests ?? false }
+
     /// What the notification buttons may offer: `dev_to_session` only where it is listed.
     func offersButton(_ feature: HubFeature) -> Bool {
         feature == .devToSession ? sendsToSessions : offers(feature)
