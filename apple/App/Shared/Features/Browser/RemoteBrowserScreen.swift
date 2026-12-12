@@ -84,6 +84,9 @@ struct BrowserRowActions: View {
     @State private var opening = false
     @State private var page: BrowserPage?
     @State private var filling: FillRequestItem?
+    /// What the hub says of the exits; nil on a hub without them.
+    @State private var exits: BrowserExits?
+    @State private var editing = false
 
     struct BrowserPage: Identifiable {
         let url: URL
@@ -109,6 +112,18 @@ struct BrowserRowActions: View {
             if fills {
                 Text(BrowserCopy.string("browser.fill.footer")).font(.hub.footnote).foregroundStyle(.secondary)
             }
+            // Only where the hub serves the exits: an older one answers 404 and shows nothing.
+            if exits != nil {
+                Button(BrowserCopy.string("exits.open")) { editing = true }
+                    .font(.hub.footnote.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("browser.exits")
+                Text(BrowserCopy.string("exits.footer")).font(.hub.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .task { exits = try? await model.repository.client.send(Routes.Browser.exits()) }
+        .sheet(isPresented: $editing) {
+            if let exits { BrowserExitsSheet(loaded: exits) }
         }
         .sheet(item: $filling) { item in
             PasswordFillSheet(field: item.field) { _ in }

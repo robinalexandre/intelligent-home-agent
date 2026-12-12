@@ -104,6 +104,8 @@ struct MockDatabase: Sendable {
     var connectorSignIns: [String: ConnectorSignInStart] = [:]
     /// The computers asked to run what the hub signs (Fixtures "handoff-trust").
     var handoffTrust: HandoffTrust = MockServer.demoTrust
+    /// The remote browser's exits and site rules (Fixtures "browser-exits").
+    var browserExits: BrowserExits = MockServer.demoBrowserExits
     /// The remote browser's page: a password field focused on a demo site.
     var loginField = LoginField(field: .password, origin: "https://www.example.com", site: "example.com")
     /// The page asks a two-factor code (a test sets it; a code fill clears it).
