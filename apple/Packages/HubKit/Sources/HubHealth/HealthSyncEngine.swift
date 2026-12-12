@@ -59,6 +59,26 @@ public actor HealthSyncEngine {
         return true
     }
 
+    /// "Allow all": one permission request for every type (iOS's own sheet lets the person choose
+    /// per type), then every switch on and the first upload. iOS never says which reads were
+    /// refused: a refused type simply sends nothing.
+    public func enableAll(_ types: [HealthDataType]) async -> Bool {
+        guard Self.isAvailable, !types.isEmpty else { return false }
+        var read: Set<HKObjectType> = []
+        for type in types { read.formUnion(HealthKitMapping.readTypes(type)) }
+        do {
+            try await store.requestAuthorization(toShare: [], read: read)
+        } catch {
+            return false
+        }
+        for type in types {
+            state.set(type, enabled: true)
+            if observers[type] == nil { observe(type) }
+        }
+        Task { for type in types { _ = await sync(type) } }
+        return true
+    }
+
     /// The person unticked a type: the reads stop, and the hub forgets what it holds of it.
     public func disable(_ type: HealthDataType) async {
         if let query = observers.removeValue(forKey: type) { store.stop(query) }

@@ -139,6 +139,31 @@ struct HealthUploaderTests {
     }
 }
 
+@Suite("Opening Santé by itself, once per hub")
+struct HealthOnboardingTests {
+    private func onboarding() -> HealthOnboarding {
+        HealthOnboarding(defaults: UserDefaults(suiteName: "health-onboarding-\(UUID().uuidString)")!)
+    }
+
+    @Test("Offered once for a hub that serves Health, never again, and again for another hub")
+    func once() {
+        let o = onboarding()
+        #expect(o.shouldOffer(host: "hub.example.com", offered: true, blocked: false))
+        o.markOffered(host: "hub.example.com")
+        #expect(!o.shouldOffer(host: "hub.example.com", offered: true, blocked: false))
+        #expect(o.shouldOffer(host: "other.example.com", offered: true, blocked: false))
+    }
+
+    @Test("Not in the demo or without the feature, and not over another screen: it waits")
+    func conditions() {
+        let o = onboarding()
+        #expect(!o.shouldOffer(host: "hub.example.com", offered: false, blocked: false))
+        #expect(!o.shouldOffer(host: "hub.example.com", offered: true, blocked: true))
+        #expect(!o.shouldOffer(host: "", offered: true, blocked: false))
+        #expect(o.shouldOffer(host: "hub.example.com", offered: true, blocked: false))
+    }
+}
+
 @Suite("What the app remembers of the sync, on this device")
 struct HealthSyncStateTests {
     private func state() -> HealthSyncState {
