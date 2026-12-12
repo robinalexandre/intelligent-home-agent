@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Check, PullRequest, RecentPR } from '../../api/dev';
-import { offersSessionFeedback } from '../../api/sessionFeedback';
+import { offersHunkQuestions, offersPrFiles, offersSessionFeedback } from '../../api/sessionFeedback';
 import { paths } from '../../app/links';
 import { commonCopy } from '../../shared/copy';
 import { agoAge, parseInstant, parseMoment, shortDate } from '../../shared/format';
@@ -219,6 +219,22 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
           )}
         </DetailSection>
       </div>
+
+      {offersPrFiles() && pr.host === 'github' ? (
+        <DetailSection title={devCopy.files.title}>
+          <Link to={{ pathname: paths.pr(pr.id), search: '?files=1' }} className="dev-check__link dev-padded">
+            <span className="dev-check__text">
+              <span className="dev-check__name">{devCopy.files.open}</span>
+              <span className="dev-check__state">
+                {offersHunkQuestions() && !isFinal(pr.status) ? devCopy.files.openDetailAsk : devCopy.files.openDetail}
+              </span>
+            </span>
+            <span className="dev-check__chevron" aria-hidden="true">
+              ›
+            </span>
+          </Link>
+        </DetailSection>
+      ) : null}
 
       {pr.votes.length > 0 ? (
         <DetailSection title={devCopy.detail.votes} count={pr.votes.length}>

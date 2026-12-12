@@ -234,3 +234,58 @@ export function ParkSheet({
     </Discardable>
   );
 }
+
+const QUESTION_LIMIT = 2000;
+
+/** "Demander à la session…" on a hunk: the user's question, then the Send to the session sheet. */
+export function AskHunkSheet({
+  path,
+  onCancel,
+  onNext,
+}: {
+  path: string;
+  onCancel: () => void;
+  onNext: (question: string) => void;
+}) {
+  const [question, setQuestion] = useState('');
+  const field = useId();
+  const asked = question.trim();
+  return (
+    <Discardable dirty={question !== ''} onClose={onCancel}>
+      {(cancel) => (
+        <Modal
+          title={devCopy.files.askTitle}
+          onCancel={cancel}
+          footer={
+            <>
+              <button type="button" className="button" onClick={cancel} data-dismiss>
+                {commonCopy.cancel}
+              </button>
+              <button type="button" className="button button--primary" onClick={() => onNext(asked)} disabled={asked === ''}>
+                {devCopy.files.askNext}
+              </button>
+            </>
+          }
+        >
+          <p className="dev-sheet__subject t-mono">{path}</p>
+          <div className="field">
+            <label className="field__label" htmlFor={field}>
+              {devCopy.files.question}
+            </label>
+            <textarea
+              id={field}
+              className="field__input dev-textarea"
+              rows={4}
+              maxLength={QUESTION_LIMIT}
+              placeholder={devCopy.files.questionPlaceholder}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value.slice(0, QUESTION_LIMIT))}
+              data-autofocus
+            />
+            <p className="field__help">{devCopy.files.askFootnote}</p>
+          </div>
+        </Modal>
+      )}
+    </Discardable>
+  );
+}

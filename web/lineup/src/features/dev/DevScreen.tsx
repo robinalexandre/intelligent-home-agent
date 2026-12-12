@@ -7,6 +7,7 @@
 
 import { useLocation, useParams, useSearchParams } from 'react-router';
 import { isHubError } from '../../api/errors';
+import { offersPrFiles } from '../../api/sessionFeedback';
 import { paths } from '../../app/links';
 import { EmptyState, ListDetail } from '../../design/components';
 import { commonCopy, errorMessage } from '../../shared/copy';
@@ -19,6 +20,7 @@ import { DevUiProvider } from './DevUi';
 import { useDevKeys } from './keys';
 import { IssueDetail, ReviewDetail, RunDetail } from './OtherDetails';
 import { PullRequestDetail, RecentPRDetail } from './PullRequestDetail';
+import { PullRequestFiles } from './PullRequestFiles';
 import { useDev } from './useDev';
 import './dev.css';
 
@@ -72,7 +74,13 @@ function DevScreenContent({ kind }: { kind: ListKind }) {
   return (
     <ListDetail
       list={<DevList kind={listKind} selectedId={id ?? null} />}
-      detail={id ? <DetailFor kind={kind} id={id} check={search.get('check')} /> : <EmptyState>{commonCopy.nothingSelected}</EmptyState>}
+      detail={
+        id ? (
+          <DetailFor kind={kind} id={id} check={search.get('check')} files={search.get('files') !== null} />
+        ) : (
+          <EmptyState>{commonCopy.nothingSelected}</EmptyState>
+        )
+      }
       hasSelection={id !== undefined}
       backTo={LIST[listKind].path()}
       backLabel={LIST[listKind].title}
@@ -80,7 +88,7 @@ function DevScreenContent({ kind }: { kind: ListKind }) {
   );
 }
 
-function DetailFor({ kind, id, check }: { kind: ListKind; id: string; check: string | null }) {
+function DetailFor({ kind, id, check, files }: { kind: ListKind; id: string; check: string | null; files: boolean }) {
   const query = useDev();
   const data = query.data?.data;
   if (!data) {
@@ -108,6 +116,7 @@ function DetailFor({ kind, id, check }: { kind: ListKind; id: string; check: str
           const item = pr.checks.find((c) => c.name === check);
           return item ? <CheckDetail key={`${pr.id}/${item.name}`} pr={pr} check={item} /> : missing;
         }
+        if (files && offersPrFiles() && pr.host === 'github') return <PullRequestFiles key={`${pr.id}/files`} pr={pr} />;
         return <PullRequestDetail key={pr.id} pr={pr} />;
       }
       const recent = data.recent.find((item) => item.id === id);

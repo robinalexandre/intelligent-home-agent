@@ -242,6 +242,39 @@ export interface CheckJob {
   fetched: Instant | null;
 }
 
+/** One hunk of a file's diff; each line keeps its mark (` `, `+`, `-` or `\`). */
+export interface DiffHunk {
+  index: number;
+  old_start: number;
+  old_lines: number;
+  new_start: number;
+  new_lines: number;
+  section: string;
+  lines: string[];
+}
+
+export interface ChangedFile {
+  path: string;
+  previous_path: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+  hunks: DiffHunk[];
+  /** A binary file, or one GitHub gives no diff for. */
+  no_patch: boolean;
+  truncated: boolean;
+}
+
+/** `GET /dev/prs/{id}/files` (feature `dev_pr_files`): a GitHub PR's files at its head commit. */
+export interface PullRequestFiles {
+  head: string;
+  base: string;
+  files: ChangedFile[];
+  changed_files: number;
+  truncated: boolean;
+  fetched: Instant | null;
+}
+
 const enc = encodeURIComponent;
 
 // --- Reads ---------------------------------------------------------------------------------
@@ -286,6 +319,15 @@ export function checkJobQuery(client: HubClient, prId: string, name: string, sta
     queryKey: ['dev', 'check', prId, name, state] as const,
     queryFn: () => client.request<CheckJob>(`/dev/prs/${enc(prId)}/checks/${enc(name)}`),
     staleTime: 20_000,
+  });
+}
+
+export function prFilesQuery(client: HubClient, prId: string, updated: string) {
+  return queryOptions({
+    // The PR's `updated` is in the key: a push reads its files again.
+    queryKey: ['dev', 'files', prId, updated] as const,
+    queryFn: () => client.request<PullRequestFiles>(`/dev/prs/${enc(prId)}/files`),
+    staleTime: 60_000,
   });
 }
 

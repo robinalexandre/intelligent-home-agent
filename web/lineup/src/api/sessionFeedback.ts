@@ -12,7 +12,14 @@ import { HubError } from './errors';
 import type { SessionSummary } from './overview';
 
 export type DraftAboutKind = 'pr' | 'build';
-export type FeedbackTopic = 'ci' | 'comment' | 'conflict';
+export type FeedbackTopic = 'ci' | 'comment' | 'conflict' | 'hunk';
+
+/** A hunk of `GET /dev/prs/{id}/files`, at the head commit those files were read at. */
+export interface HunkRef {
+  path: string;
+  index: number;
+  head: string;
+}
 
 export interface SessionDraftRequest {
   about: { kind: DraftAboutKind; id: string };
@@ -21,7 +28,12 @@ export interface SessionDraftRequest {
   check?: string;
   /** `comment`: the change's `text` exactly as `GET /dev` served it. */
   comment?: string;
+  /** `hunk`: the hunk asked about, and the user's own question (none: explain it). */
+  hunk?: HunkRef;
+  question?: string;
 }
+
+export type PermissionMode = 'default' | 'acceptEdits' | 'plan';
 
 export interface SessionStart {
   machine: string;
@@ -42,6 +54,8 @@ export interface SessionDraft {
   reason: string | null;
   can_send: boolean;
   refusal: string | null;
+  /** The mode the message must run in (`plan` for a question: the session changes nothing). */
+  permission_mode?: PermissionMode;
 }
 
 /** The part of a queued `Command` (§8.4) this flow shows. */
@@ -60,22 +74,33 @@ export function offersSessionFeedback(): boolean {
   return features !== undefined && ['dev', 'sessions_remote', 'dev_to_session'].every((name) => features.includes(name));
 }
 
+/** The server can show a GitHub PR's files, and take a question about one of their hunks. */
+export function offersPrFiles(): boolean {
+  return aboutStore.get().features?.includes('dev_pr_files') === true;
+}
+
+export function offersHunkQuestions(): boolean {
+  return offersSessionFeedback() && offersPrFiles();
+}
+
 export function draftSessionMessage(client: HubClient, request: SessionDraftRequest) {
   return client.request<SessionDraft>('/sessions/remote/draft', { method: 'POST', body: request, idempotencyKey: false });
 }
 
-export function sendToSession(client: HubClient, sessionId: string, text: string, key = newIdempotencyKey()) {
+const withMode = (mode: PermissionMode | undefined) => (mode ? { permission_mode: mode } : {});
+
+export function sendToSession(client: HubClient, sessionId: string, text: string, key = newIdempotencyKey(), mode?: PermissionMode) {
   return client.request<{ command: QueuedCommand }>('/sessions/remote/send', {
     method: 'POST',
-    body: { session_id: sessionId, text },
+    body: { session_id: sessionId, text, ...withMode(mode) },
     idempotencyKey: key,
   });
 }
 
-export function startSession(client: HubClient, start: SessionStart, text: string, key = newIdempotencyKey()) {
+export function startSession(client: HubClient, start: SessionStart, text: string, key = newIdempotencyKey(), mode?: PermissionMode) {
   return client.request<{ command: QueuedCommand }>('/sessions/remote/start', {
     method: 'POST',
-    body: { machine: start.machine, repo: start.repo, ...(start.branch ? { branch: start.branch } : {}), text },
+    body: { machine: start.machine, repo: start.repo, ...(start.branch ? { branch: start.branch } : {}), text, ...withMode(mode) },
     idempotencyKey: key,
   });
 }
