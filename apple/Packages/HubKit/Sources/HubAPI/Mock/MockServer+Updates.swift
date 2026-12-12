@@ -48,6 +48,12 @@ extension MockServer {
             db.updates.latest = nil
             db.updates.installing = false
         }
+        status.at = Instant.format(db.clock.now)
+        db.updates.status = status
+    }
+
+    /// How an earlier install ended, as the server keeps it, for tests of what the screen shows.
+    public func setUpdateStatus(_ status: UpdateStatus?) {
         db.updates.status = status
     }
 }

@@ -39,6 +39,10 @@ public final class ServerUpdatesStore {
     /// The release the app offers on its own (the sheet), until the person answers.
     public private(set) var proposal: ServerRelease?
     public private(set) var declined: Set<String>
+    /// The end of an install this app followed: news whatever its date.
+    private var finishedHere: UpdateStatus?
+    /// The server version that answered `404` to `POST /updates/check`.
+    private var dailyOnlyVersion: String?
 
     /// Told once when an install ends, whatever its end (`done`, `rolled_back`, `failed`, `broken`).
     @ObservationIgnored public var onFinish: (@MainActor (UpdateStatus) -> Void)?
@@ -55,6 +59,8 @@ public final class ServerUpdatesStore {
 
     nonisolated static let declinedKey = "lineup.updates.declined"
     nonisolated static let checkedKey = "lineup.updates.checked-at"
+    nonisolated static let dailyOnlyKey = "lineup.updates.daily-only"
+    nonisolated static let resultIsNewsFor: TimeInterval = 24 * 3600
 
     /// - Parameters:
     ///   - isOffered: whether the hub's `/about` says it has the updates (API level 2).
@@ -73,6 +79,7 @@ public final class ServerUpdatesStore {
         self.pollInterval = pollInterval
         self.installDeadline = installDeadline
         declined = Set(defaults.stringArray(forKey: Self.declinedKey) ?? [])
+        dailyOnlyVersion = defaults.string(forKey: Self.dailyOnlyKey)
     }
 
     /// The section shows: the hub says it has updates and has not answered `404 not_found`.
@@ -85,10 +92,22 @@ public final class ServerUpdatesStore {
         return .fetching
     }
 
-    /// How the last install ended, once none is under way.
+    /// How the last install ended, while it is news: the server keeps its last status for good.
+    /// Shown when this app followed it to its end, when the server wrote it less than a day ago,
+    /// or, for an install that did not end in `done`, while that release is still the one offered.
     public var lastResult: UpdateStatus? {
         guard let status = updates?.status, status.state.isFinal, installState == nil else { return nil }
-        return status
+        if status == finishedHere || status.isRecent(now: now(), window: Self.resultIsNewsFor) { return status }
+        if status.state != .done, let version = status.version, version == updates?.latest?.version { return status }
+        return nil
+    }
+
+    /// The server answered `404` to `POST /updates/check`: it looks once a day only, so the screen
+    /// says so instead of offering a search. Tied to the version it was seen on: an update brings
+    /// the search back.
+    public var checksOnlyDaily: Bool {
+        guard let current = updates?.current, !current.isEmpty else { return false }
+        return dailyOnlyVersion == current
     }
 
     public var lastChecked: Date? {
@@ -107,7 +126,8 @@ public final class ServerUpdatesStore {
     }
 
     /// "Rechercher une mise à jour": the server looks now (at most every 15 minutes, else it
-    /// answers what it knows). A server without that route is read as usual.
+    /// answers what it knows). A server without that route is read as usual, and nothing counts
+    /// as searched: the screen says it looks once a day instead (`checksOnlyDaily`).
     public func check() async {
         guard isOffered() else { return }
         isWorking = true
@@ -116,9 +136,10 @@ public final class ServerUpdatesStore {
         do {
             accept(try await client.send(Routes.Updates.check()))
             markChecked()
+            noteDailyOnly(false)
         } catch where error.isNotOnThisServer {
             await read()
-            if presence == .present { markChecked() }
+            if presence == .present { noteDailyOnly(true) }
         } catch {
             problem = .error(error)
         }
@@ -144,6 +165,13 @@ public final class ServerUpdatesStore {
 
     private func markChecked() {
         defaults.set(now().timeIntervalSince1970, forKey: Self.checkedKey)
+    }
+
+    private func noteDailyOnly(_ dailyOnly: Bool) {
+        let version = dailyOnly ? updates?.current : nil
+        guard version != dailyOnlyVersion else { return }
+        dailyOnlyVersion = version
+        defaults.set(version, forKey: Self.dailyOnlyKey)
     }
 
     // MARK: Choosing and installing
@@ -231,6 +259,7 @@ public final class ServerUpdatesStore {
         {
             // The server clears its own "asked for" a moment later; the screen need not wait.
             updates?.installing = false
+            finishedHere = status
             onFinish?(status)
             return true
         }
@@ -256,8 +285,10 @@ public final class ServerUpdatesStore {
         if presence == .present, updates?.mode != .never {
             do {
                 accept(try await client.send(Routes.Updates.check()))
+                noteDailyOnly(false)
             } catch where error.isNotOnThisServer {
                 // An older server: what `read` found is all there is.
+                noteDailyOnly(true)
             } catch {
                 return
             }
@@ -288,7 +319,10 @@ public final class ServerUpdatesStore {
         problem = nil
         proposal = nil
         declined = []
+        finishedHere = nil
+        dailyOnlyVersion = nil
         defaults.removeObject(forKey: Self.declinedKey)
         defaults.removeObject(forKey: Self.checkedKey)
+        defaults.removeObject(forKey: Self.dailyOnlyKey)
     }
 }

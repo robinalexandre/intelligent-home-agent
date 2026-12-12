@@ -71,6 +71,15 @@ public struct UpdateStatus: Codable, Hashable, Sendable {
         self.reason = reason
         self.at = at
     }
+
+    /// When the server's root side wrote it; nil when the server left it empty or unreadable.
+    public var date: Date? { at.flatMap(Instant.parse) }
+
+    /// Written less than `window` ago, or ahead of this device's clock. Without a date, never.
+    public func isRecent(now: Date, window: TimeInterval) -> Bool {
+        guard let date else { return false }
+        return now.timeIntervalSince(date) < window
+    }
 }
 
 /// `GET /updates`: what runs, the release to install, and how the last install went.

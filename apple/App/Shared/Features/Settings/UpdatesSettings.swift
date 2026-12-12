@@ -5,7 +5,7 @@ import HubStore
 import SwiftUI
 
 /// Réglages › Mises à jour: the version the server runs, the release waiting with its notes, a
-/// button to look now, the mode, and Install with its live status (hub-api.md §24). Hidden when
+/// button to look now (or, on a server older than that route, that it looks once a day), the mode, and Install with its live status (hub-api.md §24). Hidden when
 /// the hub says no updates (API level below 2); a hub that answers `404 not_found` says so here.
 struct UpdatesSettings: View {
     @Environment(AppModel.self) private var model
@@ -59,19 +59,26 @@ struct UpdatesForm: View {
                     Text(SettingsCopy.string("settings.updates.never_checked"))
                 }
             }
-            Button {
-                Task { await store.check() }
-            } label: {
-                HStack {
-                    Text(SettingsCopy.string(store.isWorking ? "settings.updates.checking" : "settings.updates.check"))
-                    if store.isWorking {
-                        Spacer()
-                        ProgressView()
+            if store.checksOnlyDaily {
+                Text(SettingsCopy.string("settings.updates.check.daily"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("updates.check.daily")
+            } else {
+                Button {
+                    Task { await store.check() }
+                } label: {
+                    HStack {
+                        Text(SettingsCopy.string(store.isWorking ? "settings.updates.checking" : "settings.updates.check"))
+                        if store.isWorking {
+                            Spacer()
+                            ProgressView()
+                        }
                     }
                 }
+                .disabled(store.isWorking || store.installState != nil)
+                .accessibilityIdentifier("updates.check")
             }
-            .disabled(store.isWorking || store.installState != nil)
-            .accessibilityIdentifier("updates.check")
         }
 
         if let latest = updates.latest, ServerVersion.isNewer(latest.version, than: updates.current), !latest.notes.isEmpty {

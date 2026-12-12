@@ -15142,6 +15142,35 @@
         }
       }
     },
+    "settings.updates.check.daily" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This server looks for releases once a day; checking now comes with version 1.6.0."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este servidor busca versiones una vez al día; la búsqueda inmediata llega con la versión 1.6.0."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur cherche les versions une fois par jour ; la recherche immédiate arrive avec la version 1.6.0."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此服务器每天检查一次新版本；1.6.0 版起可立即检查。"
+          }
+        }
+      }
+    },
     "settings.updates.checked" : {
       "extractionState" : "manual",
       "localizations" : {
