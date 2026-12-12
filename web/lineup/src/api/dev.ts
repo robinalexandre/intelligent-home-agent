@@ -470,3 +470,78 @@ export function rerunCheck(client: HubClient, id: string, name: string, key = ne
 export function rerunBuild(client: HubClient, id: string, key = newIdempotencyKey()) {
   return client.request<BuildAnswer>(`/dev/builds/${enc(id)}/rerun`, { method: 'POST', idempotencyKey: key });
 }
+
+// --- A GitHub PR's conversation and its actions (§7.4, feature `dev_pr_actions`) ------------
+
+export const REACTIONS = ['+1', '-1', 'laugh', 'confused', 'heart', 'hooray', 'rocket', 'eyes'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export interface PrComment {
+  id: string;
+  kind: 'issue' | 'review';
+  author: string;
+  bot: boolean;
+  text: string;
+  at: Instant | null;
+  url: string | null;
+  file: string | null;
+  line: number | null;
+  start_line: number | null;
+  side: 'LEFT' | 'RIGHT' | null;
+  reply_to: string | null;
+  outdated: boolean;
+  reactions: Partial<Record<string, number>>;
+}
+
+export interface Conversation {
+  head: string;
+  state: 'open' | 'closed' | 'merged';
+  draft: boolean;
+  author: string;
+  me: string | null;
+  can_act: boolean;
+  comments: PrComment[];
+  truncated: boolean;
+  fetched: Instant | null;
+}
+
+export function conversationQuery(client: HubClient, prId: string, updated: string) {
+  return queryOptions({
+    queryKey: ['dev', 'conversation', prId, updated] as const,
+    queryFn: () => client.request<Conversation>(`/dev/prs/${enc(prId)}/conversation`),
+    staleTime: 15_000,
+  });
+}
+
+export interface CommentBody {
+  head: string;
+  text: string;
+  reply_to?: string;
+  path?: string;
+  line?: number;
+  side?: 'LEFT' | 'RIGHT';
+}
+
+export function postComment(client: HubClient, id: string, body: CommentBody, key = newIdempotencyKey()) {
+  return client.request<{ comment: PrComment | null }>(`/dev/prs/${enc(id)}/comments`, { method: 'POST', body, idempotencyKey: key });
+}
+
+export function postReaction(client: HubClient, id: string, head: string, on: string, content: Reaction, key = newIdempotencyKey()) {
+  return client.request<{ reaction: { on: string; content: Reaction } }>(`/dev/prs/${enc(id)}/reactions`, {
+    method: 'POST',
+    body: { head, on, content },
+    idempotencyKey: key,
+  });
+}
+
+export function setDraft(client: HubClient, id: string, head: string, draft: boolean, key = newIdempotencyKey()) {
+  return client.request<PRAnswer & { draft: boolean }>(`/dev/prs/${enc(id)}/ready`, {
+    method: 'POST',
+    body: { head, draft },
+    idempotencyKey: key,
+  });
+}
+
+export function setPrState(client: HubClient, id: string, head: string, state: 'open' | 'closed', key = newIdempotencyKey()) {
+  return client.request<PRAnswer>(`/dev/prs/${enc(id)}/state`, { method: 'POST', body: { head, state }, idempotencyKey: key });
+}

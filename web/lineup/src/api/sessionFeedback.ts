@@ -79,6 +79,11 @@ export function offersPrFiles(): boolean {
   return aboutStore.get().features?.includes('dev_pr_files') === true;
 }
 
+/** The server reads a GitHub PR's conversation and acts in it (reply, comment, react, ready, close). */
+export function offersPrActions(): boolean {
+  return aboutStore.get().features?.includes('dev_pr_actions') === true;
+}
+
 export function offersHunkQuestions(): boolean {
   return offersSessionFeedback() && offersPrFiles();
 }
