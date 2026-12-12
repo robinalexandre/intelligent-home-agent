@@ -65,6 +65,8 @@ final class AppModel {
     let handoffs: HandoffsStore
     let tasks: TasksStore
     let sessions: SessionsStore
+    /// Talking to a session and starting one from the app, and the prompts waiting (§8.4).
+    let sessionsRemote: SessionsRemoteStore
     let guides: GuidesStore
     let logs: LogsStore
     let meals: MealsStore
@@ -114,6 +116,9 @@ final class AppModel {
         handoffs = HandoffsStore(repository: repository)
         tasks = TasksStore(repository: repository)
         sessions = SessionsStore(repository: repository)
+        sessionsRemote = SessionsRemoteStore(repository: repository)
+        sessionsRemote.isOffered = { capabilities.offers(HubFeature.sessions) && capabilities.offers(HubFeature.sessionsRemote) }
+        sessionsRemote.onAbsent = { capabilities.record(.sessionsRemote, served: false) }
         guides = GuidesStore(repository: repository)
         logs = LogsStore(repository: repository)
         meals = MealsStore(repository: repository)
@@ -195,6 +200,13 @@ final class AppModel {
         // `GET /chat` also tells a hub that does not list its features whether it has the chat.
         let chat = chat
         Task { await chat.refreshOverview() }
+        // There is no push for a prompt yet (§8.4): the badge on Sessions follows a slow poll.
+        Task { [weak sessionsRemote] in
+            while let remote = sessionsRemote, !Task.isCancelled {
+                await remote.refreshPending()
+                try? await Task.sleep(for: .seconds(60))
+            }
+        }
         await repository.stores.cache.applyRetention(now: repository.now())
         watchNetwork()
         async let replay: Void = flushOutbox()
@@ -602,6 +614,7 @@ extension View {
             .environment(model.handoffs)
             .environment(model.tasks)
             .environment(model.sessions)
+            .environment(model.sessionsRemote)
             .environment(model.guides)
             .environment(model.logs)
             .environment(model.meals)

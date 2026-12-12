@@ -599,6 +599,63 @@ public enum Routes {
             if let cursor { query.append(QueryItem("cursor", cursor)) }
             return .get("/sessions/search", query: query)
         }
+
+        /// What the latest run from the app may do in its folder (§8.4); `rights: null` before one reported.
+        public static func rights(_ id: String) -> Endpoint<SessionRightsReport> { .get("/sessions/\(segment(id))/rights") }
+    }
+
+    // MARK: Talking to a session from the app (§8.4)
+
+    /// Feature `sessions_remote`. Sending, starting, answering and turning a computer on need a
+    /// trusted app (`403 untrusted_pairing`, `no_passkey`, `passkey_required` otherwise).
+    public enum SessionsRemote {
+        public static func overview() -> Endpoint<RemoteOverview> { .get("/sessions/remote") }
+
+        public static func setMachine(_ machine: String, enabled: Bool) -> Endpoint<RemoteMachineAnswer> {
+            .send(.put, "/sessions/remote/machines/\(segment(machine))", body: RemoteMachineSwitch(enabled: enabled))
+        }
+
+        /// `201`; `409 remote_off`, `no_runner`, `computer_off`.
+        public static func send(_ message: RemoteSend) -> Endpoint<RemoteCommandAnswer> {
+            .send(.post, "/sessions/remote/send", body: message, creating: true)
+        }
+
+        /// `201`, the new session listed at once; `409 no_repo`, `remote_off`, `no_runner`, `computer_off`.
+        public static func start(_ session: RemoteStart) -> Endpoint<RemoteCommandAnswer> {
+            .send(.post, "/sessions/remote/start", body: session, creating: true)
+        }
+
+        public static func commands(
+            sessionID: String? = nil, machine: String? = nil, active: Bool = false, limit: Int = 50
+        ) -> Endpoint<RemoteCommandsPage> {
+            var query: [QueryItem] = []
+            if let sessionID { query.append(QueryItem("session_id", sessionID)) }
+            if let machine { query.append(QueryItem("machine", machine)) }
+            query.append(QueryItem("active", active ? "true" : "false"))
+            query.append(QueryItem("limit", String(clamp(limit, 1, 200))))
+            return .get("/sessions/remote/commands", query: query)
+        }
+
+        public static func command(_ id: String) -> Endpoint<RemoteCommandAnswer> {
+            .get("/sessions/remote/commands/\(segment(id))")
+        }
+
+        /// A queued one ends `canceled`; a running one gets `stop_requested`; `409 finished` otherwise.
+        public static func cancel(_ id: String) -> Endpoint<RemoteCommandAnswer> {
+            .send(.post, "/sessions/remote/commands/\(segment(id))/cancel")
+        }
+
+        public static func prompts(state: RemotePromptState? = .pending, sessionID: String? = nil) -> Endpoint<RemotePromptsPage> {
+            var query: [QueryItem] = []
+            if let state, state != .unknown { query.append(QueryItem("state", state.rawValue)) }
+            if let sessionID { query.append(QueryItem("session_id", sessionID)) }
+            return .get("/sessions/remote/prompts", query: query)
+        }
+
+        /// `409 answered`, `expired` or `canceled` once it is no longer pending.
+        public static func answer(_ id: String, _ answer: RemoteAnswer) -> Endpoint<RemotePromptAnswer> {
+            .send(.post, "/sessions/remote/prompts/\(segment(id))/answer", body: answer)
+        }
     }
 
     // MARK: Guides, logs, exercise history (§9.1)

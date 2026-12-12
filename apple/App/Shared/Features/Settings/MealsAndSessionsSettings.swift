@@ -85,6 +85,8 @@ struct SessionsSettings: View {
             } footer: {
                 SettingsFooter(SettingsCopy.string("settings.sessions.uploads.footer"))
             }
+
+            SessionsRemoteSettingsSection()
         }
         .task { await settings.refreshOverview() }
     }

@@ -5,8 +5,10 @@ import HubCore
 
 extension MockServer {
     func sessionsRoute(_ request: MockRequest, parts: [String]) throws(APIError) -> MockResponse {
+        if parts.first == "remote" { return try sessionsRemoteRoute(request, parts: Array(parts.dropFirst())) }
         guard request.method == "GET" else { throw .forbidden }
         let id = parts.first ?? ""
+        if parts.count == 2, parts[1] == "rights" { return try sessionRightsRoute(id) }
         switch Self.shape(parts, words: ["facets", "search", "messages"]) {
         case "":
             let filtered = try filterSessions(request)
@@ -87,20 +89,41 @@ extension MockServer {
     }
 
     private func messages(for session: SessionSummary, stream: String) -> [Message] {
+        let replies = stream == "main" ? db.sessionsRemote.replies[session.id] ?? [] : []
         if stream == "main", let page = db.sessionMessages, db.sessionDetail?.session.id == session.id {
-            return page.messages
+            return page.messages + remoteMessages(replies, after: page.messages.last)
         }
-        let lines: [(String, String, String)] = [
-            ("user", "prompt", session.lastPrompt ?? session.title ?? ""),
-            ("assistant", "text", "I'll start by reading the code involved."),
-            ("assistant", "text", "Done. The change is small and the tests pass."),
-        ]
-        return lines.enumerated().compactMap { index, line in
+        // A session started from the app has only what its runs said.
+        let started = db.sessionsRemote.commands.contains { $0.sessionID == session.id && $0.startsSession }
+        let lines: [(String, String, String)] =
+            started
+            ? []
+            : [
+                ("user", "prompt", session.lastPrompt ?? session.title ?? ""),
+                ("assistant", "text", "I'll start by reading the code involved."),
+                ("assistant", "text", "Done. The change is small and the tests pass."),
+            ]
+        return (lines + replies.map { ($0.role, $0.kind, $0.text) }).enumerated().compactMap { index, line in
             MockDatabase.make(
                 Message.self,
                 [
                     "index": index, "ts": Instant.format((session.startedAt ?? db.clock.now).addingTimeInterval(Double(index) * 90)),
                     "role": line.0, "kind": line.1, "text": line.2, "origin": line.0 == "user" ? "human" : nil,
+                    "images": 0,
+                ])
+        }
+    }
+
+    /// What the app's runs added after the fixture's own transcript.
+    private func remoteMessages(_ replies: [(role: String, kind: String, text: String)], after last: Message?) -> [Message] {
+        let start = (last?.index ?? -1) + 1
+        let at = last?.ts ?? db.clock.now
+        return replies.enumerated().compactMap { offset, line in
+            MockDatabase.make(
+                Message.self,
+                [
+                    "index": start + offset, "ts": Instant.format(at.addingTimeInterval(Double(offset + 1) * 30)),
+                    "role": line.role, "kind": line.kind, "text": line.text, "origin": line.role == "user" ? "human" : nil,
                     "images": 0,
                 ])
         }

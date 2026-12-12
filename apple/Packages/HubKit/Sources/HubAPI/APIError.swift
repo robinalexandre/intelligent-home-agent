@@ -280,6 +280,40 @@ extension APIError {
     }
 }
 
+/// Why the hub refused to drive a session (§8.4), as the app says it in words.
+public enum SessionRemoteRefusal: String, Sendable, Hashable, CaseIterable {
+    /// `403`: this device was paired with a browser's code.
+    case untrustedPairing = "untrusted_pairing"
+    /// `403`: this browser has no passkey.
+    case noPasskey = "no_passkey"
+    /// `403`: this browser needs a passkey check first.
+    case passkeyRequired = "passkey_required"
+    /// `409`: the app's switch for the computer is off.
+    case remoteOff = "remote_off"
+    /// `409`: no runner is paired for the computer.
+    case noRunner = "no_runner"
+    /// `409`: the computer's own switch is off.
+    case computerOff = "computer_off"
+    /// `409`: the computer allows no folder for a new session.
+    case noRepo = "no_repo"
+    /// `409`: the prompt was answered, expired or canceled meanwhile.
+    case answered
+    case expired
+    case canceled
+    /// `409`: the message already ended.
+    case finished
+
+    /// The device itself may not drive sessions: no retry helps.
+    public var isTrust: Bool { self == .untrustedPairing || self == .noPasskey || self == .passkeyRequired }
+}
+
+extension APIError {
+    public var sessionRemoteRefusal: SessionRemoteRefusal? {
+        guard case .server(let status, let code?, _) = self, status == 403 || status == 409 else { return nil }
+        return SessionRemoteRefusal(rawValue: code)
+    }
+}
+
 extension APIError {
     /// Why the server refused an install with `409` (`not_latest`, `not_set_up`, `busy`, `refused`).
     public var updateRefusal: UpdateInstallRefusal? {

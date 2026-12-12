@@ -21,6 +21,7 @@ private struct TranscriptContent: View {
     let target: TranscriptTarget
 
     @Environment(SessionsStore.self) private var store
+    @Environment(SessionsRemoteStore.self) private var remote
     @Environment(Router.self) private var router
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.openTranscript) private var openTranscript
@@ -91,6 +92,11 @@ private struct TranscriptContent: View {
                             focusFindOnAppear = false
                             Task { findFocused = true }
                         }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if !target.isAgent, let session, remote.isAvailable {
+                    SessionRemotePanel(session: session) { await refreshTranscript() }
                 }
             }
             .inspectorSheet(isPresented: $showsOutline) {
@@ -526,6 +532,13 @@ private struct TranscriptContent: View {
         }
         if !target.isAgent {
             Divider()
+            if remote.isAvailable {
+                Button {
+                    router.open(.sessions(.rights(id: target.sessionID)))
+                } label: {
+                    Label(SessionsRemoteCopy.string("sessions.remote.rights.title"), systemImage: "checkmark.shield")
+                }
+            }
             Button {
                 showsInfo = true
                 pin.release()
