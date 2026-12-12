@@ -7,7 +7,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import type { Build, DevActivity, Issue, PullRequest, RecentPR, ReviewRequest } from '../../api/dev';
+import type { Build, Deployment, DevActivity, Issue, PullRequest, RecentPR, ReviewRequest } from '../../api/dev';
 import { isHubError } from '../../api/errors';
 import type { Host } from '../../api/types';
 import { paths } from '../../app/links';
@@ -50,6 +50,7 @@ import {
   type PRListItem,
   type PRSectionId,
 } from './model';
+import { deploymentTitle, reviewersLine, useDeployments } from './Deployments';
 import { useDev } from './useDev';
 
 export type ListKind = 'pr' | 'review' | 'run' | 'issue';
@@ -554,15 +555,60 @@ function GroupRows({ repo, header, children }: { repo: string; header?: ReactNod
   );
 }
 
+function DeploymentRow({ item, now, selected }: { item: Deployment; now: Date; selected: boolean }) {
+  const at = parseInstant(item.created);
+  const envs = item.environments.map((env) => env.name).join(', ');
+  const context: ContextPart[] = [
+    ...(item.branch ? [{ text: item.branch, mono: true }] : []),
+    item.can_approve ? { text: devCopy.deployments.yourReview, tone: 'attention' as const } : { text: reviewersLine(item) },
+    { text: envs },
+  ];
+  return (
+    <Frame dimmed={false}>
+      <ItemRow
+        to={paths.deployment(item.id)}
+        title={deploymentTitle(item)}
+        status="attention"
+        asLastSeen={false}
+        context={context}
+        trailing={at ? compactAge(at, now) : null}
+        capsules={hostCapsules('github')}
+        selected={selected}
+      />
+    </Frame>
+  );
+}
+
+function WaitingDeployments({ items, now, selectedId }: { items: Deployment[]; now: Date; selectedId: string | null }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="list-section" aria-label={devCopy.deployments.title}>
+      <h2 className="t-section-header">{devCopy.deployments.title}</h2>
+      <ul className="list-section__rows">
+        {groupByRepo(items, (d) => d.repo).map((group) => (
+          <GroupRows key={group.repo} repo={group.repo}>
+            {group.items.map((item) => (
+              <DeploymentRow key={item.id} item={item} now={now} selected={selectedId === item.id} />
+            ))}
+          </GroupRows>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PipelineList({ selectedId }: { selectedId: string | null }) {
+  const waiting = useDeployments().data?.deployments ?? [];
   return (
     <ListFrame
       title={devCopy.pipelines}
       hosts={(activity) => hostsOf(activity.builds)}
-      isEmpty={(activity) => activity.builds.length === 0}
+      isEmpty={(activity) => activity.builds.length === 0 && waiting.length === 0}
       empty={() => <EmptyState>{devCopy.empty.pipelines}</EmptyState>}
     >
       {(activity, now) => (
+        <>
+        <WaitingDeployments items={waiting} now={now} selectedId={selectedId} />
         <ul className="list-section__rows">
           {groupByRepo(activity.builds, (run) => run.repo).map((group) => (
             <GroupRows key={group.repo} repo={group.repo}>
@@ -572,6 +618,7 @@ export function PipelineList({ selectedId }: { selectedId: string | null }) {
             </GroupRows>
           ))}
         </ul>
+        </>
       )}
     </ListFrame>
   );

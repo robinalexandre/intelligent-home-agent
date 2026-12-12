@@ -5,13 +5,13 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { DraftKind, DraftMode } from '../../api/delegate';
-import type { CommentBody } from '../../api/dev';
+import type { CommentBody, Deployment } from '../../api/dev';
 import type { HunkRef, SessionDraftRequest } from '../../api/sessionFeedback';
 import type { Space } from '../../api/types';
 import { ConfirmDialog } from './components';
 import { DelegateSheet } from './DelegateSheet';
 import { SessionSheet } from './SessionSheet';
-import { AckSheet, AskHunkSheet, CommentSheet, ParkSheet } from './sheets';
+import { AckSheet, AskHunkSheet, CommentSheet, DeploymentReviewSheet, ParkSheet } from './sheets';
 import { useDevActions } from './useDev';
 
 export type DevSheet =
@@ -22,6 +22,7 @@ export type DevSheet =
   | { kind: 'toSession'; request: SessionDraftRequest }
   | { kind: 'askHunk'; prId: string; hunk: HunkRef }
   | { kind: 'comment'; prId: string; subject: string; body: Omit<CommentBody, 'text'> }
+  | { kind: 'deployReview'; deployment: Deployment; state: 'approved' | 'rejected' }
   | { kind: 'confirm'; title: string; button: string; destructive?: boolean; onConfirm: () => void };
 
 interface DevUiValue {
@@ -64,6 +65,9 @@ export function DevUiProvider({ children }: { children: ReactNode }) {
         break;
       case 'comment':
         shown = <CommentSheet prId={sheet.prId} subject={sheet.subject} body={sheet.body} onClose={close} />;
+        break;
+      case 'deployReview':
+        shown = <DeploymentReviewSheet deployment={sheet.deployment} state={sheet.state} onClose={close} />;
         break;
       case 'askHunk': {
         const { prId, hunk } = sheet;

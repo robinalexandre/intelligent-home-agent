@@ -84,6 +84,11 @@ export function offersPrActions(): boolean {
   return aboutStore.get().features?.includes('dev_pr_actions') === true;
 }
 
+/** The server lists GitHub deployments waiting for a review, and reviews them. */
+export function offersDeployments(): boolean {
+  return aboutStore.get().features?.includes('dev_deployments') === true;
+}
+
 export function offersHunkQuestions(): boolean {
   return offersSessionFeedback() && offersPrFiles();
 }

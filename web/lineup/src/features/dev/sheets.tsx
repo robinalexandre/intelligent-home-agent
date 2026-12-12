@@ -6,7 +6,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { newIdempotencyKey } from '../../api/client';
-import { postComment, type AckBody, type CommentBody } from '../../api/dev';
+import { postComment, reviewDeployment, type AckBody, type CommentBody, type Deployment } from '../../api/dev';
 import { hub } from '../../api/hub';
 import { commonCopy } from '../../shared/copy';
 import { useToast } from '../../shared/toast';
@@ -315,6 +315,103 @@ export function CommentSheet({
               </p>
             ) : null}
             <p className="field__help">{devCopy.conversation.postFootnote(body.head.slice(0, 7))}</p>
+          </div>
+        </Modal>
+      )}
+    </Discardable>
+  );
+}
+
+const REVIEW_LIMIT = 1000;
+
+/** Approve or reject a deployment waiting on GitHub (§7.5): the sheet names what is deployed
+ * where and at which commit, and is itself the confirmation. */
+export function DeploymentReviewSheet({
+  deployment,
+  state,
+  onClose,
+}: {
+  deployment: Deployment;
+  state: 'approved' | 'rejected';
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  const [comment, setComment] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const key = useRef(newIdempotencyKey());
+  const field = useId();
+  const mine = deployment.environments.filter((env) => env.can_approve);
+  const names = mine.map((env) => env.name).join(', ');
+  const copy = devCopy.deployments;
+  const send = async () => {
+    if (sending) return;
+    setSending(true);
+    setError(null);
+    try {
+      await reviewDeployment(
+        hub,
+        deployment.id,
+        { head: deployment.head, state, comment: comment.trim(), environments: mine.map((env) => env.id) },
+        key.current,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['dev'] });
+      toast.show({ text: state === 'approved' ? copy.approved(names) : copy.rejected(names) });
+      onClose();
+    } catch (caught) {
+      setError(failureMessage(caught));
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Discardable dirty={comment !== ''} onClose={onClose}>
+      {(cancel) => (
+        <Modal
+          title={state === 'approved' ? copy.approveTitle : copy.rejectTitle}
+          onCancel={cancel}
+          footer={
+            <>
+              <button type="button" className="button" onClick={cancel} data-dismiss>
+                {commonCopy.cancel}
+              </button>
+              <button
+                type="button"
+                className={`button ${state === 'approved' ? 'button--primary' : 'button--destructive'}`}
+                onClick={() => void send()}
+                disabled={sending}
+              >
+                {state === 'approved' ? copy.approve : copy.reject}
+              </button>
+            </>
+          }
+        >
+          <p className="dev-sheet__subject">
+            {copy.question(state, `${deployment.repo} · ${deployment.workflow}`, names, deployment.head.slice(0, 7))}
+          </p>
+          <div className="field">
+            <label className="field__label" htmlFor={field}>
+              {copy.comment}
+            </label>
+            <textarea
+              id={field}
+              className="field__input dev-textarea"
+              rows={3}
+              maxLength={REVIEW_LIMIT}
+              value={comment}
+              onChange={(e) => {
+                setComment(e.target.value.slice(0, REVIEW_LIMIT));
+                key.current = newIdempotencyKey();
+              }}
+              data-autofocus
+            />
+            {error ? (
+              <p className="field__error" role="alert">
+                {error}
+              </p>
+            ) : null}
+            <p className="field__help">{copy.footnote}</p>
           </div>
         </Modal>
       )}

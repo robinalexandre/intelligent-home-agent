@@ -542,6 +542,65 @@ export function setDraft(client: HubClient, id: string, head: string, draft: boo
   });
 }
 
+// --- Deployments waiting for a review (§7.5, feature `dev_deployments`) ---------------------
+
+export interface DeploymentEnvironment {
+  id: number;
+  name: string;
+  url: string | null;
+  can_approve: boolean;
+  wait_timer: number;
+  reviewers: string[];
+}
+
+export interface Deployment {
+  id: string;
+  space: Space;
+  url: string;
+  owner: string;
+  repo: string;
+  run: number;
+  workflow: string;
+  number: number | null;
+  branch: string | null;
+  commit: string;
+  head: string;
+  actor: string | null;
+  event: string | null;
+  created: Instant | null;
+  can_approve: boolean;
+  environments: DeploymentEnvironment[];
+}
+
+export interface Deployments {
+  deployments: Deployment[];
+  can_act: boolean;
+  repos: number;
+  errors: string[];
+  fetched: Instant | null;
+}
+
+export function deploymentsQuery(client: HubClient) {
+  return queryOptions({
+    queryKey: ['dev', 'deployments'] as const,
+    queryFn: () => client.request<Deployments>('/dev/deployments'),
+    staleTime: 30_000,
+  });
+}
+
+export function reviewDeployment(
+  client: HubClient,
+  id: string,
+  body: { head: string; state: 'approved' | 'rejected'; comment: string; environments?: number[] },
+  key = newIdempotencyKey(),
+) {
+  return client.request<{ state: string; environments: number[] }>(`/dev/deployments/${enc(id)}/review`, {
+    method: 'POST',
+    body,
+    idempotencyKey: key,
+  });
+}
+
 export function setPrState(client: HubClient, id: string, head: string, state: 'open' | 'closed', key = newIdempotencyKey()) {
   return client.request<PRAnswer>(`/dev/prs/${enc(id)}/state`, { method: 'POST', body: { head, state }, idempotencyKey: key });
 }

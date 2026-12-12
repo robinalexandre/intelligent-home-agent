@@ -26,6 +26,8 @@ export const DEEP_LINKS = {
   pr: 'pr/:id',
   review: 'review/:id',
   run: 'run/:id',
+  /** A GitHub deployment waiting for a review (the `deploy.waiting` push links here). */
+  deployment: 'deployment/:id',
   issue: 'issue/:id',
   reminder: 'reminder/:id',
   handoff: 'handoff/:id',
@@ -131,6 +133,7 @@ export const paths = {
   pr: (id: string) => `/pr/${enc(id)}`,
   review: (id: string) => `/review/${enc(id)}`,
   run: (id: string) => `/run/${enc(id)}`,
+  deployment: (id: string) => `/deployment/${enc(id)}`,
   issue: (id: string) => `/issue/${enc(id)}`,
   reminder: (id: string) => `/reminder/${enc(id)}`,
   handoff: (id: string) => `/handoff/${enc(id)}`,

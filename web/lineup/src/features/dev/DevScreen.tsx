@@ -15,6 +15,7 @@ import { CheckDetail } from './CheckDetail';
 import { useDevCommands } from './commands';
 import { DetailSkeleton } from './components';
 import { devCopy } from './copy';
+import { DeploymentDetailFor } from './Deployments';
 import { DevList, type ListKind } from './DevLists';
 import { DevUiProvider } from './DevUi';
 import { useDevKeys } from './keys';
@@ -51,15 +52,15 @@ const LIST: Record<ListKind, { readonly title: string; path: () => string }> = {
   },
 };
 
-export function DevScreen({ kind }: { kind: ListKind }) {
+export function DevScreen({ kind, deployment = false }: { kind: ListKind; deployment?: boolean }) {
   return (
     <DevUiProvider>
-      <DevScreenContent kind={kind} />
+      <DevScreenContent kind={kind} deployment={deployment} />
     </DevUiProvider>
   );
 }
 
-function DevScreenContent({ kind }: { kind: ListKind }) {
+function DevScreenContent({ kind, deployment }: { kind: ListKind; deployment: boolean }) {
   const { id } = useParams();
   const [search] = useSearchParams();
   const location = useLocation();
@@ -67,7 +68,7 @@ function DevScreenContent({ kind }: { kind: ListKind }) {
   const commands = useDevCommands();
   const fromPrList = kind === 'review' && (location.state as { list?: unknown } | null)?.list === 'pr';
   const listKind: ListKind = fromPrList ? 'pr' : kind;
-  const detail = id ? { kind, id } : null;
+  const detail = id && !deployment ? { kind, id } : null;
 
   useDevKeys(query.data?.data, detail, commands);
 
@@ -75,7 +76,9 @@ function DevScreenContent({ kind }: { kind: ListKind }) {
     <ListDetail
       list={<DevList kind={listKind} selectedId={id ?? null} />}
       detail={
-        id ? (
+        id && deployment ? (
+          <DeploymentDetailFor id={id} />
+        ) : id ? (
           <DetailFor kind={kind} id={id} check={search.get('check')} files={search.get('files') !== null} />
         ) : (
           <EmptyState>{commonCopy.nothingSelected}</EmptyState>
