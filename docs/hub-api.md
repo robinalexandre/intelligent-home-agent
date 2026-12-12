@@ -1939,7 +1939,10 @@ Command = {
   "created_at": instant, "expires_at": instant,
   "started_at": instant | null, "finished_at": instant | null,
   "detail": "≤500 chars, redacted" | null, // why it failed, or the last news
-  "prompt": Prompt | null        // the prompt waiting for the user, if any
+  "prompt": Prompt | null,       // the prompt waiting for the user, if any
+  "now": false,                  // sent with "send now" (interrupts the turn under way)
+  "attachments": [{"type": "image", "media_type": "image/png", "bytes": 48213}], // [] without
+  "attempts": 1                  // claims so far: above 1 once its computer's runner restarted
 }
 
 Prompt = {
@@ -1964,8 +1967,8 @@ Prompt = {
 |---|---|---|
 | `GET /sessions/remote` | | `{"machines": [RemoteMachine], "queue_hours": {"default": 48, "max": 168}, "prompt_minutes": 30, "permission_modes": ["default", "acceptEdits", "plan"]}`: every computer that sent sessions, has a runner or a switch, by name |
 | `PUT /sessions/remote/machines/{machine}` | `{"enabled": bool}` | `{"machine": RemoteMachine}`. Allowed before a runner is paired |
-| `POST /sessions/remote/send` | `{"session_id": uuid, "text": string (1-20000, line breaks kept), "permission_mode"?: "default" (default) \| "acceptEdits" \| "plan", "expires_in_hours"?: 1-168 (default 48)}`, `Idempotency-Key` | `201 {"command": Command}` for the session's computer. `404` for an unknown session; `409 remote_off`, `no_runner`, `computer_off` |
-| `POST /sessions/remote/start` | `{"machine": string, "repo"?: string (a `repos[].id` of that computer; default its `default` one), "branch"?: string, "text": string (1-20000), "permission_mode"?, "expires_in_hours"?}`, `Idempotency-Key` | `201 {"command": Command}`. The new session is listed at once (`GET /sessions`: open, `interactive`, its title the first line of `text`), before its computer runs it. `422` (`repo`) for a folder the computer does not offer, (`branch`) for anything but a plain branch name; `409 no_repo` when it offers none; `409 remote_off`, `no_runner`, `computer_off` |
+| `POST /sessions/remote/send` | `{"session_id": uuid, "text": string (1-20000, line breaks kept), "permission_mode"?: "default" (default) \| "acceptEdits" \| "plan", "expires_in_hours"?: 1-168 (default 48), "attachments"?: [Image] (≤4), "now"?: bool (default false)}`, `Idempotency-Key` | `201 {"command": Command}` for the session's computer. `404` for an unknown session; `409 remote_off`, `no_runner`, `computer_off`; `422` (`attachments[i]`) for an image refused (below) |
+| `POST /sessions/remote/start` | `{"machine": string, "repo"?: string (a `repos[].id` of that computer; default its `default` one), "branch"?: string, "text": string (1-20000), "permission_mode"?, "expires_in_hours"?, "attachments"?: [Image] (≤4)}`, `Idempotency-Key` | `201 {"command": Command}`. The new session is listed at once (`GET /sessions`: open, `interactive`, its title the first line of `text`), before its computer runs it. `422` (`repo`) for a folder the computer does not offer, (`branch`) for anything but a plain branch name; `409 no_repo` when it offers none; `409 remote_off`, `no_runner`, `computer_off` |
 | `GET /sessions/remote/commands?session_id=&machine=&active=true\|false&limit=` | `limit` 1-200 (default 50) | `{"commands": [Command]}`, newest first; `active=true` keeps `queued` and `running` |
 | `GET /sessions/remote/commands/{id}` | | `{"command": Command}` |
 | `POST /sessions/remote/commands/{id}/cancel` | | `{"command": Command}`: a queued one is `canceled`; a running one gets `stop_requested` and ends `canceled` once its computer stopped it; `409 finished` otherwise |
@@ -1978,18 +1981,39 @@ Prompt = {
   session behind.
 - **Held on the computer.** A message for a session open in a terminal (or an IDE) stays
   `queued` with `held: "open_in_terminal"` until that terminal session ends: two writers to
-  one transcript would lose messages. `held: "busy"` while another message to the same
-  session runs, or the computer runs as many as it takes at once.
+  one transcript would lose messages. `held: "busy"` while the session's running process
+  has another permission mode, or the computer runs as many processes as it takes at once.
 - **Permission prompts and questions** (`kind` `permission`, `question` for Claude's
   `AskUserQuestion`, `plan` for `ExitPlanMode`) wait 30 minutes (`expires_at`), then
   `expired`: the computer answers Claude with a deny. Nothing is ever allowed without the
   user's `allow`. A question asked while its command ended is `canceled`.
 - **What comes back is redacted.** `summary`, `detail` and the questions were masked by the
   runner, then by the hub, with the rules of §8.1; the transcript comes through §8.2.
-- **Text kept only while needed.** A command's `text` goes once it ended; commands and
-  their prompts are deleted 30 days after they ended. A run whose computer stopped
-  reporting for 6 hours is `failed` (its computer's later word still counts), and so is a
-  run its runner's poll no longer lists 2 minutes after the claim (the runner restarted).
+- **Text kept only while needed.** A command's `text` and its images go once it ended;
+  commands and their prompts are deleted 30 days after they ended. A run whose computer
+  stopped reporting for 6 hours is `failed` (its computer's later word still counts).
+- **Each message reaches Claude once.** Every command carries a `message_uuid` the hub
+  chose; the runner writes the message to Claude Code under that uuid, and Claude Code's
+  transcript keeps it. A run its runner's poll no longer lists 2 minutes after the claim
+  (the runner restarted) goes back to `queued` with its text, images and uuid (`detail`
+  says so, `attempts` counts the claims, its expiry pushed to at least an hour on). The
+  next claim (`attempt` 2) looks for that uuid in the session's transcript first: found,
+  the command ends `done` without running again; absent, it is sent again under the same
+  uuid. A run stopped from the app is `canceled` instead, and past 3 claims it is `failed`.
+  A requeued message that expires says Claude may have taken it.
+- **Images** (`Image = {"type": "image", "media_type": "image/png" | "image/jpeg" |
+  "image/gif" | "image/webp", "data": base64}`): at most 4, each at most 3 750 000 bytes
+  decoded (what Claude takes), the body at most about 20 MB. The type is read from the
+  image's own bytes and must be the `media_type` given (`422` otherwise: an SVG, a file
+  renamed, base64 that does not decode). The app gets them back listed without their data
+  (`attachments`); only the runner's claim carries the data, and the runner checks each
+  again before it reaches Claude as an image block of the user message.
+- **A message while a turn runs.** A message to a session whose Claude Code process still
+  runs on its computer (a turn under way, or the few minutes the process is kept after a
+  turn) goes into that same process: Claude takes it after the turn under way, or, with
+  `now: true`, right away (the runner interrupts the turn, which ends `done` with `detail`
+  "Interrupted by a newer message."). Another `permission_mode` than the running
+  process's waits (`held: "busy"`) until it ends. `now` is ignored when nothing runs.
 - Poll the command (`GET …/commands/{id}`) or the prompts while a session is shown; there
   is no push for a prompt yet.
 
@@ -2041,8 +2065,17 @@ computer's `machine`; every body carries `machine`, which must be the token's, e
 
 ```json
 RunnerCommand = {"id": "rc_…", "kind": "send" | "start", "session_id": "3f2a…", "repo": "widgets" | null,
-                 "branch": null, "text": "…", "permission_mode": "default", "expires_at": instant}
+                 "branch": null, "text": "…", "permission_mode": "default", "expires_at": instant,
+                 "message_uuid": "9c1e…uuid",  // the uuid the message goes to Claude Code under
+                 "attempt": 1,                 // the claim this is; above 1 after a restart
+                 "now": false,                 // interrupt the turn under way
+                 "attachments": [{"type": "image", "media_type": "image/png",
+                                  "bytes": 48213}]}  // in the claim's answer, with "data" (base64)
 ```
+
+`message_uuid` may be `null` in a poll for a command queued before the hub knew it; the
+claim always gives one. A runner older than these fields ignores them and runs the text
+alone.
 
 ### 8.5 A pull request's or a run's news sent to its session
 

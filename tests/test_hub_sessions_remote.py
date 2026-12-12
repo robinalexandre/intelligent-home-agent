@@ -1,5 +1,6 @@
 """Driving a session from the app (hub_sessions_remote.py, docs/hub-api.md §8.4)."""
 
+import base64
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -487,11 +488,14 @@ def test_a_run_whose_computer_goes_quiet_fails(client, app_token, uploader, runn
     assert event(client, runner, command["id"], "done").json()["state"] == "done"
 
 
-def test_a_run_its_runner_no_longer_lists_fails(client, app_token, uploader, runner):
+def test_a_run_its_runner_no_longer_lists_goes_back_under_the_same_uuid(
+    client, app_token, uploader, runner
+):
     a_session(client, uploader)
     ready(client, app_token, runner)
     command = send(client, app_token).json()["command"]
-    claim(client, runner, command["id"])
+    first = claim(client, runner, command["id"]).json()["command"]
+    assert first["attempt"] == 1
     later(client, minutes=3)
     # A switch said by hand lists no runs: nothing changes.
     client.post(
@@ -506,10 +510,106 @@ def test_a_run_its_runner_no_longer_lists_fails(client, app_token, uploader, run
         get(client, app_token, f"/sessions/remote/commands/{command['id']}")["command"]["state"]
         == "running"
     )
-    # The runner restarted: its loop no longer lists it.
+    # The runner restarted: its loop no longer lists it. It goes back to the queue, its text
+    # and uuid kept, so the new runner checks the transcript before sending it again.
+    answer = poll(client, runner, running=[])
+    found = get(client, app_token, f"/sessions/remote/commands/{command['id']}")["command"]
+    assert found["state"] == "queued" and found["text"] == "Run the tests again"
+    assert found["attempts"] == 1 and "restarted" in found["detail"]
+    assert answer["commands"] == [] or answer["commands"][0]["attempt"] == 2
+    again = poll(client, runner)["commands"][0]
+    assert again["attempt"] == 2 and again["message_uuid"] == first["message_uuid"]
+    # The old run's word no longer counts; the new claim gets it under the same uuid.
+    assert code_of(event(client, runner, command["id"], "done"), 409) == "not_yours"
+    second = claim(client, runner, command["id"], run_id="run-0002-zzzz").json()["command"]
+    assert second["attempt"] == 2 and second["message_uuid"] == first["message_uuid"]
+    # Restarted again and again: past MAX_ATTEMPTS it failed.
+    for run_id in ("run-0003-zzzz",):
+        later(client, minutes=6)
+        poll(client, runner, running=[])
+        claim(client, runner, command["id"], run_id=run_id)
+    later(client, minutes=9)
     poll(client, runner, running=[])
     found = get(client, app_token, f"/sessions/remote/commands/{command['id']}")["command"]
-    assert found["state"] == "failed"
+    assert found["state"] == "failed" and found["text"] is None
+
+
+def test_a_stopped_run_whose_runner_restarted_is_not_queued_again(
+    client, app_token, uploader, runner
+):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    client.post(
+        f"{BASE}/sessions/remote/commands/{command['id']}/cancel", headers=bearer(app_token)
+    )
+    later(client, minutes=3)
+    poll(client, runner, running=[])
+    found = get(client, app_token, f"/sessions/remote/commands/{command['id']}")["command"]
+    assert found["state"] == "canceled"
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def image(data: bytes = PNG, media_type: str = "image/png") -> dict:
+    return {"type": "image", "media_type": media_type, "data": base64.b64encode(data).decode()}
+
+
+def test_images_go_to_the_claim_only_and_leave_with_the_command(
+    client, app_token, uploader, runner
+):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    queued = send(client, app_token, attachments=[image(), image(JPEG, "image/jpeg")], now=True)
+    assert queued.status_code == 201, queued.text
+    command = queued.json()["command"]
+    assert command["now"] is True
+    assert command["attachments"] == [
+        {"type": "image", "media_type": "image/png", "bytes": len(PNG)},
+        {"type": "image", "media_type": "image/jpeg", "bytes": len(JPEG)},
+    ]
+    listed = poll(client, runner)["commands"][0]
+    assert listed["now"] is True and "data" not in listed["attachments"][0]
+    claimed = claim(client, runner, command["id"]).json()["command"]
+    assert [base64.b64decode(a["data"]) for a in claimed["attachments"]] == [PNG, JPEG]
+    event(client, runner, command["id"], "done")
+    store = client.app.state.hub_sessions
+    left = store._db.execute("SELECT COUNT(*) FROM remote_attachments").fetchone()[0]
+    assert left == 0
+
+
+@pytest.mark.parametrize(
+    "attachments",
+    [
+        [image(JPEG, "image/png")],
+        [image(b"<svg onload=alert(1)>", "image/png")],
+        [{"type": "image", "media_type": "image/svg+xml", "data": "PHN2Zy8+"}],
+        [{"type": "image", "media_type": "image/png", "data": "not base64!"}],
+        [{"type": "file", "media_type": "image/png", "data": ""}],
+        [image()] * 5,
+        "image",
+    ],
+)
+def test_an_image_is_checked_on_its_bytes(client, app_token, uploader, runner, attachments):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    assert code_of(send(client, app_token, attachments=attachments), 422) == "invalid"
+    assert code_of(start(client, app_token, attachments=attachments), 422) == "invalid"
+
+
+def test_an_image_too_large_is_refused(client, app_token, uploader, runner, monkeypatch):
+    from lineup_agent import hub_sessions_remote
+
+    monkeypatch.setattr(hub_sessions_remote, "MAX_IMAGE_BYTES", 40)
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    assert send(client, app_token, attachments=[image()]).status_code == 201
+    big = image(PNG + b"\x00" * 64)
+    assert code_of(send(client, app_token, attachments=[big]), 422) == "invalid"
+    assert code_of(send(client, app_token, now="yes"), 422) == "invalid"
 
 
 # --- A new session ----------------------------------------------------------------------
@@ -531,6 +631,10 @@ def test_a_new_session_is_listed_open_at_once(client, app_token, uploader, runne
     assert listed[0]["open"] is True and listed[0]["kind"] == "interactive"
     assert listed[0]["title"] == "Add a CSV export" and listed[0]["machine"] == "mac"
     runner_command = poll(client, runner)["commands"][0]
+    message_uuid = runner_command.pop("message_uuid")
+    assert re.fullmatch(
+        r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", message_uuid
+    )
     assert runner_command == {
         "id": command["id"],
         "kind": "start",
@@ -540,6 +644,9 @@ def test_a_new_session_is_listed_open_at_once(client, app_token, uploader, runne
         "text": "Add a CSV export",
         "permission_mode": "acceptEdits",
         "expires_at": command["expires_at"],
+        "attempt": 1,
+        "now": False,
+        "attachments": [],
     }
     # The uploader's headless transcript (entrypoint sdk-cli) still counts as interactive.
     body = {

@@ -724,6 +724,20 @@ _SCHEMA = (
         rights TEXT NOT NULL
     );
     """,
+    # Each message delivered once (stream-json input): its uuid, its claims, its images.
+    """
+    ALTER TABLE remote_commands ADD COLUMN message_uuid TEXT;
+    ALTER TABLE remote_commands ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE remote_commands ADD COLUMN send_now INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE remote_commands ADD COLUMN attachments TEXT NOT NULL DEFAULT '[]';
+    CREATE TABLE remote_attachments (
+        command_id TEXT NOT NULL,
+        idx INTEGER NOT NULL,
+        media_type TEXT NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (command_id, idx)
+    );
+    """,
 )
 
 _SUMMARY_COLUMNS = (

@@ -17,6 +17,8 @@ native Windows Python). docs/sessions.md and docs/hub-api.md §8.4 describe it.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import contextlib
 import importlib.util
 import json
@@ -34,8 +36,13 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable
 
-VERSION = "1.0"
+VERSION = "1.1"
 POLL_WAIT = 25
+# A Claude Code process stays this long after its last turn, for a follow-up.
+KEEP_ALIVE = 180.0
+MAX_IMAGES = 4
+MAX_IMAGE_BYTES = 3_750_000
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 # A prompt waits 30 minutes on the hub; the hook waits a little longer, then denies.
 PROMPT_WAIT = 31 * 60
 PROGRESS_EVERY = 20.0
@@ -48,6 +55,7 @@ COMMAND_ID = re.compile(r"rc_[0-9a-f]{16}")
 PROMPT_ID = re.compile(r"rp_[0-9a-f]{16}")
 RUN_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
 SESSION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+MESSAGE_UUID = SESSION_ID
 REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}")
 # What Claude Code must not inherit from the shell that started the runner: a nested
@@ -274,211 +282,554 @@ def _quote(value: str) -> str:
     return shlex.quote(value)
 
 
-def hook_command(command_id: str, run_id: str, home: Path) -> str:
-    """The PermissionRequest hook of one run: this script, asked about that run only, with
-    the runner's own folder (its token and hub)."""
+def hook_command(command_id: str, run_id: str, home: Path, live: str | None = None) -> str:
+    """The PermissionRequest hook of one Claude Code process: this script, with the
+    runner's own folder (its token and hub). ``live`` names the process's state file, which
+    says the command whose turn runs; ``--command`` and ``--run`` are its first one."""
     script = str(Path(__file__).resolve())
-    return " ".join(
-        [
-            _quote(sys.executable),
-            "-I",
-            _quote(script),
-            "permission",
-            "--command",
-            command_id,
-            "--run",
-            run_id,
-            "--home",
-            _quote(str(home)),
-        ]
-    )
+    parts = [
+        _quote(sys.executable),
+        "-I",
+        _quote(script),
+        "permission",
+        "--command",
+        command_id,
+        "--run",
+        run_id,
+    ]
+    if live is not None:
+        parts += ["--live", live]
+    return " ".join([*parts, "--home", _quote(str(home))])
 
 
-def claude_args(claude: str, command: dict[str, Any], settings_file: Path) -> list[str]:
-    """The command line: fixed flags and checked values only. The user's text goes on
-    stdin, never here, so nothing they type is read as an option or by a shell."""
+def claude_args(
+    claude: str, command: dict[str, Any], settings_file: Path, resume: bool | None = None
+) -> list[str]:
+    """The command line: fixed flags and checked values only. The user's messages go on
+    stdin as stream-json lines, never here, so nothing they type is read as an option or
+    by a shell. ``resume`` continues the session (a send, or a start whose transcript is
+    already here after a restart)."""
     mode = command["permission_mode"]
     if mode not in MODES:
         raise RuntimeError(f"permission mode {mode!r} refused")
     session_id = command["session_id"]
     if not SESSION_ID.fullmatch(session_id):
         raise RuntimeError("not a session id")
-    args = [claude, "-p", "--output-format", "stream-json", "--verbose"]
+    resume = command["kind"] == "send" if resume is None else resume
+    args = [claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json"]
+    args += ["--verbose", "--replay-user-messages"]
     args += ["--permission-mode", mode, "--settings", str(settings_file)]
-    args += ["--resume", session_id] if command["kind"] == "send" else ["--session-id", session_id]
+    args += ["--resume", session_id] if resume else ["--session-id", session_id]
     return args
 
 
-class Run:
-    """One command running: its Claude Code process, watched until it ends."""
+# --- What goes in on stdin ---------------------------------------------------------------
 
-    def __init__(self, runner: Runner, command: dict[str, Any], run_id: str) -> None:
-        self.runner, self.command, self.run_id = runner, command, run_id
-        self.process: subprocess.Popen | None = None
-        self.stop = threading.Event()
-        self.thread = threading.Thread(target=self._main, daemon=True)
+
+def image_type(data: bytes) -> str | None:
+    """The image type its first bytes say, whatever the hub declared."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def images_of(command: dict[str, Any]) -> list[dict[str, Any]]:
+    """The command's images as Claude's image blocks, each checked again here: base64, a
+    PNG, JPEG, GIF or WebP by its own bytes, within the size cap."""
+    raw = command.get("attachments") or []
+    if not isinstance(raw, list) or len(raw) > MAX_IMAGES:
+        raise RuntimeError("too many images")
+    blocks = []
+    for item in raw:
+        if not isinstance(item, dict) or item.get("type") != "image":
+            raise RuntimeError("an attachment that is not an image")
+        data = item.get("data")
+        if not isinstance(data, str) or len(data) > (MAX_IMAGE_BYTES // 3 + 1) * 4:
+            raise RuntimeError("an image without its data, or too large")
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise RuntimeError("an image that is not base64") from None
+        kind = image_type(decoded)
+        if not decoded or len(decoded) > MAX_IMAGE_BYTES or kind is None:
+            raise RuntimeError("an image of an unknown type, or too large")
+        if kind != item.get("media_type"):
+            raise RuntimeError("an image whose bytes are not the type it says")
+        blocks.append(
+            {"type": "image", "source": {"type": "base64", "media_type": kind, "data": data}}
+        )
+    return blocks
+
+
+def user_line(session_id: str, message_uuid: str, text: str, images: list[dict[str, Any]]) -> bytes:
+    """One user message of Claude Code's stream-json input, under the command's uuid: the
+    transcript keeps that uuid, which is how a restarted runner tells it was taken."""
+    content: list[dict[str, Any]] = [{"type": "text", "text": text}, *images]
+    message = {
+        "type": "user",
+        "message": {"role": "user", "content": content},
+        "parent_tool_use_id": None,
+        "session_id": session_id,
+        "uuid": message_uuid,
+    }
+    return json.dumps(message).encode("ascii") + b"\n"
+
+
+def interrupt_line(request_id: str) -> bytes:
+    """The control request that ends the turn under way (what the Agent SDK's
+    ``interrupt()`` sends); the messages written after it start the next turn."""
+    request = {
+        "type": "control_request",
+        "request_id": request_id,
+        "request": {"subtype": "interrupt"},
+    }
+    return json.dumps(request).encode("ascii") + b"\n"
+
+
+def taken_in_transcript(paths: Any, session_id: str, message_uuid: str) -> bool:
+    """Whether the session's transcript on this computer holds the user message written
+    under ``message_uuid``: Claude took it, so it is never sent again."""
+    if not SESSION_ID.fullmatch(session_id) or not MESSAGE_UUID.fullmatch(message_uuid):
+        return False
+    needle = message_uuid.encode("ascii")
+    for transcript in paths.projects.glob(f"*/{session_id}.jsonl"):
+        try:
+            with transcript.open("rb") as fh:
+                for raw in fh:
+                    if needle not in raw:
+                        continue
+                    with contextlib.suppress(ValueError):
+                        entry = json.loads(raw)
+                        if not isinstance(entry, dict) or entry.get("type") != "user":
+                            continue
+                        if entry.get("uuid") == message_uuid:
+                            return True
+                        # A message whose turn was interrupted before it ran is listed as
+                        # dropped by the interruption's own entry: Claude had it too.
+                        dropped = entry.get("droppedPromptUuids")
+                        if isinstance(dropped, list) and message_uuid in dropped:
+                            return True
+        except OSError:
+            continue
+    return False
+
+
+def has_transcript(paths: Any, session_id: str) -> bool:
+    return any(paths.projects.glob(f"*/{session_id}.jsonl"))
+
+
+class Delivery:
+    """One command handed to a Claude Code process: its message, under its uuid, and how
+    far Claude got with it (written, taken, ended)."""
+
+    def __init__(self, command: dict[str, Any], run_id: str) -> None:
+        self.command, self.run_id = command, run_id
+        given = command.get("message_uuid")
+        self.uuid = given if isinstance(given, str) and MESSAGE_UUID.fullmatch(given) else None
+        self.uuid = self.uuid or str(uuid.uuid4())
+        attempt = command.get("attempt")
+        self.attempt = attempt if isinstance(attempt, int) and attempt > 0 else 1
+        self.written_at: float | None = None
+        self.taken = False
+        # Its turn was cut by a "send now" message written after it.
+        self.interrupted = False
+        # (state, detail) once Claude ended it, reported by the process's own thread.
+        self.outcome: tuple[str, str | None] | None = None
+        self.reported = False
 
     @property
     def id(self) -> str:
         return self.command["id"]
 
+    @property
+    def active(self) -> bool:
+        return self.outcome is None
+
+
+def folder_for(runner: Runner, command: dict[str, Any]) -> str:
+    """Where a command runs: the folder its session started in (a send), or an allowed
+    folder, in the branch's worktree when it names one (a start)."""
+    config = runner.config
+    if command["kind"] == "send":
+        cwd = session_cwd(runner.paths, command["session_id"])
+        if cwd is None:
+            raise RuntimeError("this session's transcript is not on this computer")
+        if not os.path.isdir(cwd) or not allowed(config, cwd):
+            raise RuntimeError("this session worked outside the folders allowed here")
+        return cwd
+    repo = command.get("repo") or config.get("default")
+    if not isinstance(repo, str) or repo not in config["repos"]:
+        raise RuntimeError("this folder is not allowed here")
+    folder = config["repos"][repo]
+    if not os.path.isdir(folder):
+        raise RuntimeError("this folder is gone")
+    branch = command.get("branch")
+    if branch:
+        folder = worktree_for(folder, branch)
+        if not allowed(config, folder):
+            raise RuntimeError("that branch's worktree is outside the folders allowed here")
+    return folder
+
+
+def tell(
+    runner: Runner, delivery: Delivery, name: str, detail: str | None = None, **extra: Any
+) -> bool:
+    """One event of a command to the hub; answers whether the app asked to stop it."""
+    body: dict[str, Any] = {"run_id": delivery.run_id, "event": name, **extra}
+    if detail:
+        body["detail"] = su.clean_line(detail, 500)
+    try:
+        answer = runner.hub.call(
+            "POST", f"/sessions/remote/runner/commands/{delivery.id}/events", body
+        )
+    except (su.HubError, su.Unreachable) as error:
+        log(runner.files, f"{delivery.id}: event {name}: {error}")
+        return False
+    return bool(answer.get("stop"))
+
+
+class Live:
+    """One Claude Code process for one session, fed stream-json on a stdin it keeps open:
+    a message sent while a turn runs is written into it (Claude takes it after the turn,
+    or at once after an interrupt with "send now"), and the process stays a few minutes
+    after its last turn so a follow-up skips the startup."""
+
+    def __init__(self, runner: Runner, first: Delivery) -> None:
+        self.runner, self.first = runner, first
+        self.session_id: str = first.command["session_id"]
+        self.mode: str = first.command["permission_mode"]
+        self.key = first.id
+        self.deliveries: list[Delivery] = [first]
+        self.lock = threading.Lock()
+        self.process: subprocess.Popen | None = None
+        self.stops: set[str] = set()
+        self.closing = False
+        self.lifecycle = False
+        self.interrupts = 0
+        self.rights: dict[str, Any] | None = None
+        self.thread = threading.Thread(target=self._main, daemon=True)
+
     def start(self) -> None:
         self.thread.start()
 
-    def _event(
-        self, name: str, detail: str | None = None, rights: dict[str, Any] | None = None
-    ) -> bool:
-        """Tells the hub; answers whether the app asked to stop."""
-        body: dict[str, Any] = {"run_id": self.run_id, "event": name}
-        if detail:
-            body["detail"] = su.clean_line(detail, 500)
-        if rights is not None:
-            body["rights"] = rights
-        try:
-            answer = self.runner.hub.call(
-                "POST", f"/sessions/remote/runner/commands/{self.id}/events", body
-            )
-        except (su.HubError, su.Unreachable) as error:
-            log(self.runner.files, f"{self.id}: event {name}: {error}")
-            return False
-        return bool(answer.get("stop"))
+    @property
+    def files(self) -> Files:
+        return self.runner.files
 
-    def folder(self) -> str:
-        config, command = self.runner.config, self.command
-        if command["kind"] == "send":
-            cwd = session_cwd(self.runner.paths, command["session_id"])
-            if cwd is None:
-                raise RuntimeError("this session's transcript is not on this computer")
-            if not os.path.isdir(cwd) or not allowed(config, cwd):
-                raise RuntimeError("this session worked outside the folders allowed here")
-            return cwd
-        repo = command.get("repo") or config.get("default")
-        if not isinstance(repo, str) or repo not in config["repos"]:
-            raise RuntimeError("this folder is not allowed here")
-        folder = config["repos"][repo]
-        if not os.path.isdir(folder):
-            raise RuntimeError("this folder is gone")
-        branch = command.get("branch")
-        if branch:
-            folder = worktree_for(folder, branch)
-            if not allowed(config, folder):
-                raise RuntimeError("that branch's worktree is outside the folders allowed here")
-        return folder
+    @property
+    def state_file(self) -> Path:
+        return self.files.runs / f"{self.key}.live.json"
+
+    def active_ids(self) -> list[str]:
+        with self.lock:
+            return [d.id for d in self.deliveries if not d.reported]
+
+    def accepts(self, command: dict[str, Any]) -> bool:
+        """A message for this process's session that it can take now."""
+        process = self.process
+        return (
+            command["kind"] == "send"
+            and command["permission_mode"] == self.mode
+            and not self.closing
+            and process is not None
+            and process.poll() is None
+        )
+
+    def idle(self) -> bool:
+        with self.lock:
+            return all(not d.active for d in self.deliveries)
+
+    def close(self) -> None:
+        """Ends the process once it has nothing left: its stdin closed, Claude exits."""
+        with self.lock:
+            if self.closing:
+                return
+            self.closing = True
+            stdin = self.process.stdin if self.process is not None else None
+        if stdin is not None:
+            with contextlib.suppress(OSError):
+                stdin.close()
+
+    def stop(self, command_id: str) -> None:
+        with self.lock:
+            if any(d.id == command_id for d in self.deliveries):
+                self.stops.add(command_id)
+
+    # --- Writing ---------------------------------------------------------------------
+
+    def _write(self, delivery: Delivery, interrupt: bool) -> bool:
+        """Under the lock: the message on stdin, an interrupt first for "send now"."""
+        process = self.process
+        if self.closing or process is None or process.stdin is None or process.poll() is not None:
+            return False
+        line = user_line(
+            self.session_id,
+            delivery.uuid,
+            str(delivery.command["text"]),
+            images_of(delivery.command),
+        )
+        try:
+            if interrupt:
+                self.interrupts += 1
+                process.stdin.write(interrupt_line(f"lineup-{self.interrupts}"))
+                for other in self.deliveries:
+                    if other is not delivery and other.active:
+                        other.interrupted = True
+            process.stdin.write(line)
+            process.stdin.flush()
+        except OSError:
+            return False
+        delivery.written_at = time.monotonic()
+        return True
+
+    def add(self, delivery: Delivery) -> bool:
+        """A message for the running process; False when it can no longer take one."""
+        with self.lock:
+            busy = any(d.active and d.written_at is not None for d in self.deliveries)
+            self.deliveries.append(delivery)
+            try:
+                written = self._write(
+                    delivery, interrupt=busy and delivery.command.get("now") is True
+                )
+            except RuntimeError as error:
+                delivery.outcome = ("failed", str(error))
+                written = True
+            if not written:
+                self.deliveries.remove(delivery)
+                return False
+        self._save_state()
+        if tell(self.runner, delivery, "started", rights=self.rights) and delivery.active:
+            self.stop(delivery.id)
+        return True
+
+    def _save_state(self) -> None:
+        """The command the permission hook asks about: the turn under way."""
+        with self.lock:
+            open_ones = [d for d in self.deliveries if d.active and d.written_at is not None]
+            taken = [d for d in open_ones if d.taken]
+            current = (taken or open_ones or [self.first])[0]
+            state = {"command": current.id, "run": current.run_id}
+        with contextlib.suppress(OSError):
+            su.write_json(self.state_file, state)
+
+    # --- Reading ---------------------------------------------------------------------
+
+    def _find(self, message_uuid: Any) -> Delivery | None:
+        for delivery in self.deliveries:
+            if delivery.uuid == message_uuid:
+                return delivery
+        return None
+
+    def on_event(self, event: dict[str, Any]) -> None:
+        """One line of Claude Code's stream-json output. Only the messages under this
+        runner's uuids count: a plugin or a hook may start turns of its own."""
+        kind = event.get("type")
+        changed = False
+        with self.lock:
+            if kind == "user":
+                delivery = self._find(event.get("uuid"))
+                if delivery is not None and not delivery.taken:
+                    delivery.taken = changed = True
+            elif kind == "command_lifecycle":
+                self.lifecycle = True
+                delivery = self._find(event.get("command_uuid"))
+                state = event.get("state")
+                if delivery is not None and delivery.active:
+                    if state == "started" and not delivery.taken:
+                        delivery.taken = changed = True
+                    elif state == "completed":
+                        delivery.taken = True
+                        delivery.outcome = ("done", None)
+                        changed = True
+                    elif state in ("cancelled", "canceled"):
+                        delivery.taken = True
+                        delivery.outcome = ("done", "Interrupted by a newer message.")
+                        changed = True
+            elif kind == "result" and not self.lifecycle:
+                # Without lifecycle events, a turn's end ends the messages it took.
+                failed = event.get("is_error") is True
+                subtype = event.get("subtype")
+                for delivery in self.deliveries:
+                    if delivery.active and delivery.taken:
+                        if delivery.interrupted:
+                            delivery.outcome = ("done", "Interrupted by a newer message.")
+                        elif failed:
+                            delivery.outcome = ("failed", f"Claude Code ended: {subtype}")
+                        else:
+                            delivery.outcome = ("done", None)
+                        changed = True
+        if changed:
+            self._save_state()
+
+    def _read(self, stream: Any) -> None:
+        for raw in stream:
+            with contextlib.suppress(ValueError):
+                event = json.loads(raw)
+                if isinstance(event, dict):
+                    self.on_event(event)
+
+    # --- The process -----------------------------------------------------------------
+
+    def _settings(self, cwd: str) -> dict[str, Any]:
+        hook = hook_command(self.first.id, self.first.run_id, self.files.home, live=self.key)
+        hooks = {
+            "PermissionRequest": [
+                {
+                    "matcher": "*",
+                    "hooks": [{"type": "command", "command": hook, "timeout": PROMPT_WAIT + 60}],
+                }
+            ]
+        }
+        return {"hooks": hooks}
 
     def _main(self) -> None:
-        files = self.runner.files
-        settings_file = files.runs / f"{self.id}.settings.json"
-        errors_file = files.runs / f"{self.id}.stderr"
+        files = self.files
+        settings_file = files.runs / f"{self.key}.settings.json"
+        errors_file = files.runs / f"{self.key}.stderr"
         try:
-            cwd = self.folder()
+            cwd = folder_for(self.runner, self.first.command)
             su.private_dir(files.runs)
-            hooks = {
-                "PermissionRequest": [
-                    {
-                        "matcher": "*",
-                        "hooks": [
-                            {
-                                "type": "command",
-                                "command": hook_command(self.id, self.run_id, files.home),
-                                "timeout": PROMPT_WAIT + 60,
-                            }
-                        ],
-                    }
-                ]
-            }
-            su.write_json(settings_file, {"hooks": hooks})
-            args = claude_args(self.runner.claude, self.command, settings_file)
-            # The rights the session gets from its folder, for the app's page about them.
-            rights = rights_of(
-                cwd, self.runner.config, self.command["permission_mode"], {"hooks": hooks}
+            settings = self._settings(cwd)
+            su.write_json(settings_file, settings)
+            resume = self.first.command["kind"] == "send" or has_transcript(
+                self.runner.paths, self.session_id
             )
-            if self._event("started", rights=rights):
-                self.stop.set()
-            env = run_env(os.environ)
+            args = claude_args(self.runner.claude, self.first.command, settings_file, resume)
+            # The rights the session gets from its folder, for the app's page about them.
+            self.rights = rights_of(cwd, self.runner.config, self.mode, settings)
+            if tell(self.runner, self.first, "started", rights=self.rights):
+                self.stop(self.first.id)
             fd = os.open(str(errors_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as errors:
                 self.process = subprocess.Popen(  # noqa: S603 (claude_args: checked values)
                     args,
                     cwd=cwd,
-                    env=env,
+                    env=run_env(os.environ),
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=errors,
                     **spawn_options(),
                 )
-                outcome = self._watch(self.process)
-            if outcome == "done":
-                self._finish("done", None)
-            elif outcome == "canceled":
-                self._finish("canceled", "Stopped from the app.")
-            else:
-                self._finish("failed", outcome or self._stderr_tail(errors_file))
+                with self.lock:
+                    try:
+                        written = self._write(self.first, interrupt=False)
+                    except RuntimeError as error:
+                        self.first.outcome = ("failed", str(error))
+                        written = True
+                if not written:
+                    self.first.outcome = ("failed", "Claude Code did not take the message.")
+                self._save_state()
+                reader = threading.Thread(
+                    target=self._read, args=(self.process.stdout,), daemon=True
+                )
+                reader.start()
+                ending = self._watch(self.process)
+                reader.join(5)
+            self._settle(ending, errors_file)
         except Exception as error:  # noqa: BLE001 (any failure ends the run, told to the app)
-            log(files, f"{self.id}: {type(error).__name__}: {error}")
-            self._finish("failed", str(error))
+            log(files, f"{self.key}: {type(error).__name__}: {error}")
+            with self.lock:
+                for delivery in self.deliveries:
+                    if delivery.active:
+                        delivery.outcome = ("failed", str(error))
+            self._report()
         finally:
-            for path in (settings_file, errors_file):
+            with self.lock:
+                self.closing = True
+            for path in (settings_file, errors_file, self.state_file):
                 with contextlib.suppress(OSError):
                     path.unlink()
 
     def _watch(self, process: subprocess.Popen) -> str | None:
-        """Feeds the text, reads the events, tells the hub how it goes; ``done``,
-        ``canceled``, or what went wrong."""
-        assert process.stdin is not None and process.stdout is not None
-        text = str(self.command.get("text") or "")
-        try:
-            process.stdin.write(text.encode("utf-8", "replace"))
-            process.stdin.close()
-        except OSError:
-            pass
-        result: dict[str, Any] = {}
-        reader = threading.Thread(target=_read_events, args=(process.stdout, result), daemon=True)
-        reader.start()
-        deadline = time.monotonic() + 60 * self.runner.max_minutes
-        last = time.monotonic()
+        """Watches the process until it exits: stops asked from the app, the time limit,
+        progress every PROGRESS_EVERY seconds, ended messages reported as they end, and the
+        stdin closed once nothing is left past the keep-alive. Answers why it ended early:
+        ``canceled``, the time limit, or None."""
+        last = idle_since = time.monotonic()
+        limit = 60 * self.runner.max_minutes
         while process.poll() is None:
-            time.sleep(0.5)
-            if self.stop.is_set():
+            time.sleep(0.2)
+            now = time.monotonic()
+            if self.stops:
                 _end(process)
                 return "canceled"
-            if time.monotonic() > deadline:
+            self._report()
+            with self.lock:
+                active = [d for d in self.deliveries if d.active]
+            if active:
+                idle_since = now
+                oldest = min(d.written_at or now for d in active)
+                if now - oldest > limit:
+                    _end(process)
+                    return f"stopped after {self.runner.max_minutes} minutes"
+                if now - last >= PROGRESS_EVERY:
+                    last = now
+                    self.runner.upload()
+                    for delivery in active:
+                        if tell(self.runner, delivery, "progress"):
+                            self.stop(delivery.id)
+            elif not self.closing and (
+                now - idle_since >= self.runner.keep_alive
+                or open_in_a_terminal(self.runner.paths, self.session_id, self.runner.own_pids())
+            ):
+                self.close()
+            elif self.closing and now - idle_since >= self.runner.keep_alive + 15:
                 _end(process)
-                return f"stopped after {self.runner.max_minutes} minutes"
-            if time.monotonic() - last >= PROGRESS_EVERY:
-                last = time.monotonic()
-                self.runner.upload()
-                if self._event("progress"):
-                    self.stop.set()
-        reader.join(5)
-        if process.returncode == 0 and not result.get("is_error"):
-            return "done"
-        subtype = result.get("subtype")
-        return f"Claude Code ended: {subtype}" if subtype else None
+        return None
 
-    def _stderr_tail(self, path: Path) -> str:
-        try:
-            raw = path.read_bytes()[-2000:]
-        except OSError:
-            return "Claude Code failed"
-        lines = [line for line in raw.decode("utf-8", "replace").splitlines() if line.strip()]
-        return su.clean_line(lines[-1], 300) if lines else "Claude Code failed"
-
-    def _finish(self, state: str, detail: str | None) -> None:
-        self.runner.upload()
-        self._event(state, detail)
-
-
-def _read_events(stream: Any, result: dict[str, Any]) -> None:
-    """Claude Code's stream-json: only the final result is kept (no text is read here; the
-    transcript carries it)."""
-    for raw in stream:
-        with contextlib.suppress(ValueError):
-            event = json.loads(raw)
-            if isinstance(event, dict) and event.get("type") == "result":
-                result.clear()
-                result.update(
-                    {"is_error": event.get("is_error") is True, "subtype": event.get("subtype")}
+    def _settle(self, ending: str | None, errors_file: Path) -> None:
+        """The process ended: every message still open gets its outcome. One Claude took
+        ends as the process did; one it never took failed (the transcript checked first,
+        in case the stream lost its echo)."""
+        code = self.process.returncode if self.process is not None else None
+        tail = _stderr_tail(errors_file)
+        with self.lock:
+            for delivery in self.deliveries:
+                if not delivery.active:
+                    continue
+                taken = delivery.taken or taken_in_transcript(
+                    self.runner.paths, self.session_id, delivery.uuid
                 )
+                if ending == "canceled":
+                    delivery.outcome = ("canceled", "Stopped from the app.")
+                elif ending:
+                    delivery.outcome = ("failed", ending)
+                elif not taken:
+                    delivery.outcome = ("failed", "Claude Code ended before taking it: " + tail)
+                elif code == 0:
+                    delivery.outcome = ("done", None)
+                else:
+                    delivery.outcome = ("failed", tail)
+        self._report()
+
+    def _report(self) -> None:
+        """Tells the hub of each message that ended, once, after the uploader sent what
+        the transcript gained."""
+        with self.lock:
+            ended = [d for d in self.deliveries if d.outcome is not None and not d.reported]
+            for delivery in ended:
+                delivery.reported = True
+        if not ended:
+            return
+        self.runner.upload()
+        for delivery in ended:
+            state, detail = delivery.outcome or ("failed", None)
+            tell(self.runner, delivery, state, detail)
+
+
+def _stderr_tail(path: Path) -> str:
+    try:
+        raw = path.read_bytes()[-2000:]
+    except OSError:
+        return "Claude Code failed"
+    lines = [line for line in raw.decode("utf-8", "replace").splitlines() if line.strip()]
+    return su.clean_line(lines[-1], 300) if lines else "Claude Code failed"
 
 
 MAX_RULES = 200
@@ -650,7 +1001,12 @@ class Runner:
         self.claude = claude or find_claude(str(config.get("claude") or "claude"))
         self.max_runs = int(config.get("max_runs") or MAX_RUNS)
         self.max_minutes = int(config.get("max_minutes") or MAX_MINUTES)
-        self.runs: dict[str, Run] = {}
+        keep = config.get("keep_alive_seconds")
+        self.keep_alive = (
+            float(keep) if isinstance(keep, (int, float)) and keep >= 0 else KEEP_ALIVE
+        )
+        # One Claude Code process per session, by session id.
+        self.lives: dict[str, Live] = {}
         self.held: dict[str, str] = {}
         self._uploader = uploader
 
@@ -676,57 +1032,90 @@ class Runner:
             "repos": offered(self.config),
             "version": VERSION,
             "coder": bool(self.config.get("coder")) or self.config.get("machine") == "coder",
-            "running": sorted(self.runs),
+            "running": sorted(self.running()),
             "held": dict(self.held),
             "wait": wait,
         }
 
-    def _own_pids(self) -> set[int]:
-        return {run.process.pid for run in self.runs.values() if run.process is not None}
+    def running(self) -> list[str]:
+        """The commands this runner holds: claimed and not yet reported ended."""
+        return [command_id for live in self.lives.values() for command_id in live.active_ids()]
+
+    def own_pids(self) -> set[int]:
+        return {live.process.pid for live in self.lives.values() if live.process is not None}
+
+    def join(self, seconds: float | None = None) -> None:
+        for live in list(self.lives.values()):
+            live.thread.join(seconds)
 
     def step(self, wait: int = POLL_WAIT) -> dict[str, Any]:
-        """One poll: stops what the app asked to stop, then claims and starts what waits,
-        as far as this computer can take it now."""
-        for command_id in [k for k, run in self.runs.items() if not run.thread.is_alive()]:
-            del self.runs[command_id]
+        """One poll: stops what the app asked to stop, then claims what waits, as far as
+        this computer can take it now: a message to a session whose process still runs
+        goes into that process, any other starts one."""
+        for session_id in [k for k, live in self.lives.items() if not live.thread.is_alive()]:
+            del self.lives[session_id]
         answer = self.hub.call(
             "POST", "/sessions/remote/runner/poll", self.report(wait), seconds=wait + 15
         )
         for command_id in answer.get("stop") or []:
-            run = self.runs.get(command_id)
-            if run is not None:
-                run.stop.set()
+            for live in self.lives.values():
+                live.stop(command_id)
         self.held = {}
-        busy_sessions = {run.command["session_id"] for run in self.runs.values()}
         for command in answer.get("commands") or []:
             if not _sane(command):
                 log(self.files, f"skipped a command of an unknown shape: {command.get('id')}")
                 continue
-            if command["session_id"] in busy_sessions or len(self.runs) >= self.max_runs:
-                self.held[command["id"]] = "busy"
+            live = self.lives.get(command["session_id"])
+            if live is not None and live.thread.is_alive():
+                if not live.accepts(command):
+                    # Another permission mode: a new process once this one has nothing left.
+                    if live.idle():
+                        live.close()
+                    self.held[command["id"]] = "busy"
+                    continue
+            else:
+                live = None
+                if len(self.lives) >= self.max_runs:
+                    self.held[command["id"]] = "busy"
+                    continue
+                restarted = isinstance(command.get("attempt"), int) and command["attempt"] > 1
+                if (command["kind"] == "send" or restarted) and open_in_a_terminal(
+                    self.paths, command["session_id"], self.own_pids()
+                ):
+                    self.held[command["id"]] = "open_in_terminal"
+                    continue
+            delivery = self._claim(command)
+            if delivery is None:
                 continue
-            if command["kind"] == "send" and open_in_a_terminal(
-                self.paths, command["session_id"], self._own_pids()
+            if delivery.attempt > 1 and taken_in_transcript(
+                self.paths, delivery.command["session_id"], delivery.uuid
             ):
-                self.held[command["id"]] = "open_in_terminal"
+                # Claude took it before this runner restarted: never sent twice.
+                self.upload()
+                tell(self, delivery, "started")
+                tell(self, delivery, "done", "Claude had taken it before the runner restarted.")
                 continue
-            run_id = str(uuid.uuid4())
-            try:
-                claimed = self.hub.call(
-                    "POST",
-                    f"/sessions/remote/runner/commands/{command['id']}/claim",
-                    {"run_id": run_id},
-                )["command"]
-            except (su.HubError, KeyError, TypeError) as error:
-                log(self.files, f"{command['id']}: not claimed: {error}")
+            if live is not None and live.add(delivery):
                 continue
-            if not _sane(claimed) or claimed["id"] != command["id"]:
-                continue
-            run = Run(self, claimed, run_id)
-            self.runs[run.id] = run
-            busy_sessions.add(claimed["session_id"])
-            run.start()
+            live = Live(self, delivery)
+            self.lives[delivery.command["session_id"]] = live
+            live.start()
         return answer
+
+    def _claim(self, command: dict[str, Any]) -> Delivery | None:
+        run_id = str(uuid.uuid4())
+        try:
+            claimed = self.hub.call(
+                "POST",
+                f"/sessions/remote/runner/commands/{command['id']}/claim",
+                {"run_id": run_id},
+            )["command"]
+        except (su.HubError, KeyError, TypeError) as error:
+            log(self.files, f"{command['id']}: not claimed: {error}")
+            return None
+        if not _sane(claimed) or claimed["id"] != command["id"]:
+            return None
+        return Delivery(claimed, run_id)
 
 
 def _sane(command: Any) -> bool:
@@ -734,6 +1123,8 @@ def _sane(command: Any) -> bool:
     if not isinstance(command, dict):
         return False
     repo, branch = command.get("repo"), command.get("branch")
+    message_uuid, attempt = command.get("message_uuid"), command.get("attempt")
+    attachments = command.get("attachments")
     return (
         isinstance(command.get("id"), str)
         and bool(COMMAND_ID.fullmatch(command["id"]))
@@ -745,6 +1136,25 @@ def _sane(command: Any) -> bool:
         and bool(command["text"].strip())
         and (repo is None or (isinstance(repo, str) and bool(REPO_ID.fullmatch(repo))))
         and (branch is None or (isinstance(branch, str) and valid_branch(branch)))
+        and (
+            message_uuid is None
+            or (isinstance(message_uuid, str) and bool(MESSAGE_UUID.fullmatch(message_uuid)))
+        )
+        and (attempt is None or (type(attempt) is int and attempt >= 1))
+        and command.get("now") in (None, True, False)
+        and (
+            attachments is None
+            or (
+                isinstance(attachments, list)
+                and len(attachments) <= MAX_IMAGES
+                and all(
+                    isinstance(a, dict)
+                    and a.get("type") == "image"
+                    and a.get("media_type") in IMAGE_TYPES
+                    for a in attachments
+                )
+            )
+        )
     )
 
 
@@ -778,8 +1188,8 @@ def run_loop(files: Files, once: bool = False) -> int:
             time.sleep(BACKOFF[min(failures, len(BACKOFF) - 1)])
             failures += 1
         if once:
-            for run in list(runner.runs.values()):
-                run.thread.join()
+            runner.keep_alive = 0.0
+            runner.join()
             return 0
 
 
@@ -893,13 +1303,32 @@ def decision_of(
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}}
 
 
-def permission(files: Files, command_id: str, run_id: str, stdin: Any = None) -> dict[str, Any]:
+def current_command(
+    files: Files, live: str | None, command_id: str, run_id: str
+) -> tuple[str, str]:
+    """The command whose turn runs in the process ``live`` names, as its runner last wrote
+    it; the first one when there is no such file."""
+    if live is None or not COMMAND_ID.fullmatch(live):
+        return command_id, run_id
+    state = su.read_json(files.runs / f"{live}.live.json", {})
+    if isinstance(state, dict):
+        found, run = state.get("command"), state.get("run")
+        if isinstance(found, str) and COMMAND_ID.fullmatch(found):
+            if isinstance(run, str) and RUN_ID.fullmatch(run):
+                return found, run
+    return command_id, run_id
+
+
+def permission(
+    files: Files, command_id: str, run_id: str, stdin: Any = None, live: str | None = None
+) -> dict[str, Any]:
     """Asks the app, waits for its answer, and always answers Claude Code: a deny when
     anything goes wrong, so nothing is allowed that the user did not allow."""
     try:
         request = json.loads((stdin or sys.stdin).read() or "{}")
     except ValueError:
         request = {}
+    command_id, run_id = current_command(files, live, command_id, run_id)
     request = request if isinstance(request, dict) else {}
     sent = prompt_of(request)
     prompt = None
@@ -1011,6 +1440,7 @@ def _parser() -> argparse.ArgumentParser:
     pe = commands.add_parser("permission", help="Claude Code's PermissionRequest hook")
     pe.add_argument("--command", dest="command_id", required=True)
     pe.add_argument("--run", required=True)
+    pe.add_argument("--live", help="the Claude Code process's state file, by its key")
     pe.add_argument("--home", help="the runner's folder, as the runner wrote it")
     return parser
 
@@ -1022,7 +1452,7 @@ def main(argv: list[str] | None = None, files: Files | None = None) -> int:
         if args.home:
             paths = files.paths
             files = Files(su.Paths(claude=paths.claude, home=Path(args.home), sync=paths.sync))
-        print(json.dumps(permission(files, args.command_id, args.run)))
+        print(json.dumps(permission(files, args.command_id, args.run, live=args.live)))
         return 0
     if args.command == "pair":
         try:
