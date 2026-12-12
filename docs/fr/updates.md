@@ -1,6 +1,6 @@
 ---
 source: docs/updates.md
-source-sha256: 8656c32357bb0f3310afea51fdaa952f50c0b36d99d9b4d981937f79946f07af
+source-sha256: 6de1163cc0a0762c84f7dda267cf1be25ed70878627e5c68a2b218421b45ea47
 ---
 
 # Mises à jour : votre serveur se met à jour, quand vous le dites
@@ -45,6 +45,12 @@ Dans l'app web, **Réglages › Mises à jour** (aussi `PUT /hub/v1/updates`,
   s'installe aussitôt, entre 9 h et 20 h. Une version qui a dû être annulée n'est pas
   réessayée toute seule ; elle vous est proposée à la place.
 - **Jamais** (`never`) : rien n'est cherché.
+
+**Chercher une version maintenant** : le bouton « Chercher une mise à jour » des Réglages (et
+`POST /hub/v1/updates/check`) regarde les versions publiées tout de suite, sans attendre la
+recherche quotidienne, quel que soit le mode. Le serveur ne regarde qu'une fois toutes les 15
+minutes : entre-temps, il redonne ce qu'il sait déjà. Rien n'est proposé dans les discussions
+pour autant. Un serveur plus ancien n'a pas ce bouton : l'app lit alors l'état connu.
 
 ## Demander dans la discussion
 
