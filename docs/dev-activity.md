@@ -134,7 +134,16 @@ conversation or to a line of its files, add a reaction, mark it ready for review
 draft, and close or reopen it. Each is one tap, with a confirmation for the ones that change
 the PR's state, and carries the head commit the app showed: a push in between and the server
 refuses, nothing done ([hub-api.md §7.4](hub-api.md#74-a-pull-requests-conversation-and-its-actions-github-only)).
-GitHub only: Azure DevOps and GitLab PRs show none of these. Verified against recorded GitHub
+GitHub only: Azure DevOps and GitLab PRs show none of these.
+
+**Deployments waiting for you.** A GitHub Actions run deploying to a protected environment
+waits for one of the reviewers the environment names. Lineup lists those runs in the
+repositories you follow for CI, with what they deploy (workflow, branch, commit), and, when
+GitHub says you are one of the reviewers, lets you approve or reject them with a comment,
+after a confirmation; the run's head commit goes with it, so a push in between is refused.
+Others' runs show who may review them. With pushes on, a deployment you may review is pushed
+once ([hub-api.md §7.5](hub-api.md#75-deployments-waiting-for-a-review-github-only)). GitHub
+only; verified against recorded GitHub answers only. Verified against recorded GitHub
 answers only; the GraphQL calls for ready and draft were never run against GitHub from here.
 
 ## Sending a failure to the PR's session

@@ -78,6 +78,7 @@ CATEGORIES = frozenset(
         "pr.final",
         "review.requested",
         "run.failed",
+        "deploy.waiting",
         "issue.updated",
         "handoff.new",
         "handoff.needs_you",

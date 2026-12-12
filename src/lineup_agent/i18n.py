@@ -613,6 +613,7 @@ class Strings:
     hub_push_pr_final: dict[str, str]  # merged, completed, closed, abandoned: {ref}
     hub_push_review_requested: str
     hub_push_run_failed: str
+    hub_push_deploy_waiting: str
     hub_push_issue_comment: str  # {author}
     hub_push_issue_reopened: str
     hub_push_issue_closed: str  # {reason}
@@ -1669,6 +1670,7 @@ LANGUAGES: dict[str, Strings] = {
         },
         hub_push_review_requested="Review requested",
         hub_push_run_failed="Pipeline failed",
+        hub_push_deploy_waiting="Deployment waiting for your review",
         hub_push_issue_comment="New comment from {author}",
         hub_push_issue_reopened="Reopened",
         hub_push_issue_closed="Closed ({reason})",
@@ -2837,6 +2839,7 @@ LANGUAGES: dict[str, Strings] = {
         },
         hub_push_review_requested="Revue demandée",
         hub_push_run_failed="Pipeline échoué",
+        hub_push_deploy_waiting="Déploiement en attente de ta revue",
         hub_push_issue_comment="Nouveau commentaire de {author}",
         hub_push_issue_reopened="Rouverte",
         hub_push_issue_closed="Fermée ({reason})",
@@ -3974,6 +3977,7 @@ LANGUAGES: dict[str, Strings] = {
         },
         hub_push_review_requested="Revisión solicitada",
         hub_push_run_failed="Pipeline fallido",
+        hub_push_deploy_waiting="Despliegue a la espera de tu revisión",
         hub_push_issue_comment="Nuevo comentario de {author}",
         hub_push_issue_reopened="Reabierta",
         hub_push_issue_closed="Cerrada ({reason})",
@@ -5022,6 +5026,7 @@ LANGUAGES: dict[str, Strings] = {
         },
         hub_push_review_requested="审查请求",
         hub_push_run_failed="流水线失败",
+        hub_push_deploy_waiting="部署正在等待你的审查",
         hub_push_issue_comment="{author} 发表了新评论",
         hub_push_issue_reopened="已重新打开",
         hub_push_issue_closed="已关闭（{reason}）",

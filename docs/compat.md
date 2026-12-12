@@ -71,7 +71,11 @@ name, so the app shows no files and no question; an older app never asks. A GitH
 conversation and its actions (`dev_pr_actions`, listed with `dev`,
 [hub-api.md §7.4](hub-api.md#74-a-pull-requests-conversation-and-its-actions-github-only))
 are new routes only: an app shows them where the name is listed, and an older app never calls
-them.
+them. So are the deployments waiting for a review (`dev_deployments`,
+[hub-api.md §7.5](hub-api.md#75-deployments-waiting-for-a-review-github-only)); their push
+kind `deploy.waiting` is a new category, on by default: an older app shows it as a plain
+notification, and a relay older than this release refuses it (the server logs it, nothing
+else is affected).
 
 Settings that an app can now change keep working from `.env` both ways too. The accounts
 (feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,

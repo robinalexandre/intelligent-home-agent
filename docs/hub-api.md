@@ -213,8 +213,9 @@ Device = {
   `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`,
   `dev_to_session` (a PR's or a run's failure sent to its session, §8.5) with both
   `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository,
-  `dev_pr_files` (a GitHub PR's changed files, §7.1) and `dev_pr_actions` (its conversation
-  and its actions, §7.4) with `dev` and the server's GitHub token, `chat` (§20) with
+  `dev_pr_files` (a GitHub PR's changed files, §7.1), `dev_pr_actions` (its conversation
+  and its actions, §7.4) and `dev_deployments` (deployments waiting for a review, §7.5) with
+  `dev` and the server's GitHub token, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1754,6 +1755,59 @@ needs no `HUB_GITHUB_ACTIONS`:
   reason (a token not allowed, a locked conversation), `502 upstream` when down. The app shows
   a confirmation before close, reopen, ready and draft, and the text before a comment is sent.
 
+### 7.5 Deployments waiting for a review (GitHub only)
+
+Feature `dev_deployments` (listed with `dev` when the server holds a GitHub token; an older
+server answers `404`: hide the screen). A GitHub Actions job that deploys to a protected
+environment with required reviewers waits for one of them; the app lists those runs and lets
+a reviewer approve or reject them. **GitHub only**: Azure DevOps approvals and GitLab are not
+read.
+
+`GET /dev/deployments` asks GitHub, for each repository the dev activity follows for CI (the
+followed list's `ci`, the repositories of the tracked PRs and of `builds.json`, `githubRepos`;
+at most 40), its runs `status=waiting` (20 each) and their `pending_deployments`. Kept 30
+seconds.
+
+```json
+{
+  "deployments": [{
+    "id": "d_1a2b3c4d", "space": "perso", "url": "https://github.com/acme/widgets/actions/runs/4242",
+    "owner": "acme", "repo": "widgets", "run": 4242, "workflow": "deploy", "number": 31,
+    "branch": "main" | null, "commit": "feat: ship it", "head": "3f9c…40 hex", "actor": "ana" | null,
+    "event": "push" | null, "created": instant | null, "can_approve": true,
+    "environments": [{"id": 7, "name": "production", "url": "https://…" | null, "can_approve": true,
+                      "wait_timer": 0, "reviewers": ["jane", "team:ops"]}]
+  }],
+  "can_act": true, "repos": 12, "errors": ["acme/other: GitHub HTTP 403: …"], "fetched": instant
+}
+```
+
+- `id` is `d_` and 8 hex characters of the run's link's sha1. `space` is the run's (kind
+  `build`, §3). `commit` is the head commit's first line, `head` its sha.
+- `can_approve` on an environment is GitHub's `current_user_can_approve` for the token's user:
+  only the reviewers the environment names (a user, or a member of a team it names) may review
+  it. `reviewers` lists them (`team:<slug>` for a team). A run is listed even when the user may
+  not review it, with `can_approve: false`.
+- A repository GitHub refused or did not answer is in `errors`, and its runs are left out.
+
+`POST /dev/deployments/{id}/review` (needs `HUB_GITHUB_ACTIONS`):
+`{"head": "<the run's head sha shown>", "state": "approved" | "rejected", "comment"?: string
+(≤1000), "environments"?: [7]}` (default: every environment of the run the user may review)
+→ `{"state", "environments": [7]}`.
+
+- Order of the answers: `404` for an id no listing holds (read again once), `503 disabled`
+  without the actions switch, `422` (`head`, `state`, `comment`, `environments`; a comment that
+  looks like a key or a token is refused), then the run as GitHub shows it now: `409
+  head_moved` when its head is not `head`, `409 not_waiting` when it no longer waits, `409
+  not_reviewer` (naming each environment's reviewers) when the user may not review an
+  environment asked, or any; then GitHub's own `409 host_refused` or `502 upstream`.
+- The review is GitHub's `POST /repos/{o}/{r}/actions/runs/{run}/pending_deployments` with the
+  environments, the state and the comment; GitHub records it in the user's name.
+- **The push.** With `HUB_PUSH` and the GitHub poll on (`HUB_GITHUB_POLL_SECONDS`), the server
+  reads the list at each poll interval and pushes `deploy.waiting` (§11.3) for each run with an
+  environment the user may review, once per run and set of environments. Through the relay
+  (§11.4), the relay must know the kind: one of this release or later.
+
 ## 8. Sessions
 
 With `HUB_SESSIONS` ([sessions.md](sessions.md)). Transcripts are uploaded by a Stop hook
@@ -2505,7 +2559,7 @@ sent.
   "locale": "en-US",
   "categories": {"pr_attention": true, "pr_comment": true, "pr_ready": true,
                  "pr_final": true, "review_requested": true, "run_failed": true,
-                 "issue_updated": true, "handoff_new": true, "handoff_needs_you": true,
+                 "deploy_waiting": true, "issue_updated": true, "handoff_new": true, "handoff_needs_you": true,
                  "handoff_done": true, "reminder_due": true, "meal_estimated": false,
                  "chat_reply": true, "chat_proposal": true},
   "hide_titles": false,
@@ -2579,6 +2633,7 @@ sent.
 | A PR reaches a final state (once) | `pr.final` | passive |
 | A new entry in the review requests | `review.requested` | active |
 | A watched run fails (not acked) | `run.failed` | active |
+| A GitHub deployment waits for the user's review (§7.5), found by the server's poll | `deploy.waiting` | time-sensitive |
 | A followed issue gets a change line | `issue.updated` | passive |
 | A new handoff not written by this device's machine | `handoff.new` | active |
 | A run note turns `needs-you` or `failed` | `handoff.needs_you` | time-sensitive |
@@ -2713,6 +2768,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
 | `GET /dev/prs/{id}/conversation`, `POST /dev/prs/{id}/comments`, `/reactions`, `/ready`, `/state` (feature `dev_pr_actions`) | `app` | §7.4 |
+| `GET /dev/deployments`, `POST /dev/deployments/{id}/review` (feature `dev_deployments`) | `app` | §7.5 |
 | `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |

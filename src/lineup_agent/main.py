@@ -118,6 +118,8 @@ from lineup_agent.hub_cache import router as hub_cache_router
 from lineup_agent.hub_chat import LINEUP, SETTLED, AppChat, open_chat
 from lineup_agent.hub_chat import router as hub_chat_router
 from lineup_agent.hub_connector_sign_in import router as hub_connector_sign_in_router
+from lineup_agent.hub_deployments import open_deployments
+from lineup_agent.hub_deployments import router as hub_deployments_router
 from lineup_agent.hub_dev import open_dev
 from lineup_agent.hub_dev import router as hub_dev_router
 from lineup_agent.hub_dreams import router as hub_dreams_router
@@ -3328,6 +3330,9 @@ def start_hub(
             # A GitHub PR's changed files, read on GitHub for the diff view (hub_pr_files.py),
             # and its conversation and the actions taken in it (hub_pr_actions.py).
             features |= {"dev_pr_files", "dev_pr_actions"}
+        if getattr(app.state, "hub_deployments", None) is not None:
+            # GitHub deployments waiting for the user's review (hub_deployments.py).
+            features.add("dev_deployments")
     if {"sessions", "dev"} <= features:
         # A PR's or a run's failure offered to its session (hub_session_drafts.py).
         features.add("dev_to_session")
@@ -3717,6 +3722,11 @@ def start_dev(
         resync=settings.hub_github_resync_seconds,
     )
     tasks = [asyncio.create_task(sync.run_forever())] if sync is not None else []
+    # Deployments waiting for the user's review, pushed once each (hub_deployments.py).
+    deployments = open_deployments(app, github)
+    if deployments is not None and settings.hub_github_poll_seconds > 0:
+        poll = deployments.run_forever(app, settings.hub_github_poll_seconds, settings.language)
+        tasks.append(asyncio.create_task(poll))
     return tasks + follow_repos(app, settings, http, registry, github, sync, token)
 
 
@@ -4739,6 +4749,7 @@ app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_pr_files_router)
 app.include_router(hub_pr_actions_router)
+app.include_router(hub_deployments_router)
 app.include_router(hub_dev_router)
 app.include_router(hub_repos_router)
 app.include_router(hub_webhook_router)
