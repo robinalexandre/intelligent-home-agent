@@ -340,6 +340,15 @@ class ToolContext:
             return frozenset(self.page_hosts)
         return self._hosts_decided
 
+    def hosts_left_in_words(self) -> set[str]:
+        """The hosts the user's own words name once every saved or attached file's name is
+        cut out of them (a file called report.zip is not a site), whole names only."""
+        text = self.own_words
+        names = {n for n in (*self.conversation.files, *self.attached) if n}
+        for name in sorted(names, key=len, reverse=True):
+            text = re.sub(rf"(?<![\w.-]){re.escape(name)}(?!\w)", " ", text, flags=re.IGNORECASE)
+        return {_bare(m.group(1)) for m in _HOST.finditer(text)}
+
     def name_hosts(self, own_words: str) -> None:
         """The sites the user's own words name: only text they wrote, never what a quote,
         a last report or a page said."""

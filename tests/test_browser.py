@@ -1059,7 +1059,7 @@ def keep(ctx, name, data, mimetype, origin="user", said=True):
 async def opened_for_upload(browser, ctx, named=True):
     """The site open; by default the user's message names it (so a file given there needs no go)."""
     if named:
-        ctx.name_hosts("on my.taxoffice.example")
+        ctx.own_words += " on my.taxoffice.example"
     browser.add_site("https://my.taxoffice.example/")
     await tools(browser)["browser_open"].handler({"url": "https://my.taxoffice.example/"}, ctx)
     return tools(browser)["browser_upload"]
@@ -1180,8 +1180,7 @@ async def test_uploading_follows_the_same_fences_as_a_click(browser, ctx):
     ctx.hostile_read = False
     quoting = ToolContext(conversation=ctx.conversation, quoted="other")
     quoting.read_page("my.taxoffice.example")
-    quoting.own_words = "send photo.png"
-    quoting.name_hosts("on my.taxoffice.example")
+    quoting.own_words = "send photo.png on my.taxoffice.example"
     with pytest.raises(ToolError, match="read emails"):
         await upload.handler({"file_name": "photo.png"}, quoting)
     assert browser.fake.uploads == []
@@ -1196,7 +1195,7 @@ def upload_registry(browser, language="en"):
 async def test_a_file_attached_to_the_message_goes_without_a_go_despite_its_taint(browser, ctx):
     await opened_for_upload(browser, ctx)
     keep(ctx, "photo.png", b"\x89PNG image", "image/png", said=False)
-    ctx.own_words = "here you go"
+    ctx.own_words = "here you go, on my.taxoffice.example"
     ctx.attach(["photo.png"])
     assert ctx.tainted and not ctx.read_beyond_files
 
@@ -1209,7 +1208,7 @@ async def test_a_file_attached_to_the_message_goes_without_a_go_despite_its_tain
 async def test_a_file_named_in_the_message_goes_without_a_go(browser, ctx):
     await opened_for_upload(browser, ctx)
     keep(ctx, "Certificate.PDF", b"%PDF-1.7 notice", "application/pdf", said=False)
-    ctx.own_words = "upload certificate.pdf on this site"
+    ctx.own_words = "upload certificate.pdf on my.taxoffice.example"
 
     await upload_registry(browser).run("browser_upload", {"file_name": "Certificate.PDF"}, ctx)
 
@@ -1302,9 +1301,9 @@ async def test_only_a_whole_file_name_in_the_words_counts_as_naming_it(browser, 
     parked = await registry.run("browser_upload", {"file_name": "v.pdf"}, ctx)
     assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
 
-    ctx.own_words = 'upload "V.PDF", then say done'
+    ctx.own_words = 'upload "V.PDF" on my.taxoffice.example, then say done'
     await registry.run("browser_upload", {"file_name": "v.pdf"}, ctx)
-    ctx.own_words = "send My CV.pdf."
+    ctx.own_words = "on my.taxoffice.example send My CV.pdf."
     await registry.run("browser_upload", {"file_name": "my cv.pdf"}, ctx)
     assert len(browser.fake.uploads) == 2
 
@@ -1359,7 +1358,7 @@ async def test_a_site_the_attachment_chose_gets_a_go_but_one_the_user_named_does
     assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
 
     ctx.own_words = "attach my cv and upload it on taxoffice.example"
-    ctx.name_hosts(ctx.own_words)  # a subdomain of the site the user named
+    # a subdomain of the site the user named
     await registry.run("browser_upload", {"file_name": "cv.pdf"}, ctx)
     assert len(browser.fake.uploads) == 1
 
@@ -1399,16 +1398,23 @@ async def test_a_file_name_that_looks_like_a_host_names_no_site(browser, ctx):
     from lineup_agent.tools.base import request_context
 
     keep(ctx, "report.zip", b"PK zip", "application/zip", said=False)
-    ctx.own_words = "upload report.zip"
-    ctx.name_hosts(ctx.own_words)
-    assert "report.zip" in ctx.named_hosts
+    keep(ctx, "My Report.zip", b"PK zip", "application/zip", said=False)
     request_context.set(ctx)
     registry = upload_registry(browser)
-    for url in ("https://report.zip/", "https://sub.report.zip/"):
-        browser.fake.url = url
-        parked = await registry.run("browser_upload", {"file_name": "report.zip"}, ctx)
-        assert parked["status"] == "waiting_for_the_user"
+    for words, name in (
+        ("upload report.zip", "report.zip"),
+        ("upload My Report.zip", "My Report.zip"),
+        ("upload (My Report.zip).", "My Report.zip"),
+    ):
+        ctx.own_words = words
+        for url in ("https://report.zip/", "https://sub.report.zip/"):
+            browser.fake.url = url
+            parked = await registry.run("browser_upload", {"file_name": name}, ctx)
+            assert parked["status"] in ("waiting_for_the_user", "already_waiting")
     assert browser.fake.uploads == []
+    assert ctx.hosts_left_in_words() == set()
+    ctx.own_words = "upload report.zip on report.example"
+    assert ctx.hosts_left_in_words() == {"report.example"}
 
 
 async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(browser, ctx):
@@ -1427,7 +1433,7 @@ async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(brow
 async def test_only_a_page_this_request_opened_receives_a_file(browser, ctx):
     upload = tools(browser)["browser_upload"]
     keep(ctx, "photo.png", b"\x89PNG image", "image/png")
-    ctx.name_hosts("on my.taxoffice.example")
+    ctx.own_words += " on my.taxoffice.example"
     browser.fake.url = "https://my.taxoffice.example/left-open"
 
     with pytest.raises(ToolError, match="Open the page with browser_open first"):
