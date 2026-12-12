@@ -54,8 +54,9 @@ start, and see "If it doesn't start" at the end.
   back, and the page's own send button is then clicked by the agent. **Your own message
   is the go, for a site you pointed at:** a file you attached to it, or whose whole saved
   name you wrote in it (not a part of a longer name), goes without asking again when the
-  site is one you named in your message (its subdomains count) or a tab that was already
-  open before the request; a file you attached does not count as content read for this
+  site is one you named in your message (its subdomains count; a file's name such as
+  `report.zip` is never taken for a site) or a tab that was already open before the
+  request (the tabs are noted before the request drives the browser, never after); a file you attached does not count as content read for this
   tool (anything else read still does). In every other case (a site the attachment's own
   text led the agent to, an older file, one an email or a page handed over) the upload
   waits for your go: the reply lists the file's name and the site's host, read once when

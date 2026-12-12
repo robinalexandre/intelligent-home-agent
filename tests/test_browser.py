@@ -1378,6 +1378,39 @@ async def test_a_tab_already_open_before_the_request_counts_as_the_users_page(br
     assert len(browser.fake.uploads) == 1
 
 
+async def test_a_page_this_request_opened_is_never_one_that_was_open_before(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    browser.add_site("https://my.taxoffice.example/")
+    open_page = tools(browser)["browser_open"]
+    await open_page.handler({"url": "https://my.taxoffice.example/"}, ctx)
+    await open_page.handler({"url": "https://my.taxoffice.example/"}, ctx)  # taken over again
+    assert ctx.open_before == set()
+    keep(ctx, "cv.pdf", b"%PDF-1.7 cv", "application/pdf", said=False)
+    ctx.attach(["cv.pdf"])
+    request_context.set(ctx)
+
+    parked = await upload_registry(browser).run("browser_upload", {"file_name": "cv.pdf"}, ctx)
+
+    assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
+
+
+async def test_a_file_name_that_looks_like_a_host_names_no_site(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    keep(ctx, "report.zip", b"PK zip", "application/zip", said=False)
+    ctx.own_words = "upload report.zip"
+    ctx.name_hosts(ctx.own_words)
+    assert "report.zip" in ctx.named_hosts
+    request_context.set(ctx)
+    registry = upload_registry(browser)
+    for url in ("https://report.zip/", "https://sub.report.zip/"):
+        browser.fake.url = url
+        parked = await registry.run("browser_upload", {"file_name": "report.zip"}, ctx)
+        assert parked["status"] == "waiting_for_the_user"
+    assert browser.fake.uploads == []
+
+
 async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(browser, ctx):
     from lineup_agent.tools.base import request_context
 
