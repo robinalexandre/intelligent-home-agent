@@ -140,7 +140,12 @@ class ToolContext:
         # Set once this request has read private, third-party-written content (emails,
         # events, pull requests). Pages a browsing tool showed count too, but they are
         # kept apart in page_hosts: acting on that same site stays allowed.
-        self.private_read = tainted
+        self._private_read = tainted
+        # The user sent files with this message: the request counts as having read private
+        # content (private_read), but a tool that only sends the user's own files out may
+        # tell that apart (read_beyond_files). The names of those files.
+        self.attachment_read = False
+        self.attached: set[str] = set()
         # Hosts of the web pages the tools read in this request.
         self.page_hosts: set[str] = set()
         # A web search was answered in this request: others' words, which can steer, but
@@ -288,6 +293,23 @@ class ToolContext:
         """The user's own request, or a plan they approved from one: they wait for what it
         starts in the background, unlike a task they left earlier."""
         return not self.scheduled or bool(self.approved_plan)
+
+    @property
+    def private_read(self) -> bool:
+        return self._private_read or self.attachment_read
+
+    @private_read.setter
+    def private_read(self, value: bool) -> None:
+        self._private_read = bool(value)
+
+    @property
+    def read_beyond_files(self) -> bool:
+        """Private content read in this request other than the files the user sent."""
+        return self._private_read
+
+    def attach(self, names: Iterable[str]) -> None:
+        self.attached = set(names)
+        self.attachment_read = bool(self.attached)
 
     @property
     def tainted(self) -> bool:

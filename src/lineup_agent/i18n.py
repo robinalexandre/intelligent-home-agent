@@ -71,6 +71,8 @@ class Strings:
     document_title: str
     filled_suffix: str
     drawing_name: str
+    # The line a file waiting to be sent to a site is shown by ({file}, {site}).
+    browser_upload: str
     animation_name: str
     image_name: str
     video_name: str
@@ -748,6 +750,7 @@ LANGUAGES: dict[str, Strings] = {
         document_title="Document",
         filled_suffix="filled",
         drawing_name="drawing",
+        browser_upload="Send the file {file} to the site {site} in the remote browser",
         animation_name="animation",
         image_name="image",
         video_name="video",
@@ -1802,6 +1805,7 @@ LANGUAGES: dict[str, Strings] = {
         document_title="Document",
         filled_suffix="rempli",
         drawing_name="schéma",
+        browser_upload="Envoyer le fichier {file} au site {site} dans le navigateur distant",
         animation_name="animation",
         image_name="image",
         video_name="vidéo",
@@ -2909,6 +2913,7 @@ LANGUAGES: dict[str, Strings] = {
         document_title="Documento",
         filled_suffix="rellenado",
         drawing_name="dibujo",
+        browser_upload="Enviar el archivo {file} al sitio {site} en el navegador remoto",
         animation_name="animación",
         image_name="imagen",
         video_name="vídeo",
@@ -4011,6 +4016,7 @@ LANGUAGES: dict[str, Strings] = {
         document_title="文档",
         filled_suffix="已填写",
         drawing_name="绘图",
+        browser_upload="在远程浏览器中把文件 {file} 发送到网站 {site}",
         animation_name="动画",
         image_name="图片",
         video_name="视频",

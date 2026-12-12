@@ -51,8 +51,14 @@ start, and see "If it doesn't start" at the end.
   connection, so nothing is copied into the browser's container and no folder is shared
   with it. Up to 30 MB, from the shared window only (not from a country). Same fences as a
   click (only on your request, in a request that read only that site), a capture comes
-  back, and the page's own send button is then clicked by the agent. A file you attached
-  to the message is saved but counts as read: say it again in a next message.
+  back, and the page's own send button is then clicked by the agent. **Your own message
+  is the go:** a file you attached to it, or whose saved name you wrote in it, goes
+  without asking again, and a file you attached does not count as content read for this
+  tool (anything else read still does). Any other saved file (an older one, one an email
+  or a page handed over) waits for your go: the reply lists it with the file's name and
+  the site's host, and on your agreement the code checks the open page is still on that
+  host and the file is the same (name and content) before it sends, else nothing goes. A
+  task, a plan the agent wrote or a forwarded message never counts as your message.
 - The snapshot numbers a dialog's and the page's main area's elements first, the side
   bars' last, and says how many it left unnumbered. An element keeps its number while the
   page lives, so ticking a box renumbers nothing. A bare icon is named by its label, its

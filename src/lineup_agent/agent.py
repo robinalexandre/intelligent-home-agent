@@ -241,7 +241,7 @@ class Agent:
         # A file can be written by anyone (an invoice, a letter): treat it like an email.
         ctx = ToolContext(
             conversation=conv,
-            tainted=bool(files) or tainted,
+            tainted=tainted,
             scheduled=scheduled,
             quoted=quoted,
             approved_plan=approved_plan,
@@ -249,6 +249,7 @@ class Agent:
             answerable=answerable,
             follow_up_to=follow_up_to,
         )
+        ctx.attach(f.filename for f in files or [])
         ctx.job_grant = job_grant if scheduled else None
         ctx.locked = locked
         ctx.taps_only = taps_only

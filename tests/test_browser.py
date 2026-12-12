@@ -1048,8 +1048,12 @@ async def test_acting_is_refused_after_private_content_a_quote_or_another_site(b
     assert browser.fake.clicked == ["1"] and answering.quoted
 
 
-def keep(ctx, name, data, mimetype, origin="user"):
-    return ctx.conversation.keep_file(Attachment(name, mimetype, data, origin))
+def keep(ctx, name, data, mimetype, origin="user", said=True):
+    """A saved file; by default the user's message names it (so it needs no go)."""
+    kept = ctx.conversation.keep_file(Attachment(name, mimetype, data, origin))
+    if said:
+        ctx.own_words += f" send {kept.filename} to the site"
+    return kept
 
 
 async def opened_for_upload(browser, ctx):
@@ -1173,9 +1177,125 @@ async def test_uploading_follows_the_same_fences_as_a_click(browser, ctx):
     ctx.hostile_read = False
     quoting = ToolContext(conversation=ctx.conversation, quoted="other")
     quoting.read_page("my.taxoffice.example")
+    quoting.own_words = "send photo.png"
     with pytest.raises(ToolError, match="read emails"):
         await upload.handler({"file_name": "photo.png"}, quoting)
     assert browser.fake.uploads == []
+
+
+def upload_registry(browser, language="en"):
+    from lineup_agent.tools import ToolRegistry
+
+    return ToolRegistry([*build_browser_tools(browser, language)])
+
+
+async def test_a_file_attached_to_the_message_goes_without_a_go_despite_its_taint(browser, ctx):
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png", said=False)
+    ctx.own_words = "here you go"
+    ctx.attach(["photo.png"])
+    assert ctx.tainted and not ctx.read_beyond_files
+
+    done = await upload_registry(browser).run("browser_upload", {"file_name": "photo.png"}, ctx)
+
+    assert browser.fake.uploads and done.data["uploaded"] == "photo.png"
+    assert ctx.tainted  # the rest of the request still counts the attachment as read
+
+
+async def test_a_file_named_in_the_message_goes_without_a_go(browser, ctx):
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "Certificate.PDF", b"%PDF-1.7 notice", "application/pdf", said=False)
+    ctx.own_words = "upload certificate.pdf on this site"
+
+    await upload_registry(browser).run("browser_upload", {"file_name": "Certificate.PDF"}, ctx)
+
+    assert [name for name, _ in browser.fake.uploads] == ["upload"]
+
+
+async def test_an_attachment_does_not_open_the_door_to_other_reads(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png", said=False)
+    ctx.attach(["photo.png"])
+    ctx.tainted = True  # an email was read as well
+
+    with pytest.raises(ToolError, match="read emails"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    assert browser.fake.uploads == []
+
+
+async def test_any_other_saved_file_waits_for_the_go_and_shows_its_name_and_site(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "old-invoice.pdf", b"%PDF-1.7 old", "application/pdf", said=False)
+    ctx.own_words = "put my paperwork on the site"
+    request_context.set(ctx)
+
+    parked = await upload_registry(browser).run(
+        "browser_upload", {"file_name": "old-invoice.pdf"}, ctx
+    )
+
+    assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
+    [action] = [a for a in ctx.actions if a["type"] == "proposal"]
+    assert action["summary"] == (
+        "Send the file old-invoice.pdf to the site my.taxoffice.example in the remote browser"
+    )
+
+
+async def test_the_summary_is_written_in_each_language(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx)
+    request_context.set(ctx)
+    for language, word in (("fr", "Envoyer"), ("es", "Enviar"), ("zh", "发送")):
+        tool = {t.name: t for t in build_browser_tools(browser, language)}["browser_upload"]
+        line = await tool.summary({"file_name": "a.pdf"})
+        assert word in line and "my.taxoffice.example" in line and "a.pdf" in line
+
+
+async def test_on_the_go_the_same_file_goes_to_the_same_site_and_nothing_else(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "old-invoice.pdf", b"%PDF-1.7 old", "application/pdf", said=False)
+    request_context.set(ctx)
+    registry = upload_registry(browser)
+    await registry.run("browser_upload", {"file_name": "old-invoice.pdf"}, ctx)
+    proposal = ctx.conversation.proposals[0]
+    assert proposal.args["approved_digest"]
+
+    def going():  # the user's next message: a clean request on the same conversation
+        return ToolContext(conversation=ctx.conversation)
+
+    browser.fake.url = "https://elsewhere.example/page"
+    with pytest.raises(ToolError, match="changed since the user agreed"):
+        await registry.run("browser_upload", proposal.args, going(), approved=True)
+    browser.fake.url = "https://my.taxoffice.example/"
+    ctx.conversation.add_file(
+        Attachment("old-invoice.pdf", "application/pdf", b"%PDF other", "user")
+    )
+    with pytest.raises(ToolError, match="changed since the user agreed"):
+        await registry.run("browser_upload", proposal.args, going(), approved=True)
+    assert browser.fake.uploads == []
+
+    ctx.conversation.add_file(
+        Attachment("old-invoice.pdf", "application/pdf", b"%PDF-1.7 old", "user")
+    )
+    done = await registry.run("browser_upload", proposal.args, going(), approved=True)
+    assert done.data["uploaded"] == "old-invoice.pdf" and len(browser.fake.uploads) == 1
+
+
+async def test_a_task_or_an_approved_plan_never_counts_as_the_users_message(browser, ctx):
+    from lineup_agent.tools.base import request_context
+
+    await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")  # named in the words
+    ctx.scheduled = True
+    request_context.set(ctx)
+
+    parked = await upload_registry(browser).run("browser_upload", {"file_name": "photo.png"}, ctx)
+
+    assert parked["status"] == "waiting_for_the_user" and browser.fake.uploads == []
 
 
 async def test_only_a_page_this_request_opened_receives_a_file(browser, ctx):
