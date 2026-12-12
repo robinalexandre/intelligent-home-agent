@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import io
 import json
 import zipfile
@@ -6,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from lineup_agent.conversations import Attachment, Conversation
 from lineup_agent.password_fill import CLEAN_JS, hold_login
 from lineup_agent.tools import (
     RemoteBrowser,
@@ -61,7 +63,19 @@ class Field:
     async def query_selector(self, selector):
         return self.locator(selector)
 
-    async def evaluate(self, script, **_):
+    async def evaluate_handle(self, script):
+        assert script == browser_module._FILE_INPUT_JS
+        name = self.page.file_inputs.get(self.element)
+        field = Field(self.page, name) if name else None
+        return SimpleNamespace(as_element=lambda: field, dispose=self.page._dispose)
+
+    async def set_input_files(self, files, **_):
+        self.page.uploads.append((self.element, files))
+
+    async def evaluate(self, script, arg=None, **_):
+        if script == browser_module._DROP_JS:
+            self.page.drops.append((self.element, arg))
+            return None
         if script == browser_module._CLICK_GUARD_JS:
             return self.page.guard.get(self.element, "ok")
         tag, value = self.page.tags.get(self.element, ("a", ""))
@@ -75,6 +89,17 @@ class Field:
 
     async def select_option(self, value, **_):
         self.page.clicked.append(f"{self.element} = {value}")
+
+
+class Inputs:
+    def __init__(self, page):
+        self.page = page
+
+    async def count(self):
+        return len(self.page.page_inputs)
+
+    async def set_input_files(self, files, **_):
+        self.page.uploads.append((self.page.page_inputs[0], files))
 
 
 class FakeMouse:
@@ -135,6 +160,9 @@ class FakePage:
         self.closed_shadow = False  # a closed shadow root, as Chrome's DOM domain shows it
         self.context = SimpleNamespace(new_cdp_session=self._cdp)
         self.listeners = {}
+        self.file_inputs = {}  # element -> the upload field it is, holds or sits beside
+        self.page_inputs = ["upload"]  # every <input type=file> of the page
+        self.uploads, self.drops = [], []
 
     async def _cdp(self, _page):
         kind = "closed" if self.closed_shadow else "open"
@@ -218,6 +246,8 @@ class FakePage:
         pass
 
     def locator(self, selector):
+        if selector == "input[type=file]":
+            return Inputs(self)
         if selector.startswith("text="):
             return Field(self, selector)
         if "'" not in selector:
@@ -1016,6 +1046,159 @@ async def test_acting_is_refused_after_private_content_a_quote_or_another_site(b
     answering = ToolContext(conversation=ctx.conversation, quoted="own")
     await click.handler({"element": "1"}, answering)
     assert browser.fake.clicked == ["1"] and answering.quoted
+
+
+def keep(ctx, name, data, mimetype, origin="user"):
+    return ctx.conversation.keep_file(Attachment(name, mimetype, data, origin))
+
+
+async def opened_for_upload(browser, ctx):
+    browser.add_site("https://my.taxoffice.example/")
+    await tools(browser)["browser_open"].handler({"url": "https://my.taxoffice.example/"}, ctx)
+    return tools(browser)["browser_upload"]
+
+
+async def test_upload_is_a_write_acting_on_the_site_like_a_click(browser):
+    upload = tools(browser)["browser_upload"]
+    assert upload.reads_pages and upload.keeps
+    assert upload.input_schema["required"] == ["file_name"]
+    assert "path" not in upload.input_schema["properties"]
+
+
+async def test_a_saved_pdf_and_image_go_into_the_upload_field(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "certificate.pdf", b"%PDF-1.7 notice", "application/pdf")
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+    browser.fake.file_inputs = {"4": "hidden-input"}
+
+    done = await upload.handler({"file_name": "certificate.pdf", "element": "4"}, ctx)
+    await upload.handler({"file_name": "photo.png"}, ctx)
+
+    assert browser.fake.uploads == [
+        (
+            "hidden-input",
+            [
+                {
+                    "name": "certificate.pdf",
+                    "mimeType": "application/pdf",
+                    "buffer": b"%PDF-1.7 notice",
+                }
+            ],
+        ),
+        ("upload", [{"name": "photo.png", "mimeType": "image/png", "buffer": b"\x89PNG image"}]),
+    ]
+    assert isinstance(done, WithImage) and done.data["uploaded"] == "certificate.pdf"
+    assert "check" in done.data
+
+
+async def test_a_zone_with_no_field_behind_it_gets_the_file_dropped(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+
+    await upload.handler({"file_name": "photo.png", "element": "5"}, ctx)
+
+    assert browser.fake.uploads == []
+    [(element, payload)] = browser.fake.drops
+    assert element == "5" and payload["name"] == "photo.png" and payload["type"] == "image/png"
+    assert base64.b64decode(payload["data"]) == b"\x89PNG image"
+
+
+async def test_several_fields_need_the_number_of_the_one_to_fill(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+
+    browser.fake.page_inputs = []
+    with pytest.raises(ToolError, match="No upload field"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    browser.fake.page_inputs = ["a", "b"]
+    with pytest.raises(ToolError, match="2 upload fields"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    assert browser.fake.uploads == []
+
+
+async def test_only_a_file_the_conversation_kept_goes_up_never_a_path(browser, ctx, tmp_path):
+    upload = await opened_for_upload(browser, ctx)
+    secret = tmp_path / "secret.txt"
+    secret.write_text("private")
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+
+    for name in (str(secret), "../secret.txt", "/etc/passwd", "secret.txt", "", "photo.PNG"):
+        with pytest.raises(ToolError, match="No saved file named"):
+            await upload.handler({"file_name": name}, ctx)
+    other = ToolContext(conversation=Conversation(id="other", turn=1))
+    other.read_page("my.taxoffice.example")
+    with pytest.raises(ToolError, match="No saved file named"):
+        await upload.handler({"file_name": "photo.png"}, other)
+    assert browser.fake.uploads == [] and browser.fake.drops == []
+
+
+async def test_a_saved_file_named_like_a_path_is_sent_under_its_safe_name(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    kept = keep(ctx, "../../etc/passwd.png", b"\x89PNG image", "image/png")
+
+    await upload.handler({"file_name": kept.filename}, ctx)
+
+    [(_, [sent])] = browser.fake.uploads
+    assert "/" not in sent["name"] and "\\" not in sent["name"]
+
+
+async def test_a_file_too_large_or_empty_is_refused(browser, ctx, monkeypatch):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "empty.pdf", b"", "application/pdf")
+    keep(ctx, "big.pdf", b"%PDF-1.7 " + b"x" * 64, "application/pdf")
+    monkeypatch.setattr(browser_module, "MAX_DOWNLOAD_BYTES", 32)
+
+    with pytest.raises(ToolError, match="empty"):
+        await upload.handler({"file_name": "empty.pdf"}, ctx)
+    with pytest.raises(ToolError, match="larger than 30 MB"):
+        await upload.handler({"file_name": "big.pdf"}, ctx)
+    assert browser.fake.uploads == []
+
+
+async def test_uploading_follows_the_same_fences_as_a_click(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+
+    ctx.read_page("www.revenue.gov.example")  # another site read in the request
+    with pytest.raises(ToolError, match="Pages of www.revenue.gov.example were read"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    ctx.page_hosts.discard("www.revenue.gov.example")
+    ctx.tainted = True  # an email, or a file from the user's message, was read
+    with pytest.raises(ToolError, match="read emails"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    ctx.private_read = False
+    ctx.hostile_read = True
+    with pytest.raises(ToolError, match="looked hostile"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    ctx.hostile_read = False
+    quoting = ToolContext(conversation=ctx.conversation, quoted="other")
+    quoting.read_page("my.taxoffice.example")
+    with pytest.raises(ToolError, match="read emails"):
+        await upload.handler({"file_name": "photo.png"}, quoting)
+    assert browser.fake.uploads == []
+
+
+async def test_only_a_page_this_request_opened_receives_a_file(browser, ctx):
+    upload = tools(browser)["browser_upload"]
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+    browser.fake.url = "https://my.taxoffice.example/left-open"
+
+    with pytest.raises(ToolError, match="Open the page with browser_open first"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    assert browser.fake.uploads == []
+
+
+async def test_no_file_goes_up_while_a_login_is_held_or_from_abroad(browser, ctx):
+    upload = await opened_for_upload(browser, ctx)
+    keep(ctx, "photo.png", b"\x89PNG image", "image/png")
+
+    hold_login(browser.fake, {"salt": "s", "hash": "h", "length": 8, "base": 300, "roll": 1})
+    with pytest.raises(ToolError, match="Login in progress"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    ctx.abroad = "Spain"
+    with pytest.raises(ToolError, match="shared window"):
+        await upload.handler({"file_name": "photo.png"}, ctx)
+    assert browser.fake.uploads == []
 
 
 async def test_any_site_chains_host_by_host(browser, ctx):

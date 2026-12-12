@@ -56,6 +56,7 @@ before it opens such a site, and says so plainly when it doesn't.
 from __future__ import annotations
 
 import asyncio
+import base64
 import importlib.util
 import io
 import ipaddress
@@ -542,6 +543,35 @@ async def capture(page: Any, **kwargs: Any) -> bytes:
             pass
 
 
+# The upload field an element stands for: itself, the one inside it, the one its <label>
+# points at, or the one beside it in the same block (a button or a drop zone next to a
+# hidden <input type=file>). Null when there is none.
+_FILE_INPUT_JS = """el => {
+  const isFile = (e) => e && e.tagName === 'INPUT' && e.type === 'file';
+  if (isFile(el)) return el;
+  const inside = el.querySelector('input[type=file]');
+  if (inside) return inside;
+  const label = el.closest('label');
+  if (label && isFile(label.control)) return label.control;
+  if (isFile(el.control)) return el.control;
+  let up = el.parentElement;
+  for (let i = 0; up && i < 4; i++, up = up.parentElement) {
+    const found = up.querySelectorAll('input[type=file]');
+    if (found.length === 1) return found[0];
+    if (found.length > 1) return null;
+  }
+  return null;
+}"""
+# A drop zone with no field behind it: the file dropped on it as a person's drag would.
+_DROP_JS = """(el, {data, name, type}) => {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([bytes], name, {type}));
+  for (const kind of ['dragenter', 'dragover', 'drop']) {
+    el.dispatchEvent(
+      new DragEvent(kind, {bubbles: true, cancelable: true, dataTransfer: transfer}));
+  }
+}"""
 CHANGED = (
     "The page changed since its snapshot (element {number}): take a new snapshot with "
     "browser_open (the tab is taken as it is) before acting on it."
@@ -588,6 +618,17 @@ class Pinned:
 
     def locator(self, selector: str) -> Inside:
         return Inside(self._element, selector)
+
+    async def file_input(self) -> Any:
+        """The upload field this element stands for (an element handle), or None."""
+        found = await self._element.evaluate_handle(_FILE_INPUT_JS)
+        field = found.as_element()
+        if field is None:
+            await found.dispose()
+        return field
+
+    async def drop(self, file: dict[str, Any]) -> None:
+        await self._element.evaluate(_DROP_JS, file)
 
 
 class Inside:
@@ -1973,6 +2014,72 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             await browser.check_landing(page)
             return await seen(page, await shown(ctx, page))
 
+    async def browser_upload(args: dict[str, Any], ctx: ToolContext) -> Any:
+        name = str(args.get("file_name") or "")
+        # Only a file this conversation kept, by its name: no path is ever taken, the bytes
+        # go to the browser through its control connection.
+        saved = ctx.conversation.files.get(name)
+        if saved is None:
+            kept = ", ".join(sorted(ctx.conversation.files)) or "none"
+            raise ToolError(f"No saved file named {name}: see list_saved_files. Kept: {kept}.")
+        if ctx.abroad:
+            raise ToolError(
+                "Files go up only from the shared window: open the page without a country."
+            )
+        if not saved.data:
+            raise ToolError(f"{name} is empty.")
+        if len(saved.data) > MAX_DOWNLOAD_BYTES:
+            raise ToolError(f"{name} is larger than 30 MB: it can't be sent.")
+        payload = {"name": saved.filename, "mimeType": saved.mimetype, "buffer": saved.data}
+        element = str(args.get("element") or "")
+        async with browser.lock:
+            page = await browser.tab(ctx)
+            _check_loaded(page)
+            host = _host_of(page.url)
+            if not page.url.startswith("http") or host not in ctx.page_hosts:
+                raise ToolError("Open the page with browser_open first, in this request.")
+            browser.check_action(ctx, page.url)
+            browser.bind(ctx)
+            held = await login_refusal(page)
+            if held:
+                raise ToolError(held)
+            await through_vpn(host, VPN_HOLD_SECONDS)
+            try:
+                if element:
+                    pinned = await pin(page, browser.mark, element)
+                    field = await pinned.file_input()
+                    if field is not None:
+                        await field.set_input_files(files=[payload], timeout=15_000)
+                    else:
+                        await pinned.drop(
+                            {
+                                "data": base64.b64encode(saved.data).decode(),
+                                "name": saved.filename,
+                                "type": saved.mimetype,
+                            }
+                        )
+                else:
+                    fields = page.locator("input[type=file]")
+                    count = await fields.count()
+                    if count != 1:
+                        raise ToolError(
+                            "No upload field on this page."
+                            if count == 0
+                            else f"{count} upload fields on this page: give the element's "
+                            "number of the one to fill (or of the button or zone beside it)."
+                        )
+                    await fields.set_input_files(files=[payload], timeout=15_000)
+            except ToolError:
+                raise
+            except Exception as exc:
+                raise ToolError(f"Couldn't send {name}: {exc}") from exc
+            await asyncio.sleep(SETTLE_SECONDS)
+            read(ctx, page.url)
+            await browser.check_landing(page)
+            snap = await shown(ctx, page)
+            snap["uploaded"] = saved.filename
+            return await seen(page, snap)
+
     async def browser_screenshot(args: dict[str, Any], ctx: ToolContext) -> Any:
         async with browser.lock:
             page = await browser.tab(ctx)
@@ -2150,6 +2257,30 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
                 "required": ["element", "text"],
             },
             handler=browser_type,
+            reads_pages=True,
+            keeps=True,
+        ),
+        Tool(
+            name="browser_upload",
+            description=(
+                "Send a saved file (see list_saved_files) into an upload field of the current "
+                "page in the remote browser, as a person picking it in the file dialog: an "
+                "<input type=file> (also a hidden one behind a button or a drop zone), or a "
+                "drop zone dropped on. element is the field's number from the snapshot, or "
+                "the number of the button or zone that opens it; without it, the page's only "
+                "upload field. Only a file this conversation kept, by its file_name. Then "
+                "check the capture, and click the page's own send or save button. Acts "
+                "inside the user's accounts: only on their request."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "file_name": {"type": "string", "description": "A name from list_saved_files."},
+                    "element": element_schema,
+                },
+                "required": ["file_name"],
+            },
+            handler=browser_upload,
             reads_pages=True,
             keeps=True,
         ),

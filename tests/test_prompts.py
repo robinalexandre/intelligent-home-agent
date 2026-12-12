@@ -102,6 +102,7 @@ ALL_TOOLS = {
     "find_my_devices",
     "icloud_login",
     "browser_open",
+    "browser_upload",
     "browser_sign_in",
     "web_search",
     "list_saved_files",
