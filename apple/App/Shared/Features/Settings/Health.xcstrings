@@ -37,6 +37,33 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "勾选你希望助手了解的内容。每一类都会向 iOS 申请你的许可，只发送到你自己的 hub（绝不发往 iCloud，也不发给我们），取消勾选后 hub 会将其忘掉。" } }
       }
     },
+    "health.intro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Lineup can read your steps, workouts, sleep, heart rate and weight from Health so your assistant knows how you are doing. It goes to your own hub only, never to iCloud. You choose below." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Lineup puede leer tus pasos, entrenamientos, sueño, frecuencia cardíaca y peso de Salud para que tu asistente sepa cómo estás. Va solo a tu propio hub, nunca a iCloud. Tú eliges abajo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Lineup peut lire dans Santé tes pas, séances, sommeil, fréquence cardiaque et poids pour que ton assistant sache comment tu vas. Cela ne va qu’à ton propre hub, jamais à iCloud. Tu choisis ci-dessous." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "Lineup 可以从“健康”读取你的步数、训练、睡眠、心率和体重，让助手了解你的状况。数据只发送到你自己的 hub，绝不发往 iCloud。你可以在下面选择。" } }
+      }
+    },
+    "health.allow_all" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Allow all" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Permitir todo" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Tout autoriser" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部允许" } }
+      }
+    },
+    "health.allow_all.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "iOS asks once for every type and lets you pick each one. iOS does not tell Lineup which you refused: a refused type simply sends nothing. Change them in Settings › Health › Data Access & Devices › Lineup." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "iOS pregunta una vez por todos los tipos y te deja elegir cada uno. iOS no dice a Lineup cuáles rechazaste: un tipo rechazado simplemente no envía nada. Cámbialos en Ajustes › Salud › Acceso a datos y dispositivos › Lineup." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "iOS demande une fois pour tous les types et te laisse choisir chacun. iOS ne dit pas à Lineup ceux que tu as refusés : un type refusé n’envoie simplement rien. Change-les dans Réglages › Santé › Accès aux données et appareils › Lineup." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "iOS 会一次性询问所有类型，并让你逐项选择。iOS 不会告诉 Lineup 你拒绝了哪些：被拒绝的类型不会发送任何内容。可在“设置 › 健康 › 数据访问与设备 › Lineup”中更改。" } }
+      }
+    },
     "health.type.steps" : {
       "extractionState" : "manual",
       "localizations" : {

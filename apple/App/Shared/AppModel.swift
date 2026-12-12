@@ -2,6 +2,9 @@ import Foundation
 import HubAPI
 import HubCore
 import HubDesign
+#if os(iOS)
+    import HubHealth
+#endif
 import HubIntents
 import HubStore
 import Network
@@ -175,6 +178,9 @@ final class AppModel {
         backgroundRefresh.start(self)
         guard !pairing.needsPairing else { return }
         let capabilities = capabilities
+        #if os(iOS)
+            capabilities.onAbout = { [weak self] in self?.offerHealthOnboarding() }
+        #endif
         let client = repository.client
         let knowledge = knowledge
         let updates = serverUpdates
@@ -258,6 +264,21 @@ final class AppModel {
             await spotlight.removeAll()
         }
     }
+
+    #if os(iOS)
+        /// The first time this hub is seen serving Apple Health (turned on from Features, or a hub
+        /// that already had it): Réglages › Santé opens by itself, once, with a line saying what
+        /// it is. Never in the demo, on the Mac, or over the onboarding.
+        func offerHealthOnboarding() {
+            guard case .paired(let host) = pairing else { return }
+            let onboarding = HealthOnboarding()
+            let offered = capabilities.listsAppleHealth && HealthSync.offers(self)
+            guard onboarding.shouldOffer(host: host, offered: offered, blocked: router.cover != nil) else { return }
+            onboarding.markOffered(host: host)
+            health.showsIntro = true
+            router.open(.settings(.section(.health)))
+        }
+    #endif
 
     /// Before the token goes (unpairing, or pairing with another server): the pushes stop and
     /// what this pairing left outside the stores goes with it, the intents' queued writes

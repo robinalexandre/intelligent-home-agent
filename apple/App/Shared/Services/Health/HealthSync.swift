@@ -80,6 +80,20 @@ final class HealthSync {
         return false
     }
 
+    /// "Tout autoriser": every type the hub takes, behind one iOS permission sheet.
+    @discardableResult
+    func allowAll(_ types: [HealthDataType]) async -> Bool {
+        isWorking = true
+        defer {
+            isWorking = false
+            refresh()
+        }
+        return await engine.enableAll(types)
+    }
+
+    /// Shows the explanatory line at the top of Réglages › Santé once, when it opens by itself.
+    var showsIntro = false
+
     func sendNow() async {
         isWorking = true
         await engine.syncAll()

@@ -99,7 +99,14 @@ final class HubCapabilities {
             missing = Set(HubFeature.allCases).subtracting(known)
         }
         save()
+        onAbout?()
     }
+
+    /// Told after every `/about` read (Santé's first offer).
+    @ObservationIgnored var onAbout: (@MainActor () -> Void)?
+
+    /// The hub lists Apple Health in `/about`: a hub that lists no features is not taken for one that serves it.
+    var listsAppleHealth: Bool { about?.features?.contains(HubFeature.appleHealth.rawValue) == true }
 
     /// Asks the hub for `/about`: at launch, back in the foreground, after a switch and on a
     /// push naming `features` (hub-api.md §2.5). A hub without the route keeps the defaults.

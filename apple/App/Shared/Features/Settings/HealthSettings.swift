@@ -16,6 +16,26 @@ struct HealthSettings: View {
 
     var body: some View {
         Form {
+            if health.showsIntro {
+                Section {
+                    Label(HealthCopy.string("health.intro"), systemImage: "heart.text.square.fill")
+                        .font(.hub.rowContext)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                Button {
+                    Task {
+                        let now = await health.allowAll(offered ?? HealthDataType.allCases)
+                        if !now { refused = .steps }
+                    }
+                } label: {
+                    Label(HealthCopy.string("health.allow_all"), systemImage: "checkmark.circle.fill")
+                }
+                .disabled(health.isWorking)
+            } footer: {
+                SettingsFooter(HealthCopy.string("health.allow_all.footer"))
+            }
             Section {
                 ForEach(offered ?? HealthDataType.allCases) { type in
                     Toggle(isOn: binding(type)) {
@@ -60,6 +80,7 @@ struct HealthSettings: View {
             }
         }
         .task { offered = await health.offered() ?? HealthDataType.allCases }
+        .onDisappear { health.showsIntro = false }
         .confirmationDialog(HealthCopy.string("health.off.confirm.title"), isPresented: $confirmsOff, titleVisibility: .visible) {
             Button(HealthCopy.string("health.off.confirm.action"), role: .destructive) {
                 Task { await health.turnOffAll() }
