@@ -20,6 +20,7 @@ import { useToast } from '../shared/toast';
 import { useOverview } from '../shared/useOverview';
 import { isHubError } from '../api/errors';
 import { FollowReposPrompt } from '../features/repos/entry';
+import { PendingPromptsBadge } from '../features/sessions/remote/entry';
 import { TimerAlarms } from '../features/timers/TimerAlarms';
 import { CommandPalette } from './CommandPalette';
 import { shellCopy } from './copy';
@@ -255,6 +256,7 @@ function SidebarItem({ place, scope }: { place: Place; scope: ReturnType<typeof 
         </span>
         <span className="sidebar__label">{place.title}</span>
         {count > 0 ? <span className="sidebar__count">{count}</span> : null}
+        {place.id === 'sessions' ? <PendingPromptsBadge /> : null}
       </Link>
     </li>
   );

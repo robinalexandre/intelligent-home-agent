@@ -25,6 +25,8 @@ import {
 } from './model';
 import { useSessionsList } from './queries';
 import { ScopePickerRow, SearchHome, SearchResultsPane, SessionsListPane } from './SessionsList';
+import { SessionsRemoteBar } from './remote/entry';
+import { RightsView } from './remote/RightsView';
 import { TranscriptView } from './TranscriptView';
 import './sessions.css';
 
@@ -37,7 +39,7 @@ function messageOf(value: string | null): number | null {
   return Number(value);
 }
 
-export function SessionsScreen() {
+export function SessionsScreen({ rights = false }: { rights?: boolean } = {}) {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const now = useNow(60_000);
@@ -119,6 +121,7 @@ export function SessionsScreen() {
   const list = (
     <div className="sessions-column" ref={column}>
       <h1 className="visually-hidden">{sessionsCopy.title}</h1>
+      <SessionsRemoteBar />
       <div className="sessions-field">
         <Icon name="search" size={14} />
         <input
@@ -168,7 +171,9 @@ export function SessionsScreen() {
     </div>
   );
 
-  const detail = id ? (
+  const detail = id && rights ? (
+    <RightsView key={`${id}/rights`} sessionId={id} />
+  ) : id ? (
     <TranscriptView key={`${id}/${stream}`} sessionId={id} stream={stream} message={message} keep={params} findSignal={findSignal} />
   ) : (
     <div className="sessions-nothing">

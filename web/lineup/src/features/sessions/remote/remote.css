@@ -1,0 +1,290 @@
+/* Talking to a session from the app: the dock under a transcript, the list's bar, the rights page. */
+
+.transcript__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.remote-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+.remote-bar .button--primary {
+  flex: 1;
+  justify-content: center;
+}
+
+.sidebar__count--attention {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-capsule);
+  background: var(--status-attention);
+  color: var(--tint-contrast);
+  text-align: center;
+}
+
+.remote-dock {
+  flex: none;
+  display: grid;
+  gap: var(--space-s);
+  max-height: 55%;
+  overflow: auto;
+  padding: var(--space-s) var(--space-l) var(--space-m);
+  border-top: 1px solid var(--separator);
+  background: var(--bg-elevated);
+}
+.remote-dock > * {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+}
+
+.remote-prompts {
+  display: grid;
+  gap: var(--space-s);
+}
+.remote-prompt {
+  display: grid;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border: 1px solid var(--status-pending);
+  border-radius: var(--radius-md);
+  background: var(--banner-amber);
+}
+.remote-prompt__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  color: var(--status-pending-text);
+}
+.remote-prompt__head .t-headline {
+  flex: 1;
+  color: var(--label);
+}
+.remote-prompt__detail {
+  max-height: 220px;
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-s);
+  border-radius: var(--radius-sm);
+  background: var(--fill-tertiary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.remote-prompt__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-s);
+}
+.remote-question {
+  display: grid;
+  gap: var(--space-xs);
+}
+.remote-question__header {
+  justify-self: start;
+  padding: 0 var(--space-s);
+  border-radius: var(--radius-capsule);
+  background: var(--fill-tertiary);
+}
+.remote-question__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-s);
+}
+.remote-option {
+  display: grid;
+  gap: var(--space-xxs);
+  max-width: 100%;
+  padding: var(--space-s) var(--space-m);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--label);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.remote-option.is-checked {
+  border-color: var(--tint);
+  background: var(--fill-selected);
+}
+.remote-option__label {
+  font-weight: 600;
+}
+
+.remote-commands {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.remote-command {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-s);
+}
+.remote-command__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--status-quiet);
+}
+.remote-command--pending .remote-command__dot {
+  background: var(--status-pending);
+}
+.remote-command--running .remote-command__dot {
+  background: var(--tint);
+}
+.remote-command--ok .remote-command__dot {
+  background: var(--status-ok);
+}
+.remote-command--failed .remote-command__dot {
+  background: var(--status-attention);
+}
+.remote-command__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.remote-command__message,
+.remote-command__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-composer {
+  display: grid;
+  gap: var(--space-xs);
+}
+.remote-composer__row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-s);
+}
+.remote-composer__input {
+  flex: 1;
+  min-height: 44px;
+  resize: vertical;
+}
+.remote-composer__actions {
+  display: grid;
+  gap: var(--space-xs);
+}
+.remote-composer__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.remote-composer__rights {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  justify-self: start;
+  color: var(--label-secondary);
+}
+
+.remote-machine {
+  display: grid;
+  gap: var(--space-xxs);
+}
+.remote-machine + .remote-machine {
+  padding-top: var(--space-s);
+  border-top: 1px solid var(--separator);
+}
+.remote-machine__dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: var(--space-s);
+  border-radius: 50%;
+  background: var(--status-quiet);
+}
+.remote-machine__dot.is-online {
+  background: var(--status-ok);
+}
+.remote-machine__lines {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0 0 var(--space-s);
+  list-style: none;
+}
+
+.rights {
+  display: grid;
+  gap: var(--space-m);
+  padding-top: var(--space-l);
+  padding-bottom: var(--space-xxl);
+}
+.rights__modes {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+}
+.rights__modes > div {
+  display: flex;
+  gap: var(--space-s);
+}
+.rights__modes dt {
+  color: var(--label-secondary);
+}
+.rights__modes dd {
+  margin: 0;
+}
+.rights__section {
+  display: grid;
+  gap: var(--space-s);
+}
+.rights__group {
+  display: grid;
+  gap: var(--space-xs);
+}
+.rights__list {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rights__list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-s);
+}
+.rights__hook {
+  padding: var(--space-s);
+  border-radius: var(--radius-sm);
+  background: var(--fill-quaternary);
+}
+.rights__command {
+  flex-basis: 100%;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.rights__source {
+  padding: 0 var(--space-s);
+  border-radius: var(--radius-capsule);
+  background: var(--fill-tertiary);
+  color: var(--label-secondary);
+  font-size: var(--text-caption);
+}
+.rights__source--runner {
+  background: var(--assistant-fill);
+  color: var(--assistant-text);
+}
+.rights__group--deny h3 {
+  color: var(--status-attention-text);
+}
+.rights__group--allow h3 {
+  color: var(--status-ok-text);
+}

@@ -13,6 +13,8 @@ import { LANGUAGES, LANGUAGE_NAMES, browserLanguage, hubLanguage, languageChoice
 import { accountsCopy } from '../accounts/copy';
 import { PasskeysSection } from '../passkeys/PasskeysSection';
 import { FollowedReposSettingsLink } from '../repos/entry';
+import { remoteCopy } from '../sessions/remote/copy';
+import { remoteOffered } from '../sessions/remote/queries';
 import { settingsCopy as copy } from './copy';
 import { ConfidentialSection } from './ConfidentialSection';
 import { MainChannelsSection } from './MainChannelsSection';
@@ -79,6 +81,13 @@ export function SettingsScreen() {
             <Icon name="chevronRight" size={14} />
           </Link>
           <FollowedReposSettingsLink />
+          {remoteOffered() ? (
+            <Link to={paths.sessionsSettings()} className="settings__link">
+              <span className="t-headline">{remoteCopy.settings.title}</span>
+              <span className="t-subheadline t-secondary">{remoteCopy.settings.linkFooter}</span>
+              <Icon name="chevronRight" size={14} />
+            </Link>
+          ) : null}
         </nav>
       </div>
       <MainChannelsSection />
