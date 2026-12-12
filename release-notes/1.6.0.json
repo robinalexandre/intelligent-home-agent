@@ -1,0 +1,33 @@
+{
+  "version": "1.6.0",
+  "notes": {
+    "en": [
+      "Projects: ask Lineup to plan any long task in dated steps that become reminders (in the web app, and on iPhone, iPad and Mac once the app is updated).",
+      "Apple Health: the app sends your Health data to your server, which merges it with Withings.",
+      "Remote browser: Lineup can upload a file you saved into a web page, and the sites it may open are easier to set (exits and per-site rules in Settings).",
+      "Updates: ask Lineup in the chat which version runs and install a new one, and check for a release right now from Settings.",
+      "Google Calendar: sign-in now asks for one fixed pair of permissions."
+    ],
+    "fr": [
+      "Projets : Lineup planifie une longue tâche en étapes datées qui deviennent des rappels (web, et iPhone, iPad et Mac une fois l’app mise à jour).",
+      "Apple Santé : l’app envoie tes données Santé à ton serveur, qui les fusionne avec celles de Withings.",
+      "Navigateur distant : Lineup peut téléverser dans une page un fichier enregistré, et les sorties et règles par site se règlent dans les Réglages.",
+      "Mises à jour : demande à Lineup dans le chat quelle version tourne et installe-en une nouvelle, et cherche une version tout de suite depuis les Réglages.",
+      "Google Agenda : la connexion demande maintenant une seule paire d’autorisations fixe."
+    ],
+    "es": [
+      "Proyectos: Lineup planifica una tarea larga en pasos con fecha que se vuelven recordatorios (web, y iPhone, iPad y Mac una vez actualizada la app).",
+      "Apple Salud: la app envía tus datos de Salud a tu servidor, que los combina con los de Withings.",
+      "Navegador remoto: Lineup puede subir a una página un archivo guardado, y las salidas y reglas por sitio se configuran en Ajustes.",
+      "Actualizaciones: pregunta a Lineup en el chat qué versión está en marcha e instala una nueva, y busca una versión ahora mismo desde Ajustes.",
+      "Google Calendar: el inicio de sesión ahora pide un único par fijo de permisos."
+    ],
+    "zh-Hans": [
+      "项目：让 Lineup 把一项长期任务规划成带日期的步骤，并变成提醒（网页版可用；iPhone、iPad 和 Mac 需先更新应用）。",
+      "Apple 健康：应用会把你的健康数据发送到你的服务器，并与 Withings 的数据合并。",
+      "远程浏览器：Lineup 可以把你保存的文件上传到网页中，也更容易设置它可以打开的网站（在设置中配置出口和各网站规则）。",
+      "更新：可以在聊天中询问 Lineup 当前运行的版本并安装新版本，也可以在设置中立即检查新版本。",
+      "Google 日历：登录现在只请求一组固定的权限。"
+    ]
+  }
+}
