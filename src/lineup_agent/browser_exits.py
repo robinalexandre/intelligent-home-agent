@@ -223,8 +223,8 @@ class ExitsStore:
         """Write the proxy's lists from the settings: the VPN's sites, the home
         connection's, and the sites whose exit this server doesn't have (Squid refuses
         those). Stored settings that fail validation leave the lists as they are. The marker
-        that tells browser-proxy-sites.sh to leave the lists to the agent comes only with
-        the user's first save (managed)."""
+        that tells browser-proxy-sites.sh to leave the lists to the agent comes with the
+        user's saves (managed) and whenever the lists come from valid stored settings."""
         if self._sites_dir is None:
             return
         if config is None:
@@ -236,6 +236,7 @@ class ExitsStore:
                     self._path,
                 )
                 return
+            managed = managed or self._path.exists()
         vpn, home, _country = sites_of(config)
         try:
             _atomic(self._sites_dir / "vpn-sites.txt", list_text(vpn), 0o644)

@@ -35,6 +35,11 @@ services:
     volumes:
       - browser_downloads:/app/browser-downloads:ro
       - browser_proxy_lists:/browser-sites
+    # The agent renders its lists after browser-proxy-sites has run: a lone restart of that
+    # service can't overwrite them once the agent has, and the agent starts from the marker it left.
+    depends_on:
+      browser-proxy-sites:
+        condition: service_completed_successfully
     networks:
       default:
       browser:

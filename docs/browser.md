@@ -606,8 +606,9 @@ exits and give each site a rule; the server stores them and writes the filtering
 site lists from them at every change. The variables above (`BROWSER_VPN_SITES`,
 `BROWSER_HOME_SITES`, `BROWSER_VPN_COUNTRY`, `BROWSER_HOME_EXIT_NODE`) are the first values:
 until a change is saved, they rule, so an install that never opens the screen is unchanged;
-after it, the stored settings do (a `managed` file, written with the first save, tells
-`browser-proxy-sites` to leave the lists alone).
+after it, the stored settings do (a `managed` file, written with each save and each time the
+agent writes the lists from stored settings, tells `browser-proxy-sites` to leave the lists
+alone; the agent starts after `browser-proxy-sites` has run).
 
 - **The lists have a volume of their own** (`browser_proxy_lists`): read-write for the
   agent's user, read-only for Squid and the reload watcher. The home peer and the source

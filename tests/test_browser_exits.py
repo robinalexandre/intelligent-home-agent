@@ -10,6 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from lineup_agent import browser_exits, main
@@ -148,6 +149,29 @@ def test_the_lists_are_not_written_as_managed_before_the_first_save(tmp_path):
     assert not (sites / "managed").exists()
     store.save(store.get())
     assert (sites / "managed").exists()
+
+
+def test_lists_rendered_from_valid_stored_settings_carry_the_marker(tmp_path):
+    sites = tmp_path / "sites"
+    sites.mkdir()
+    path = tmp_path / "exits.json"
+    ExitsStore(path, sites, seeded(vpn_sites=["a.example"])).save(
+        {
+            "exits": [{"id": "direct", "kind": "direct"}, {"id": "vpn", "kind": "vpn"}],
+            "rules": [{"domain": "b.example", "exit": "vpn"}],
+        }
+    )
+    (sites / "managed").unlink()
+    ExitsStore(path, sites, seeded(vpn_sites=["a.example"])).render()
+    assert (sites / "managed").exists()
+    assert (sites / "vpn-sites.txt").read_text().startswith(".b.example")
+
+
+def test_the_agent_waits_for_the_proxy_site_lists_to_be_written():
+    compose = yaml.safe_load((ROOT / "compose/browser.yml").read_text())
+    assert compose["services"]["agent"]["depends_on"]["browser-proxy-sites"] == {
+        "condition": "service_completed_successfully"
+    }
 
 
 def test_stored_settings_that_fail_validation_leave_the_lists_as_they_are(tmp_path, caplog):

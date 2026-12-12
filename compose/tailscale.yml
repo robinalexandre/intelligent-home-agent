@@ -11,7 +11,9 @@ services:
   agent:
     environment:
       HA_PROXY_URL: http://tailscale:1055
-    depends_on: [tailscale]
+    depends_on:
+      tailscale:
+        condition: service_started
 
   tailscale:
     image: tailscale/tailscale:stable@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4

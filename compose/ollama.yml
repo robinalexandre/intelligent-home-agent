@@ -7,7 +7,9 @@ services:
   agent:
     environment:
       LLM_BASE_URL: http://ollama:11434/v1
-    depends_on: [ollama]
+    depends_on:
+      ollama:
+        condition: service_started
 
   ollama:
     image: ollama/ollama:latest@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd

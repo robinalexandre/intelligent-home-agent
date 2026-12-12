@@ -9,7 +9,9 @@ services:
   agent:
     environment:
       WAHA_URL: http://waha:3000
-    depends_on: [waha]
+    depends_on:
+      waha:
+        condition: service_started
 
   waha:
     image: ${WAHA_IMAGE:-devlikeapro/waha:latest@sha256:10269d02a020472ca6ed6d58a3a7c3a67cae6a551bb45ebdfe3492077121feaf}
