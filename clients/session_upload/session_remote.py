@@ -653,30 +653,38 @@ def _detail(tool: str, tool_input: dict[str, Any]) -> str:
     return json.dumps(tool_input, ensure_ascii=False, indent=1)
 
 
+def asked_questions(tool_input: dict[str, Any]) -> list[dict[str, Any]]:
+    """The questions of an AskUserQuestion call as Claude wrote them, in order: the app
+    sees them redacted, and its answers go back under these texts, by position."""
+    raw = tool_input.get("questions")
+    if not isinstance(raw, list):
+        return []
+    return [q for q in raw[:4] if isinstance(q, dict) and isinstance(q.get("question"), str)]
+
+
 def prompt_of(request: dict[str, Any]) -> dict[str, Any]:
     """What the app shows of a permission request, redacted here first."""
     tool = str(request.get("tool_name") or "")
     tool_input = request.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
-    if tool == "AskUserQuestion" and isinstance(tool_input.get("questions"), list):
+    if tool == "AskUserQuestion":
         questions = []
-        for q in tool_input["questions"][:4]:
-            if not isinstance(q, dict) or not isinstance(q.get("question"), str):
-                continue
+        for q in asked_questions(tool_input):
             options = [
                 {
-                    "label": str(o.get("label")),
-                    "description": o.get("description")
+                    "label": su.clean_line(o["label"], 200),
+                    "description": su.clean_line(o["description"], 500)
                     if isinstance(o.get("description"), str)
                     else None,
                 }
                 for o in (q.get("options") or [])[:10]
                 if isinstance(o, dict) and isinstance(o.get("label"), str)
             ]
+            header = q.get("header")
             questions.append(
                 {
-                    "question": q["question"],
-                    "header": q.get("header") if isinstance(q.get("header"), str) else None,
+                    "question": su.clean_line(q["question"], 1000),
+                    "header": su.clean_line(header, 60) if isinstance(header, str) else None,
                     "multi_select": q.get("multiSelect") is True,
                     "options": options,
                 }
@@ -717,7 +725,7 @@ def decision_of(
             answers = prompt.get("answers") if isinstance(prompt.get("answers"), dict) else {}
             given = {}
             shown = prompt.get("questions") or []
-            for original, asked in zip(sent["questions"], shown):
+            for original, asked in zip(asked_questions(tool_input), shown):
                 value = answers.get(asked.get("question")) if isinstance(asked, dict) else None
                 if isinstance(value, list):
                     value = ", ".join(str(v) for v in value)

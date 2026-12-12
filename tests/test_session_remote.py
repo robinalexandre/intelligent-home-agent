@@ -378,6 +378,27 @@ def test_the_answers_go_back_under_the_questions_asked():
     assert decision["updatedInput"]["answers"] == {"Which​ format?": "CSV, JSON"}
 
 
+def test_a_question_is_redacted_and_answered_under_its_own_text():
+    asked = f"Use GITHUB_TOKEN={SECRET} for the push?"
+    question = {
+        "question": asked,
+        "header": f"token {SECRET}",
+        "options": [{"label": f"Yes, {SECRET}", "description": f"key {SECRET}"}, {"label": "No"}],
+    }
+    request = {"tool_name": "AskUserQuestion", "tool_input": {"questions": [question]}}
+    sent = sr.prompt_of(request)
+    assert SECRET not in json.dumps(sent)
+    shown = sent["questions"][0]["question"]
+    prompt = {
+        "state": "answered",
+        "decision": "allow",
+        "questions": [{"question": shown}],
+        "answers": {shown: "No"},
+    }
+    decision = sr.decision_of(request, sent, prompt)["hookSpecificOutput"]["decision"]
+    assert decision["updatedInput"]["answers"] == {asked: "No"}
+
+
 def test_the_hook_denies_when_the_hub_is_away(paired, hub):
     hub.server.shutdown()
     hub.server.server_close()
