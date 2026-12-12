@@ -38,6 +38,7 @@ RUN touch /app/lineup_agent/__init__.py
 COPY coder /app/coder
 COPY agents /app/agents
 COPY clients/session_upload/session_upload.py /app/clients/session_upload/session_upload.py
+COPY clients/session_upload/session_remote.py /app/clients/session_upload/session_remote.py
 WORKDIR /app
 RUN chmod +x /app/coder/entrypoint.sh
 USER coder

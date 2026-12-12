@@ -2,11 +2,11 @@
 
 | | |
 |---|---|
-| **What it does** | Your Claude Code sessions, from every computer and from the coder, in the Lineup app: listed newest first with their repository, branch and pull requests, read as a transcript, searched by word, and the ones open now marked. |
-| **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. |
-| **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). |
-| **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. |
-| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. |
+| **What it does** | Your Claude Code sessions, from every computer and from the coder, in the Lineup app: listed newest first with their repository, branch and pull requests, read as a transcript, searched by word, and the ones open now marked. On the computers you turn on, also talked to from the app: a message to a session, a new session in a repository and a branch, its permission prompts and questions answered in the app ([From the app](#from-the-app)). |
+| **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. To talk to sessions from the app: the runner beside it (`session_remote.py`), paired and turned on, and Claude Code on that computer. |
+| **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). Talking from the app has no setting: each computer is turned on in the app and on the computer. |
+| **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. For the runner: `python3 -I ~/.claude/hooks/session_remote.py status`, then `run --once` with a message waiting. |
+| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook; it has **not** run against a real Claude Code yet: the headless flags, the `PermissionRequest` hook in `-p` mode and `AskUserQuestion` there are taken from Claude Code's documentation, not seen working. |
 
 The hub keeps the sessions in `HUB_DIR/sessions.sqlite` (SQLite with full-text search);
 the app reads them through the hub API ([hub-api.md](hub-api.md#8-sessions)). Nothing
@@ -64,6 +64,86 @@ and where each of its sessions stands (running, waiting for you, silent, cut by 
 The same rules guard the notes the agent and the app write to your notes repository: a
 note holding a key or token shape is refused, and the app's free text is masked first.
 
+## From the app
+
+Off by default, turned on per computer, twice: in the app (Sessions, the computer's
+switch: `PUT /sessions/remote/machines/<machine>`) and on the computer itself
+(`session_remote.py on`, a local file the hub never writes). A computer turned off on
+either side receives nothing. The uploader's token stays as it was: it sends and reads
+nothing, and never receives a command.
+
+1. Mint a `runner` pairing code from the app's list of devices (or with
+   `AGENT_API_TOKEN`: `{"kind": "runner"}`, as above). The assistant's pairing tool never
+   mints one.
+2. On the computer, next to the uploader:
+
+   ```bash
+   cp clients/session_upload/session_remote.py ~/.claude/hooks/session_remote.py
+   python3 -I ~/.claude/hooks/session_remote.py pair --url https://agent.example.com/hub/v1 \
+     --code <CODE> --machine mac
+   python3 -I ~/.claude/hooks/session_remote.py allow ~/dev/widgets   # each folder
+   python3 -I ~/.claude/hooks/session_remote.py on
+   python3 -I ~/.claude/hooks/session_remote.py run                   # keep it running
+   ```
+
+   `run` is a long-running process: start it at login (a launchd agent, a systemd user
+   unit, a Windows scheduled task at logon). [clients/session_upload/README.md](../clients/session_upload/README.md#the-runner)
+   has the details.
+3. Turn the computer on in the app.
+
+**How it runs a session.** The runner opens the channel itself (a long poll on the hub
+with its own token, kind `runner`): no port opens on the computer. For each message it
+runs Claude Code headless:
+
+- a message to a session: `claude -p --resume <session id>` in the folder the session
+  started in;
+- a new session: `claude -p --session-id <id the hub chose>` in the folder chosen, or, with
+  a branch, in that branch's worktree (`<folder>/.claude/worktrees/lineup-<branch>`, made
+  with `git worktree add` when the branch has none; the folder's own checkout is never
+  switched).
+
+The message goes in on standard input, never on the command line, so nothing typed is read
+as an option or by a shell. The command line holds fixed flags and checked values only:
+the session id, the permission mode (`default`, `acceptEdits` or `plan`; never one that
+skips prompts) and a settings file of the run's own. The reply comes back through the
+uploader, which the runner calls every 20 seconds while a run lasts and once at its end;
+the transcript is redacted as always.
+
+**Permission prompts and questions.** That settings file adds a `PermissionRequest` hook
+for the run: each prompt Claude Code would show goes to the app with what it is about (the
+command, the file and the edit, the plan), redacted on the computer and again on the hub,
+and waits for your answer up to 30 minutes. No answer, a hub out of reach, anything
+unexpected: the hook denies. What the computer's own Claude Code settings already allow
+(its `permissions.allow` rules) runs without asking, as it would in a terminal. `AskUserQuestion` goes the same way and your answers go back
+as Claude's answers. Limit: Claude Code offers `AskUserQuestion` to a headless run only
+when something can answer it; if it does not, Claude asks in plain text and you answer
+with your next message.
+
+**Which folders.** Only the folders allowed on the computer (`allow`): a new session starts
+in one of them, and a message goes only to a session that started inside one (links
+resolved). The app sees their names, never their paths.
+
+**A session open in a terminal** cannot take a message from outside, and a second process
+writing the same transcript would lose messages. So the message waits (`held:
+"open_in_terminal"` in the app) until that terminal session ends, then runs as a resumed
+headless run. Close the terminal session, or send it to a new session instead. Two
+messages to one session run one after the other; a computer runs two at once by default
+(`max_runs` in `remote.json`).
+
+**While the computer is away**, a message waits on the hub, 48 hours by default (the app
+may choose 1 to 168): asleep or offline, the computer gets it when it asks again. Past
+that it expires and never runs. A run lasts at most 120 minutes (`max_minutes`).
+
+**Only your own messages.** The queue is fed by the app's token only: no tool of the
+assistant, no chat, mail, page or session text can send a message or start a session (one
+module writes the queue, and a test checks nothing else can reach it).
+
+**The coder** runs the same runner (`coder/entrypoint.sh`), quiet until paired and turned
+on inside the container (`scripts/dc exec coder python -I
+/app/clients/session_upload/session_remote.py pair … --machine coder`, then `allow` its
+repositories and `on`). Not run for real yet; the coder's own permission hook (which asks
+in the chat) also runs there.
+
 ## Pro or Perso
 
 Every session is in the space the rule set gives the kind `session`: Perso by default,
@@ -73,7 +153,10 @@ moves every session at once.
 ## What it keeps
 
 `HUB_DIR/sessions.sqlite`: the sessions, their messages (as sent, after the hub's own
-redaction pass), which are open on which computer, and when each computer last sent. Each
-computer keeps its own state in `~/.claude/session-upload/` (never synced). Unpairing a
+redaction pass), which are open on which computer, and when each computer last sent. With
+talking from the app: each computer's switch, the messages waiting or run (a message's
+text is dropped once it ran) and the prompts, forgotten 30 days after they ended. Each
+computer keeps its own state in `~/.claude/session-upload/` (never synced): the runner's
+`runner-token` and `remote.json` (its switch and allowed folders) sit there too. Unpairing a
 computer (the app's list of devices) stops its uploads; what it sent stays until you
 delete the file.
