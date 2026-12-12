@@ -17,11 +17,15 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     case proReminders
     case handoffs
     case sessions
+    /// Sport and activity, one line: the programmes and sessions, and from there the goals and
+    /// this week at a glance (`.activity`, a screen of this line and no row of its own).
     case sport
     case meals
-    /// Goals and this week at a glance (hub-api.md §30): a row of the Perso hub below Journal
-    /// alimentaire, and an item of the Perso group on Mac.
+    /// Goals and this week at a glance (hub-api.md §30): a screen under the Sport line.
     case activity
+    /// Projects (hub-api.md §33): a row of each hub and an item of each group on Mac.
+    case proProjects
+    case persoProjects
     case recipes
     case guides
     case persoReminders
@@ -45,10 +49,10 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     /// Mac sidebar foot, only while a timer runs.
     case timers
 
-    static let proHub: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .knowledge, .repos]
-    static let persoHub: [Place] = [.sport, .meals, .activity, .recipes, .guides, .persoReminders, .tasks, .knowledge, .watches, .mails, .places]
-    static let proSidebar: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .repos]
-    static let persoSidebar: [Place] = [.sport, .meals, .activity, .recipes, .guides, .persoReminders, .tasks, .watches, .mails]
+    static let proHub: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .proProjects, .knowledge, .repos]
+    static let persoHub: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .persoProjects, .tasks, .knowledge, .watches, .mails, .places]
+    static let proSidebar: [Place] = [.pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .proProjects, .repos]
+    static let persoSidebar: [Place] = [.sport, .meals, .recipes, .guides, .persoReminders, .persoProjects, .tasks, .watches, .mails]
 
     static func hub(_ space: Space) -> [Place] { space == .pro ? proHub : persoHub }
 
@@ -74,6 +78,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .sport: "figure.strengthtraining.traditional"
         case .meals: "fork.knife"
         case .activity: "figure.walk"
+        case .proProjects, .persoProjects: "flag"
         case .recipes: "frying.pan"
         case .guides: "list.bullet.clipboard"
         case .tasks: "sparkles"
@@ -105,8 +110,8 @@ enum Place: String, Hashable, Sendable, CaseIterable {
     var space: Space? {
         switch self {
         case .today, .chat, .knowledge, .assistant, .places, .mails, .timers: nil
-        case .pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .repos: .pro
-        case .sport, .meals, .activity, .recipes, .guides, .persoReminders, .tasks, .watches: .perso
+        case .pullRequests, .reviews, .pipelines, .issues, .proReminders, .handoffs, .sessions, .repos, .proProjects: .pro
+        case .sport, .meals, .activity, .recipes, .guides, .persoReminders, .tasks, .watches, .persoProjects: .perso
         }
     }
 
@@ -132,6 +137,8 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .sport: .sport(.home)
         case .meals: .meals(.day(nil))
         case .activity: .activity
+        case .proProjects: .projects(.list(space: .pro))
+        case .persoProjects: .projects(.list(space: .perso))
         case .recipes: .recipes(.list(kind: .recipe))
         case .guides: .recipes(.list(kind: .guide))
         case .tasks: .tasks(.list)
@@ -168,7 +175,8 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .recipes, .guide: .recipes
         case .timers: .timers
         case .meals: .meals
-        case .activity: .activity
+        case .activity: .sport
+        case .projects(.list(let space)), .projects(.plan(_, let space)): space == .pro ? .proProjects : .persoProjects
         case .knowledge: .knowledge
         case .settings(.assistantHome), .settings(.followUps), .settings(.sentinel), .settings(.approvals),
             .settings(.portrait), .settings(.portraitFacts), .settings(.portraitGuesses), .settings(.dreams), .settings(.assistantCard),

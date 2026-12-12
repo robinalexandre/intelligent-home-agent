@@ -25,6 +25,8 @@ export interface Place {
   space: Space | null;
   /** The part of the server it needs (`GET /about`); none: always there. */
   feature?: Feature;
+  /** A place that several parts of the server feed (Sport and activity): shown when any is offered. */
+  anyOf?: Feature[];
   /** Whether the current location belongs to this place. */
   matches: (pathname: string, search: URLSearchParams, state: unknown) => boolean;
   count?: (overview: Overview, scope: Scope) => number;
@@ -49,6 +51,10 @@ const guideOf = (place: 'sport' | 'recipes' | 'guides') => (pathname: string, _s
 
 const remindersOf = (space: Space) => (pathname: string, search: URLSearchParams, state: unknown) =>
   under('/reminder')(pathname) && (search.get('space') ?? stateSpace(state)) === space;
+
+/** `/projects?space=` lists a space's projects; `/project/<id>` belongs to the space the list was opened from. */
+const projectsOf = (space: Space) => (pathname: string, search: URLSearchParams, state: unknown) =>
+  under('/projects', '/project')(pathname) && (search.get('space') ?? stateSpace(state) ?? 'perso') === space;
 
 export const TODAY: Place = {
   id: 'today',
@@ -220,20 +226,35 @@ export const PRO_PLACES: Place[] = [
     space: 'pro',
     matches: under('/session'),
   },
+  {
+    id: 'proProjects',
+    feature: 'projects',
+    get title() {
+      return shellCopy.place.proProjects;
+    },
+    icon: 'projects',
+    color: 'var(--tint)',
+    to: paths.projects('pro'),
+    space: 'pro',
+    matches: projectsOf('pro'),
+  },
 ];
 
 export const PERSO_PLACES: Place[] = [
   {
     id: 'sport',
-    feature: 'guides',
+    anyOf: ['guides', 'goals'],
     get title() {
       return shellCopy.place.sport;
     },
     icon: 'sport',
     color: 'var(--domain-sport)',
-    to: paths.sport(),
+    // The sessions first; a server with goals only (no guides) opens the week's activity.
+    get to() {
+      return offers('guides') ? paths.sport() : paths.activity();
+    },
     space: 'perso',
-    matches: (pathname, search, state) => under('/sport', '/workout', '/log')(pathname) || guideOf('sport')(pathname, search, state),
+    matches: (pathname, search, state) => under('/sport', '/workout', '/log', '/activity')(pathname) || guideOf('sport')(pathname, search, state),
   },
   {
     id: 'meals',
@@ -248,16 +269,16 @@ export const PERSO_PLACES: Place[] = [
     matches: under('/meals'),
   },
   {
-    id: 'activity',
-    feature: 'goals',
+    id: 'persoProjects',
+    feature: 'projects',
     get title() {
-      return shellCopy.place.activity;
+      return shellCopy.place.persoProjects;
     },
-    icon: 'goals',
-    color: 'var(--domain-sport)',
-    to: paths.activity(),
+    icon: 'projects',
+    color: 'var(--tint)',
+    to: paths.projects('perso'),
     space: 'perso',
-    matches: under('/activity'),
+    matches: projectsOf('perso'),
   },
   {
     id: 'recipes',
@@ -374,6 +395,7 @@ export const ALL_PLACES: Place[] = [TODAY, CHAT, KNOWLEDGE, PORTRAIT, DREAMS, PL
 
 /** Whether the server offers what the place shows. */
 export function offered(place: Place): boolean {
+  if (place.anyOf) return place.anyOf.some(offers);
   return place.feature === undefined || offers(place.feature);
 }
 

@@ -157,9 +157,12 @@ extension Place {
         case .proReminders, .persoReminders: [.reminders]
         case .handoffs: [.handoffs]
         case .sessions: [.sessions]
-        case .sport, .recipes, .guides: [.guides]
+        // Sport and activity is one line: there when the hub has the guides or the goals.
+        case .sport: [.guides, .goals]
+        case .recipes, .guides: [.guides]
         case .meals: [.meals]
         case .activity: [.goals]
+        case .proProjects, .persoProjects: [.projects]
         case .tasks: [.tasks]
         case .assistant: [.portrait, .dreams, .followups, .sentinel, .autonomy, .mailSend]
         case .places: [.location]
@@ -189,6 +192,7 @@ extension Route {
         case .recipes: [.guides]
         case .meals: [.meals]
         case .activity: [.goals]
+        case .projects: [.projects]
         case .watches: [.watches]
         case .knowledge: [.knowledge]
         case .settings(let route): route.features

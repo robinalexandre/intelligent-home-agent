@@ -27,6 +27,13 @@ struct ActivityRootView: View {
             if !loaded && error == nil {
                 Section { ProgressView().frame(maxWidth: .infinity) }
             }
+            if model.capabilities.offers(HubFeature.guides) {
+                Section {
+                    Button { model.router.open(.sport(.home)) } label: {
+                        Label(Place.sport.title, systemImage: Place.sport.symbol)
+                    }
+                }
+            }
             if let page {
                 weekSection(page)
                 goalsSection(page)

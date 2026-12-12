@@ -47,6 +47,7 @@ nonisolated(unsafe) private let models: [String: any Codable.Type] = [
     // The Activity screen of docs/hub-api.md §30.
     "goals": GoalsPage.self,
     "activity": ActivityPage.self,
+    "projects": ProjectsPage.self,
     "watches": WatchesPage.self,
     "watches-empty": WatchesPage.self,
     "watch": WatchResponse.self,
@@ -248,7 +249,7 @@ func fixtureSurvivesARoundTrip(_ name: String) throws {
 
 /// Answers of a server newer than this build, with values and shapes it does not know: they
 /// decode, but what was unknown is read as unknown or left out, so they never round-trip.
-private let newerServer: Set<String> = ["dev-accounts-newer"]
+private let newerServer: Set<String> = ["dev-accounts-newer", "projects"]
 
 /// The fields the server answers `null` for in some states (`| None` in hub_dev.py,
 /// hub_sessions.py, hub_notes.py, hub_overview.py), as `parent.key`: every such key under an

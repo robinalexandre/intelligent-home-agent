@@ -1,0 +1,357 @@
+{
+  "sourceLanguage" : "fr",
+  "strings" : {
+    "projects.off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Projects are turned off on your server." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los proyectos están desactivados en tu servidor." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les projets sont désactivés sur ton serveur." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "项目在你的服务器上已关闭。" } }
+      }
+    },
+    "projects.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New project" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nuevo proyecto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveau projet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新项目" } }
+      }
+    },
+    "projects.empty.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No project yet." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay proyectos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucun projet pour l’instant." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有项目。" } }
+      }
+    },
+    "projects.empty.text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Holidays, a route, a move: ask the assistant to help you plan, or add a plan yourself." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Unas vacaciones, una ruta, una mudanza: pide al asistente que te ayude a planificar, o añade un plan tú mismo." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Des vacances, un itinéraire, un déménagement : demande à l’assistant de t’aider à planifier, ou ajoute un plan toi-même." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "假期、路线、搬家：让助手帮你规划，或自己添加一个计划。" } }
+      }
+    },
+    "projects.section.plans" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Plans" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Planes" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Plans" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "计划" } }
+      }
+    },
+    "projects.section.goals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Measured goals" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Objetivos medidos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Objectifs mesurés" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "可衡量的目标" } }
+      }
+    },
+    "projects.goals.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Goals are set under Sport and activity." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los objetivos se ajustan en Deporte y actividad." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les objectifs se règlent dans Sport et activité." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "目标在“运动与活动”中设置。" } }
+      }
+    },
+    "projects.count.steps %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps: %lld" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pasos: %lld" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Étapes : %lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步骤：%lld" } }
+      }
+    },
+    "projects.count.drafts %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Drafts: %lld" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Borradores: %lld" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Brouillons : %lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "草稿：%lld" } }
+      }
+    },
+    "projects.count.reminders %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reminders: %lld" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Recordatorios: %lld" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rappels : %lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提醒：%lld" } }
+      }
+    },
+    "projects.count.done %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done: %lld" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hechos: %lld" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Faites : %lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已完成：%lld" } }
+      }
+    },
+    "projects.next %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next step: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Próximo paso: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Prochaine étape : %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "下一步：%@" } }
+      }
+    },
+    "projects.state.draft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Draft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Borrador" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Brouillon" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "草稿" } }
+      }
+    },
+    "projects.state.validated" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reminder set" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Recordatorio creado" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Rappel créé" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已设提醒" } }
+      }
+    },
+    "projects.state.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Hecho" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Faite" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已完成" } }
+      }
+    },
+    "projects.plan.notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notes" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Notas" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Notes" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "备注" } }
+      }
+    },
+    "projects.plan.steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pasos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Étapes" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步骤" } }
+      }
+    },
+    "projects.plan.no_steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No step yet." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay pasos." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Aucune étape pour l’instant." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "还没有步骤。" } }
+      }
+    },
+    "projects.validate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Validate the drafts" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Validar los borradores" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Valider les brouillons" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "确认草稿" } }
+      }
+    },
+    "projects.validate.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Each validated step becomes a reminder on its day. The assistant never books or pays: that stays a step for you." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Cada paso validado se convierte en un recordatorio en su fecha. El asistente nunca reserva ni paga: eso sigue siendo un paso para ti." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Chaque étape validée devient un rappel à sa date. L’assistant ne réserve et ne paie jamais : cela reste une étape pour toi." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "每个确认的步骤会在其日期成为一条提醒。助手从不预订或付款：这始终由你自己完成。" } }
+      }
+    },
+    "projects.validate.no_reminders" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This server has no notes repository: steps cannot become reminders." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Este servidor no tiene un repositorio de notas: los pasos no pueden ser recordatorios." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ce serveur n’a pas de dépôt de notes : les étapes ne peuvent pas devenir des rappels." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "此服务器没有笔记仓库：步骤无法成为提醒。" } }
+      }
+    },
+    "projects.validate.count %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Validate the steps ticked: %lld" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Validar los pasos marcados: %lld" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Valider les étapes cochées : %lld" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "确认已勾选的步骤：%lld" } }
+      }
+    },
+    "projects.validate.changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Some steps changed since you saw them: nothing was made. Read them again and validate again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Algunos pasos cambiaron desde que los viste: no se creó nada. Léelos de nuevo y valida otra vez." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Des étapes ont changé depuis que tu les as vues : rien n’a été créé. Relis-les et valide à nouveau." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "有些步骤在你查看之后发生了变化：没有创建任何内容。请重新查看后再确认。" } }
+      }
+    },
+    "projects.step.pick %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Validate “%@”" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Validar «%@»" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Valider « %@ »" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "确认“%@”" } }
+      }
+    },
+    "projects.step.done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Mark as done" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Marcar como hecho" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Marquer comme faite" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标记为已完成" } }
+      }
+    },
+    "projects.step.undo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not done yet" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hecho" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pas encore faite" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未完成" } }
+      }
+    },
+    "projects.step.add" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Add a step" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Añadir un paso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Ajouter une étape" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "添加步骤" } }
+      }
+    },
+    "projects.delete.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Delete this project? The reminders already made stay." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "¿Eliminar este proyecto? Los recordatorios ya creados se quedan." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Supprimer ce projet ? Les rappels déjà créés restent." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "删除此项目？已创建的提醒会保留。" } }
+      }
+    },
+    "projects.form.title.new" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New project" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Nuevo proyecto" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Nouveau projet" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "新项目" } }
+      }
+    },
+    "projects.form.name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Title" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Título" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Titre" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "标题" } }
+      }
+    },
+    "projects.form.notes" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Notes (optional)" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Notas (opcional)" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Notes (facultatif)" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "备注（可选）" } }
+      }
+    },
+    "projects.form.space" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Space" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Espacio" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Espace" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "空间" } }
+      }
+    },
+    "projects.form.space.both" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Both" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ambos" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les deux" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "两者" } }
+      }
+    },
+    "projects.form.space.perso" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Personal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Personal" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Perso" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "个人" } }
+      }
+    },
+    "projects.form.space.pro" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pro" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Pro" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Pro" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "工作" } }
+      }
+    },
+    "projects.form.step.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Step" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Paso" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Étape" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步骤" } }
+      }
+    },
+    "projects.form.step.day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Day" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Día" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Jour" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "日期" } }
+      }
+    },
+    "projects.form.footer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Steps start as drafts: nothing is a reminder until you validate it." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los pasos empiezan como borradores: nada es un recordatorio hasta que lo valides." } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Les étapes commencent en brouillon : rien n’est un rappel avant ta validation." } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "步骤起初是草稿：确认之前不会成为提醒。" } }
+      }
+    },
+    "projects.form.invalid %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The server refused it: %@" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "El servidor lo ha rechazado: %@" } },
+        "fr" : { "stringUnit" : { "state" : "translated", "value" : "Le serveur l’a refusé : %@" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "服务器拒绝了：%@" } }
+      }
+    }
+  },
+  "version" : "1.1"
+}

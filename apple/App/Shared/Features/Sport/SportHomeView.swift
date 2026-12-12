@@ -9,6 +9,7 @@ struct SportHomeView: View {
     @Environment(GuidesStore.self) private var guides
     @Environment(LogsStore.self) private var logs
     @Environment(Router.self) private var router
+    @Environment(HubCapabilities.self) private var capabilities
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.paneContext) private var paneContext
     /// Inside `SportPanes`: rows select into the detail instead of pushing a route.
@@ -24,6 +25,15 @@ struct SportHomeView: View {
             Section {
                 link(.history(day: nil, week: true)) {
                     HistoryRow(thisWeek: logs.logs(inWeekOf: today)?.count, pending: logs.pendingCount)
+                }
+            }
+
+            if capabilities.offers(.goals) {
+                // Sport and activity are one line of the hubs: the goals and the week sit under it.
+                Section {
+                    Button { router.open(.activity) } label: {
+                        Label(Place.activity.title, systemImage: Place.activity.symbol)
+                    }
                 }
             }
 

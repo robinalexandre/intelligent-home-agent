@@ -487,6 +487,59 @@ struct MockHubClientTests {
         await #expect(throws: APIError.notFound) { try await mock.send(Routes.Goals.delete(made.id)) }
     }
 
+    @Test("Projects: listed, a plan made once per key, its drafts validated into reminders, then done")
+    func projects() async throws {
+        let mock = fixedMock()
+        let page = try await mock.send(Routes.Projects.list())
+        #expect(page.plans.count == 3 && page.goals.count == 5)
+
+        let input = PlanInput.new(
+            title: " Trip   to Rome ", notes: "", space: .perso,
+            steps: [StepInput(title: "Book the train", on: "2027-01-10"), StepInput(title: "Pack", on: "2027-01-05")])
+        let made = try await mock.send(Routes.Projects.create(input, idempotencyKey: "k-plan")).project
+        let again = try await mock.send(Routes.Projects.create(input, idempotencyKey: "k-plan")).project
+        #expect(made.id == again.id && made.title == "Trip to Rome")
+        #expect(made.steps.map(\.title) == ["Pack", "Book the train"] && made.progress.drafts == 2)
+        #expect(try await mock.send(Routes.Projects.list()).plans.count == 4)
+
+        await #expect(throws: APIError.invalid(field: "title", detail: "title is required.")) {
+            try await mock.send(Routes.Projects.create(PlanInput.new(title: " ", notes: "", space: nil, steps: [])))
+        }
+        await #expect(throws: APIError.invalid(field: "on", detail: "on must be \"YYYY-MM-DD\" or \"YYYY-MM-DD HH:MM\".")) {
+            try await mock.send(Routes.Projects.create(PlanInput.new(title: "x", notes: "", space: nil, steps: [StepInput(title: "a", on: "soon")])))
+        }
+
+        let first = try #require(made.steps.first)
+        let shown = try #require(try await mock.send(Routes.Projects.list()).plans.first { $0.id == made.id })
+        let shownFirst = try #require(shown.steps.first { $0.id == first.id })
+        #expect(shownFirst.digest != nil && shown.digest != nil)
+        // A plan edited after it was shown (its notes flow into every reminder): the go is refused.
+        _ = try await mock.send(Routes.Projects.update(made.id, PlanInput(notes: "Changed after it was shown")))
+        await #expect(throws: APIError.server(status: 409, code: "steps_changed", detail: "The steps changed since they were shown: nothing was made.")) {
+            try await mock.send(Routes.Projects.validate(made.id, ValidateInput(validating: [shownFirst], of: shown)))
+        }
+        let current = try #require(try await mock.send(Routes.Projects.list()).plans.first { $0.id == made.id })
+        let currentFirst = try #require(current.steps.first { $0.id == first.id })
+        let validated = try await mock.send(Routes.Projects.validate(made.id, ValidateInput(validating: [currentFirst], of: current))).project
+        #expect(validated.progress.validated == 1 && validated.progress.drafts == 1)
+        #expect(validated.steps.first { $0.id == first.id }?.reminder != nil)
+        await #expect(throws: APIError.invalid(field: "step_ids", detail: "One of the steps is not in this project.")) {
+            try await mock.send(Routes.Projects.validate(made.id, ValidateInput(stepIds: ["s00000000"])))
+        }
+
+        let kept = try await mock.send(Routes.Projects.update(made.id, PlanInput(steps: []))).project
+        #expect(kept.steps.map(\.id) == [first.id])
+
+        let done = try await mock.send(Routes.Projects.finishStep(made.id, step: first.id)).project
+        #expect(done.progress.done == 1)
+        await #expect(throws: APIError.invalid(field: "step", detail: "Only a validated step can be marked done.")) {
+            try await mock.send(Routes.Projects.finishStep(made.id, step: "s00000000"))
+        }
+
+        _ = try await mock.send(Routes.Projects.delete(made.id))
+        await #expect(throws: APIError.notFound) { try await mock.send(Routes.Projects.delete(made.id)) }
+    }
+
     @Test("Reminders: validation and the If-Match conflict")
     func reminderErrors() async throws {
         let mock = fixedMock()

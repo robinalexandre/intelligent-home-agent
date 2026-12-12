@@ -1003,6 +1003,35 @@ extension Routes {
         }
     }
 
+    /// Projects (§33): plans of dated steps, and the goals as measured projects.
+    public enum Projects {
+        public static func list() -> Endpoint<ProjectsPage> { .get("/projects") }
+
+        /// Carries an `Idempotency-Key`, so a retry makes it once.
+        public static func create(_ input: PlanInput, idempotencyKey: String? = nil) -> Endpoint<PlanResponse> {
+            Endpoint.send(.post, "/projects", body: input, creating: true).reusing(idempotencyKey)
+        }
+
+        /// Only the fields sent change; `steps` is the list of drafts wanted.
+        public static func update(_ id: String, _ input: PlanInput) -> Endpoint<PlanResponse> {
+            .send(.put, "/projects/\(segment(id))", body: input)
+        }
+
+        public static func delete(_ id: String) -> Endpoint<NoContent> { .send(.delete, "/projects/\(segment(id))") }
+
+        /// The drafts named become reminders; the digests bind the go to what was displayed
+        /// (`409 steps_changed` when a step changed since). Carries an `Idempotency-Key`.
+        public static func validate(_ id: String, _ input: ValidateInput, idempotencyKey: String? = nil)
+            -> Endpoint<PlanResponse>
+        {
+            Endpoint.send(.post, "/projects/\(segment(id))/validate", body: input, creating: true).reusing(idempotencyKey)
+        }
+
+        public static func finishStep(_ id: String, step: String, done: Bool = true) -> Endpoint<PlanResponse> {
+            .send(.post, "/projects/\(segment(id))/steps/\(segment(step))/done", body: StepDoneInput(done: done))
+        }
+    }
+
     /// The Watches screen (§26): searches and prices followed across sites. The hub sends data
     /// only; the app writes the words.
     public enum Watches {

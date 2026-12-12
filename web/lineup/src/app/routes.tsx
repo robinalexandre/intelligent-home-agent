@@ -18,6 +18,7 @@ import { mealsRoutes } from '../features/meals/routes';
 import { dreamsRoutes, portraitRoutes } from '../features/night/routes';
 import { pairingRoutes } from '../features/pairing/routes';
 import { placesRoutes } from '../features/places/routes';
+import { projectsRoutes } from '../features/projects/routes';
 import { recipesRoutes } from '../features/recipes/routes';
 import { remindersRoutes } from '../features/reminders/routes';
 import { reposRoutes } from '../features/repos/routes';
@@ -71,6 +72,7 @@ export const shellRoutes: RouteObject[] = [
   ...gated('guides', sportRoutes),
   ...gated('meals', mealsRoutes),
   ...gated('goals', activityRoutes),
+  ...gated('projects', projectsRoutes),
   ...gated('guides', recipesRoutes),
   ...gated('tasks', tasksRoutes),
   ...gated('mail_automations', mailRoutes),

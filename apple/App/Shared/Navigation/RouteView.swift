@@ -42,6 +42,7 @@ struct RouteView: View {
         case .meals(let route): MealsRootView(route: route)
         case .watches(let route): WatchesRootView(route: route)
         case .activity: ActivityRootView()
+        case .projects(let route): ProjectsRootView(route: route)
         case .knowledge(let route): KnowledgeRootView(route: route)
         case .search(let route): SearchRootView(route: route)
         case .onboarding(let route): OnboardingRootView(route: route)
@@ -60,6 +61,7 @@ extension Route {
         let space: Space? =
             switch self {
             case .dev, .handoffs, .sessions: .pro
+            case .projects(.list(let space)), .projects(.plan(_, let space)): space
             case .hub(let space): space
             case .reminders(.list(let space)), .reminders(.new(let space)): space
             case .reminders(.detail(let id)), .reminders(.edit(let id)), .reminders(.sendToAssistant(let id)): reminderSpace(id)

@@ -1923,25 +1923,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sport"
+            "value" : "Sport and activity"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deporte"
+            "value" : "Deporte y actividad"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sport"
+            "value" : "Sport et activité"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "运动"
+            "value" : "运动与活动"
           }
         }
       }
@@ -1952,25 +1952,141 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Programmes and session history"
+            "value" : "Programmes, sessions, goals and your week"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Programas e historial de sesiones"
+            "value" : "Programas, sesiones, objetivos y tu semana"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Programmes et historique des séances"
+            "value" : "Programmes, séances, objectifs et ta semaine"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "训练计划和训练记录"
+            "value" : "训练计划、训练记录、目标和你的一周"
+          }
+        }
+      }
+    },
+    "shell.place.persoProjects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyectos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目"
+          }
+        }
+      }
+    },
+    "shell.place.persoProjects.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long tasks planned in steps, each one a reminder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tareas largas en pasos, cada uno un recordatorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les longues tâches en étapes, chacune un rappel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分步规划的长期任务，每一步都是提醒"
+          }
+        }
+      }
+    },
+    "shell.place.proProjects" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projects"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proyectos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目"
+          }
+        }
+      }
+    },
+    "shell.place.proProjects.about" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long tasks planned in steps, each one a reminder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tareas largas en pasos, cada uno un recordatorio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les longues tâches en étapes, chacune un rappel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分步规划的长期任务，每一步都是提醒"
           }
         }
       }

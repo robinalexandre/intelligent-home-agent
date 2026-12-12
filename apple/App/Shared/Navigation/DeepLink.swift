@@ -129,6 +129,7 @@ enum DeepLink: Hashable, Sendable {
         case "log": self = .route(.sport(.editLog(id: id)))
         case "note": self = .route(.knowledge(.note(id: id)))
         case "watch": self = .route(.watches(.detail(id: id)))
+        case "project": self = .route(.projects(.plan(id: id, space: value("space") == "pro" ? .pro : .perso)))
         default: return nil
         }
     }
@@ -177,6 +178,10 @@ enum DeepLink: Hashable, Sendable {
         case .settings(.placesHome): components.host = "places"
         case .settings(.mailsHome): components.host = "mails"
         case .activity: components.host = "activity"
+        case .projects(.plan(let id, let space)):
+            components.host = "project"
+            components.path = "/\(id)"
+            components.queryItems = [URLQueryItem(name: "space", value: space.rawValue)]
         case .watches(.list): components.host = "watches"
         case .watches(.detail(let id)): components.host = "watch"; components.path = "/\(id)"
         case .dev(.repos(nil)), .settings(.repos): components.host = "repos"

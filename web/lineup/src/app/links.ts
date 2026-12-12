@@ -60,6 +60,8 @@ export const DEEP_LINKS = {
   repos: 'repos/:id?',
   /** Goals and this week's activity (§30). */
   activity: 'activity',
+  /** One plan and its steps (§33); `hub://project/<id>?space=`. */
+  project: 'project/:id',
 } as const;
 
 export type DeepLinkKind = keyof typeof DEEP_LINKS;
@@ -74,6 +76,8 @@ export const PAGES = {
   handoffs: 'handoff',
   sessions: 'session',
   sport: 'sport',
+  /** Projects of a space (§33). */
+  projects: 'projects',
   recipes: 'recipes',
   guides: 'guides',
   tasks: 'tasks',
@@ -147,6 +151,8 @@ export const paths = {
   sport: (day?: string | null) => withQuery('/sport', { day }),
   recipes: () => '/recipes',
   activity: () => '/activity',
+  projects: (space: 'pro' | 'perso') => withQuery('/projects', { space }),
+  project: (id: string) => `/project/${enc(id)}`,
   guides: () => '/guides',
   tasks: () => '/tasks',
   mails: () => '/mails',

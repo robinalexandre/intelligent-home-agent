@@ -137,10 +137,23 @@ describe('Activity', () => {
     expect(calls.some((call) => call.path.startsWith('/hub/v1/activity'))).toBe(false);
   });
 
-  it('shows the sidebar entry when goals are offered', async () => {
+  it('shares one sidebar line with Sport and links to it from the header', async () => {
     aboutStore.set({ assistant_name: 'Sam', languages: ['fr'], features: ['chat', 'guides', 'meals', 'goals'] });
     open();
     expect(await screen.findByTestId('week-sessions')).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Activité' }).length).toBeGreaterThan(0);
+    const sidebar = screen.getByRole('complementary', { name: 'Barre latérale' });
+    expect(within(sidebar).getAllByRole('link', { name: 'Sport et activité' })).toHaveLength(1);
+    expect(within(sidebar).queryByRole('link', { name: 'Activité' })).toBeNull();
+    expect(within(sidebar).getByRole('link', { name: 'Sport et activité' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Sport' })).toHaveAttribute('href', '/lineup/sport');
+  });
+
+  it('opens the week from the one line when the server has goals but no guides', async () => {
+    aboutStore.set({ assistant_name: 'Sam', languages: ['fr'], features: ['chat', 'goals'] });
+    open();
+    expect(await screen.findByTestId('week-sessions')).toBeInTheDocument();
+    const sidebar = screen.getByRole('complementary', { name: 'Barre latérale' });
+    expect(within(sidebar).getByRole('link', { name: 'Sport et activité' })).toHaveAttribute('href', '/lineup/activity');
+    expect(screen.queryByRole('link', { name: 'Sport' })).toBeNull();
   });
 });

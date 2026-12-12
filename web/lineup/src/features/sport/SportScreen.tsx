@@ -8,18 +8,20 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { logQuery, type Log } from '../../api/guides';
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
 import { paths } from '../../app/links';
 import { Banner, EmptyState, ItemRow, ListDetail, ListSection, SkeletonRow } from '../../design/components';
 import { Icon } from '../../design/Icon';
+import { offers } from '../../shared/assistant';
 import { commonCopy, errorMessage } from '../../shared/copy';
 import { agoAge } from '../../shared/format';
 import { useNow } from '../../shared/hooks';
 import { useScreenKeys } from '../../shared/keys';
 import { useToast } from '../../shared/toast';
+import { activityCopy } from '../activity/copy';
 import { sportCopy as copy } from './copy';
 import { LogFormDialog, type LogFormMode } from './LogFormDialog';
 import {
@@ -177,6 +179,11 @@ function SportHome({ now, today, onLog }: { now: Date; today: string; onLog: () 
     <div className="sport-home" data-list>
       <header className="sport-home__header">
         <h1 className="t-title2">{copy.title}</h1>
+        {offers('goals') ? (
+          <Link className="button button--plain" to={paths.activity()}>
+            {activityCopy.title}
+          </Link>
+        ) : null}
         <button
           type="button"
           className="button button--icon"
