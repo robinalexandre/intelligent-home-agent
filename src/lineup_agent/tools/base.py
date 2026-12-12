@@ -146,10 +146,11 @@ class ToolContext:
         # tell that apart (read_beyond_files). The names of those files.
         self.attachment_read = False
         self.attached: set[str] = set()
-        # The hosts of the tabs the remote browser already had open when this request took
-        # them over as they were (tools/browser.py): the user's own page, not one the
-        # request opened.
+        # The hosts of the tabs the remote browser had open before this request drove it,
+        # noted once by its first browser tool (RemoteBrowser.note_open_tabs): the user's
+        # own pages, never one this request opened or navigated to.
         self.open_before: set[str] = set()
+        self.tabs_noted = False
         # Hosts of the web pages the tools read in this request.
         self.page_hosts: set[str] = set()
         # A web search was answered in this request: others' words, which can steer, but

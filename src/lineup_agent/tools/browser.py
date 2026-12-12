@@ -840,6 +840,15 @@ class RemoteBrowser:
         """Work in that tab from now on (page() returns it while it stays open)."""
         self._current = page
 
+    async def note_open_tabs(self, ctx: ToolContext) -> None:
+        """Once per request, before it drives the browser: the hosts of the tabs already
+        open, the user's own pages (ToolContext.open_before). Never added to afterwards."""
+        if ctx.tabs_noted:
+            return
+        ctx.tabs_noted = True
+        urls = (str(getattr(page, "url", "") or "") for page in await self.open_pages())
+        ctx.open_before = {_host_of(url) for url in urls if url.startswith("http")}
+
     def drives(self, ctx: ToolContext) -> bool:
         """Whether this request already opened or took over a page: the tabs then are its
         own doing, and browser_open loads what it asks for."""
@@ -1613,6 +1622,7 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
                 snap["seen_from"] = ", ".join(p for p in (exit_.city, exit_.country) if p)
 
     async def request_login(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
+        await browser.note_open_tabs(ctx)
         url = str(args.get("url") or "").strip()
         if not already_landed(ctx, url):
             ctx.keep_in(url, "address")
@@ -1721,7 +1731,6 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
             and await browser.had_session(page.url)
         )
         read(ctx, page.url)
-        ctx.open_before.add(host)
         await browser.check_landing(page)
         browser.use(page)
         try:
@@ -1741,6 +1750,7 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
         return snap
 
     async def browser_open(args: dict[str, Any], ctx: ToolContext) -> Any:
+        await browser.note_open_tabs(ctx)
         url = str(args.get("url") or "").strip()
         host = (urlsplit(url).hostname or "").lower().rstrip(".")
         own = not ctx.tainted and not ctx.quoted
@@ -2049,8 +2059,12 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
             given = bool(name) and any(
                 words[i : i + len(name)] == name for i in range(len(words) - len(name) + 1)
             )
+        # A file's name looks like a host ("report.zip"): never a site the user pointed at.
+        files = {n.casefold() for n in (*ctx.conversation.files, *ctx.attached)}
+        files |= {n.rpartition(".")[0] for n in files}
+        sites = {s for s in ctx.named_hosts if "." in s and s not in files}
         named = host in ctx.open_before or any(
-            host == site or host.endswith(f".{site}") for site in ctx.named_hosts
+            host == site or host.endswith(f".{site}") for site in sites
         )
         return given and named
 
