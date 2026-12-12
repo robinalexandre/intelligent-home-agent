@@ -74,13 +74,16 @@ what the choices you make need:
 
 - **your email address** (`openid`, `userinfo.email`): to label the account in the Accounts
   screen and tell your Google accounts apart;
-- **the list of your calendars** (`calendar.readonly`, or `calendar.calendarlist.readonly`
-  when you let Lineup add events): so you choose which calendars show in your agenda and
-  which one new events go to;
-- **your calendar events** (`calendar.readonly` to read them, or `calendar.events` when you
-  let Lineup add events): to show your agenda in the app and to your assistant, to check whether something
-  is already in your calendar, and to create or change an event once you have approved it.
-  Lineup asks you before it creates or changes an event, and waits for your yes.
+- **the list of your calendars** (`calendar.calendarlist.readonly`): so you choose which
+  calendars show in your agenda and which one new events go to;
+- **your calendar events** (`calendar.events`): to show your agenda in the app and to your
+  assistant, to check whether something is already in your calendar, and to create or change
+  an event once you have approved it. Lineup asks you before it creates or changes an event,
+  and waits for your yes.
+
+These two scopes are always requested together, always the same. Events are requested with
+edit permission even when you choose read-only: Lineup then never writes to your calendar,
+which is Lineup's own choice and not a limit set by Google.
 
 Lineup does not ask for your Gmail, contacts, Drive or any other Google data with this
 sign-in. Gmail, if you add it, uses an app password over IMAP and not this sign-in.

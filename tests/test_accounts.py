@@ -680,6 +680,18 @@ async def test_writing_needs_the_permission_signed_in_for(tmp_path):
     assert runtime.calendar.writable_names() == []
 
 
+def test_a_token_signed_in_with_the_old_read_scope_still_reads(tmp_path):
+    old = google_account(scope="openid email https://www.googleapis.com/auth/calendar.readonly")
+    runtime = runtime_with(tmp_path, old)
+    assert runtime._granted(old, "calendar_read")
+    assert not runtime._granted(old, "calendar_write")
+    only_list = google_account(
+        scope="openid email https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+    )
+    assert not runtime._granted(only_list, "calendar_read")
+    assert runtime._granted(google_account(), "calendar_read")
+
+
 async def test_one_default_calendar_across_the_accounts(tmp_path):
     other = google_account(id="acc_0000000c", label="Work", address="sam@work.example")
     other["calendar"]["calendars"][0]["default"] = False

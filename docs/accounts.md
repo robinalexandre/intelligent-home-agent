@@ -154,10 +154,12 @@ In the [Google Cloud console](https://console.cloud.google.com/):
    production) once it works. Unverified, users see "Google hasn't verified this app"
    and continue through **Advanced**; at most 100 users may sign in.
 5. **Data access**: add the scopes `openid`, `.../auth/userinfo.email`,
-   `https://www.googleapis.com/auth/calendar.readonly`,
    `https://www.googleapis.com/auth/calendar.events`,
-   `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (all three
-   *sensitive*). Not `https://mail.google.com/`: Gmail stays on app passwords.
+   `https://www.googleapis.com/auth/calendar.calendarlist.readonly` (both *sensitive*).
+   Google matches the scopes a sign-in requests against this list as exact strings, so
+   Lineup always asks for these same two, even for a read-only calendar (it then never
+   writes), and never for `calendar.readonly`. Not `https://mail.google.com/`: Gmail stays
+   on app passwords.
 6. **Clients > Create client > iOS**: the Lineup app's bundle id (`LINEUP_BUNDLE_ID` of your
    build, or the App Store app's). Its client id (`….apps.googleusercontent.com`) is
    `GOOGLE_IOS_CLIENT_ID`; there is no secret. The app reads it from your server and comes

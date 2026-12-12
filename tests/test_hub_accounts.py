@@ -245,7 +245,8 @@ async def test_google_from_the_apple_app_exchanges_the_code_on_the_server(hub):
             "access_token": "ya29.a",
             "expires_in": 3600,
             "refresh_token": "1//from-the-app",
-            "scope": "openid email https://www.googleapis.com/auth/calendar.readonly",
+            "scope": "openid email https://www.googleapis.com/auth/calendar.events "
+            "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
             "id_token": id_token(email="sam@example.com"),
         },
     )
@@ -271,9 +272,10 @@ async def test_google_from_the_apple_app_exchanges_the_code_on_the_server(hub):
     assert_error(
         await hub.call("POST", "/accounts/oauth/google/app", wrong), 422, "invalid", "code"
     )
-    # Asking to write now needs a new sign-in with that permission.
+    # A read-only sign-in already holds the write scopes: no new sign-in to ask to write.
     write = {"services": {"calendar": {"access": "write"}}}
-    assert_error(await hub.call("PATCH", f"/accounts/{account['id']}", write), 409, "reauthorize")
+    switched = await hub.call("PATCH", f"/accounts/{account['id']}", write)
+    assert switched.status_code == 200, switched.text
 
 
 @respx.mock

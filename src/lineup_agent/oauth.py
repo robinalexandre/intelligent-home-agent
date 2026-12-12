@@ -30,15 +30,21 @@ GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105
 GOOGLE_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 MICROSOFT_LOGIN = "https://login.microsoftonline.com"
 
+GOOGLE_CALENDAR = (
+    "https://www.googleapis.com/auth/calendar.events "
+    "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+)
+# Google checks the requested scopes against the Cloud project's list as exact strings, so
+# every calendar sign-in asks for these two; reading only is Lineup's own choice (it never
+# writes).
 GOOGLE_SCOPES = {
     "base": "openid email",
     "mail": "https://mail.google.com/",
-    "calendar_read": "https://www.googleapis.com/auth/calendar.readonly",
-    "calendar_write": (
-        "https://www.googleapis.com/auth/calendar.events "
-        "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
-    ),
+    "calendar_read": GOOGLE_CALENDAR,
+    "calendar_write": GOOGLE_CALENDAR,
 }
+# What accounts signed in before that held for reading: still counts as read access.
+GOOGLE_LEGACY_CALENDAR_READ = "https://www.googleapis.com/auth/calendar.readonly"
 MICROSOFT_SCOPES = {
     "base": "openid profile email offline_access",
     "mail": "https://outlook.office.com/IMAP.AccessAsUser.All",

@@ -42,6 +42,7 @@ from lineup_agent.config import MailAccount, Settings
 from lineup_agent.mail_send import MailOutbox
 from lineup_agent.oauth import (
     GOOGLE_AUTHORIZE_URL,
+    GOOGLE_LEGACY_CALENDAR_READ,
     GOOGLE_SCOPES,
     MICROSOFT_SCOPES,
     OAuthClient,
@@ -783,6 +784,11 @@ class AccountsRuntime:
             # Google's mail scope covers SMTP; Microsoft's SMTP.Send is asked apart.
             return set(table.get("mail_send", table["mail"]).split()) <= scope
         if what == "calendar_read":
+            if table is GOOGLE_SCOPES:
+                return (
+                    GOOGLE_LEGACY_CALENDAR_READ in scope
+                    or set(table["calendar_read"].split()) <= scope
+                )
             return bool(
                 scope & set(table["calendar_read"].split())
                 or set(table["calendar_write"].split()) <= scope

@@ -2,8 +2,8 @@
 (accounts.py): the calendars of the account, their events (recurring ones as their
 instances), and new events.
 
-Read with ``calendar.readonly``; written with ``calendar.events`` (and the calendar list
-read with ``calendar.calendarlist.readonly``).
+Events are read and written with ``calendar.events`` and the calendar list is read with
+``calendar.calendarlist.readonly``; read-only is Lineup's own choice (it never writes).
 """
 
 from __future__ import annotations
