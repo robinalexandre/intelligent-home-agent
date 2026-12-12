@@ -117,6 +117,9 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     /// A GitHub pull request's changed files and their hunks (§7.1); with `dev_to_session`, a hunk
     /// can be explained by the PR's session. Checked with `HubAbout.readsPullRequestFiles`.
     case devPrFiles = "dev_pr_files"
+    /// A GitHub pull request's conversation, and acting in it: reply, comment, react, ready or
+    /// draft, close and reopen (§7.4). Checked with `HubAbout.actsOnPullRequests`.
+    case devPrActions = "dev_pr_actions"
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).

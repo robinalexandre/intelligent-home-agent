@@ -63,6 +63,7 @@ struct PullRequestDetailView: View {
                 ci(pr)
             }
             if showsFiles(pr) { filesRow(pr) }
+            if showsConversation(pr) { PullRequestConversationSection(pr: pr) }
             if !pr.votes.isEmpty { votes(pr) }
             description(pr)
             infos(pr)
@@ -74,7 +75,7 @@ struct PullRequestDetailView: View {
             confirmation?.title ?? "", isPresented: Binding { confirmation != nil } set: { if !$0 { confirmation = nil } },
             titleVisibility: .visible, presenting: confirmation
         ) { confirmation in
-            Button(confirmation.button) { run(confirmation, pr: pr) }
+            Button(confirmation.button, role: confirmation.isDestructive ? .destructive : nil) { run(confirmation, pr: pr) }
             Button(CommonCopy.cancel, role: .cancel) {}
         }
         .sensoryFeedback(.warning, trigger: confirmation) { _, new in new != nil }
@@ -325,6 +326,18 @@ struct PullRequestDetailView: View {
         .buttonStyle(.plain)
     }
 
+    /// "Conversation": where the hub reads a GitHub PR's conversation and acts in it.
+    private func showsConversation(_ pr: PullRequest) -> Bool {
+        HubCapabilities.actingOnPullRequests && pr.host == .github
+    }
+
+    /// The conversation, where the server may change this open PR: ready or draft, close.
+    private func openConversation(_ pr: PullRequest) -> PullRequestConversation? {
+        guard showsConversation(pr), !pr.status.isFinal, let talk = store.conversation(pr: pr.id).value, talk.actsOnOpenPR
+        else { return nil }
+        return talk
+    }
+
     /// Every check opens its detail: the steps and log of a GitHub Actions job, the host's
     /// link for the others.
     private func checkRow(_ check: Check, pr: PullRequest, canRerun: Bool) -> some View {
@@ -506,6 +519,23 @@ struct PullRequestDetailView: View {
                     if isOffline { Text(CommonCopy.unavailableOffline) }
                 }
             }
+            if let talk = openConversation(pr) {
+                Section {
+                    if talk.draft {
+                        Button(DevCopy.string("dev.action.ready"), systemImage: "eye") {
+                            confirmation = .ready(pr.ref, head: talk.head)
+                        }
+                    } else {
+                        Button(DevCopy.string("dev.action.to_draft"), systemImage: "pencil.circle") {
+                            confirmation = .draft(pr.ref, head: talk.head)
+                        }
+                    }
+                    Button(DevCopy.string("dev.action.close_pr"), systemImage: "xmark.circle", role: .destructive) {
+                        confirmation = .close(pr.ref, head: talk.head)
+                    }
+                }
+                .disabled(isOffline)
+            }
             Section {
                 if primary(pr) != .acknowledge && pr.attention {
                     Button(DevCopy.string("dev.action.ack"), systemImage: "bell.slash") { PRActions.acknowledgeNow(pr, actions) }
@@ -594,6 +624,20 @@ struct PullRequestDetailView: View {
                     () async throws(APIError) in
                     for check in failed { try await store.rerun(check: check.name, pr: pr.id) }
                 }
+            case .ready(_, let head), .draft(_, let head):
+                let draft = confirmation.isDraft
+                let success = draft ? DevCopy.string("dev.toast.drafted \(pr.ref)") : DevCopy.string("dev.toast.readied \(pr.ref)")
+                await actions.onConversation(success, symbol: draft ? "pencil.circle.fill" : "eye.fill") {
+                    () async throws(APIError) in try await store.setDraft(pr: pr.id, head: head, draft: draft)
+                }
+            case .close(_, let head):
+                await actions.onConversation(DevCopy.string("dev.toast.closed \(pr.ref)"), symbol: "xmark.circle.fill") {
+                    () async throws(APIError) in try await store.setState(pr: pr.id, head: head, .closed)
+                }
+            case .reopen(_, let head):
+                await actions.onConversation(DevCopy.string("dev.toast.reopened \(pr.ref)"), symbol: "arrow.uturn.backward.circle.fill") {
+                    () async throws(APIError) in try await store.setState(pr: pr.id, head: head, .open)
+                }
             case .rerunRun:
                 break
             }
@@ -637,6 +681,11 @@ enum HostConfirmation: Hashable, Identifiable {
     case rerunCheck(String, String)
     case rerunCI(String)
     case rerunRun(String)
+    /// A PR's conversation actions (§7.4): the PR and the head commit they act at.
+    case ready(String, head: String)
+    case draft(String, head: String)
+    case close(String, head: String)
+    case reopen(String, head: String)
 
     var id: Self { self }
 
@@ -647,6 +696,10 @@ enum HostConfirmation: Hashable, Identifiable {
         case .rerunCheck(let name, let ref): DevCopy.string("dev.confirm.rerun_check \(name) \(ref)")
         case .rerunCI(let ref): DevCopy.string("dev.confirm.rerun_ci \(ref)")
         case .rerunRun(let title): DevCopy.string("dev.confirm.rerun_run \(title)")
+        case .ready(let ref, let head): DevCopy.string("dev.confirm.ready \(ref) \(Self.short(head))")
+        case .draft(let ref, let head): DevCopy.string("dev.confirm.draft \(ref) \(Self.short(head))")
+        case .close(let ref, let head): DevCopy.string("dev.confirm.close \(ref) \(Self.short(head))")
+        case .reopen(let ref, let head): DevCopy.string("dev.confirm.reopen \(ref) \(Self.short(head))")
         }
     }
 
@@ -655,14 +708,45 @@ enum HostConfirmation: Hashable, Identifiable {
         case .merge: DevCopy.string("dev.confirm.merge.button")
         case .approve: DevCopy.string("dev.action.approve")
         case .rerunCheck, .rerunCI, .rerunRun: DevCopy.string("dev.action.rerun")
+        case .ready: DevCopy.string("dev.action.ready")
+        case .draft: DevCopy.string("dev.action.to_draft")
+        case .close: DevCopy.string("dev.action.close_pr")
+        case .reopen: DevCopy.string("dev.action.reopen_pr")
         }
     }
+
+    var isDestructive: Bool {
+        if case .close = self { return true }
+        return false
+    }
+
+    var isDraft: Bool {
+        if case .draft = self { return true }
+        return false
+    }
+
+    private static func short(_ head: String) -> String { String(head.prefix(7)) }
 }
 
 /// A PR merged or closed lately: what is left of it.
 struct RecentPRDetail: View {
     let pr: RecentPR
     @Environment(\.openURL) private var openURL
+    @Environment(DevStore.self) private var store
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(Router.self) private var router
+    @State private var confirmation: HostConfirmation?
+    @State private var isWorking = false
+
+    /// A GitHub PR closed without being merged can be reopened, where the server may act (§7.4).
+    private var readsConversation: Bool {
+        HubCapabilities.actingOnPullRequests && pr.host == .github && pr.status == .closed
+    }
+
+    private var reopenable: PullRequestConversation? {
+        guard readsConversation, let talk = store.conversation(pr: pr.id).value, talk.canReopen else { return nil }
+        return talk
+    }
 
     var body: some View {
         DetailColumn {
@@ -688,6 +772,41 @@ struct RecentPRDetail: View {
                 Button(pr.host.isWork ? DevCopy.string("dev.action.open_ado") : DevCopy.string("dev.action.open"), systemImage: "safari") {
                     if let url = pr.devURL { openURL(url) }
                 }
+            }
+            if let talk = reopenable {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button(DevCopy.string("dev.action.reopen_pr"), systemImage: "arrow.uturn.backward.circle") {
+                            confirmation = .reopen(pr.ref, head: talk.head)
+                        }
+                        .disabled(store.state.error?.isConnectivity == true || isWorking)
+                    } label: {
+                        Label(CommonCopy.more, systemImage: "ellipsis")
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            confirmation?.title ?? "", isPresented: Binding { confirmation != nil } set: { if !$0 { confirmation = nil } },
+            titleVisibility: .visible, presenting: confirmation
+        ) { confirmation in
+            Button(confirmation.button) { reopen(confirmation) }
+            Button(CommonCopy.cancel, role: .cancel) {}
+        }
+        .sensoryFeedback(.warning, trigger: confirmation) { _, new in new != nil }
+        .task(id: pr.id) {
+            if readsConversation { await store.loadConversation(pr: pr.id) }
+        }
+    }
+
+    private func reopen(_ confirmation: HostConfirmation) {
+        guard case .reopen(_, let head) = confirmation else { return }
+        isWorking = true
+        let actions = DevActions(store: store, toasts: toasts, router: router, openURL: openURL)
+        Task {
+            defer { isWorking = false }
+            await actions.onConversation(DevCopy.string("dev.toast.reopened \(pr.ref)"), symbol: "arrow.uturn.backward.circle.fill") {
+                () async throws(APIError) in try await store.setState(pr: pr.id, head: head, .open)
             }
         }
     }

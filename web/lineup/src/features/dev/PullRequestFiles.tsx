@@ -19,6 +19,7 @@ import { ActionBar, Caption, DetailHeader, DetailSection, HostChip } from './com
 import { useDevCommands } from './commands';
 import { devCopy } from './copy';
 import { isFinal, prRef } from './model';
+import { useConversation } from './PrConversation';
 
 export interface NumberedLine {
   kind: 'context' | 'add' | 'del' | 'note';
@@ -47,6 +48,8 @@ export function PullRequestFiles({ pr }: { pr: PullRequest }) {
   const c = commands.pr(pr);
   const asks = offersHunkQuestions() && !isFinal(pr.status);
   const data = query.data;
+  // Line comments, where the server may act on this PR (§7.4).
+  const comments = useConversation(pr).data?.can_act === true && !isFinal(pr.status);
   const offline = isHubError(query.error, 'offline') || isHubError(query.error, 'timeout');
 
   return (
@@ -76,10 +79,22 @@ export function PullRequestFiles({ pr }: { pr: PullRequest }) {
               asks={asks}
               onExplain={(hunk) => c.explainHunk(hunkRef(file, hunk, data.head))}
               onAsk={(hunk) => c.askHunk(hunkRef(file, hunk, data.head))}
+              onComment={
+                comments
+                  ? (changed, line) => {
+                      const number = line.new ?? line.old ?? 0;
+                      c.comment(
+                        { head: data.head, path: changed.path, line: number, side: line.new !== null ? 'RIGHT' : 'LEFT' },
+                        devCopy.conversation.onLine(changed.path, number),
+                      );
+                    }
+                  : undefined
+              }
             />
           ))}
           {data.truncated ? <Caption icon="dot">{devCopy.files.moreFiles(data.changed_files)}</Caption> : null}
           {asks ? <Caption icon="code">{devCopy.files.asksFootnote}</Caption> : null}
+          {comments ? <Caption icon="comment">{devCopy.conversation.lineFootnote}</Caption> : null}
         </>
       ) : query.error ? (
         <EmptyState action={{ label: commonCopy.retry, onClick: () => void query.refetch() }}>
@@ -111,11 +126,13 @@ function FileDiff({
   asks,
   onExplain,
   onAsk,
+  onComment,
 }: {
   file: ChangedFile;
   asks: boolean;
   onExplain: (hunk: DiffHunk) => void;
   onAsk: (hunk: DiffHunk) => void;
+  onComment?: ((file: ChangedFile, line: NumberedLine) => void) | undefined;
 }) {
   const status = devCopy.files.status[file.status] ?? devCopy.files.status.changed!;
   return (
@@ -166,8 +183,19 @@ function FileDiff({
                   <td className="dev-diff__number" aria-hidden="true">
                     {line.old ?? ''}
                   </td>
-                  <td className="dev-diff__number" aria-hidden="true">
-                    {line.new ?? ''}
+                  <td className="dev-diff__number" aria-hidden={onComment && line.kind !== 'note' ? undefined : 'true'}>
+                    {onComment && line.kind !== 'note' ? (
+                      <button
+                        type="button"
+                        className="button button--plain dev-diff__comment"
+                        onClick={() => onComment(file, line)}
+                        aria-label={devCopy.conversation.commentLine(file.path, line.new ?? line.old ?? 0)}
+                      >
+                        {line.new ?? '·'}
+                      </button>
+                    ) : (
+                      (line.new ?? '')
+                    )}
                   </td>
                   <td className="dev-diff__text">
                     {line.kind === 'add' ? <span className="visually-hidden">{devCopy.files.added(line.new ?? 0)}</span> : null}

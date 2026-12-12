@@ -85,6 +85,28 @@ struct DevActions {
         }
     }
 
+    /// An action in a PR's conversation (react, ready or draft, close, reopen), after its
+    /// dialog when it has one: as `host`, but a push since the head shown says so plainly.
+    @discardableResult
+    func onConversation(
+        _ success: String, symbol: String, _ action: @escaping @MainActor () async throws(APIError) -> Void
+    ) async -> Bool {
+        do throws(APIError) {
+            try await action()
+            toasts.show(ToastItem(success, symbol: symbol, symbolColor: .hub.statusOk))
+            return true
+        } catch {
+            if DevStore.isHeadMoved(error) {
+                toasts.show(ToastItem(
+                    DevCopy.string("dev.conversation.head_moved"), symbol: "arrow.triangle.2.circlepath",
+                    symbolColor: .hub.statusAttention, duration: 8))
+            } else {
+                failed(error, retry: nil)
+            }
+            return false
+        }
+    }
+
     func failed(_ error: APIError, retry: (@MainActor () -> Void)?) {
         let message: String =
             switch error {

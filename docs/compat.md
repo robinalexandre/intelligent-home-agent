@@ -67,7 +67,11 @@ one read-only route; the send itself is §8.4's, so an app without the name show
 requests and Pipelines screens as before. A GitHub PR's files (`dev_pr_files`, listed with
 `dev`, [hub-api.md §7.1](hub-api.md#71-read)) add one more read-only route, and the draft's
 topic `hunk` and its optional `permission_mode` answer field: an older server lists no such
-name, so the app shows no files and no question; an older app never asks.
+name, so the app shows no files and no question; an older app never asks. A GitHub PR's
+conversation and its actions (`dev_pr_actions`, listed with `dev`,
+[hub-api.md §7.4](hub-api.md#74-a-pull-requests-conversation-and-its-actions-github-only))
+are new routes only: an app shows them where the name is listed, and an older app never calls
+them.
 
 Settings that an app can now change keep working from `.env` both ways too. The accounts
 (feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,

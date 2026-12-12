@@ -19,6 +19,7 @@ struct PullRequestFilesView: View {
     @State private var asking: AskedHunk?
     /// The send sheet to open once the question sheet is gone.
     @State private var pendingAsk: SessionMessageDraftRequest?
+    @State private var composing: PullRequestCommentDraft?
 
     private var actions: DevActions { DevActions(store: store, toasts: toasts, router: router, openURL: openURL) }
 
@@ -71,6 +72,9 @@ struct PullRequestFilesView: View {
         }
         .refreshable { await store.loadFiles(pr: pr.id) }
         .task(id: LoadKey(pr: pr.id, updated: pr.updated)) { await store.loadFiles(pr: pr.id) }
+        .task(id: LoadKey(pr: pr.id, updated: pr.updated)) {
+            if readsConversation(pr) { await store.loadConversation(pr: pr.id) }
+        }
         .onChange(of: loaded.value, initial: true) { _, files in
             guard unfolded == nil, let files else { return }
             unfolded = files.files.count <= Self.unfoldedUpTo ? Set(files.files.filter { !$0.noPatch }.map(\.path)) : []
@@ -80,7 +84,22 @@ struct PullRequestFilesView: View {
                 pendingAsk = .hunk(asked.hunk, pr: pr.id, question: question)
             }
         }
+        .sheet(item: $composing) { draft in
+            PullRequestCommentSheet(prID: pr.id, draft: draft)
+        }
         .menuBarActions(\.itemActions, itemActions(pr))
+    }
+
+    private func readsConversation(_ pr: PullRequest) -> Bool {
+        HubCapabilities.actingOnPullRequests && pr.host == .github && !pr.status.isFinal
+    }
+
+    /// "Commenter cette ligne": the server may act on this open PR (§7.4), at the files' head.
+    private func commentsLines(_ files: PullRequestFiles, pr: PullRequest) -> String? {
+        guard readsConversation(pr), store.state.error?.isConnectivity != true,
+              store.conversation(pr: pr.id).value?.actsOnOpenPR == true, let head = files.head
+        else { return nil }
+        return head
     }
 
     /// A short PR opens with its files unfolded.
@@ -97,6 +116,7 @@ struct PullRequestFilesView: View {
     @ViewBuilder
     private func list(_ files: PullRequestFiles, pr: PullRequest) -> some View {
         let asks = HubCapabilities.askingAboutHunks && !pr.status.isFinal ? files.head : nil
+        let comments = commentsLines(files, pr: pr)
         if files.files.isEmpty {
             Text(DevCopy.string("dev.files.empty"))
                 .font(.subheadline)
@@ -107,7 +127,7 @@ struct PullRequestFilesView: View {
                 ForEach(files.files) { file in
                     FileCard(
                         file: file, isUnfolded: unfolded?.contains(file.path) == true,
-                        asks: asks != nil
+                        asks: asks != nil, comments: comments != nil
                     ) {
                         withAnimation(HubMotion.spring) { toggle(file.path) }
                     } explain: { hunk in
@@ -116,8 +136,21 @@ struct PullRequestFilesView: View {
                     } ask: { hunk in
                         guard let head = asks else { return }
                         asking = AskedHunk(hunk: Self.hunk(hunk, of: file, head: head), subject: Self.subject(hunk, of: file))
+                    } comment: { line in
+                        guard let head = comments, let target = PullRequestCommentTarget.line(line, path: file.path),
+                              case .line(_, let number, _) = target
+                        else { return }
+                        composing = PullRequestCommentDraft(
+                            target: target, head: head, subject: DevCopy.string("dev.conversation.on_line \(file.path) \(number)"))
                     }
                 }
+            }
+            if comments != nil {
+                Label(Self.lineFootnote, systemImage: "text.bubble")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Spacing.xs)
             }
         }
         if files.truncated {
@@ -127,6 +160,14 @@ struct PullRequestFilesView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Spacing.xs)
         }
+    }
+
+    private static var lineFootnote: String {
+        #if os(macOS)
+        DevCopy.string("dev.conversation.line_footnote.mac")
+        #else
+        DevCopy.string("dev.conversation.line_footnote")
+        #endif
     }
 
     private func openPendingAsk() {
@@ -242,9 +283,12 @@ private struct FileCard: View {
     let isUnfolded: Bool
     /// "Expliquer" and "Demander…" under each hunk.
     let asks: Bool
+    /// "Commenter cette ligne" on each line.
+    let comments: Bool
     let toggle: () -> Void
     let explain: (DiffHunk) -> Void
     let ask: (DiffHunk) -> Void
+    let comment: (DiffLine) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -258,7 +302,11 @@ private struct FileCard: View {
                 } else {
                     ForEach(Array(file.hunks.enumerated()), id: \.element.id) { offset, hunk in
                         if offset > 0 { Divider() }
-                        HunkView(hunk: hunk, asks: asks) { explain(hunk) } ask: { ask(hunk) }
+                        HunkView(hunk: hunk, asks: asks, path: file.path, comment: comments ? comment : nil) {
+                            explain(hunk)
+                        } ask: {
+                            ask(hunk)
+                        }
                     }
                 }
                 if file.truncated {
@@ -384,6 +432,8 @@ private struct DiffCounts: View {
 private struct HunkView: View {
     let hunk: DiffHunk
     let asks: Bool
+    let path: String
+    let comment: ((DiffLine) -> Void)?
     let explain: () -> Void
     let ask: () -> Void
 
@@ -395,7 +445,7 @@ private struct HunkView: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .accessibilityLabel(accessibilityHeader)
-            DiffLines(lines: hunk.numberedLines)
+            DiffLines(lines: hunk.numberedLines, path: path, comment: comment)
             if asks {
                 HStack(spacing: Spacing.s) {
                     Button(DevCopy.string("dev.files.explain"), systemImage: "text.magnifyingglass", action: explain)
@@ -427,6 +477,9 @@ private struct HunkView: View {
 /// Someone else's code, monospaced and selectable, scrolled sideways rather than wrapped.
 private struct DiffLines: View {
     let lines: [DiffLine]
+    let path: String
+    /// "Commenter cette ligne", where the server may act on the PR.
+    let comment: ((DiffLine) -> Void)?
     @State private var visibleWidth = MeasuredWidth()
 
     var body: some View {
@@ -434,7 +487,9 @@ private struct DiffLines: View {
         ScrollView(.horizontal) {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(lines) { line in
-                    DiffLineRow(line: line, digits: digits)
+                    DiffLineRow(
+                        line: line, digits: digits, path: path,
+                        comment: line.kind == .note ? nil : comment.map { action in { action(line) } })
                         .frame(minWidth: visibleWidth.value, maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -452,11 +507,24 @@ private struct DiffLines: View {
 private struct DiffLineRow: View {
     let line: DiffLine
     let digits: Int
+    let path: String
+    let comment: (() -> Void)?
 
     var body: some View {
+        if let comment {
+            row
+                .contextMenu {
+                    Button(DevCopy.string("dev.conversation.comment_line"), systemImage: "text.bubble", action: comment)
+                }
+                .accessibilityAction(named: Text(DevCopy.string("dev.conversation.comment_line")), comment)
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
-            Text(verbatim: number(line.old) + " " + number(line.new))
-                .foregroundStyle(.secondary)
+            numbers
             Text(verbatim: mark)
                 .foregroundStyle(markColor)
             Text(verbatim: line.text.isEmpty ? " " : line.text)
@@ -473,6 +541,20 @@ private struct DiffLineRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityValue(line.text)
+    }
+
+    /// The old and new numbers; a tap on them comments the line, where it can be.
+    @ViewBuilder private var numbers: some View {
+        let text = Text(verbatim: number(line.old) + " " + number(line.new))
+        if let comment {
+            Button(action: comment) {
+                text.foregroundStyle(Color.hub.tint)
+            }
+            .buttonStyle(.plain)
+            .help(DevCopy.string("dev.conversation.comment_line.label \(path) \(line.new ?? line.old ?? 0)"))
+        } else {
+            text.foregroundStyle(.secondary)
+        }
     }
 
     /// Right-aligned in a monospaced font, so the columns line up.

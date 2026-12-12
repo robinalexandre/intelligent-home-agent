@@ -213,7 +213,8 @@ Device = {
   `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`,
   `dev_to_session` (a PR's or a run's failure sent to its session, §8.5) with both
   `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository,
-  `dev_pr_files` (a GitHub PR's changed files, §7.1) with `dev` and the server's GitHub token, `chat` (§20) with
+  `dev_pr_files` (a GitHub PR's changed files, §7.1) and `dev_pr_actions` (its conversation
+  and its actions, §7.4) with `dev` and the server's GitHub token, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1693,6 +1694,66 @@ The app shows a confirmation dialog before calling one of these.
   (§4). The action stands even when that update fails; it is never answered `500` once
   GitHub took it. Each action is logged with the device that asked it.
 
+### 7.4 A pull request's conversation and its actions (GitHub only)
+
+Feature `dev_pr_actions` (listed with `dev` when the server holds a GitHub token; an older
+server answers `404`: hide the conversation and these actions). Reply in a review thread, add
+a conversation or line comment, add a reaction, mark a PR ready for review or back to draft,
+close and reopen it, on GitHub with the server's token. **GitHub only**: an Azure DevOps or
+GitLab PR answers `409 host_unreachable` (the server does not act on those hosts yet).
+
+`GET /dev/prs/{id}/conversation` reads the PR as GitHub shows it now (kept 10 seconds). It
+needs no `HUB_GITHUB_ACTIONS`:
+
+```json
+{
+  "head": "3f9c…40 hex", "state": "open" | "closed" | "merged", "draft": false,
+  "author": "ana", "me": "ana" | null, "can_act": true, "truncated": false, "fetched": instant,
+  "comments": [{
+    "id": "issue/1" | "review/7", "kind": "issue" | "review", "author": "jane", "bot": false,
+    "text": "≤4000 chars, plain lines, redacted", "at": instant | null, "url": "https://…" | null,
+    "file": "src/a.py" | null, "line": 12 | null, "start_line": 10 | null, "side": "RIGHT" | "LEFT" | null,
+    "reply_to": "review/7" | null, "outdated": false, "reactions": {"+1": 2, "heart": 1}
+  }]
+}
+```
+
+- `comments`: the conversation's comments (`issue/…`) and the review comments (`review/…`),
+  oldest first, at most 100 of each (`truncated` past that). A review thread is its first
+  comment and those whose `reply_to` names it; `outdated` when its line is no longer in the
+  diff. Their words are someone else's: data, plain lines, redacted.
+- `can_act`: the server's actions switch (`HUB_GITHUB_ACTIONS`, or the GitHub account's "Allow
+  actions"): without it the app shows the conversation read-only.
+- `head` is what the app sends back with every action below.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `POST /dev/prs/{id}/comments` | `{"head", "text": string (1-10000), "reply_to"?: "review/<n>", "path"?, "line"?, "side"?: "RIGHT" (default) \| "LEFT", "start_line"?}` | `201 {"comment": Comment}` |
+| `POST /dev/prs/{id}/reactions` | `{"head", "on": "pr" \| "issue/<n>" \| "review/<n>", "content": "+1" \| "-1" \| "laugh" \| "confused" \| "heart" \| "hooray" \| "rocket" \| "eyes"}` | `201 {"reaction": {"on", "content"}}` |
+| `POST /dev/prs/{id}/ready` | `{"head", "draft": bool}` (`false`: ready for review, `true`: back to draft) | `{"pr": PR, "draft": bool}` |
+| `POST /dev/prs/{id}/state` | `{"head", "state": "closed" \| "open"}` | `{"pr": PR}` |
+
+- **The head shown.** Every action names `head`, the commit the app showed (from the
+  conversation, or §7.1's files for a line comment). The server reads the PR again first: a
+  push in between answers `409 head_moved` and nothing is done. A line comment also passes it
+  to GitHub as its `commit_id`.
+- **A comment**: without `reply_to` nor `path`, in the conversation; with `reply_to`, a reply in
+  that review thread (a review comment the PR holds now, else `404`); with `path` and `line`,
+  on that line of the diff (`start_line` for a range, same `side`). Text that looks like a key
+  or a token answers `422` (`text`) and nothing is posted.
+- **A reaction** on the PR itself or on one of its comments (one it holds now, else `404`).
+  GitHub keeps one reaction of each kind per person: adding it again changes nothing.
+- **Ready / draft** goes through GitHub's GraphQL API (`markPullRequestReadyForReview`,
+  `convertPullRequestToDraft`); already as asked, nothing is asked of GitHub. Only an open PR.
+- **Close / reopen**: a merged PR answers `409 host_refused`. The user's own close is no news
+  (its record ends with `endedByUser`, as a merge from the app); a reopened PR is followed
+  again, its record back from `done/`.
+- **Order of the answers**, as §7.3: `413` / `400` for the body, `404` for an unknown PR, `409
+  host_unreachable` off GitHub, `503 disabled` without the actions switch, `422` (with
+  `field`) for a malformed request, `409 head_moved`, then GitHub: `409 host_refused` with its
+  reason (a token not allowed, a locked conversation), `502 upstream` when down. The app shows
+  a confirmation before close, reopen, ready and draft, and the text before a comment is sent.
+
 ## 8. Sessions
 
 With `HUB_SESSIONS` ([sessions.md](sessions.md)). Transcripts are uploaded by a Stop hook
@@ -2758,6 +2819,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /dev/prs/{id}/files` (feature `dev_pr_files`) | `app` | §7.1 |
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
+| `GET /dev/prs/{id}/conversation`, `POST /dev/prs/{id}/comments`, `/reactions`, `/ready`, `/state` (feature `dev_pr_actions`) | `app` | §7.4 |
 | `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |

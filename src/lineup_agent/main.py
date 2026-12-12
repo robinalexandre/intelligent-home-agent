@@ -153,6 +153,7 @@ from lineup_agent.hub_overview import router as hub_overview_router
 from lineup_agent.hub_passkeys import router as hub_passkeys_router
 from lineup_agent.hub_password_fill import router as hub_password_fill_router
 from lineup_agent.hub_portrait import router as hub_portrait_router
+from lineup_agent.hub_pr_actions import router as hub_pr_actions_router
 from lineup_agent.hub_pr_files import router as hub_pr_files_router
 from lineup_agent.hub_projects import router as hub_projects_router
 from lineup_agent.hub_projects import step_reminders
@@ -3324,8 +3325,9 @@ def start_hub(
     if app.state.hub_pr_snapshot is not None:
         features |= {"dev"}
         if getattr(app.state, "hub_github", None) is not None:
-            # A GitHub PR's changed files, read on GitHub for the diff view (hub_pr_files.py).
-            features.add("dev_pr_files")
+            # A GitHub PR's changed files, read on GitHub for the diff view (hub_pr_files.py),
+            # and its conversation and the actions taken in it (hub_pr_actions.py).
+            features |= {"dev_pr_files", "dev_pr_actions"}
     if {"sessions", "dev"} <= features:
         # A PR's or a run's failure offered to its session (hub_session_drafts.py).
         features.add("dev_to_session")
@@ -4736,6 +4738,7 @@ app.include_router(hub_session_drafts_router)
 app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_pr_files_router)
+app.include_router(hub_pr_actions_router)
 app.include_router(hub_dev_router)
 app.include_router(hub_repos_router)
 app.include_router(hub_webhook_router)

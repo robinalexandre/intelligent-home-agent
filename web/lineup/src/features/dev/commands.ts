@@ -9,11 +9,17 @@ import { useNavigate } from 'react-router';
 import {
   approvePullRequest,
   mergePullRequest,
+  postReaction,
   rerunBuild,
   rerunCheck,
+  setDraft,
+  setPrState,
+  type CommentBody,
+  type Reaction,
   type Build,
   type Issue,
   type PullRequest,
+  type RecentPR,
   type ReviewRequest,
 } from '../../api/dev';
 import { draftHandoff } from '../../api/delegate';
@@ -69,6 +75,40 @@ export function useDevCommands() {
         explainHunk: (hunk: HunkRef) =>
           ui.open({ kind: 'toSession', request: { about: { kind: 'pr', id: item.id }, topic: 'hunk', hunk } }),
         askHunk: (hunk: HunkRef) => ui.open({ kind: 'askHunk', prId: item.id, hunk }),
+        comment: (body: Omit<CommentBody, 'text'>, subject: string) =>
+          ui.open({ kind: 'comment', prId: item.id, subject, body }),
+        react: (head: string, on: string, content: Reaction) =>
+          void actions.host(devCopy.conversation.reacted, () => postReaction(hub, item.id, head, on, content)),
+        setDraft: (head: string, draft: boolean) =>
+          ui.open({
+            kind: 'confirm',
+            title: draft
+              ? devCopy.conversation.confirmDraft(ref, head.slice(0, 7))
+              : devCopy.conversation.confirmReady(ref, head.slice(0, 7)),
+            button: draft ? devCopy.conversation.toDraft : devCopy.conversation.ready,
+            onConfirm: () =>
+              void actions.host(
+                draft ? devCopy.conversation.drafted(ref) : devCopy.conversation.readied(ref),
+                () => setDraft(hub, item.id, head, draft),
+                (data, answer) => putPr(data, answer.pr),
+              ),
+          }),
+        setState: (head: string, state: 'open' | 'closed') =>
+          ui.open({
+            kind: 'confirm',
+            title:
+              state === 'closed'
+                ? devCopy.conversation.confirmClose(ref, head.slice(0, 7))
+                : devCopy.conversation.confirmReopen(ref, head.slice(0, 7)),
+            button: state === 'closed' ? devCopy.conversation.close : devCopy.conversation.reopen,
+            destructive: state === 'closed',
+            onConfirm: () =>
+              void actions.host(
+                state === 'closed' ? devCopy.conversation.closed(ref) : devCopy.conversation.reopened(ref),
+                () => setPrState(hub, item.id, head, state),
+                (data, answer) => putPr(data, answer.pr),
+              ),
+          }),
         copyPrompt: async () => {
           try {
             const draft = await draftHandoff(hub, {
@@ -206,7 +246,23 @@ export function useDevCommands() {
       };
     };
 
-    return { pr, review, run, issue, actions, ui };
+    const recent = (item: RecentPR) => {
+      const ref = prRef(item);
+      return {
+        reopen: (head: string) =>
+          ui.open({
+            kind: 'confirm',
+            title: devCopy.conversation.confirmReopen(ref, head.slice(0, 7)),
+            button: devCopy.conversation.reopen,
+            onConfirm: () =>
+              void actions.host(devCopy.conversation.reopened(ref), () => setPrState(hub, item.id, head, 'open'), (data, answer) =>
+                putPr(data, answer.pr),
+              ),
+          }),
+      };
+    };
+
+    return { pr, review, run, issue, recent, actions, ui };
   }, [actions, navigate, ui]);
 }
 
