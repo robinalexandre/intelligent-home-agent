@@ -380,6 +380,9 @@ was **not run against the real service** yet, collected from the feature pages:
 - **Google and Microsoft accounts**: their sign-ins, Google Calendar, Microsoft Graph and
   Outlook mail (IMAP, and SMTP for sending) over XOAUTH2 were written from their documentation and tested against recorded answers
   only ([accounts.md](docs/accounts.md)).
+- **Apple Health**: the server's side (the upload routes, the merge with Withings) ran
+  against a simulated app only; the app's HealthKit reads and background delivery were
+  never run on a device from this repository ([apple-health.md](docs/apple-health.md)).
 - **Updates of the server**: the proposal, the install, the health check and the roll back
   were run against a simulated GitHub, clone, stack and Docker API only; the first real
   release after it is their first real run ([updates.md](docs/updates.md)).
