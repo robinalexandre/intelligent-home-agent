@@ -142,6 +142,17 @@ struct ServerUpdatesStoreTests {
         second.stopFollowing()
     }
 
+    @Test("The offer shows only in Ask: not in Automatic, not in Never")
+    func offerOnlyInAsk() async {
+        for (mode, offered) in [(UpdateMode.ask, true), (.auto, false), (.never, false)] {
+            let (store, _) = store()
+            await store.load()
+            await store.setMode(mode)
+            await store.foregroundCheck()
+            #expect((store.proposal != nil) == offered, "mode \(mode)")
+        }
+    }
+
     @Test("With Never chosen the app does not ask the server to look")
     func never() async {
         let (store, _) = store()
