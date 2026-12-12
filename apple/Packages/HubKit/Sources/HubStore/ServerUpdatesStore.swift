@@ -269,7 +269,7 @@ public final class ServerUpdatesStore {
     }
 
     private func propose() {
-        guard proposes, let release = updates?.offer(declined: declined), proposal?.version != release.version else { return }
+        guard proposes, updates?.mode == .ask, let release = updates?.offer(declined: declined), proposal?.version != release.version else { return }
         proposal = release
     }
 
