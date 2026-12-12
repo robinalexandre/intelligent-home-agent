@@ -69,6 +69,17 @@ final class HubCapabilities {
     /// The live model's, for the action builders that hold no model (a row's menu).
     static var sendingToSessions: Bool { current?.sendsToSessions ?? false }
 
+    /// "Fichiers modifiés" on a GitHub PR: the hub lists `dev_pr_files` (hub-api.md §7.1).
+    var readsPullRequestFiles: Bool {
+        (about?.readsPullRequestFiles ?? false) && offers(HubFeature.dev)
+    }
+
+    /// "Expliquer" and "Demander…" on a hunk: the files, and the sessions to send to.
+    var asksAboutHunks: Bool { sendsToSessions && readsPullRequestFiles }
+
+    static var readingPullRequestFiles: Bool { current?.readsPullRequestFiles ?? false }
+    static var askingAboutHunks: Bool { current?.asksAboutHunks ?? false }
+
     /// What the notification buttons may offer: `dev_to_session` only where it is listed.
     func offersButton(_ feature: HubFeature) -> Bool {
         feature == .devToSession ? sendsToSessions : offers(feature)
@@ -193,6 +204,7 @@ extension Route {
     var features: [HubFeature] {
         switch self {
         case .today, .hub, .timers, .search, .onboarding: []
+        case .dev(.pullRequestFiles): [.dev, .devPrFiles]
         case .dev: [.dev]
         case .reminders(.sendToAssistant): [.reminders, .requests]
         case .reminders: [.reminders]

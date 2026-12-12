@@ -62,6 +62,7 @@ struct PullRequestDetailView: View {
                 if !changes.isEmpty { news(changes, pr: pr) }
                 ci(pr)
             }
+            if showsFiles(pr) { filesRow(pr) }
             if !pr.votes.isEmpty { votes(pr) }
             description(pr)
             infos(pr)
@@ -279,6 +280,46 @@ struct PullRequestDetailView: View {
             }
             .padding(.horizontal, Spacing.cardPadding)
             .padding(.vertical, Spacing.m)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "Fichiers modifiés": where the hub reads a GitHub PR's files.
+    private func showsFiles(_ pr: PullRequest) -> Bool {
+        HubCapabilities.readingPullRequestFiles && pr.host == .github
+    }
+
+    private func filesRow(_ pr: PullRequest) -> some View {
+        let count = store.files(pr: pr.id).value?.changedFiles
+        let detail = HubCapabilities.askingAboutHunks && !pr.status.isFinal
+            ? DevCopy.string("dev.files.row.detail") : DevCopy.string("dev.files.row.detail.read")
+        return NavigationLink(value: Route.dev(.pullRequestFiles(id: pr.id))) {
+            HStack(spacing: Spacing.m) {
+                Image(systemName: "doc.text.magnifyingglass")
+                    .foregroundStyle(Color.hub.tint)
+                    .frame(width: HubSize.statusGlyph)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(DevCopy.string("dev.files.title")).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Spacing.s)
+                if let count {
+                    Text(count, format: .number)
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(DevCopy.string("dev.files.count \(count)"))
+                }
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Spacing.cardPadding)
+            .padding(.vertical, Spacing.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.hubSecondaryGroupedBackground, in: .rect(cornerRadius: Radius.card, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

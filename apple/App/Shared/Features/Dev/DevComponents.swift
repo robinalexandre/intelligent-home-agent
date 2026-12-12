@@ -21,6 +21,8 @@ enum DevMetrics {
     static let quoteOpacity: Double = 0.85
     /// The tint behind a job's failed step.
     static let failedStepOpacity: Double = 0.1
+    /// The tint behind an added or removed line of a diff.
+    static let diffLineOpacity: Double = 0.12
     /// The letter spacing of `hubSectionHeaderStyle()`.
     static let headerTracking: CGFloat = 0.5
     /// From this width the PR detail puts Nouveautés and CI side by side (DESIGN §3.3).

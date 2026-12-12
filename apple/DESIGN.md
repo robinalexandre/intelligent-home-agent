@@ -613,6 +613,23 @@ branch, else why no computer can take it. Nothing leaves before "Envoyer"; one k
 text, so a double tap queues once. A device paired with a browser's code sees why it
 cannot send.
 
+**Fichiers modifiés** (`doc.text.magnifyingglass`, with the hub's `dev_pr_files`, API §7.1;
+GitHub PRs only). A row under the CI, with the file count once read, pushes the files
+screen: one card per file (status mark and word, path in monospaced, "avant : …" for a
+rename, "+3 −2" in the diff colours), unfolding to its hunks. A short PR (3 files or
+fewer) opens unfolded. A hunk shows its `@@` header, then its lines in monospaced,
+scrolled sideways, with the old and new line numbers the app counts from the header;
+added lines tinted green, removed red, each read as "Ligne 12 ajoutée" by VoiceOver. A
+binary or too large file says GitHub shows no diff; a cut file or list says the rest is
+on GitHub, with "Ouvrir sur GitHub" under the list. Pull to refresh, "Recharger les
+fichiers" in the toolbar. On an open PR, with `dev_to_session` too, each hunk offers
+"Expliquer" and "Demander…" (a short sheet for the question, then "Continuer"): both open
+*Envoyer à la session* with the topic `hunk`, which names the file and its lines, quotes
+the question, and says the session answers in plan mode and changes nothing; the message
+is sent with the draft's `permission_mode`. A push since the files were read
+(`409 head_moved`) says "La PR a reçu un push depuis : recharge ses fichiers." with
+"Recharger les fichiers".
+
 **Sheets**
 
 - *Acquitter*: optional "Jusqu'au" date, optional note, toggle "Créer aussi un rappel".

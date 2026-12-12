@@ -30,4 +30,14 @@ extension HubAbout {
         guard let features else { return false }
         return [HubFeature.devToSession, .dev, .sessions].allSatisfy { features.contains($0.rawValue) }
     }
+
+    /// The hub reads a GitHub PR's changed files: it lists `dev_pr_files` (with `dev`). An
+    /// older hub, or one that lists no features, shows nothing of it.
+    public var readsPullRequestFiles: Bool {
+        guard let features else { return false }
+        return [HubFeature.devPrFiles, .dev].allSatisfy { features.contains($0.rawValue) }
+    }
+
+    /// A hunk of those files can be explained by, or asked of, the PR's session (topic `hunk`).
+    public var asksSessionsAboutHunks: Bool { sendsDevToSessions && readsPullRequestFiles }
 }

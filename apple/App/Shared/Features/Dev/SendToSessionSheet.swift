@@ -3,10 +3,11 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// "Envoyer à la session" (DESIGN §6.3): a failed run, a review comment or a conflict, as the
-/// message the hub writes for the item's coding session (hub-api.md §8.4). The sheet shows where
-/// it goes (the PR's session, a new session on a computer, or why none can take it) and the
-/// text, editable. Nothing leaves before "Envoyer": the hub never sends one by itself.
+/// "Envoyer à la session" (DESIGN §6.3): a failed run, a review comment, a conflict or a hunk
+/// to explain, as the message the hub writes for the item's coding session (hub-api.md §8.4).
+/// The sheet shows where it goes (the PR's session, a new session on a computer, or why none can
+/// take it) and the text, editable. Nothing leaves before "Envoyer": the hub never sends one by
+/// itself. A hunk's message goes in the draft's `permission_mode` (plan): the session only reads.
 struct SendToSessionSheet: View {
     let request: SessionMessageDraftRequest
 
@@ -46,6 +47,20 @@ struct SendToSessionSheet: View {
                     ForEach(0..<3, id: \.self) { SkeletonRow(seed: $0 + 1, density: .compact) }
                 } header: {
                     Text(DevCopy.string("dev.session.preparing"))
+                }
+            case .failed(let error) where Self.headMoved(error):
+                // The files were read before a push: asking again would fail the same way.
+                Section {
+                    EmptyState(
+                        DevCopy.string("dev.session.failed"), detail: DevCopy.string("dev.session.head_moved"),
+                        symbol: "arrow.triangle.2.circlepath", actionTitle: DevCopy.string("dev.files.reload"),
+                        actionSymbol: "arrow.clockwise"
+                    ) {
+                        let id = request.about.id
+                        close()
+                        Task { await store.loadFiles(pr: id) }
+                    }
+                    .listRowInsets(EdgeInsets())
                 }
             case .failed(let error):
                 Section {
@@ -112,17 +127,37 @@ struct SendToSessionSheet: View {
             case .build:
                 if let run = store.run(request.about.id) { RunRow(run: run) }
             }
-            Label(Self.topicLine(request), systemImage: Self.topicSymbol(request.topic))
+            Label(Self.topicLine(request, hunk: askedHunk), systemImage: Self.topicSymbol(request.topic))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if let question = request.question {
+                QuotedText(question)
+                    .accessibilityLabel(DevCopy.string("dev.files.question.label \(question)"))
+            }
         }
     }
 
-    static func topicLine(_ request: SessionMessageDraftRequest) -> String {
+    /// The hunk asked about, as the files screen last read it, for its lines.
+    private var askedHunk: DiffHunk? {
+        guard let hunk = request.hunk else { return nil }
+        return store.files(pr: request.about.id).value?.file(hunk.path)?.hunks.first { $0.index == hunk.index }
+    }
+
+    static func topicLine(_ request: SessionMessageDraftRequest, hunk: DiffHunk? = nil) -> String {
         switch request.topic {
         case .ci: request.check.map { DevCopy.string("dev.session.topic.check \($0)") } ?? DevCopy.string("dev.session.topic.ci")
         case .comment: DevCopy.string("dev.session.topic.comment")
         case .conflict: DevCopy.string("dev.session.topic.conflict")
+        case .hunk:
+            if let path = request.hunk?.path {
+                if let range = hunk?.lineRange {
+                    DevCopy.string("dev.session.topic.hunk \(path) \(range.lowerBound) \(range.upperBound)")
+                } else {
+                    DevCopy.string("dev.session.topic.hunk_file \(path)")
+                }
+            } else {
+                DevCopy.string("dev.session.topic.hunk_any")
+            }
         }
     }
 
@@ -131,6 +166,7 @@ struct SendToSessionSheet: View {
         case .ci: "xmark.octagon"
         case .comment: "text.bubble"
         case .conflict: "arrow.triangle.merge"
+        case .hunk: "text.magnifyingglass"
         }
     }
 
@@ -233,6 +269,9 @@ struct SendToSessionSheet: View {
                 if let sendError {
                     Text(sendError).foregroundStyle(Color.hub.statusAttentionText)
                 }
+                if draft.isReadOnly {
+                    Label(DevCopy.string("dev.session.plan_mode"), systemImage: "eye")
+                }
                 Text(DevCopy.string("dev.session.footnote"))
             }
         }
@@ -302,9 +341,16 @@ struct SendToSessionSheet: View {
     static func loadFailure(_ error: APIError) -> String {
         switch error {
         case .server(_, "nothing_to_send"?, _): DevCopy.string("dev.session.nothing")
+        case .server(_, "head_moved"?, _): DevCopy.string("dev.session.head_moved")
         case .notFound: DevCopy.string("dev.session.gone")
         default: ErrorCopy.message(for: DevErrors.errorCase(error, dataFrom: nil))
         }
+    }
+
+    /// `409 head_moved`: the PR got a push since its files were read.
+    static func headMoved(_ error: APIError) -> Bool {
+        if case .server(_, "head_moved"?, _) = error { return true }
+        return false
     }
 
     /// What the queue answered no with, in words: the computer's switches, the trust of this device.
@@ -345,7 +391,7 @@ struct SendToSessionSheet: View {
         Task {
             defer { isSending = false }
             do throws(APIError) {
-                _ = try await store.sendToSession(text, to: target, key: key)
+                _ = try await store.sendToSession(text, to: target, key: key, permissionMode: draft.permissionMode)
                 edited = false
                 phase = .sent(target)
             } catch {

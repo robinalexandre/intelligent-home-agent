@@ -99,6 +99,8 @@ enum DevRoute: Hashable, Sendable {
     case pullRequests
     case pullRequest(id: String)
     case checkSteps(pullRequest: String, check: String)
+    /// "Fichiers modifiés": a GitHub PR's files and hunks (hub-api.md §7.1, `dev_pr_files`).
+    case pullRequestFiles(id: String)
     case reviews
     case review(id: String)
     case pipelines
