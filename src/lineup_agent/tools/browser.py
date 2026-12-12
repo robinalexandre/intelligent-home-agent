@@ -2059,10 +2059,9 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
             given = bool(name) and any(
                 words[i : i + len(name)] == name for i in range(len(words) - len(name) + 1)
             )
-        # A file's name looks like a host ("report.zip"): never a site the user pointed at.
-        files = {n.casefold() for n in (*ctx.conversation.files, *ctx.attached)}
-        files |= {n.rpartition(".")[0] for n in files}
-        sites = {s for s in ctx.named_hosts if "." in s and s not in files}
+        # A file's name looks like a host ("report.zip"): it is cut out of the words before
+        # the sites they name are read.
+        sites = ctx.hosts_left_in_words()
         named = host in ctx.open_before or any(
             host == site or host.endswith(f".{site}") for site in sites
         )
