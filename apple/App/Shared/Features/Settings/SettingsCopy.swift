@@ -26,7 +26,19 @@ enum SettingsCopy {
         case .devices: string("settings.section.devices")
         case .data: string("settings.section.data")
         case .appearance: string("settings.section.appearance")
+        case .updates: string("settings.section.updates")
         case .about: string("settings.section.about")
+        }
+    }
+
+    /// How an install ended, for the line under Réglages › Mises à jour and the toast.
+    static func updateResult(_ status: UpdateStatus) -> String {
+        let version = status.version ?? ""
+        return switch status.state {
+        case .done: string("settings.updates.result.done \(version)")
+        case .rolledBack: string("settings.updates.result.rolled_back \(version)")
+        case .broken: string("settings.updates.result.broken \(version)")
+        default: string("settings.updates.result.failed \(version)")
         }
     }
 

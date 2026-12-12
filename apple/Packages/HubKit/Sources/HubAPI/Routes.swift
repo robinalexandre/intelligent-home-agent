@@ -200,6 +200,32 @@ public enum Routes {
         }
     }
 
+    /// The server's updates (hub-api.md §24, API level 2). `check` is newer than the rest: an
+    /// older server answers it `404 not_found`, and the app reads `get` instead.
+    public enum Updates {
+        /// The release notes come in the app's language: the server knows `zh-Hans`, not `zh`.
+        private static var lang: [QueryItem] { [QueryItem("lang", HubLanguage.current)] }
+
+        public static func get() -> Endpoint<ServerUpdates> {
+            .get("/updates", query: lang)
+        }
+
+        /// Looks for a release now; the server does so at most every 15 minutes.
+        public static func check() -> Endpoint<ServerUpdates> {
+            .send(.post, "/updates/check", query: lang, timeout: .seconds(30))
+        }
+
+        public static func setMode(_ mode: UpdateMode) -> Endpoint<ServerUpdates> {
+            .send(.put, "/updates", body: UpdateModeRequest(mode: mode), query: lang)
+        }
+
+        /// Installs the newest release found: `202` with the updates, or a `409`
+        /// (`UpdateInstallRefusal`).
+        public static func install(_ version: String) -> Endpoint<ServerUpdates> {
+            .send(.post, "/updates/install", body: UpdateInstallRequest(version: version), query: lang)
+        }
+    }
+
     // MARK: Settings, overview, freshness (§3 to §5)
 
     public static func settings() -> Endpoint<HubSettings> { .get("/settings") }

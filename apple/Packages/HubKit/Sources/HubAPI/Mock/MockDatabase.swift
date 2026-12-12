@@ -121,6 +121,15 @@ struct MockDatabase: Sendable {
         ],
         defaultMain: ["whatsapp", "lineup"])
 
+    /// A release waiting on a server that installs by itself: `POST /updates/install` moves its
+    /// status one step at each read (MockServer+Updates.swift).
+    var updates = ServerUpdates(
+        current: "1.5.6",
+        latest: ServerRelease(
+            version: "1.5.7", publishedAt: Date(timeIntervalSince1970: 1_796_000_000),
+            notes: ["Les mises à jour se choisissent dans l’app.", "Des réponses plus rapides."]),
+        installable: true, checkedAt: Date(timeIntervalSince1970: 1_796_000_000))
+
     let targets = MealTargets(proteinG: Band(low: 100, high: 125), kcal: Band(low: 2300, high: 2500))
     var moments: [String: String] {
         ["breakfast": "Petit-déjeuner", "lunch": "Déjeuner", "snack": "Goûter", "aperitif": "Apéritif", "dinner": "Dîner"]

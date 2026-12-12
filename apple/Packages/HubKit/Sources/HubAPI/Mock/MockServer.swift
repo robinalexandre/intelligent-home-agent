@@ -141,6 +141,7 @@ public actor MockServer: HubTransport {
             return .json(RestartAnswer(), status: 202)
         case "server": return try serverPartsRoute(request, parts: parts)
         case "main-channels": return try mainChannelsRoute(request, parts: parts)
+        case "updates": return try updatesRoute(request, parts: parts)
         case "location": return try locationRoute(request, parts: parts, ifMatch: ifMatch)
         case "followups": return try followUpsRoute(request, parts: parts)
         case "sentinel": return try sentinelRoute(request, parts: parts)
