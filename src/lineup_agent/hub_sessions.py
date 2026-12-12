@@ -738,6 +738,22 @@ _SCHEMA = (
         PRIMARY KEY (command_id, idx)
     );
     """,
+    # What a run from the app is doing, live (API §8.4, "Live activity").
+    """
+    CREATE TABLE remote_activity (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        command_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        machine TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        tool TEXT,
+        key TEXT,
+        text TEXT,
+        created_at TEXT NOT NULL
+    );
+    CREATE INDEX remote_activity_session ON remote_activity (session_id, seq);
+    CREATE INDEX remote_activity_command ON remote_activity (command_id, seq);
+    """,
 )
 
 _SUMMARY_COLUMNS = (

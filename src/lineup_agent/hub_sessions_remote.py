@@ -67,7 +67,15 @@ PERMISSION_MODES = ("default", "acceptEdits", "plan")
 PROMPT_KINDS = ("permission", "question", "plan")
 PROMPT_STATES = ("pending", "answered", "expired", "canceled")
 DECISIONS = ("allow", "deny")
-EVENTS = ("started", "progress", "done", "failed", "canceled")
+EVENTS = ("started", "progress", "activity", "done", "failed", "canceled")
+ACTIVITY_KINDS = ("tool", "text", "turn_end")
+# Items in one activity event, rows kept per command, and their sizes.
+MAX_ACTIVITY_ITEMS = 50
+MAX_ACTIVITY_ROWS = 300
+ACTIVITY_TEXT_LIMIT = 4_000
+ACTIVITY_LINE_LIMIT = 300
+MAX_ACTIVITY_READ = 200
+_ACTIVITY_KEY = re.compile(r"[A-Za-z0-9_:.-]{1,100}")
 RIGHT_SOURCES = ("project", "local", "runner")
 RIGHT_KINDS = ("allow", "ask", "deny")
 MAX_RULES = 200
@@ -303,11 +311,13 @@ class RemoteQueue:
             (stamp,),
         )
         old = iso(now - KEPT_FOR)
-        db.execute(
-            "DELETE FROM remote_prompts WHERE command_id IN (SELECT id FROM remote_commands "
-            "WHERE state IN ('done', 'failed', 'canceled', 'expired') AND finished_at < ?)",
-            (old,),
-        )
+        for table in ("remote_prompts", "remote_activity"):
+            db.execute(
+                f"DELETE FROM {table} WHERE command_id IN (SELECT id FROM "  # noqa: S608
+                "remote_commands WHERE state IN ('done', 'failed', 'canceled', 'expired') "
+                "AND finished_at < ?)",
+                (old,),
+            )
         db.execute(
             "DELETE FROM remote_commands WHERE state IN ('done', 'failed', 'canceled', "
             "'expired') AND finished_at < ?",
@@ -846,10 +856,13 @@ class RemoteQueue:
         event: str,
         detail: str | None,
         rights: dict[str, Any] | None = None,
+        items: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             row = self._running(machine, command_id, run_id)
             stamp = iso(self.now)
+            if items and row["state"] == "running":
+                self._add_activity(row, items, stamp)
             if rights is not None and row["state"] == "running":
                 self.store.db.execute(
                     "INSERT INTO session_rights (session_id, machine, command_id, reported_at, "
@@ -866,7 +879,7 @@ class RemoteQueue:
                     self._finish(command_id, event, detail, stamp)
                     return {"state": event, "stop": False}
                 raise Refused(409, "finished", "This command already ended.")
-            if event in ("started", "progress"):
+            if event in ("started", "progress", "activity"):
                 self.store.db.execute(
                     "UPDATE remote_commands SET seen_at = ?, detail = COALESCE(?, detail) "
                     "WHERE id = ?",
@@ -876,6 +889,81 @@ class RemoteQueue:
                 self._finish(command_id, event, detail, stamp)
             after = self._command(command_id)
             return {"state": after["state"], "stop": bool(after["stop_requested"])}
+
+        return self._locked(work)
+
+    def _add_activity(self, row: Any, items: list[dict[str, Any]], stamp: str) -> None:
+        """A run's activity kept for the app: tool lines and turn ends as they come, a
+        reply's text replaced under its key (a new ``seq`` each time, so a reader after the
+        old one sees it again), the oldest rows past MAX_ACTIVITY_ROWS per command left out."""
+        db = self.store.db
+        for item in items:
+            if item["kind"] == "text":
+                db.execute(
+                    "DELETE FROM remote_activity WHERE command_id = ? AND key = ?",
+                    (row["id"], item["key"]),
+                )
+            db.execute(
+                "INSERT INTO remote_activity (command_id, session_id, machine, kind, tool, key, "
+                "text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    row["id"],
+                    row["session_id"],
+                    row["machine"],
+                    item["kind"],
+                    item.get("tool"),
+                    item.get("key"),
+                    item.get("text"),
+                    stamp,
+                ),
+            )
+        db.execute(
+            "DELETE FROM remote_activity WHERE command_id = ? AND seq NOT IN (SELECT seq FROM "
+            "remote_activity WHERE command_id = ? ORDER BY seq DESC LIMIT ?)",
+            (row["id"], row["id"], MAX_ACTIVITY_ROWS),
+        )
+
+    def activity(self, session_id: str, after: int) -> dict[str, Any] | None:
+        """What runs from the app did in a session after ``after`` (oldest first, at most
+        MAX_ACTIVITY_READ); from 0, the latest ones. None for an unknown session."""
+
+        def work() -> dict[str, Any] | None:
+            db = self.store.db
+            if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone() is None:
+                return None
+            if after > 0:
+                rows = db.execute(
+                    "SELECT * FROM remote_activity WHERE session_id = ? AND seq > ? "
+                    "ORDER BY seq LIMIT ?",
+                    (session_id, after, MAX_ACTIVITY_READ),
+                ).fetchall()
+            else:
+                rows = db.execute(
+                    "SELECT * FROM (SELECT * FROM remote_activity WHERE session_id = ? "
+                    "ORDER BY seq DESC LIMIT ?) ORDER BY seq",
+                    (session_id, MAX_ACTIVITY_READ),
+                ).fetchall()
+            running = db.execute(
+                "SELECT 1 FROM remote_commands WHERE session_id = ? AND state IN "
+                "('queued', 'running') LIMIT 1",
+                (session_id,),
+            ).fetchone()
+            return {
+                "items": [
+                    {
+                        "seq": r["seq"],
+                        "command_id": r["command_id"],
+                        "kind": r["kind"],
+                        "tool": r["tool"],
+                        "key": r["key"],
+                        "text": r["text"],
+                        "at": r["created_at"],
+                    }
+                    for r in rows
+                ],
+                "last": rows[-1]["seq"] if rows else after,
+                "active": running is not None,
+            }
 
         return self._locked(work)
 
@@ -1383,10 +1471,75 @@ async def runner_event(command_id: str, request: Request, device: RunnerDevice) 
         if event != "started":
             raise invalid("rights", "rights come with the started event.")
         rights = await run_in_threadpool(_rights, body["rights"])
+    items = None
+    if body.get("items") is not None or event == "activity":
+        if event != "activity":
+            raise invalid("items", "items come with the activity event.")
+        items = await run_in_threadpool(_activity_items, body.get("items"))
     found = await _call(
-        remote_queue(request).event, machine, command_id, _run_id(body), event, detail, rights
+        remote_queue(request).event,
+        machine,
+        command_id,
+        _run_id(body),
+        event,
+        detail,
+        rights,
+        items,
     )
     return respond(request, found)
+
+
+def _activity_items(value: Any) -> list[dict[str, Any]]:
+    """What a runner says its run is doing, checked and redacted here again."""
+    if not isinstance(value, list) or not 1 <= len(value) <= MAX_ACTIVITY_ITEMS:
+        raise invalid("items", f"items holds 1 to {MAX_ACTIVITY_ITEMS} entries.")
+    kept = []
+    for i, item in enumerate(value):
+        where = f"items[{i}]"
+        if not isinstance(item, dict) or item.get("kind") not in ACTIVITY_KINDS:
+            raise invalid(where, f"kind is one of {ACTIVITY_KINDS}.")
+        text = item.get("text")
+        if text is not None and not isinstance(text, str):
+            raise invalid(where, "text is a string.")
+        kind = item["kind"]
+        entry: dict[str, Any] = {"kind": kind, "tool": None, "key": None, "text": None}
+        if kind == "tool":
+            tool = item.get("tool")
+            entry["tool"] = clean_line(tool, 100) or None if isinstance(tool, str) else None
+            entry["text"] = clean_line(text or "", ACTIVITY_LINE_LIMIT) or None
+        elif kind == "text":
+            key = item.get("key")
+            if not isinstance(key, str) or not _ACTIVITY_KEY.fullmatch(key):
+                raise invalid(where, "A text has its key: letters, digits and _ : . -")
+            entry["key"] = key
+            entry["text"] = clean_text(text or "", ACTIVITY_TEXT_LIMIT) or None
+        else:
+            entry["text"] = clean_line(text, ACTIVITY_LINE_LIMIT) or None if text else None
+        kept.append(entry)
+    return kept
+
+
+@router.get("/sessions/remote/activity")
+async def session_activity(request: Request, _: AppDevice) -> Response:
+    """What runs from the app are doing in a session, live (API §8.4): a long poll that
+    answers at once when something newer than ``after`` is there, else after ``wait``."""
+    session_id = request.query_params.get("session_id") or ""
+    if not _SESSION.fullmatch(session_id):
+        raise bad_request("session_id is a session's id.")
+    after = request.query_params.get("after", "0")
+    if not after.isdigit() or len(after) > 18:
+        raise bad_request("after is the last seq read, 0 for the latest.")
+    wait = _wait(request)
+    queue = remote_queue(request)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    while True:
+        found = await _call(queue.activity, session_id, int(after))
+        if found is None:
+            raise not_found("No such session.")
+        if found["items"] or loop.time() >= deadline or await request.is_disconnected():
+            return respond(request, found)
+        await asyncio.sleep(min(1.0, max(0.0, deadline - loop.time())))
 
 
 @router.get("/sessions/{session_id}/rights")

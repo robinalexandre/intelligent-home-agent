@@ -317,7 +317,7 @@ def claude_args(
         raise RuntimeError("not a session id")
     resume = command["kind"] == "send" if resume is None else resume
     args = [claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json"]
-    args += ["--verbose", "--replay-user-messages"]
+    args += ["--verbose", "--replay-user-messages", "--include-partial-messages"]
     args += ["--permission-mode", mode, "--settings", str(settings_file)]
     args += ["--resume", session_id] if resume else ["--session-id", session_id]
     return args
@@ -494,6 +494,162 @@ def tell(
     return bool(answer.get("stop"))
 
 
+ACTIVITY_EVERY = 1.0
+MAX_ACTIVITY_ITEMS = 50
+MAX_ACTIVITY_TEXT = 4_000
+MAX_ACTIVITY_LINE = 300
+VERBS = {
+    "Bash": "Running",
+    "Edit": "Editing",
+    "MultiEdit": "Editing",
+    "Write": "Writing",
+    "NotebookEdit": "Editing",
+    "Read": "Reading",
+    "Glob": "Looking for",
+    "Grep": "Searching",
+    "WebFetch": "Fetching",
+    "WebSearch": "Searching the web for",
+    "Task": "Starting an agent:",
+    "Agent": "Starting an agent:",
+}
+
+
+def activity_line(tool: str, tool_input: Any) -> str:
+    """One short line of what a tool call does ("Running Bash: npm test", "Editing
+    src/app.py"), from the same label the uploader sends, redacted."""
+    tool = su.clean_line(tool, 100) or "a tool"
+    label = su._label(tool_input)
+    if tool == "Bash":
+        line = f"Running Bash: {label}" if label else "Running Bash"
+    elif tool == "AskUserQuestion":
+        line = "Asking you a question"
+    elif tool == "ExitPlanMode":
+        line = "Presenting a plan"
+    elif tool == "TodoWrite":
+        line = "Updating its to-do list"
+    elif tool in VERBS and label:
+        line = f"{VERBS[tool]} {label}"
+    else:
+        line = f"Using {tool}: {label}" if label else f"Using {tool}"
+    return su.clean_line(line, MAX_ACTIVITY_LINE)
+
+
+def _whole_words(text: str) -> str:
+    """The text up to its last whitespace: a word still streaming (half a key, say) never
+    leaves before it is whole and the redaction can see all of it."""
+    cut_at = max(text.rfind(" "), text.rfind("\n"), text.rfind("\t"))
+    return text[: cut_at + 1] if cut_at >= 0 else ""
+
+
+class Activity:
+    """What Claude does, gathered from its stream-json output per message: each tool call
+    as one line, the reply's text as it streams (by message and block), and each turn's
+    end. Taken at most once per ACTIVITY_EVERY seconds, redacted, for the hub."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self.clock = clock
+        self.last = 0.0
+        self.items: dict[str, list[dict[str, Any]]] = {}
+        self.texts: dict[tuple[str, str], str] = {}
+        self.sent: dict[tuple[str, str], str] = {}
+        self.final: set[tuple[str, str]] = set()
+        self.dirty: set[tuple[str, str]] = set()
+        self.tools: set[str] = set()
+        self.streamed: set[str] = set()
+        self.blocks: dict[str, int] = {}
+        self.message_id = ""
+        self.ended = False
+
+    def _text(self, command_id: str, key: str, text: str, append: bool) -> None:
+        slot = (command_id, key)
+        before = self.texts.get(slot, "") if append else ""
+        # Kept a little past what is sent, so the cut still sees whole words.
+        self.texts[slot] = (before + text)[: MAX_ACTIVITY_TEXT + 200]
+        self.dirty.add(slot)
+
+    def add(self, command_id: str, event: dict[str, Any]) -> None:
+        kind = event.get("type")
+        if kind == "stream_event" and isinstance(event.get("event"), dict):
+            inner = event["event"]
+            if inner.get("type") == "message_start" and isinstance(inner.get("message"), dict):
+                self.message_id = str(inner["message"].get("id") or "")[:60]
+            delta = inner.get("delta")
+            if (
+                inner.get("type") == "content_block_delta"
+                and isinstance(delta, dict)
+                and delta.get("type") == "text_delta"
+                and isinstance(delta.get("text"), str)
+            ):
+                self.streamed.add(self.message_id)
+                key = f"{self.message_id}:{inner.get('index')}"
+                self._text(command_id, key, delta["text"], append=True)
+        elif kind == "assistant" and isinstance(event.get("message"), dict):
+            message = event["message"]
+            message_id = str(message.get("id") or "")[:60]
+            content = message.get("content")
+            for block in content if isinstance(content, list) else []:
+                if not isinstance(block, dict):
+                    continue
+                if block.get("type") == "tool_use":
+                    tool_id = str(block.get("id") or "")
+                    if tool_id and tool_id in self.tools:
+                        continue
+                    self.tools.add(tool_id)
+                    line = activity_line(str(block.get("name") or ""), block.get("input"))
+                    entry = {"kind": "tool", "tool": su.clean_line(block.get("name"), 100)}
+                    self.items.setdefault(command_id, []).append({**entry, "text": line})
+                elif (
+                    block.get("type") == "text"
+                    and isinstance(block.get("text"), str)
+                    and message_id not in self.streamed
+                ):
+                    # Without partial messages: each text block whole, as it comes.
+                    number = self.blocks.get(message_id, 0)
+                    self.blocks[message_id] = number + 1
+                    key = f"{message_id}:t{number}"
+                    self._text(command_id, key, block["text"], append=False)
+                    self.final.add((command_id, key))
+        elif kind == "result":
+            for slot in self.texts:
+                if slot[0] == command_id:
+                    self.final.add(slot)
+                    self.dirty.add(slot)
+            failed = event.get("is_error") is True
+            subtype = su.clean_line(event.get("subtype"), 60) if failed else None
+            text = f"Claude Code ended: {subtype}" if subtype else None
+            self.items.setdefault(command_id, []).append({"kind": "turn_end", "text": text})
+            self.ended = True
+
+    def take(self, force: bool = False) -> dict[str, list[dict[str, Any]]]:
+        """The items to send now, by command; nothing before ACTIVITY_EVERY passed since
+        the last time, unless a turn ended or ``force``."""
+        now = self.clock()
+        if not (force or self.ended or now - self.last >= ACTIVITY_EVERY):
+            return {}
+        if not self.items and not self.dirty:
+            return {}
+        self.last, self.ended = now, False
+        texts: dict[str, list[dict[str, Any]]] = {}
+        for slot in sorted(self.dirty):
+            raw = self.texts.get(slot, "")
+            shown = raw if slot in self.final else _whole_words(raw)
+            text = su.clean(shown, MAX_ACTIVITY_TEXT).rstrip() if shown.strip() else ""
+            if text and text != self.sent.get(slot):
+                self.sent[slot] = text
+                texts.setdefault(slot[0], []).append({"kind": "text", "key": slot[1], "text": text})
+        self.dirty = {slot for slot in self.dirty if slot not in self.final}
+        due: dict[str, list[dict[str, Any]]] = {}
+        for command_id in set(self.items) | set(texts):
+            # The reply's text before the turn's end, then the latest lines.
+            tools = [i for i in self.items.get(command_id, []) if i["kind"] == "tool"]
+            ends = [i for i in self.items.get(command_id, []) if i["kind"] != "tool"]
+            room = MAX_ACTIVITY_ITEMS - len(texts.get(command_id, [])) - len(ends)
+            tools = tools[-max(room, 0) :] if room > 0 else []
+            due[command_id] = [*tools, *texts.get(command_id, []), *ends][:MAX_ACTIVITY_ITEMS]
+        self.items = {}
+        return due
+
+
 class Live:
     """One Claude Code process for one session, fed stream-json on a stdin it keeps open:
     a message sent while a turn runs is written into it (Claude takes it after the turn,
@@ -513,6 +669,7 @@ class Live:
         self.lifecycle = False
         self.interrupts = 0
         self.rights: dict[str, Any] | None = None
+        self.activity = Activity()
         self.thread = threading.Thread(target=self._main, daemon=True)
 
     def start(self) -> None:
@@ -626,12 +783,34 @@ class Live:
                 return delivery
         return None
 
+    def _current(self) -> Delivery | None:
+        """Under the lock: the message whose turn runs, the one Claude's output is about."""
+        open_ones = [d for d in self.deliveries if d.active and d.written_at is not None]
+        taken = [d for d in open_ones if d.taken]
+        return (taken or open_ones or [None])[0]
+
+    def _flush(self, force: bool = False) -> None:
+        """What Claude did since the last flush, to the hub: at most once per
+        ACTIVITY_EVERY seconds, at once when a turn ended or ``force``."""
+        with self.lock:
+            due = self.activity.take(force)
+            by_id = {d.id: d for d in self.deliveries}
+        for command_id, items in due.items():
+            delivery = by_id.get(command_id)
+            if delivery is None or not items:
+                continue
+            if tell(self.runner, delivery, "activity", items=items) and delivery.active:
+                self.stop(delivery.id)
+
     def on_event(self, event: dict[str, Any]) -> None:
         """One line of Claude Code's stream-json output. Only the messages under this
         runner's uuids count: a plugin or a hook may start turns of its own."""
         kind = event.get("type")
         changed = False
         with self.lock:
+            current = self._current()
+            if current is not None:
+                self.activity.add(current.id, event)
             if kind == "user":
                 delivery = self._find(event.get("uuid"))
                 if delivery is not None and not delivery.taken:
@@ -810,9 +989,11 @@ class Live:
 
     def _report(self) -> None:
         """Tells the hub of each message that ended, once, after the uploader sent what
-        the transcript gained."""
+        the transcript gained. Its last activity goes first."""
         with self.lock:
             ended = [d for d in self.deliveries if d.outcome is not None and not d.reported]
+        self._flush(force=bool(ended))
+        with self.lock:
             for delivery in ended:
                 delivery.reported = True
         if not ended:

@@ -2017,6 +2017,44 @@ Prompt = {
 - Poll the command (`GET …/commands/{id}`) or the prompts while a session is shown; there
   is no push for a prompt yet.
 
+**Live activity** (`GET /sessions/remote/activity?session_id=&after=&wait=`, `app` token):
+what a run from the app is doing, as it happens, without waiting for the uploader. The
+runner reads Claude Code's stream-json output and sends, at most once a second (and at once
+when a turn ends), a line per tool call, the reply's text as it streams, and each turn's
+end, redacted on the computer and again here. Show it on the session's screen while a
+command of it is `queued` or `running`; the transcript (§8.3) stays the record.
+
+```json
+ActivityItem = {
+  "seq": 812,                         // grows; pass the last one read as `after`
+  "command_id": "rc_…",
+  "kind": "tool" | "text" | "turn_end",
+  "tool": "Bash" | null,              // kind tool: the tool's name
+  "key": "msg_01…:0" | null,          // kind text: the reply block it is the text of
+  "text": "Running Bash: npm test" | "All green so far" | null,
+  "at": instant
+}
+```
+
+| Request | Response |
+|---|---|
+| `session_id` (required), `after` (default 0), `wait` 0-25 (default 0) | `{"items": [ActivityItem], "last": seq, "active": bool}`: the items after `after`, oldest first, at most 200; with `after=0`, the latest 200. Answers at once when there are some, else after `wait` seconds with none. `last` is the last `seq` given (or `after`); `active` whether a command of the session is queued or running. `404` for an unknown session |
+
+- `tool`: one line, at most 300 characters ("Running Bash: npm test", "Editing src/app.py",
+  "Reading README.md", "Fetching https://example.com/a", "Asking you a question",
+  "Using <tool>: <label>"), the same label the transcript gets (§8.1).
+- `text`: the reply so far, at most 4 000 characters, under the `key` of its block. A
+  longer text under the same key comes back with a new `seq` and replaces the one shown
+  (the hub keeps the latest only). Until the turn ends, it stops at its last whole word,
+  so a key or a token still streaming never leaves half-written, past the redaction.
+- `turn_end`: a turn ended; `text` is null, or why it failed ("Claude Code ended:
+  error_max_turns"). The command's own `state` still says how it ended.
+- The hub keeps the latest 300 items of a command and drops them with the command, 30
+  days after it ended.
+- The runner's side: `POST /sessions/remote/runner/commands/{id}/events` with `{"event":
+  "activity", "items": [{"kind", "tool"?, "key"?, "text"?}] (1-50)}` while the command runs
+  (`409 finished` after); `items` with another event is `422`.
+
 **The rights a run has** (`GET /sessions/{id}/rights`, `app` token): a headless run applies
 the project settings of its folder as `claude` does when you run it there, with no trust
 prompt. So each run says, as it starts, what it may do and what runs by itself in it, for
@@ -2059,7 +2097,7 @@ computer's `machine`; every body carries `machine`, which must be the token's, e
 |---|---|---|
 | `POST /sessions/remote/runner/poll` | `{"machine", "computer": "on" \| "off", "repos"?: [{"id", "default"?}] (≤100), "running"?: [command id], "held"?: {"<command id>": "open_in_terminal" \| "busy"}, "version"?, "coder"?: bool, "wait"?: 0-25}` | `{"enabled": bool, "commands": [RunnerCommand], "stop": [command id]}`. Records the report, then answers at once when a command waits or one is to stop, else after `wait` seconds. Never a command while the app's switch or `computer` is off |
 | `POST /sessions/remote/runner/commands/{id}/claim` | `{"machine", "run_id": 8-64 letters, digits, dashes}` | `{"command": RunnerCommand}`, now `running`. The same `run_id` again answers the same; any other `409 not_queued`. `409 remote_off`, `computer_off` |
-| `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "started" \| "progress" \| "done" \| "failed" \| "canceled", "detail"?: string, "rights"?: Rights (with `started` only)}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
+| `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "started" \| "progress" \| "activity" \| "done" \| "failed" \| "canceled", "detail"?: string, "rights"?: Rights (with `started` only), "items"?: [item] (with `activity` only)}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
 | `POST /sessions/remote/runner/commands/{id}/prompts` | `{"machine", "run_id", "kind", "tool"?, "summary"?, "detail"?, "questions"?}` | `201 {"prompt": Prompt}` |
 | `GET /sessions/remote/runner/prompts/{id}?wait=0-25` | | `{"prompt": Prompt}`, at once when answered or ended, else after `wait` seconds |
 
@@ -2636,7 +2674,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
-| `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer`, `GET /sessions/{id}/rights` (feature `sessions_remote`) | `app` | §8.4 |
+| `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer`, `GET /sessions/remote/activity`, `GET /sessions/{id}/rights` (feature `sessions_remote`) | `app` | §8.4 |
 | `POST /sessions/remote/runner/poll`, `POST /sessions/remote/runner/commands/{id}/claim`, `/events`, `/prompts`, `GET /sessions/remote/runner/prompts/{id}` | `runner` | §8.4 |
 | `POST /sessions/remote/draft` (feature `dev_to_session`) | `app` | §8.5 |
 | `GET /guides`, `GET`/`PUT`/`DELETE /guides/{id}`, `POST /guides/{id}/restore`, `POST /guides/{id}/logs` | `app` | §9.1 |

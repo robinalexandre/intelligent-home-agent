@@ -6,7 +6,7 @@
 | **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. To talk to sessions from the app: the runner beside it (`session_remote.py`), paired and turned on, and Claude Code on that computer. |
 | **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). Talking from the app has no setting: each computer is turned on in the app and on the computer. |
 | **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. For the runner: `python3 -I ~/.claude/hooks/session_remote.py status`, then `run --once` with a message waiting. |
-| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook. Against a real Claude Code (2.1.346, macOS), with the tests' fake hub: a new session started, a second message sent with "send now" interrupted the first turn in the same process and ran, the transcript kept each message's uuid (an interrupted one listed as dropped), and both ended `done`; a PNG sent with a message reached Claude, which named its colour. Not seen working yet: a permission prompt or an `AskUserQuestion` answered through the hook in `-p` mode, a runner killed mid-turn on a real computer, and the whole path with a real hub and the app. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
+| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook. Against a real Claude Code (2.1.346, macOS), with the tests' fake hub: a new session started, a second message sent with "send now" interrupted the first turn in the same process and ran, the transcript kept each message's uuid (an interrupted one listed as dropped), and both ended `done`; a PNG sent with a message reached Claude, which named its colour; a Bash permission prompt went through the `PermissionRequest` hook in `-p` mode to the hub and the allow came back (the command ran); the live activity came through (tool lines, the reply's text as it streamed, the turn's end). Not seen working yet: an `AskUserQuestion` answered through the hook in `-p` mode, a runner killed mid-turn on a real computer, and the whole path with a real hub and the app. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
 
 The hub keeps the sessions in `HUB_DIR/sessions.sqlite` (SQLite with full-text search);
 the app reads them through the hub API ([hub-api.md](hub-api.md#8-sessions)). Nothing
@@ -130,6 +130,15 @@ minutes (`keep_alive_seconds` in `remote.json`, `0` to end at once) so a follow-
 without Claude Code's startup; it ends sooner when the session opens in a terminal. A
 message in another permission mode waits for a new process. Limit: stopping one message
 from the app stops its process, so every message still open in it ends `canceled` too.
+
+**Live activity.** While a run lasts, the runner also reads Claude Code's own output
+(`--include-partial-messages`) and tells the hub, at most once a second, what Claude is
+doing: a line per tool call ("Running Bash: npm test", "Editing src/app.py"), the reply's
+text as it streams, and each turn's end. The app shows it on the session at once, without
+waiting for the uploader. Everything is redacted on the computer and again on the hub, and
+a reply still streaming is sent only up to its last whole word, so a key being written
+never leaves half of itself before the redaction sees all of it. Tool output and thinking
+never leave, as for the transcript.
 
 **Permission prompts and questions.** That settings file adds a `PermissionRequest` hook
 for the run: each prompt Claude Code would show goes to the app with what it is about (the
