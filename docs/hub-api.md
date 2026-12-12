@@ -1988,6 +1988,41 @@ Prompt = {
 - Poll the command (`GET …/commands/{id}`) or the prompts while a session is shown; there
   is no push for a prompt yet.
 
+**The rights a run has** (`GET /sessions/{id}/rights`, `app` token): a headless run applies
+the project settings of its folder as `claude` does when you run it there, with no trust
+prompt. So each run says, as it starts, what it may do and what runs by itself in it, for
+the app's page about the session's rights. `404` for an unknown session; `rights: null`
+for a session no run from the app has reported yet.
+
+```json
+{
+  "session_id": "3f2a…", "machine": "mac" | null, "command_id": "rc_…" | null,
+  "reported_at": instant | null,          // when the latest run from the app started
+  "rights": {
+    "permission_mode": "default" | "acceptEdits" | "plan", // the run's own mode
+    "default_mode": {"value": "acceptEdits", "source": "project"} | null, // permissions.defaultMode
+    "permissions": [{"kind": "allow" | "ask" | "deny", "rule": "Bash(npm test:*)", "source": "project"}],
+    "hooks": [{"event": "PostToolUse", "matcher": "Edit" | null, "type": "command",
+               "command": "≤500 chars, redacted", "source": "project"}],
+    "files": [{"source": "project", "path": ".claude/settings.json", "found": true},
+              {"source": "local", "path": ".claude/settings.local.json", "found": false},
+              {"source": "runner", "path": "this run's settings", "found": true}],
+    "truncated": false                    // more than 200 rules or 50 hooks: the rest left out
+  } | null
+}
+```
+
+- `source`: `project` is the folder's `.claude/settings.json`, `local` its
+  `.claude/settings.local.json` (looked for from the run's folder up to the allowed folder
+  holding it), `runner` what the runner adds for the run (its `PermissionRequest` hook).
+  The user's own `~/.claude/settings.json` is not listed.
+- Every text is redacted on the computer and again here; a rule is at most 300
+  characters, a matcher 200, a hook's command 500. Rules come in file order, `allow`,
+  `ask`, then `deny` per file. A later run replaces what an earlier one reported.
+- The runner sends them with its `started` event
+  (`POST /sessions/remote/runner/commands/{id}/events`, `{"event": "started", "rights":
+  {…the object above…}}`, body up to 256 KiB); `rights` with another event is `422`.
+
 **The runner's side** (token kind `runner`, paired with a `runner` pairing code and the
 computer's `machine`; every body carries `machine`, which must be the token's, else `422`):
 
@@ -1995,7 +2030,7 @@ computer's `machine`; every body carries `machine`, which must be the token's, e
 |---|---|---|
 | `POST /sessions/remote/runner/poll` | `{"machine", "computer": "on" \| "off", "repos"?: [{"id", "default"?}] (≤100), "running"?: [command id], "held"?: {"<command id>": "open_in_terminal" \| "busy"}, "version"?, "coder"?: bool, "wait"?: 0-25}` | `{"enabled": bool, "commands": [RunnerCommand], "stop": [command id]}`. Records the report, then answers at once when a command waits or one is to stop, else after `wait` seconds. Never a command while the app's switch or `computer` is off |
 | `POST /sessions/remote/runner/commands/{id}/claim` | `{"machine", "run_id": 8-64 letters, digits, dashes}` | `{"command": RunnerCommand}`, now `running`. The same `run_id` again answers the same; any other `409 not_queued`. `409 remote_off`, `computer_off` |
-| `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "progress" \| "done" \| "failed" \| "canceled", "detail"?: string}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
+| `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "started" \| "progress" \| "done" \| "failed" \| "canceled", "detail"?: string, "rights"?: Rights (with `started` only)}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
 | `POST /sessions/remote/runner/commands/{id}/prompts` | `{"machine", "run_id", "kind", "tool"?, "summary"?, "detail"?, "questions"?}` | `201 {"prompt": Prompt}` |
 | `GET /sessions/remote/runner/prompts/{id}?wait=0-25` | | `{"prompt": Prompt}`, at once when answered or ended, else after `wait` seconds |
 
@@ -2495,7 +2530,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
-| `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer` (feature `sessions_remote`) | `app` | §8.4 |
+| `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer`, `GET /sessions/{id}/rights` (feature `sessions_remote`) | `app` | §8.4 |
 | `POST /sessions/remote/runner/poll`, `POST /sessions/remote/runner/commands/{id}/claim`, `/events`, `/prompts`, `GET /sessions/remote/runner/prompts/{id}` | `runner` | §8.4 |
 | `GET /guides`, `GET`/`PUT`/`DELETE /guides/{id}`, `POST /guides/{id}/restore`, `POST /guides/{id}/logs` | `app` | §9.1 |
 | `GET /logs`, `GET`/`PUT`/`DELETE /logs/{id}`, `GET /exercises/history` | `app` | §9.1 |

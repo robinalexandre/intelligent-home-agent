@@ -683,6 +683,66 @@ def test_a_prompt_nobody_answers_expires(client, app_token, uploader, runner):
     assert got["prompt"]["state"] == "expired"
 
 
+RIGHTS = {
+    "permission_mode": "default",
+    "default_mode": {"value": "acceptEdits", "source": "project"},
+    "permissions": [
+        {"kind": "allow", "rule": "Bash(npm test:*)", "source": "project"},
+        {"kind": "deny", "rule": "Read(./.env)", "source": "local"},
+    ],
+    "hooks": [
+        {
+            "event": "PostToolUse",
+            "matcher": "Edit",
+            "type": "command",
+            "command": "curl -H 'Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123' x",
+            "source": "project",
+        },
+        {
+            "event": "PermissionRequest",
+            "matcher": "*",
+            "type": "command",
+            "command": "python3 -I session_remote.py permission",
+            "source": "runner",
+        },
+    ],
+    "files": [
+        {"source": "project", "path": ".claude/settings.json", "found": True},
+        {"source": "local", "path": ".claude/settings.local.json", "found": True},
+        {"source": "runner", "path": "this run's settings", "found": True},
+    ],
+    "truncated": False,
+}
+
+
+def test_the_rights_of_a_run_are_kept_with_its_session(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    assert get(client, app_token, f"/sessions/{SID}/rights")["rights"] is None
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    assert event(client, runner, command["id"], "progress", rights=RIGHTS).status_code == 422
+    assert event(client, runner, command["id"], "started", rights=RIGHTS).status_code == 200
+    found = get(client, app_token, f"/sessions/{SID}/rights")
+    assert found["command_id"] == command["id"] and found["machine"] == "mac"
+    rights = found["rights"]
+    assert rights["default_mode"] == {"value": "acceptEdits", "source": "project"}
+    assert [r["rule"] for r in rights["permissions"]] == ["Bash(npm test:*)", "Read(./.env)"]
+    assert "abcdefghijklmnopqrstuvwxyz0123" not in rights["hooks"][0]["command"]
+    assert rights["hooks"][1]["source"] == "runner"
+    assert (
+        get(client, app_token, "/sessions/remote/commands/" + command["id"])["command"]["state"]
+        == "running"
+    )
+    unknown = client.get(
+        f"{BASE}/sessions/00000000-0000-4000-8000-000000000009/rights", headers=bearer(app_token)
+    )
+    assert code_of(unknown, 404) == "not_found"
+    bad = {**RIGHTS, "permissions": [{"kind": "maybe", "rule": "x", "source": "project"}]}
+    assert event(client, runner, command["id"], "started", rights=bad).status_code == 422
+    assert client.get(f"{BASE}/sessions/{SID}/rights", headers=bearer(runner)).status_code == 403
+
+
 def test_a_question_takes_one_answer_per_question(client, app_token, uploader, runner):
     a_session(client, uploader)
     ready(client, app_token, runner)

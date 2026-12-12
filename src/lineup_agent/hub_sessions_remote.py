@@ -65,7 +65,12 @@ PERMISSION_MODES = ("default", "acceptEdits", "plan")
 PROMPT_KINDS = ("permission", "question", "plan")
 PROMPT_STATES = ("pending", "answered", "expired", "canceled")
 DECISIONS = ("allow", "deny")
-EVENTS = ("progress", "done", "failed", "canceled")
+EVENTS = ("started", "progress", "done", "failed", "canceled")
+RIGHT_SOURCES = ("project", "local", "runner")
+RIGHT_KINDS = ("allow", "ask", "deny")
+MAX_RULES = 200
+MAX_HOOKS = 50
+EVENT_LIMIT = 256 * 1024
 COMPUTER = ("on", "off")
 
 # A message waits this long for its computer by default, at most MAX_QUEUE_HOURS.
@@ -706,11 +711,25 @@ class RemoteQueue:
         return row
 
     def event(
-        self, machine: str, command_id: str, run_id: str, event: str, detail: str | None
+        self,
+        machine: str,
+        command_id: str,
+        run_id: str,
+        event: str,
+        detail: str | None,
+        rights: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             row = self._running(machine, command_id, run_id)
             stamp = iso(self.now)
+            if rights is not None and row["state"] == "running":
+                self.store.db.execute(
+                    "INSERT INTO session_rights (session_id, machine, command_id, reported_at, "
+                    "rights) VALUES (?, ?, ?, ?, ?) ON CONFLICT (session_id) DO UPDATE SET "
+                    "machine = excluded.machine, command_id = excluded.command_id, "
+                    "reported_at = excluded.reported_at, rights = excluded.rights",
+                    (row["session_id"], machine, command_id, stamp, json.dumps(rights)),
+                )
             if row["state"] != "running":
                 if event in FINAL and row["state"] == event:
                     return {"state": row["state"], "stop": False}
@@ -719,7 +738,7 @@ class RemoteQueue:
                     self._finish(command_id, event, detail, stamp)
                     return {"state": event, "stop": False}
                 raise Refused(409, "finished", "This command already ended.")
-            if event == "progress":
+            if event in ("started", "progress"):
                 self.store.db.execute(
                     "UPDATE remote_commands SET seen_at = ?, detail = COALESCE(?, detail) "
                     "WHERE id = ?",
@@ -766,6 +785,26 @@ class RemoteQueue:
                     "SELECT * FROM remote_prompts WHERE id = ?", (prompt_id,)
                 ).fetchone()
             )
+
+        return self._locked(work)
+
+    def rights(self, session_id: str) -> dict[str, Any] | None:
+        """The rights its latest run from the app reported; None for an unknown session."""
+
+        def work() -> dict[str, Any] | None:
+            db = self.store.db
+            if db.execute("SELECT 1 FROM sessions WHERE id = ?", (session_id,)).fetchone() is None:
+                return None
+            row = db.execute(
+                "SELECT * FROM session_rights WHERE session_id = ?", (session_id,)
+            ).fetchone()
+            return {
+                "session_id": session_id,
+                "machine": row["machine"] if row else None,
+                "command_id": row["command_id"] if row else None,
+                "reported_at": row["reported_at"] if row else None,
+                "rights": json.loads(row["rights"]) if row else None,
+            }
 
         return self._locked(work)
 
@@ -1173,7 +1212,7 @@ async def runner_claim(command_id: str, request: Request, device: RunnerDevice) 
 
 @router.post("/sessions/remote/runner/commands/{command_id}/events")
 async def runner_event(command_id: str, request: Request, device: RunnerDevice) -> Response:
-    body = await read_json(request)
+    body = await read_json(request, EVENT_LIMIT)
     machine = _runner_machine(body, device)
     if not _COMMAND_ID.fullmatch(command_id):
         raise not_found("No such command.")
@@ -1182,10 +1221,102 @@ async def runner_event(command_id: str, request: Request, device: RunnerDevice) 
         raise invalid("event", f"event is one of {EVENTS}.")
     detail = _optional(body, "detail")
     detail = clean_line(detail, DETAIL_LIMIT) or None if detail else None
+    rights = None
+    if body.get("rights") is not None:
+        if event != "started":
+            raise invalid("rights", "rights come with the started event.")
+        rights = await run_in_threadpool(_rights, body["rights"])
     found = await _call(
-        remote_queue(request).event, machine, command_id, _run_id(body), event, detail
+        remote_queue(request).event, machine, command_id, _run_id(body), event, detail, rights
     )
     return respond(request, found)
+
+
+@router.get("/sessions/{session_id}/rights")
+async def session_rights(session_id: str, request: Request, _: AppDevice) -> Response:
+    """The rights the latest run from the app had in its folder (API §8.4)."""
+    found = None
+    if _SESSION.fullmatch(session_id):
+        found = await _call(remote_queue(request).rights, session_id)
+    if found is None:
+        raise not_found("No such session.")
+    return respond(request, found)
+
+
+def _rights(value: Any) -> dict[str, Any]:
+    """What a runner says of a run's rights, checked and redacted here again."""
+    if not isinstance(value, dict):
+        raise invalid("rights", "rights is an object.")
+    mode = value.get("permission_mode")
+    if mode not in PERMISSION_MODES:
+        raise invalid("rights.permission_mode", f"permission_mode is one of {PERMISSION_MODES}.")
+
+    def source(item: dict[str, Any], field: str) -> str:
+        if item.get("source") not in RIGHT_SOURCES:
+            raise invalid(field, f"source is one of {RIGHT_SOURCES}.")
+        return item["source"]
+
+    def line(item: dict[str, Any], key: str, limit: int) -> str | None:
+        text = item.get(key)
+        return clean_line(text, limit) or None if isinstance(text, str) else None
+
+    default = value.get("default_mode")
+    if default is not None:
+        if not isinstance(default, dict) or not isinstance(default.get("value"), str):
+            raise invalid("rights.default_mode", "default_mode is {value, source} or null.")
+        default = {
+            "value": line(default, "value", 40),
+            "source": source(default, "rights.default_mode"),
+        }
+    raw_rules = value.get("permissions") or []
+    raw_hooks = value.get("hooks") or []
+    raw_files = value.get("files") or []
+    if not all(isinstance(v, list) for v in (raw_rules, raw_hooks, raw_files)):
+        raise invalid("rights", "permissions, hooks and files are lists.")
+    if len(raw_rules) > MAX_RULES or len(raw_hooks) > MAX_HOOKS or len(raw_files) > 10:
+        raise invalid("rights", f"At most {MAX_RULES} rules, {MAX_HOOKS} hooks, 10 files.")
+    rules = []
+    for i, rule in enumerate(raw_rules):
+        where = f"rights.permissions[{i}]"
+        if not isinstance(rule, dict) or rule.get("kind") not in RIGHT_KINDS:
+            raise invalid(where, f"kind is one of {RIGHT_KINDS}.")
+        rules.append(
+            {"kind": rule["kind"], "rule": line(rule, "rule", 300), "source": source(rule, where)}
+        )
+    hooks = []
+    for i, hook in enumerate(raw_hooks):
+        where = f"rights.hooks[{i}]"
+        if not isinstance(hook, dict) or not isinstance(hook.get("event"), str):
+            raise invalid(where, "A hook has its event.")
+        hooks.append(
+            {
+                "event": line(hook, "event", 60),
+                "matcher": line(hook, "matcher", 200),
+                "type": line(hook, "type", 20) or "command",
+                "command": line(hook, "command", 500),
+                "source": source(hook, where),
+            }
+        )
+    files = []
+    for i, entry in enumerate(raw_files):
+        where = f"rights.files[{i}]"
+        if not isinstance(entry, dict):
+            raise invalid(where, "A file is {source, path, found}.")
+        files.append(
+            {
+                "source": source(entry, where),
+                "path": line(entry, "path", 200),
+                "found": entry.get("found") is True,
+            }
+        )
+    return {
+        "permission_mode": mode,
+        "default_mode": default,
+        "permissions": rules,
+        "hooks": hooks,
+        "files": files,
+        "truncated": value.get("truncated") is True,
+    }
 
 
 @router.post("/sessions/remote/runner/commands/{command_id}/prompts")

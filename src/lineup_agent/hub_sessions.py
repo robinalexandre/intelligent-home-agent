@@ -716,6 +716,13 @@ _SCHEMA = (
         answered_by TEXT
     );
     CREATE INDEX remote_prompts_command ON remote_prompts (command_id, state);
+    CREATE TABLE session_rights (
+        session_id TEXT PRIMARY KEY,
+        machine TEXT NOT NULL,
+        command_id TEXT NOT NULL,
+        reported_at TEXT NOT NULL,
+        rights TEXT NOT NULL
+    );
     """,
 )
 

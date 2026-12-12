@@ -304,6 +304,77 @@ def test_a_stopped_run_ends_with_what_it_started(tmp_path):
     assert not su.alive(pid)
 
 
+def project_settings(repo: Path) -> None:
+    (repo / ".claude").mkdir(exist_ok=True)
+    (repo / ".claude" / "settings.json").write_text(
+        json.dumps(
+            {
+                "permissions": {"allow": ["Bash(npm test:*)"], "defaultMode": "acceptEdits"},
+                "hooks": {
+                    "PostToolUse": [
+                        {
+                            "matcher": "Edit",
+                            "hooks": [{"type": "command", "command": f"notify --token {SECRET}"}],
+                        }
+                    ]
+                },
+            }
+        )
+    )
+    (repo / ".claude" / "settings.local.json").write_text(
+        json.dumps({"permissions": {"deny": ["Read(./.env)"], "ask": ["Bash(git push:*)"]}})
+    )
+
+
+def test_the_rights_name_the_file_each_comes_from(repo, tmp_path):
+    project_settings(repo)
+    config = {"repos": {"widgets": str(repo)}}
+    runner_hooks = {
+        "hooks": {
+            "PermissionRequest": [
+                {
+                    "matcher": "*",
+                    "hooks": [
+                        {"type": "command", "command": "python3 -I session_remote.py permission"}
+                    ],
+                }
+            ]
+        }
+    }
+    sub = repo / "src"
+    sub.mkdir()
+    rights = sr.rights_of(str(sub), config, "plan", runner_hooks)
+    assert rights["permission_mode"] == "plan"
+    assert rights["default_mode"] == {"value": "acceptEdits", "source": "project"}
+    assert rights["permissions"] == [
+        {"kind": "allow", "rule": "Bash(npm test:*)", "source": "project"},
+        {"kind": "ask", "rule": "Bash(git push:*)", "source": "local"},
+        {"kind": "deny", "rule": "Read(./.env)", "source": "local"},
+    ]
+    assert [(h["event"], h["matcher"], h["source"]) for h in rights["hooks"]] == [
+        ("PostToolUse", "Edit", "project"),
+        ("PermissionRequest", "*", "runner"),
+    ]
+    assert SECRET not in json.dumps(rights)
+    assert [f["found"] for f in rights["files"]] == [True, True, True]
+    empty = tmp_path / "dev" / "empty"
+    empty.mkdir()
+    bare = sr.rights_of(str(empty), {"repos": {"empty": str(empty)}}, "default", {})
+    assert bare["permissions"] == [] and [f["found"] for f in bare["files"]] == [
+        False,
+        False,
+        True,
+    ]
+
+
+def test_the_rights_are_bounded(repo):
+    (repo / ".claude").mkdir()
+    rules = [f"Bash(cmd{i})" for i in range(300)]
+    (repo / ".claude" / "settings.json").write_text(json.dumps({"permissions": {"allow": rules}}))
+    rights = sr.rights_of(str(repo), {"repos": {"widgets": str(repo)}}, "default", {})
+    assert len(rights["permissions"]) == sr.MAX_RULES and rights["truncated"] is True
+
+
 def test_the_run_carries_the_runner_mark():
     env = sr.run_env({"PATH": "/bin", "CLAUDECODE": "1"})
     assert env == {"PATH": "/bin", "LINEUP_RUNNER": "1"}
@@ -486,6 +557,7 @@ def test_switching_off_tells_the_hub_and_sends_no_folder(paired, hub):
 
 def test_a_new_session_runs_end_to_end(paired, hub, repo, fake_claude):
     script, record = fake_claude
+    project_settings(repo)
     hub.offer(command())
     uploads: list[int] = []
     found = runner(paired, script, uploads)
@@ -504,7 +576,11 @@ def test_a_new_session_runs_end_to_end(paired, hub, repo, fake_claude):
     (prompt,) = hub.prompts.values()
     assert prompt["kind"] == "permission" and SECRET not in prompt["detail"]
     assert prompt["run_id"] == hub.claims[0]["run_id"]
+    assert [e["event"] for e in hub.events][0] == "started"
     assert [e["event"] for e in hub.events][-1] == "done"
+    rights = hub.events[0]["rights"]
+    assert {h["source"] for h in rights["hooks"]} == {"project", "runner"}
+    assert SECRET not in json.dumps(rights)
     assert uploads, "the reply goes through the uploader"
     assert not list((paired.home / "remote-runs").glob("*")), "nothing of the run stays"
 

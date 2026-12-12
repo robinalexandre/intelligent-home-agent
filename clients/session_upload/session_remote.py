@@ -325,11 +325,15 @@ class Run:
     def start(self) -> None:
         self.thread.start()
 
-    def _event(self, name: str, detail: str | None = None) -> bool:
+    def _event(
+        self, name: str, detail: str | None = None, rights: dict[str, Any] | None = None
+    ) -> bool:
         """Tells the hub; answers whether the app asked to stop."""
         body: dict[str, Any] = {"run_id": self.run_id, "event": name}
         if detail:
             body["detail"] = su.clean_line(detail, 500)
+        if rights is not None:
+            body["rights"] = rights
         try:
             answer = self.runner.hub.call(
                 "POST", f"/sessions/remote/runner/commands/{self.id}/events", body
@@ -384,6 +388,12 @@ class Run:
             }
             su.write_json(settings_file, {"hooks": hooks})
             args = claude_args(self.runner.claude, self.command, settings_file)
+            # The rights the session gets from its folder, for the app's page about them.
+            rights = rights_of(
+                cwd, self.runner.config, self.command["permission_mode"], {"hooks": hooks}
+            )
+            if self._event("started", rights=rights):
+                self.stop.set()
             env = run_env(os.environ)
             fd = os.open(str(errors_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as errors:
@@ -469,6 +479,95 @@ def _read_events(stream: Any, result: dict[str, Any]) -> None:
                 result.update(
                     {"is_error": event.get("is_error") is True, "subtype": event.get("subtype")}
                 )
+
+
+MAX_RULES = 200
+MAX_HOOKS = 50
+RIGHTS_FILES = (("project", ".claude/settings.json"), ("local", ".claude/settings.local.json"))
+PERMISSION_KINDS = ("allow", "ask", "deny")
+
+
+def _settings_folder(cwd: str, config: dict[str, Any]) -> str:
+    """Where the run's project settings sit: the first folder from ``cwd`` up to the allowed
+    folder holding it that has a ``.claude`` folder, else ``cwd``."""
+    roots = [folder for folder in config["repos"].values() if inside(cwd, folder)]
+    root = _real(max(roots, key=len)) if roots else _real(cwd)
+    here = Path(os.path.realpath(cwd))
+    while True:
+        if (here / ".claude").is_dir():
+            return str(here)
+        if os.path.normcase(str(here)) == root or here.parent == here:
+            return cwd
+        here = here.parent
+
+
+def rights_of(
+    cwd: str, config: dict[str, Any], mode: str, run_settings: dict[str, Any]
+) -> dict[str, Any]:
+    """What the run may do and what runs by itself in it, from the files Claude Code reads
+    there (the project's settings and the local ones) and the runner's own settings for the
+    run, each line with the file it comes from. Redacted, bounded."""
+    folder = Path(_settings_folder(cwd, config))
+    sources: list[tuple[str, str, Any]] = []
+    files = []
+    for source, name in RIGHTS_FILES:
+        data = su.read_json(folder / name, None)
+        found = isinstance(data, dict)
+        files.append({"source": source, "path": name, "found": found})
+        if found:
+            sources.append((source, name, data))
+    files.append({"source": "runner", "path": "this run's settings", "found": True})
+    sources.append(("runner", "", run_settings))
+    rights: dict[str, Any] = {
+        "permission_mode": mode,
+        "default_mode": None,
+        "permissions": [],
+        "hooks": [],
+        "files": files,
+        "truncated": False,
+    }
+    for source, _, data in sources:
+        permissions = data.get("permissions")
+        if isinstance(permissions, dict):
+            default = permissions.get("defaultMode")
+            if isinstance(default, str):
+                rights["default_mode"] = {"value": su.clean_line(default, 40), "source": source}
+            for kind in PERMISSION_KINDS:
+                rules = permissions.get(kind)
+                for rule in rules if isinstance(rules, list) else []:
+                    if not isinstance(rule, str):
+                        continue
+                    if len(rights["permissions"]) >= MAX_RULES:
+                        rights["truncated"] = True
+                        break
+                    entry = {"kind": kind, "rule": su.clean_line(rule, 300), "source": source}
+                    rights["permissions"].append(entry)
+        hooks = data.get("hooks")
+        for event, groups in hooks.items() if isinstance(hooks, dict) else []:
+            for group in groups if isinstance(groups, list) else []:
+                if not isinstance(group, dict):
+                    continue
+                matcher = group.get("matcher")
+                for hook in group.get("hooks") or []:
+                    if not isinstance(hook, dict):
+                        continue
+                    if len(rights["hooks"]) >= MAX_HOOKS:
+                        rights["truncated"] = True
+                        break
+                    kind = str(hook.get("type") or "command")
+                    what = hook.get("command") or hook.get("url") or hook.get("prompt") or ""
+                    rights["hooks"].append(
+                        {
+                            "event": su.clean_line(str(event), 60),
+                            "matcher": su.clean_line(matcher, 200)
+                            if isinstance(matcher, str) and matcher
+                            else None,
+                            "type": su.clean_line(kind, 20),
+                            "command": su.clean_line(str(what), 500),
+                            "source": source,
+                        }
+                    )
+    return rights
 
 
 def run_env(environ: Any) -> dict[str, str]:

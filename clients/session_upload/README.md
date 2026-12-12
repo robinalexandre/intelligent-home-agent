@@ -249,7 +249,13 @@ message) or `--session-id <id>` (a new session), the message on standard input. 
 `claude` found on `PATH`, or `remote.json`'s `claude`. With a branch: `git check-ref-format
 --branch`, then `git worktree add` under `<folder>/.claude/worktrees/lineup-<branch>` when
 the branch has no worktree yet. Each command it gets is checked again here (ids, mode,
-folder, branch) whatever the hub said.
+folder, branch) whatever the hub said. As a run starts, it tells the hub the rights the
+session gets in that folder (the permission rules, the default mode and the hooks of
+`.claude/settings.json` and `.claude/settings.local.json`, and its own hook), each with
+its file, redacted, for the app's page about them. The run carries `LINEUP_RUNNER=1`, so
+the coder's own permission hook leaves its prompts to the runner; Claude Code starts in a
+process group of its own (`claude.exe` before `claude.cmd` on Windows) and a stop ends its
+whole tree.
 
 | Path (in `~/.claude/session-upload/`) | What |
 |---|---|

@@ -123,15 +123,16 @@ with your next message.
 in one of them, and a message goes only to a session that started inside one (links
 resolved). The app sees their names, never their paths.
 
-**Limit: a folder's own Claude Code settings load without asking.** A headless run shows
-no trust prompt, so the project settings of the folder it runs in
-(`.claude/settings.json`, `.claude/settings.local.json`, with their hooks and allow rules)
-apply at once. In an allowed folder those are yours. But a branch that exists only on the
-remote (`origin/<branch>`) gets a new worktree checked out from it, and its settings are
-whatever that branch holds: a hook pushed there by someone else would run on this computer.
-For now the runner does that without asking; refusing remote-only branches, asking for a
-local opt-in, or running with `--setting-sources user` are the options under discussion.
-Allow only folders whose remotes you trust.
+**The folder's own settings apply, and the app shows them.** A run applies the project
+settings of its folder (`.claude/settings.json`, `.claude/settings.local.json`: their
+permission rules, their default mode and their hooks) exactly as when you run `claude`
+there yourself, a branch checked out from the remote included. A headless run shows no
+trust prompt, so each run tells the hub, as it starts, the rights it gets there: every
+allow, ask and deny rule, the default mode, the run's own mode, and every hook (event,
+matcher, command), each with the file it comes from, plus the hook the runner adds itself.
+They are redacted like everything else, and the app shows them on a page of the session
+(`GET /sessions/<id>/rights`, [hub-api.md §8.4](hub-api.md#84-talking-to-a-session-from-the-app)).
+Allow only folders whose settings and remotes you trust.
 
 **A session open in a terminal** cannot take a message from outside, and a second process
 writing the same transcript would lose messages. So the message waits (`held:
