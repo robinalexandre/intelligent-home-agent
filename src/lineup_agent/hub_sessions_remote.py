@@ -21,6 +21,8 @@ Three rules hold it:
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import json
 import re
 import secrets
@@ -80,8 +82,18 @@ MAX_QUEUE_HOURS = 168
 PROMPT_LIFETIME = timedelta(minutes=30)
 # A run whose computer stopped reporting for this long failed.
 LOST_AFTER = timedelta(hours=6)
-# A running command its runner's poll leaves out after this long ended on the computer.
+# A running command its runner's poll leaves out after this long goes back to the queue:
+# the runner restarted, and its next claim checks whether Claude already took the message.
 CLAIM_GRACE = timedelta(minutes=2)
+# Claims of one command at most; past them it failed.
+MAX_ATTEMPTS = 3
+# A command back in the queue waits at least this long for its computer.
+REQUEUE_WAIT = timedelta(hours=1)
+# Images sent with a message: a few, each within what Claude takes (5 MB in base64).
+MAX_IMAGES = 4
+MAX_IMAGE_BYTES = 3_750_000
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/gif", "image/webp")
+SEND_LIMIT = 64 * 1024 + MAX_IMAGES * (MAX_IMAGE_BYTES // 3 + 1) * 4
 # A runner that asked within this long is online.
 ONLINE_WITHIN = timedelta(seconds=90)
 # Finished commands and their prompts are forgotten after this long.
@@ -179,6 +191,49 @@ def _run_id(body: dict[str, Any]) -> str:
     return value
 
 
+def image_type(data: bytes) -> str | None:
+    """The image type its first bytes say, whatever the name or the declared type."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _attachments(body: dict[str, Any]) -> list[tuple[str, bytes]]:
+    """The images of a message: base64, each a PNG, JPEG, GIF or WebP by its own bytes
+    (the declared type must agree), at most MAX_IMAGES of MAX_IMAGE_BYTES each."""
+    raw = body.get("attachments")
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_IMAGES:
+        raise invalid("attachments", f"attachments holds at most {MAX_IMAGES} images.")
+    kept = []
+    for i, item in enumerate(raw):
+        where = f"attachments[{i}]"
+        if not isinstance(item, dict) or item.get("type") != "image":
+            raise invalid(where, 'An attachment is {"type": "image", "media_type", "data"}.')
+        declared, data = item.get("media_type"), item.get("data")
+        if declared not in IMAGE_TYPES:
+            raise invalid(where, f"media_type is one of {IMAGE_TYPES}.")
+        if not isinstance(data, str) or len(data) > (MAX_IMAGE_BYTES // 3 + 1) * 4:
+            raise invalid(where, f"An image is at most {MAX_IMAGE_BYTES} bytes.")
+        try:
+            decoded = base64.b64decode(data, validate=True)
+        except (binascii.Error, ValueError):
+            raise invalid(where, "data is the image in base64.") from None
+        if not decoded or len(decoded) > MAX_IMAGE_BYTES:
+            raise invalid(where, f"An image is 1 to {MAX_IMAGE_BYTES} bytes.")
+        if image_type(decoded) != declared:
+            raise invalid(where, "The image's bytes are not the media_type it says.")
+        kept.append((declared, decoded))
+    return kept
+
+
 # --- The queue ---------------------------------------------------------------------------
 
 
@@ -223,12 +278,17 @@ class RemoteQueue:
         db, now = self.store.db, self.now
         stamp = iso(now)
         expired = db.execute(
-            "SELECT id, kind, session_id FROM remote_commands "
+            "SELECT id, kind, session_id, attempts FROM remote_commands "
             "WHERE state = 'queued' AND expires_at < ?",
             (stamp,),
         ).fetchall()
         for row in expired:
-            self._finish(row["id"], "expired", "Not delivered in time.", stamp)
+            why = (
+                "Its computer did not come back in time; Claude may have taken it."
+                if row["attempts"]
+                else "Not delivered in time."
+            )
+            self._finish(row["id"], "expired", why, stamp)
             if row["kind"] == "start":
                 self._drop_placeholder(row["session_id"])
         lost = db.execute(
@@ -261,10 +321,33 @@ class RemoteQueue:
             "detail = COALESCE(?, detail) WHERE id = ?",
             (state, stamp, detail, command_id),
         )
+        self.store.db.execute("DELETE FROM remote_attachments WHERE command_id = ?", (command_id,))
         self.store.db.execute(
             "UPDATE remote_prompts SET state = 'canceled' WHERE command_id = ? "
             "AND state = 'pending'",
             (command_id,),
+        )
+
+    def _requeue(self, row: Any, stamp: str) -> None:
+        """A run its computer no longer runs goes back to the queue under the same message
+        uuid: the next claim looks for that uuid in the session's transcript first, so a
+        message Claude already took is never sent twice. Failed past MAX_ATTEMPTS."""
+        if row["stop_requested"]:
+            self._finish(row["id"], "canceled", "Stopped from the app.", stamp)
+            return
+        if row["attempts"] >= MAX_ATTEMPTS:
+            self._finish(row["id"], "failed", "The computer no longer runs it.", stamp)
+            return
+        expires = max(row["expires_at"], iso(self.now + REQUEUE_WAIT))
+        self.store.db.execute(
+            "UPDATE remote_commands SET state = 'queued', run_id = NULL, held = NULL, "
+            "expires_at = ?, detail = ? WHERE id = ?",
+            (expires, "Its computer's runner restarted: checking what Claude took.", row["id"]),
+        )
+        self.store.db.execute(
+            "UPDATE remote_prompts SET state = 'canceled' WHERE command_id = ? "
+            "AND state = 'pending'",
+            (row["id"],),
         )
 
     def _drop_placeholder(self, session_id: str) -> None:
@@ -374,7 +457,15 @@ class RemoteQueue:
     # --- The app's requests ----------------------------------------------------------
 
     def send(
-        self, session_id: str, text: str, mode: str, hours: int, by: str, runners: set[str]
+        self,
+        session_id: str,
+        text: str,
+        mode: str,
+        hours: int,
+        by: str,
+        runners: set[str],
+        images: list[tuple[str, bytes]] | None = None,
+        now: bool = False,
     ) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             row = self.store.db.execute(
@@ -384,7 +475,9 @@ class RemoteQueue:
                 raise Refused(404, "not_found", "No such session.")
             machine = row["machine"]
             self._ready(machine, runners)
-            return self._add(machine, "send", session_id, None, None, text, mode, hours, by)
+            return self._add(
+                machine, "send", session_id, None, None, text, mode, hours, by, images, now
+            )
 
         return self._locked(work)
 
@@ -398,6 +491,7 @@ class RemoteQueue:
         hours: int,
         by: str,
         runners: set[str],
+        images: list[tuple[str, bytes]] | None = None,
     ) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             row = self._ready(machine, runners)
@@ -408,7 +502,9 @@ class RemoteQueue:
                 raise Refused(409, "no_repo", f"{machine} offers no folder to start in yet.")
             session_id = _session_uuid()
             self._placeholder(session_id, machine, repo, branch, text)
-            return self._add(machine, "start", session_id, repo, branch, text, mode, hours, by)
+            return self._add(
+                machine, "start", session_id, repo, branch, text, mode, hours, by, images
+            )
 
         return self._locked(work)
 
@@ -441,12 +537,17 @@ class RemoteQueue:
         mode: str,
         hours: int,
         by: str,
+        images: list[tuple[str, bytes]] | None = None,
+        send_now: bool = False,
     ) -> dict[str, Any]:
         command_id, now = _new_id("rc"), self.now
+        images = images or []
+        listed = [{"type": "image", "media_type": t, "bytes": len(d)} for t, d in images]
         self.store.db.execute(
             "INSERT INTO remote_commands (id, machine, kind, session_id, repo, branch, text, "
-            "permission_mode, state, created_at, created_by, expires_at) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
+            "permission_mode, state, created_at, created_by, expires_at, message_uuid, "
+            "send_now, attachments) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)",
             (
                 command_id,
                 machine,
@@ -459,8 +560,17 @@ class RemoteQueue:
                 iso(now),
                 by,
                 iso(now + timedelta(hours=hours)),
+                _session_uuid(),
+                int(send_now),
+                json.dumps(listed),
             ),
         )
+        for index, (media_type, data) in enumerate(images):
+            self.store.db.execute(
+                "INSERT INTO remote_attachments (command_id, idx, media_type, data) "
+                "VALUES (?, ?, ?, ?)",
+                (command_id, index, media_type, data),
+            )
         self.store.db.execute(
             "UPDATE sessions SET kind = 'interactive' WHERE id = ?", (session_id,)
         )
@@ -495,6 +605,9 @@ class RemoteQueue:
             "finished_at": row["finished_at"],
             "detail": row["detail"],
             "prompt": _prompt_json(pending) if pending else None,
+            "now": bool(row["send_now"]),
+            "attachments": _listed(row),
+            "attempts": row["attempts"],
         }
 
     def commands(
@@ -634,13 +747,13 @@ class RemoteQueue:
             forgotten = []
             if report["runs_listed"]:
                 forgotten = db.execute(
-                    "SELECT id FROM remote_commands WHERE machine = ? AND state = 'running' "
+                    "SELECT * FROM remote_commands WHERE machine = ? AND state = 'running' "
                     "AND started_at < ?",
                     (machine, iso(self.now - CLAIM_GRACE)),
                 ).fetchall()
             for lost in forgotten:
                 if lost["id"] not in running:
-                    self._finish(lost["id"], "failed", "The computer no longer runs it.", stamp)
+                    self._requeue(lost, stamp)
             db.execute(
                 "UPDATE remote_commands SET held = NULL WHERE machine = ? AND state = 'queued'",
                 (machine,),
@@ -686,7 +799,7 @@ class RemoteQueue:
         def work() -> dict[str, Any]:
             row = self._own(machine, command_id)
             if row["state"] == "running" and row["run_id"] == run_id:
-                return _runner_command(row)
+                return _runner_command(row, self._images(command_id))
             if row["state"] != "queued":
                 raise Refused(409, "not_queued", f"This command is {row['state']}.")
             machine_row = self._machine_row(machine)
@@ -697,12 +810,27 @@ class RemoteQueue:
             stamp = iso(self.now)
             self.store.db.execute(
                 "UPDATE remote_commands SET state = 'running', run_id = ?, started_at = ?, "
-                "seen_at = ?, held = NULL WHERE id = ? AND state = 'queued'",
-                (run_id, stamp, stamp, command_id),
+                "seen_at = ?, held = NULL, attempts = attempts + 1, "
+                "message_uuid = COALESCE(message_uuid, ?) WHERE id = ? AND state = 'queued'",
+                (run_id, stamp, stamp, _session_uuid(), command_id),
             )
-            return _runner_command(self._command(command_id))
+            return _runner_command(self._command(command_id), self._images(command_id))
 
         return self._locked(work)
+
+    def _images(self, command_id: str) -> list[dict[str, Any]]:
+        rows = self.store.db.execute(
+            "SELECT media_type, data FROM remote_attachments WHERE command_id = ? ORDER BY idx",
+            (command_id,),
+        ).fetchall()
+        return [
+            {
+                "type": "image",
+                "media_type": row["media_type"],
+                "data": base64.b64encode(row["data"]).decode("ascii"),
+            }
+            for row in rows
+        ]
 
     def _running(self, machine: str, command_id: str, run_id: str) -> Any:
         row = self._own(machine, command_id)
@@ -842,7 +970,18 @@ def _prompt_json(row: Any) -> dict[str, Any]:
     }
 
 
-def _runner_command(row: Any) -> dict[str, Any]:
+def _listed(row: Any) -> list[dict[str, Any]]:
+    try:
+        value = json.loads(row["attachments"] or "[]")
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
+
+
+def _runner_command(row: Any, images: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """What a runner gets of a command: in a poll, the images listed; in its claim, their
+    data too. ``attempt`` is the claim this is (above 1 once its runner restarted)."""
+    queued = row["state"] == "queued"
     return {
         "id": row["id"],
         "kind": row["kind"],
@@ -852,6 +991,10 @@ def _runner_command(row: Any) -> dict[str, Any]:
         "text": row["text"],
         "permission_mode": row["permission_mode"],
         "expires_at": row["expires_at"],
+        "message_uuid": row["message_uuid"],
+        "attempt": row["attempts"] + 1 if queued else row["attempts"],
+        "now": bool(row["send_now"]),
+        "attachments": images if images is not None else _listed(row),
     }
 
 
@@ -1068,16 +1211,20 @@ async def switch_machine(machine: str, request: Request, device: AppDevice) -> R
 @router.post("/sessions/remote/send")
 async def send_message(request: Request, device: AppDevice) -> Response:
     check_trusted(request, device)
-    body = await read_json(request, 64 * 1024)
+    body = await read_json(request, SEND_LIMIT)
     session_id = body.get("session_id")
     if not isinstance(session_id, str) or not _SESSION.fullmatch(session_id):
         raise invalid("session_id", "session_id is the session's id, a UUID.")
     text, mode, hours = _text(body), _mode(body), _hours(body)
+    now = body.get("now", False)
+    if not isinstance(now, bool):
+        raise invalid("now", "now is true or false.")
+    images = await run_in_threadpool(_attachments, body)
     queue = remote_queue(request)
 
     async def create() -> tuple[int, Any]:
         command = await _call(
-            queue.send, session_id, text, mode, hours, device.id, _runners(request)
+            queue.send, session_id, text, mode, hours, device.id, _runners(request), images, now
         )
         return 201, {"command": command}
 
@@ -1087,7 +1234,7 @@ async def send_message(request: Request, device: AppDevice) -> Response:
 @router.post("/sessions/remote/start")
 async def start_session(request: Request, device: AppDevice) -> Response:
     check_trusted(request, device)
-    body = await read_json(request, 64 * 1024)
+    body = await read_json(request, SEND_LIMIT)
     machine = _machine_name(body.get("machine"))
     repo = _optional(body, "repo")
     if repo is not None and not REPO_ID.fullmatch(repo):
@@ -1096,11 +1243,21 @@ async def start_session(request: Request, device: AppDevice) -> Response:
     if branch is not None and not valid_branch(branch):
         raise invalid("branch", "branch is a plain branch name (letters, digits, . _ / -).")
     text, mode, hours = _text(body), _mode(body), _hours(body)
+    images = await run_in_threadpool(_attachments, body)
     queue = remote_queue(request)
 
     async def create() -> tuple[int, Any]:
         command = await _call(
-            queue.start, machine, repo, branch, text, mode, hours, device.id, _runners(request)
+            queue.start,
+            machine,
+            repo,
+            branch,
+            text,
+            mode,
+            hours,
+            device.id,
+            _runners(request),
+            images,
         )
         return 201, {"command": command}
 

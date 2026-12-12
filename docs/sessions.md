@@ -6,7 +6,7 @@
 | **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. To talk to sessions from the app: the runner beside it (`session_remote.py`), paired and turned on, and Claude Code on that computer. |
 | **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). Talking from the app has no setting: each computer is turned on in the app and on the computer. |
 | **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. For the runner: `python3 -I ~/.claude/hooks/session_remote.py status`, then `run --once` with a message waiting. |
-| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook; it has **not** run against a real Claude Code yet: the headless flags, the `PermissionRequest` hook in `-p` mode and `AskUserQuestion` there are taken from Claude Code's documentation, not seen working. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
+| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook. Against a real Claude Code (2.1.346, macOS), with the tests' fake hub: a new session started, a second message sent with "send now" interrupted the first turn in the same process and ran, the transcript kept each message's uuid (an interrupted one listed as dropped), and both ended `done`; a PNG sent with a message reached Claude, which named its colour. Not seen working yet: a permission prompt or an `AskUserQuestion` answered through the hook in `-p` mode, a runner killed mid-turn on a real computer, and the whole path with a real hub and the app. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
 
 The hub keeps the sessions in `HUB_DIR/sessions.sqlite` (SQLite with full-text search);
 the app reads them through the hub API ([hub-api.md](hub-api.md#8-sessions)). Nothing
@@ -103,11 +103,33 @@ runs Claude Code headless:
   switched).
 
 The message goes in on standard input, never on the command line, so nothing typed is read
-as an option or by a shell. The command line holds fixed flags and checked values only:
-the session id, the permission mode (`default`, `acceptEdits` or `plan`; never one that
-skips prompts) and a settings file of the run's own. The reply comes back through the
-uploader, which the runner calls every 20 seconds while a run lasts and once at its end;
-the transcript is redacted as always.
+as an option or by a shell: Claude Code runs with `--input-format stream-json
+--output-format stream-json --replay-user-messages`, and each message is one JSON line,
+its text and its images (each checked again on the computer: a PNG, JPEG, GIF or WebP by
+its own bytes, 3.75 MB at most) as content blocks. The command line holds fixed flags and
+checked values only: the session id, the permission mode (`default`, `acceptEdits` or
+`plan`; never one that skips prompts) and a settings file of the run's own. The reply
+comes back through the uploader, which the runner calls every 20 seconds while a run
+lasts and as each message ends; the transcript is redacted as always.
+
+**Each message once.** The hub gives every message a uuid, and the runner writes it to
+Claude Code under that uuid; Claude Code echoes it when it takes the message and keeps it
+in the session's transcript (`~/.claude/projects/…/<session>.jsonl`). When the runner
+restarts in the middle of a run, the hub queues the message again with the same uuid, and
+the new runner looks for it in the transcript first: there, the message is marked done and
+never sent twice; absent, it is sent again under the same uuid. A message whose session
+is still being written by a process the new runner did not start (the old Claude Code,
+finishing its turn) waits as `open_in_terminal` until that process ends.
+
+**A message while Claude works.** The stdin stays open while a run lasts, so a second
+message to the same session goes into the same process: Claude Code queues it and takes
+it after the turn under way. "Send now" in the app (`now`) first sends the interrupt
+request of Claude Code's control protocol (what the Agent SDK's `interrupt()` sends):
+the turn stops, and the new message starts the next one. The process then stays 3
+minutes (`keep_alive_seconds` in `remote.json`, `0` to end at once) so a follow-up starts
+without Claude Code's startup; it ends sooner when the session opens in a terminal. A
+message in another permission mode waits for a new process. Limit: stopping one message
+from the app stops its process, so every message still open in it ends `canceled` too.
 
 **Permission prompts and questions.** That settings file adds a `PermissionRequest` hook
 for the run: each prompt Claude Code would show goes to the app with what it is about (the
@@ -138,8 +160,8 @@ Allow only folders whose settings and remotes you trust.
 writing the same transcript would lose messages. So the message waits (`held:
 "open_in_terminal"` in the app) until that terminal session ends, then runs as a resumed
 headless run. Close the terminal session, or send it to a new session instead. Two
-messages to one session run one after the other; a computer runs two at once by default
-(`max_runs` in `remote.json`).
+messages to one session go to one process, one turn after the other; a computer runs two
+processes at once by default (`max_runs` in `remote.json`).
 
 **While the computer is away**, a message waits on the hub, 48 hours by default (the app
 may choose 1 to 168): asleep or offline, the computer gets it when it asks again. Past
@@ -219,7 +241,7 @@ moves every session at once.
 `HUB_DIR/sessions.sqlite`: the sessions, their messages (as sent, after the hub's own
 redaction pass), which are open on which computer, and when each computer last sent. With
 talking from the app: each computer's switch, the messages waiting or run (a message's
-text is dropped once it ran) and the prompts, forgotten 30 days after they ended. Each
+text and images are dropped once it ran) and the prompts, forgotten 30 days after they ended. Each
 computer keeps its own state in `~/.claude/session-upload/` (never synced): the runner's
 `runner-token` and `remote.json` (its switch and allowed folders) sit there too. Unpairing a
 computer (the app's list of devices) stops its uploads; what it sent stays until you

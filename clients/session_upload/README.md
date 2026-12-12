@@ -241,11 +241,17 @@ hub client, the files and the redaction), so the two are installed together.
 | `allow FOLDER [--name ID] [--default]` / `disallow ID` | The folders the app may start a session in, by name (`[A-Za-z0-9._-]`); a message goes only to a session that started inside one. The first is the default |
 | `status` | The switch, the hub, the folders |
 | `run [--once]` | Long-polls the hub and runs what comes. Keep it running (launchd, systemd user unit, a scheduled task at logon); not paired or off, it looks again every minute |
-| `permission --command ID --run ID --home DIR` | The `PermissionRequest` hook the runner writes into each run's settings; not for you to call |
+| `permission --command ID --run ID [--live KEY] --home DIR` | The `PermissionRequest` hook the runner writes into each process's settings; not for you to call |
 
-What it runs, and nothing else: `claude -p --output-format stream-json --verbose
---permission-mode <default|acceptEdits|plan> --settings <the run's file> --resume <id>` (a
-message) or `--session-id <id>` (a new session), the message on standard input. The
+What it runs, and nothing else: `claude -p --input-format stream-json --output-format
+stream-json --verbose --replay-user-messages --permission-mode <default|acceptEdits|plan>
+--settings <the run's file> --resume <id>` (a message) or `--session-id <id>` (a new
+session). Each message goes on standard input as one stream-json user message under the
+uuid the hub gave it, with its images (checked again here on their bytes); the stdin stays
+open while the process runs, so a later message to the same session goes into the same
+process (after an interrupt request for "send now"), and the process stays
+`keep_alive_seconds` (180) after its last turn. After a restart, a message the hub queues
+again is looked for in the session's transcript by its uuid before it is sent again. The
 `claude` found on `PATH`, or `remote.json`'s `claude`. With a branch: `git check-ref-format
 --branch`, then `git worktree add` under `<folder>/.claude/worktrees/lineup-<branch>` when
 the branch has no worktree yet. Each command it gets is checked again here (ids, mode,
@@ -260,8 +266,8 @@ whole tree.
 | Path (in `~/.claude/session-upload/`) | What |
 |---|---|
 | `runner-token` | The runner token and the hub origin it was paired with |
-| `remote.json` | `url`, `machine`, `enabled`, `repos` (name to folder), `default`; optional `claude`, `max_runs` (2), `max_minutes` (120) |
-| `remote-runs/` | A run's settings file and its error output, while it runs only |
+| `remote.json` | `url`, `machine`, `enabled`, `repos` (name to folder), `default`; optional `claude`, `max_runs` (2, processes at once), `max_minutes` (120, per turn), `keep_alive_seconds` (180) |
+| `remote-runs/` | A process's settings file, its error output and the command its turn is on (for the hook), while it runs only |
 | `remote.log` | Errors, one line each |
 
 `tests/test_session_remote.py` runs it against a fake hub, with a stand-in for Claude Code

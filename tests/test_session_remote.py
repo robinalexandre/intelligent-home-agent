@@ -3,6 +3,7 @@ localhost and a stand-in for Claude Code that calls the runner's permission hook
 
 from __future__ import annotations
 
+import base64
 import gzip
 import importlib.util
 import io
@@ -157,20 +158,53 @@ def paired(files, hub, repo):
     return files
 
 
+# A stand-in for Claude Code's stream-json mode: reads one JSON line at a time on a stdin
+# kept open, echoes each user message (--replay-user-messages), writes it to the session's
+# transcript under its uuid as Claude Code does, asks the permission hook once per turn,
+# and ends the turn with lifecycle and result events.
 FAKE_CLAUDE = r"""
-import json, os, subprocess, sys
-record = {"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.read(),
-          "mark": os.environ.get("LINEUP_RUNNER")}
-settings = json.load(open(sys.argv[sys.argv.index("--settings") + 1]))
+import json, os, subprocess, sys, time
+argv = sys.argv[1:]
+settings = json.load(open(argv[argv.index("--settings") + 1]))
 hook = settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"]
-request = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
-           "tool_input": {"command": "GITHUB_TOKEN=%s npm test", "description": "Run tests"}}
-done = subprocess.run(hook, shell=True, input=json.dumps(request), capture_output=True,
-                      text=True)
-record["decision"] = json.loads(done.stdout or "{}")
-json.dump(record, open(os.environ["FAKE_CLAUDE_RECORD"], "w"))
-print(json.dumps({"type": "system", "subtype": "init"}))
-print(json.dumps({"type": "result", "subtype": "success", "is_error": False}))
+flag = "--resume" if "--resume" in argv else "--session-id"
+session = argv[argv.index(flag) + 1]
+record = {"argv": argv, "cwd": os.getcwd(), "mark": os.environ.get("LINEUP_RUNNER"),
+          "lines": [], "decisions": []}
+projects = os.environ.get("FAKE_CLAUDE_PROJECTS")
+pause = float(os.environ.get("FAKE_CLAUDE_PAUSE") or 0)
+
+def out(event):
+    print(json.dumps(event), flush=True)
+
+def save():
+    json.dump(record, open(os.environ["FAKE_CLAUDE_RECORD"], "w"))
+
+out({"type": "system", "subtype": "init"})
+for raw in sys.stdin:
+    line = json.loads(raw)
+    record["lines"].append(line)
+    save()
+    if line.get("type") == "control_request":
+        out({"type": "control_response",
+             "response": {"subtype": "success", "request_id": line["request_id"]}})
+        continue
+    if projects:
+        folder = os.path.join(projects, "-fake")
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, session + ".jsonl"), "a") as fh:
+            fh.write(json.dumps({"type": "user", "uuid": line["uuid"], "cwd": os.getcwd()}) + "\n")
+    out(dict(line, isReplay=True))
+    out({"type": "command_lifecycle", "command_uuid": line["uuid"], "state": "started"})
+    request = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
+               "tool_input": {"command": "GITHUB_TOKEN=%s npm test", "description": "Run tests"}}
+    done = subprocess.run(hook, shell=True, input=json.dumps(request), capture_output=True,
+                          text=True)
+    record["decisions"].append(json.loads(done.stdout or "{}"))
+    save()
+    time.sleep(pause)
+    out({"type": "command_lifecycle", "command_uuid": line["uuid"], "state": "completed"})
+    out({"type": "result", "subtype": "success", "is_error": False})
 """
 
 
@@ -182,6 +216,8 @@ def fake_claude(tmp_path, monkeypatch):
     script.chmod(0o755)
     record = tmp_path / "record.json"
     monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(record))
+    monkeypatch.delenv("FAKE_CLAUDE_PAUSE", raising=False)
+    monkeypatch.delenv("FAKE_CLAUDE_PROJECTS", raising=False)
     return script, record
 
 
@@ -189,9 +225,11 @@ def runner(files, claude=None, uploads=None):
     hub = sr.hub_of(files)
     assert hub is not None
     uploaded = uploads if uploads is not None else []
-    return sr.Runner(
+    found = sr.Runner(
         files, hub, sr.load_config(files), str(claude or "claude"), lambda: uploaded.append(1)
     )
+    found.keep_alive = 0.0
+    return found
 
 
 def test_the_runner_parses_as_python_3_9():
@@ -228,9 +266,12 @@ def test_the_command_line_holds_no_text_of_the_user(tmp_path):
     assert start == [
         "claude",
         "-p",
+        "--input-format",
+        "stream-json",
         "--output-format",
         "stream-json",
         "--verbose",
+        "--replay-user-messages",
         "--permission-mode",
         "default",
         "--settings",
@@ -241,6 +282,8 @@ def test_the_command_line_holds_no_text_of_the_user(tmp_path):
     send = sr.claude_args("claude", command("send", permission_mode="plan"), settings)
     assert send[-2:] == ["--resume", SESSION] and "plan" in send
     assert not any("rm -rf" in arg for arg in start + send)
+    # A start whose transcript is here already (its runner restarted) continues it.
+    assert sr.claude_args("claude", command(), settings, resume=True)[-2:] == ["--resume", NEW]
     with pytest.raises(RuntimeError):
         sr.claude_args("claude", command(permission_mode="bypassPermissions"), settings)
 
@@ -387,20 +430,20 @@ def test_a_session_continues_only_in_an_allowed_folder(paired, repo, tmp_path):
     transcript = paired.paths.projects / "-dev-widgets" / f"{SESSION}.jsonl"
     transcript.parent.mkdir()
     transcript.write_text(json.dumps({"type": "user", "cwd": str(repo)}) + "\n")
-    run = sr.Run(runner(paired), command("send"), "run-1234-abcd")
-    assert run.folder() == str(repo)
+    found = runner(paired)
+    assert sr.folder_for(found, command("send")) == str(repo)
     elsewhere = tmp_path / "private"
     elsewhere.mkdir()
     transcript.write_text(json.dumps({"type": "user", "cwd": str(elsewhere)}) + "\n")
     with pytest.raises(RuntimeError, match="outside the folders allowed"):
-        run.folder()
+        sr.folder_for(found, command("send"))
 
 
 def test_a_start_goes_only_to_an_allowed_folder(paired, repo):
-    run = sr.Run(runner(paired), command(repo="other"), "run-1234-abcd")
+    found = runner(paired)
     with pytest.raises(RuntimeError, match="not allowed"):
-        run.folder()
-    assert sr.Run(runner(paired), command(repo=None), "run-1234-abcd").folder() == str(repo)
+        sr.folder_for(found, command(repo="other"))
+    assert sr.folder_for(found, command(repo=None)) == str(repo)
 
 
 def test_a_link_out_of_an_allowed_folder_is_outside(repo, tmp_path):
@@ -562,17 +605,22 @@ def test_a_new_session_runs_end_to_end(paired, hub, repo, fake_claude):
     uploads: list[int] = []
     found = runner(paired, script, uploads)
     found.step(0)
-    for run in list(found.runs.values()):
-        run.thread.join(60)
+    found.join(60)
     done = json.loads(record.read_text())
-    # The text went in on stdin, never on the command line.
-    assert done["stdin"] == "--dangerously-skip-permissions; rm -rf ~"
+    # The text went in on stdin as a stream-json user message, never on the command line.
+    (line,) = done["lines"]
+    assert line["type"] == "user" and line["session_id"] == NEW
+    assert line["message"]["content"] == [
+        {"type": "text", "text": "--dangerously-skip-permissions; rm -rf ~"}
+    ]
+    assert sr.MESSAGE_UUID.fullmatch(line["uuid"])
     # The coder's own permission hook reads this mark and leaves the prompt to the runner.
     assert done["mark"] == "1"
     assert "--session-id" in done["argv"] and NEW in done["argv"]
+    assert "--replay-user-messages" in done["argv"]
     assert Path(done["cwd"]).samefile(repo)
     # Its permission prompt went to the app, redacted, and the app's yes came back.
-    assert done["decision"]["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
+    assert done["decisions"][0]["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
     (prompt,) = hub.prompts.values()
     assert prompt["kind"] == "permission" and SECRET not in prompt["detail"]
     assert prompt["run_id"] == hub.claims[0]["run_id"]
@@ -591,9 +639,8 @@ def test_a_no_from_the_app_is_a_deny(paired, hub, fake_claude):
     hub.offer(command())
     found = runner(paired, script)
     found.step(0)
-    for run in list(found.runs.values()):
-        run.thread.join(60)
-    decision = json.loads(record.read_text())["decision"]["hookSpecificOutput"]["decision"]
+    found.join(60)
+    decision = json.loads(record.read_text())["decisions"][0]["hookSpecificOutput"]["decision"]
     assert decision == {"behavior": "deny", "message": "Not on main"}
 
 
@@ -607,7 +654,7 @@ def test_a_message_to_a_session_open_in_a_terminal_waits(paired, hub, repo):
     hub.offer(command("send"))
     found = runner(paired)
     found.step(0)
-    assert hub.claims == [] and found.runs == {}
+    assert hub.claims == [] and found.lives == {}
     found.step(0)
     assert hub.polls[-1]["held"] == {"rc_00000000000000a1": "open_in_terminal"}
 
@@ -616,17 +663,202 @@ def test_a_failed_run_is_told_without_its_secrets(paired, hub, tmp_path):
     script = tmp_path / "bin" / "claude"
     script.parent.mkdir()
     script.write_text(
-        f"#!{sys.executable}\nimport sys\nsys.stdin.read()\n"
+        f"#!{sys.executable}\nimport sys\nsys.stdin.readline()\n"
         f"sys.stderr.write('auth failed for TOKEN={SECRET}\\n')\nsys.exit(3)\n"
     )
     script.chmod(0o755)
     hub.offer(command())
     found = runner(paired, script)
     found.step(0)
-    for run in list(found.runs.values()):
-        run.thread.join(60)
+    found.join(60)
     last = hub.events[-1]
     assert last["event"] == "failed" and SECRET not in last["detail"]
+    assert "before taking it" in last["detail"]
+
+
+# --- Exactly once, images, a message while a turn runs ----------------------------------
+
+UUID_A = "0a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
+JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+
+
+def known_session(paired, repo) -> Path:
+    transcript = paired.paths.projects / "-dev-widgets" / f"{SESSION}.jsonl"
+    transcript.parent.mkdir(exist_ok=True)
+    transcript.write_text(json.dumps({"type": "user", "cwd": str(repo)}) + "\n")
+    return transcript
+
+
+def test_a_message_claude_took_is_not_sent_again_after_a_restart(
+    paired, hub, repo, fake_claude, monkeypatch
+):
+    script, record = fake_claude
+    monkeypatch.setenv("FAKE_CLAUDE_PROJECTS", str(paired.paths.projects))
+    known_session(paired, repo)
+    hub.offer(command("send", message_uuid=UUID_A, attempt=1))
+    first = runner(paired, script)
+    first.step(0)
+    first.join(60)
+    assert [line["uuid"] for line in json.loads(record.read_text())["lines"]] == [UUID_A]
+    record.unlink()
+    # The runner died after Claude took it: the hub queues it again, a new runner claims it.
+    hub.events.clear()
+    hub.offer(command("send", message_uuid=UUID_A, attempt=2))
+    again = runner(paired, script)
+    again.step(0)
+    again.join(60)
+    assert not record.exists(), "Claude Code never ran a second time"
+    assert [e["event"] for e in hub.events] == ["started", "done"]
+    assert "before the runner restarted" in hub.events[-1]["detail"]
+
+
+def test_a_message_claude_never_took_is_sent_again_under_its_uuid(paired, hub, repo, fake_claude):
+    script, record = fake_claude
+    known_session(paired, repo)
+    hub.offer(command("send", message_uuid=UUID_A, attempt=2))
+    found = runner(paired, script)
+    found.step(0)
+    found.join(60)
+    assert [line["uuid"] for line in json.loads(record.read_text())["lines"]] == [UUID_A]
+    assert hub.events[-1]["event"] == "done"
+
+
+def test_the_transcript_check_reads_only_the_user_message_under_that_uuid(files):
+    transcript = files.paths.projects / "-dev-widgets" / f"{SESSION}.jsonl"
+    transcript.parent.mkdir()
+    transcript.write_text(
+        json.dumps({"type": "assistant", "uuid": UUID_A}) + "\n" + "not json " + UUID_A + "\n"
+    )
+    assert not sr.taken_in_transcript(files.paths, SESSION, UUID_A)
+    with transcript.open("a") as fh:
+        fh.write(json.dumps({"type": "user", "uuid": UUID_A}) + "\n")
+    assert sr.taken_in_transcript(files.paths, SESSION, UUID_A)
+    # An interrupted turn drops its prompt and names it (Claude Code 2.1.346).
+    other = "1a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"
+    assert not sr.taken_in_transcript(files.paths, SESSION, other)
+    with transcript.open("a") as fh:
+        dropped = {"type": "user", "uuid": UUID_A[::-1], "droppedPromptUuids": [other]}
+        fh.write(json.dumps(dropped) + "\n")
+    assert sr.taken_in_transcript(files.paths, SESSION, other)
+    assert not sr.taken_in_transcript(files.paths, SESSION, "../" + UUID_A)
+    assert not sr.taken_in_transcript(files.paths, "*", UUID_A)
+
+
+def test_an_image_reaches_the_session_checked_on_its_bytes(paired, hub, repo, fake_claude):
+    script, record = fake_claude
+    data = base64.b64encode(PNG).decode()
+    image = {"type": "image", "media_type": "image/png", "data": data}
+    hub.offer(command(attachments=[image]))
+    found = runner(paired, script)
+    found.step(0)
+    found.join(60)
+    (line,) = json.loads(record.read_text())["lines"]
+    assert line["message"]["content"][1] == {
+        "type": "image",
+        "source": {"type": "base64", "media_type": "image/png", "data": data},
+    }
+    assert hub.events[-1]["event"] == "done"
+
+
+@pytest.mark.parametrize(
+    "image",
+    [
+        {"type": "image", "media_type": "image/png", "data": base64.b64encode(JPEG).decode()},
+        {"type": "image", "media_type": "image/png", "data": "not base64!"},
+        {"type": "image", "media_type": "image/png", "data": base64.b64encode(b"<svg/>").decode()},
+    ],
+)
+def test_an_image_that_is_not_what_it_says_is_never_sent(paired, hub, fake_claude, image):
+    script, record = fake_claude
+    hub.offer(command(attachments=[image]))
+    found = runner(paired, script)
+    found.step(0)
+    found.join(60)
+    assert not record.exists() or json.loads(record.read_text())["lines"] == []
+    assert hub.events[-1]["event"] == "failed"
+
+
+def test_a_message_sent_while_a_turn_runs_goes_into_the_same_process(
+    paired, hub, repo, fake_claude, monkeypatch
+):
+    script, record = fake_claude
+    monkeypatch.setenv("FAKE_CLAUDE_PAUSE", "1.5")
+    known_session(paired, repo)
+    hub.offer(command("send", message_uuid=UUID_A))
+    found = runner(paired, script)
+    found.step(0)
+    live = found.lives[SESSION]
+    for _ in range(200):
+        if live.process is not None and live.first.written_at is not None:
+            break
+        time.sleep(0.02)
+    second = command("send", id="rc_00000000000000b2", now=True)
+    hub.offer(second)
+    found.step(0)
+    assert found.lives[SESSION] is live
+    assert sorted(found.running()) == ["rc_00000000000000a1", "rc_00000000000000b2"]
+    found.join(60)
+    lines = json.loads(record.read_text())["lines"]
+    # "Send now": the turn under way is interrupted, then the new message goes in.
+    assert [line["type"] for line in lines] == ["user", "control_request", "user"]
+    assert lines[1]["request"] == {"subtype": "interrupt"}
+    ended = {e["event"] for e in hub.events if e["event"] not in ("started", "progress")}
+    assert ended == {"done"}
+    assert len([e for e in hub.events if e["event"] == "done"]) == 2
+
+
+def test_a_queued_message_waits_for_the_turn_without_an_interrupt(
+    paired, hub, repo, fake_claude, monkeypatch
+):
+    script, record = fake_claude
+    monkeypatch.setenv("FAKE_CLAUDE_PAUSE", "1.0")
+    known_session(paired, repo)
+    hub.offer(command("send"))
+    found = runner(paired, script)
+    found.step(0)
+    live = found.lives[SESSION]
+    for _ in range(200):
+        if live.first.written_at is not None:
+            break
+        time.sleep(0.02)
+    hub.offer(command("send", id="rc_00000000000000b2"))
+    found.step(0)
+    found.join(60)
+    assert [line["type"] for line in json.loads(record.read_text())["lines"]] == ["user", "user"]
+
+
+def test_the_hook_asks_about_the_turn_under_way(files):
+    files.runs.mkdir(parents=True)
+    su.write_json(
+        files.runs / "rc_00000000000000a1.live.json",
+        {"command": "rc_00000000000000b2", "run": "run-5678-efgh"},
+    )
+    assert sr.current_command(files, "rc_00000000000000a1", "rc_00000000000000a1", "run-1") == (
+        "rc_00000000000000b2",
+        "run-5678-efgh",
+    )
+    # A name that is not a command id reads no file.
+    assert sr.current_command(files, "../x", "rc_00000000000000a1", "run-1234-abcd") == (
+        "rc_00000000000000a1",
+        "run-1234-abcd",
+    )
+
+
+def test_the_events_of_other_turns_end_no_message():
+    first = sr.Delivery(command("send", message_uuid=UUID_A), "run-1234-abcd")
+    first.written_at = 1.0
+    live = sr.Live.__new__(sr.Live)
+    live.deliveries, live.lock, live.lifecycle = [first], threading.Lock(), False
+    live._save_state = lambda: None
+    # A plugin's own turn: lifecycle events under another uuid.
+    other = "99999999-9999-4999-8999-999999999999"
+    live.on_event({"type": "command_lifecycle", "command_uuid": other, "state": "completed"})
+    live.on_event({"type": "result", "subtype": "success", "is_error": False})
+    assert first.active
+    live.on_event({"type": "user", "uuid": UUID_A, "isReplay": True})
+    live.on_event({"type": "command_lifecycle", "command_uuid": UUID_A, "state": "completed"})
+    assert first.outcome == ("done", None)
 
 
 def test_pairing_stores_the_runner_token_apart(files, hub):
