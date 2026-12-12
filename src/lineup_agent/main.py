@@ -153,6 +153,8 @@ from lineup_agent.hub_overview import router as hub_overview_router
 from lineup_agent.hub_passkeys import router as hub_passkeys_router
 from lineup_agent.hub_password_fill import router as hub_password_fill_router
 from lineup_agent.hub_portrait import router as hub_portrait_router
+from lineup_agent.hub_projects import router as hub_projects_router
+from lineup_agent.hub_projects import step_reminders
 from lineup_agent.hub_push import PushCenter
 from lineup_agent.hub_push import router as hub_push_router
 from lineup_agent.hub_relay import build_relay
@@ -191,6 +193,7 @@ from lineup_agent.jobs import UNFINISHED as JOB_UNFINISHED
 from lineup_agent.jobs import Backend, Job, JobRunner, JobStore
 from lineup_agent.jobs_claude_code import ClaudeCodeBackend
 from lineup_agent.journal import Journal
+from lineup_agent.lineup_links import deep_link, universal_link
 from lineup_agent.lineup_links import router as lineup_links_router
 from lineup_agent.lineup_web import router as lineup_web_router
 from lineup_agent.llm import (
@@ -214,6 +217,7 @@ from lineup_agent.password_fill import Filler
 from lineup_agent.pet_alerts import Ask, PetAlerts
 from lineup_agent.plugins import Plugins, load_plugins, read_persona
 from lineup_agent.progress import Tracker
+from lineup_agent.projects import PlanStore
 from lineup_agent.prompts import PromptConfig
 from lineup_agent.review import NightlyReview, lessons, review_note, reviewed_day
 from lineup_agent.self_update import SelfUpdate, open_self_update
@@ -290,6 +294,7 @@ from lineup_agent.tools import (
     build_outdoor_tools,
     build_past_conversation_tools,
     build_procedure_tools,
+    build_project_tools,
     build_reminder_tools,
     build_search_engine,
     build_surf_tools,
@@ -1141,6 +1146,29 @@ def build_registry(
     )
     registry.goals = GoalStore(Path(settings.goals_path)) if settings.goals_enabled else None
     registry.extend(build_goal_tools(registry.goals, registry.goal_sources, settings.language))
+    # Long tasks planned in dated steps whose validated ones are reminders (docs/projects.md);
+    # the hub serves the same store with the goals (hub_projects.py).
+    registry.projects = (
+        PlanStore(Path(settings.projects_path)) if settings.projects_enabled else None
+    )
+    registry.extend(
+        build_project_tools(
+            registry.projects,
+            settings.timezone,
+            settings.language,
+            link=(
+                (
+                    lambda plan: universal_link(
+                        deep_link("project", plan["id"], space=plan.get("space")),
+                        settings.public_url,
+                        settings.lineup_link_host,
+                    )
+                )
+                if settings.public_url
+                else None
+            ),
+        )
+    )
     # Searches and prices followed across sites (docs/watches.md); the hub serves the same
     # watches (hub_watches.py).
     registry.watches = build_watches(settings, http, llm, registry.connectors)
@@ -3236,6 +3264,7 @@ def start_hub(
     serve_guides(app, getattr(registry, "guides", None))
     serve_meals(app, getattr(registry, "meals", None))
     serve_goals(app, getattr(registry, "goals", None), getattr(registry, "goal_sources", None))
+    serve_projects(app, settings, getattr(registry, "projects", None))
     serve_watches(app, getattr(registry, "watches", None))
     app.state.health = getattr(registry, "health", None)
     serve_browser_exits(app, settings, http, getattr(registry, "browser", None))
@@ -3245,7 +3274,16 @@ def start_hub(
     features = {"settings", "overview"} | ({"push"} if app.state.hub_push.enabled else set())
     features |= {
         name
-        for name in ("autonomy", "followups", "sentinel", "guides", "meals", "watches", "goals")
+        for name in (
+            "autonomy",
+            "followups",
+            "sentinel",
+            "guides",
+            "meals",
+            "watches",
+            "goals",
+            "projects",
+        )
         if getattr(app.state, name) is not None
     }
     if app.state.health is not None:
@@ -3331,6 +3369,24 @@ def serve_goals(app: FastAPI, store: GoalStore | None, sources: GoalSources | No
         store.on_changed.append(
             lambda: loop.call_soon_threadsafe(push.refresh_devices, {"goals"}, [])
         )
+
+
+def serve_projects(app: FastAPI, settings: Settings, store: PlanStore | None) -> None:
+    """The plans the hub serves, with the goals as measured projects. A validated step is
+    written as a reminder in the notes repository, when the hub has one; a change refreshes
+    the apps."""
+    app.state.projects = store
+    if store is None:
+        return
+    cache = getattr(app.state, "hub_cache", None)
+    if cache is not None:
+        store.reminders = step_reminders(cache, settings.timezone)
+    loop, push = asyncio.get_running_loop(), app.state.hub_push
+    changed = lambda: loop.call_soon_threadsafe(push.refresh_devices, {"projects"}, [])  # noqa: E731
+    store.on_changed.append(changed)
+    goals = getattr(app.state, "goals", None)
+    if goals is not None:
+        goals.on_changed.append(changed)
 
 
 def serve_browser_exits(
@@ -3444,6 +3500,12 @@ def live_switches(
             app.state.hub_features.add("apple_health")
         return (getattr(registry, "health", None) is not None) == on
 
+    def projects(on: bool) -> bool:
+        if on and app.state.projects is None:
+            serve_projects(app, settings, PlanStore(Path(settings.projects_path)))
+            app.state.hub_features.add("projects")
+        return (getattr(registry, "projects", None) is not None) == on
+
     def watches(on: bool) -> bool:
         runner = app.state.watches
         if on and runner is None:
@@ -3505,6 +3567,7 @@ def live_switches(
         "meals": meals,
         "goals": goals,
         "apple_health": apple_health,
+        "projects": projects,
         "watches": watches,
         "autonomy": autonomy,
         "mail_folders": mail_folders,
@@ -4646,6 +4709,7 @@ app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
 app.include_router(hub_goals_router)
 app.include_router(hub_health_router)
+app.include_router(hub_projects_router)
 app.include_router(hub_browser_exits_router)
 app.include_router(hub_watches_router)
 app.include_router(hub_location_router)

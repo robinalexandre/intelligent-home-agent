@@ -1,6 +1,6 @@
 ---
 source: docs/setup.md
-source-sha256: b910d328d42c16057fe15d42cf8a9cabd6170358ac8aaf8170fdb1da4949f622
+source-sha256: 392c1cb2607a844a25d7f8118e3336a9b8291bf184de3f2d40d931ea8e476b52
 ---
 
 # L'installation, pas à pas
@@ -509,6 +509,7 @@ comment vérifier que ça marche, et ce qui a été vérifié ou non avec le vra
 | Guides | des programmes d'entraînement, des recettes et des guides pas à pas que l'assistant écrit, suivis dans Lineup avec des minuteurs ; les séances que vous notez, relues pour faire progresser les suivantes | `GUIDES_ENABLED=true`, le hub (`HUB_ENABLED`) | [guides.md](guides.md) |
 | Apple Santé | pas, séances, sommeil, fréquence cardiaque, poids et plus depuis votre iPhone ou iPad, type par type selon votre choix, gardés sur votre serveur et fusionnés avec Withings | `APPLE_HEALTH_ENABLED=true`, le hub (`HUB_ENABLED`), Lineup sur un iPhone ou un iPad | [apple-health.md](apple-health.md) |
 | Objectifs et activité | quelques objectifs à long terme avec des anneaux de progression, et l'activité de la semaine d'un coup d'œil, dans Lineup | `GOALS_ENABLED=true`, le hub (`HUB_ENABLED`) ; des séances, Withings ou le journal alimentaire pour mesurer | [goals.md](goals.md) |
+| Projets | de longues tâches (vacances, un itinéraire, un déménagement) planifiées en étapes datées dans Lineup : l'assistant propose, vous validez, chaque étape devient un rappel ; il ne réserve ni ne paie | `PROJECTS_ENABLED=true`, le hub (`HUB_ENABLED`), un dépôt de notes (`NOTES_REPO`) pour les rappels | [projects.md](projects.md) |
 | Journal alimentaire | des repas notés dans Lineup ou dits dans la discussion, estimés par le modèle, avec les totaux du jour face à vos objectifs et un mot sur son équilibre | `MEALS_ENABLED=true`, le hub (`HUB_ENABLED`), un modèle qui lit les images | [meals.md](meals.md) |
 | Veilles | une recherche ou un prix suivi sur plusieurs sites (un appartement, un objet, une voiture, un voyage, un hôtel), dit seulement quand quelque chose change ; chaque offre dans Lineup | `WATCHES_ENABLED=true` ; une recherche web pour « n'importe quel site » ; le hub pour l'écran | [watches.md](watches.md) |
 | Où vous êtes | « où suis-je ? », « où est mon téléphone ? », où vous étiez, en séjours ; des tâches qui tournent quand vous arrivez quelque part ou en partez | `LOCATION_ENABLED=true`, le hub (`HUB_ENABLED`), Lineup sur votre téléphone | [location.md](location.md) |

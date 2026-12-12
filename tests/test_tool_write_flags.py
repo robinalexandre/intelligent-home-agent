@@ -111,6 +111,7 @@ READ_ONLY = {
     "get_health_measures",
     "get_workouts",
     "get_goals",
+    "get_projects",
     "tools/connectors.py:f'{c.name}_help'",
     "tools/connectors.py:f'{c.name}_read'",
     "tools/qonto.py:f'{p}_help'",

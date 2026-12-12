@@ -1035,6 +1035,20 @@ def _guides(t: set[str]) -> list[str]:
             "it is done. Otherwise only when they ask. A goal is set (set_goal) or deleted "
             "(delete_goal) only when they ask for it, with the figures they gave."
         )
+    if "get_projects" in t:
+        lines.append(
+            "- Projects: for a long task the user wants planned (holidays, a route, hotels, "
+            "activities, a move), ask what you need (when, who, budget, wishes), then "
+            "draft_project with dated steps, each a thing for them to do. It only drafts: "
+            "show the steps and, once they agree, validate_project_steps makes each a "
+            "reminder, and the user may instead review and validate the plan in Lineup: "
+            "give them the open_in_lineup link after drafting. You never book, buy or pay "
+            "for anything and never say you did: a booking or a payment is a step they do "
+            "themselves; you help them choose, "
+            "compare options and prepare. get_projects lists the steps due today in due: "
+            "when one comes up, say it and help with that step, then finish_project_step "
+            "once they say it is done. Delete a project only when they ask."
+        )
     return lines
 
 

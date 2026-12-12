@@ -481,6 +481,14 @@ GROUPS: tuple[Group, ...] = (
                 doc="apple-health.md",
             ),
             Item(
+                "projects",
+                _l("Projects", "Projets", "Proyectos", "项目"),
+                hub=("projects",),
+                on={"PROJECTS_ENABLED": "true"},
+                wizard="projects",
+                doc="projects.md",
+            ),
+            Item(
                 "workouts",
                 _l(
                     "Withings: weight, sleep, workouts",

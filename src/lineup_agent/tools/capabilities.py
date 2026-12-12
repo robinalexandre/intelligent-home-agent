@@ -88,6 +88,7 @@ DOMAINS: dict[str, tuple[str, ...]] = {
     "guides": ("tools.guides",),
     "meals": ("tools.meals",),
     "goals": ("tools.goals",),
+    "projects": ("tools.projects",),
     "watches": ("watches",),
     "lineup": ("tools.hub_pairing",),
     "assistant": (
