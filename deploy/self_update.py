@@ -107,7 +107,14 @@ class Updater:
         )
 
     def ok(self, *command: str) -> bool:
-        return self.run(list(command)).returncode == 0
+        done = self.run(list(command))
+        if done.returncode != 0:
+            # Only into root's journal: the status the agent reads keeps the short reason.
+            tail = (done.stderr or "").strip().splitlines()[-5:]
+            print(f"self_update: {command[0]} exited {done.returncode}", file=sys.stderr)
+            for line in tail:
+                print(f"self_update:   {line}", file=sys.stderr)
+        return done.returncode == 0
 
     def say(self, state: str, version: str, previous: str, reason: str | None = None) -> None:
         status = {

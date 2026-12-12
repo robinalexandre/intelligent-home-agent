@@ -135,7 +135,8 @@ update_units() {
   # A server installed before the updates (or the supervisor) gets their units at its next
   # start.
   changed=""
-  for unit in lineup-update.path lineup-update.service lineup-supervisor.service; do
+  for unit in lineup.service lineup-apply.service lineup-update.path lineup-update.service \
+    lineup-supervisor.service; do
     if ! cmp -s "deploy/$unit" "/etc/systemd/system/$unit" 2>/dev/null; then
       install -m 644 "deploy/$unit" "/etc/systemd/system/$unit" && changed=yes
     fi

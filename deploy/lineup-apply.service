@@ -5,6 +5,8 @@ Requires=docker.service
 After=docker.service
 
 [Service]
+# Root units get no HOME, and the Doppler CLI behind scripts/dc refuses to run without one.
+Environment=HOME=/root
 Type=oneshot
 ExecStart=/usr/local/bin/lineup apply
 TimeoutStartSec=45min
