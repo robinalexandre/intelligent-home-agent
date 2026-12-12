@@ -403,8 +403,12 @@ def test_the_command_and_the_units_run_it_as_root():
     assert "PathExists=/var/lib/lineup/update/request/update" in path
     service = (ROOT / "deploy" / "lineup-update.service").read_text()
     assert "ExecStart=/usr/local/bin/lineup self-update" in service
-    for unit in ("lineup.service", "lineup-apply.service", "lineup-update.service",
-                 "lineup-supervisor.service"):
+    for unit in (
+        "lineup.service",
+        "lineup-apply.service",
+        "lineup-update.service",
+        "lineup-supervisor.service",
+    ):
         assert "Environment=HOME=/root" in (ROOT / "deploy" / unit).read_text(), unit
     install_sh = (ROOT / "deploy" / "install.sh").read_text()
     assert "lineup-update.path" in install_sh and "lineup-update.service" in install_sh
