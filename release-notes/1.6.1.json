@@ -1,0 +1,25 @@
+{
+  "version": "1.6.1",
+  "notes": {
+    "en": [
+      "Updates: a server whose secrets come from Doppler can install new versions by itself again.",
+      "Updates: when an install fails, the reason is written to the server's log.",
+      "Server: setting up from the setup page and the parts added from the app use the same fix."
+    ],
+    "fr": [
+      "Mises à jour : un serveur dont les secrets viennent de Doppler peut de nouveau installer seul les nouvelles versions.",
+      "Mises à jour : quand une installation échoue, la raison est écrite dans le journal du serveur.",
+      "Serveur : la page d’installation et les éléments ajoutés depuis l’app profitent du même correctif."
+    ],
+    "es": [
+      "Actualizaciones: un servidor cuyos secretos vienen de Doppler vuelve a instalar solo las nuevas versiones.",
+      "Actualizaciones: cuando una instalación falla, el motivo se escribe en el registro del servidor.",
+      "Servidor: la página de instalación y las partes añadidas desde la app usan la misma corrección."
+    ],
+    "zh-Hans": [
+      "更新：密钥来自 Doppler 的服务器又可以自行安装新版本了。",
+      "更新：安装失败时，原因会写入服务器日志。",
+      "服务器：安装页面和从应用添加的组件也采用了同样的修复。"
+    ]
+  }
+}
