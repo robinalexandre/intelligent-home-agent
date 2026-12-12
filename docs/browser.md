@@ -600,7 +600,10 @@ the agent opens there waits for your yes.
 ## Exits set from the app
 
 Each site leaves the server one way: directly (the default), through the VPN in a country,
-or through your home connection and a Tailscale exit node. The Lineup app's settings
+or through your home connection and a Tailscale exit node. In the Lineup web app it is the
+browser's row under Settings, Features ("Browser exits"), listing every exit node with its
+type (a userspace node can trip a bot check); the row shows nothing on a server that does not
+serve the routes. The app's settings
 (`GET`/`PUT /hub/v1/browser/exits`, [hub-api.md §31](hub-api.md#31-browser-exits)) list the
 exits and give each site a rule; the server stores them and writes the filtering proxy's two
 site lists from them at every change. The variables above (`BROWSER_VPN_SITES`,

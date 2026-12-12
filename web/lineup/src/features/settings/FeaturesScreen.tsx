@@ -51,6 +51,7 @@ import {
 } from './featureList';
 import { ConfigureSheet } from './ConfigureSheet';
 import { HandoffTrustSheet } from './HandoffTrustSheet';
+import { BrowserExitsRow } from './BrowserExitsSheet';
 import { ConfirmDialog } from '../../design/Dialog';
 import { TRUST_LEVEL } from '../../api/handoffTrust';
 import { apiLevel } from '../../shared/assistant';
@@ -321,6 +322,7 @@ function FeatureRow({
       {serverJob}
       {feature.name === 'whatsapp' && running ? <WhatsAppLinkRow /> : null}
       {feature.name === 'browser' && running ? <BrowserDoorRow /> : null}
+      {feature.name === 'browser' && running ? <BrowserExitsRow /> : null}
     </FeatureRowFrame>
   );
 }
