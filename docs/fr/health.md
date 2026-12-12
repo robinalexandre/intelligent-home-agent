@@ -1,6 +1,6 @@
 ---
 source: docs/health.md
-source-sha256: 37f62f76006c4234a233066d325625a2f0c441e73d3ea0b1ed41443be5722095
+source-sha256: c7060c1e60a7de50f6f19e16543aeea03199f4418d3b3832b1ad6c229c463072
 ---
 
 # Santé : pesées, activité, sommeil, séances de sport et autres mesures de Withings
@@ -53,6 +53,10 @@ L'activité, le sommeil et les séances ont besoin de l'accès `user.activity`. 
 faite avant l'arrivée de ces outils n'a que `user.metrics` : les outils le disent alors, et
 refaire la connexion (`scripts/withings_login.py`, ou le
 [lien depuis le téléphone](#reconnecter-depuis-le-téléphone)) l'ajoute.
+
+Apple Santé, depuis l'app Lineup sur un iPhone ou un iPad, alimente les mêmes outils
+([apple-health.md](apple-health.md)) : avec les deux connectés, rien n'est compté deux fois,
+et sans compte Withings les outils répondent depuis Apple Santé seule.
 
 Les autres marques ne sont pas lues. Un service qui propose un serveur MCP peut être ajouté
 comme [connecteur](../connectors.md) à la place.

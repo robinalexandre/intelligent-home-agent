@@ -43,6 +43,8 @@ from lineup_agent.activity_alerts import (
     build_activity_alert_tools,
 )
 from lineup_agent.agent import REPEATING_TAG, TASK_TAG, Agent
+from lineup_agent.apple_health import DB_FILE as HEALTH_DB
+from lineup_agent.apple_health import AppleHealthWorkouts, HealthStore
 from lineup_agent.autonomy import Autonomy
 from lineup_agent.browser_door import BrowserDoor
 from lineup_agent.browser_door import hub_router as hub_browser_door_router
@@ -135,6 +137,7 @@ from lineup_agent.hub_github_sync import open_github_sync
 from lineup_agent.hub_goals import router as hub_goals_router
 from lineup_agent.hub_guides import router as hub_guides_router
 from lineup_agent.hub_handoff_trust import router as hub_handoff_trust_router
+from lineup_agent.hub_health import router as hub_health_router
 from lineup_agent.hub_kb import open_kb
 from lineup_agent.hub_kb import router as hub_kb_router
 from lineup_agent.hub_locate import PhoneLocator
@@ -690,6 +693,14 @@ def build_registry(
     # The sport sessions' sources, merged by get_workouts in this order.
     workout_sources: list[WorkoutSource] = []
     registry.withings_login = None
+    # What the Lineup app reads from Apple Health, kept on this server (docs/apple-health.md);
+    # the hub serves the same store (hub_health.py).
+    registry.health = (
+        HealthStore(Path(settings.hub_path) / HEALTH_DB)
+        if settings.apple_health_enabled and settings.hub_enabled
+        else None
+    )
+    withings = None
     if settings.withings_client_id and settings.withings_client_secret:
         token = settings.withings_refresh_token
         auth = WithingsAuth(
@@ -705,9 +716,13 @@ def build_registry(
             registry.withings_login = WithingsLogin(
                 auth, settings.withings_client_id, settings.public_url
             )
-        registry.extend(build_withings_tools(withings, settings.timezone, registry.withings_login))
-        registry.extend(build_withings_health_tools(withings, settings.timezone))
         workout_sources.append(WithingsWorkouts(withings))
+    registry.extend(
+        build_withings_tools(withings, settings.timezone, registry.withings_login, registry.health)
+    )
+    registry.extend(build_withings_health_tools(withings, settings.timezone, registry.health))
+    if registry.health is not None:
+        workout_sources.append(AppleHealthWorkouts(registry.health))
     registry.extend(build_weather_tools(meteo, home=home_today, language=settings.language))
     # RideXP for the spots' wind, waves and tides when turned on, Open-Meteo otherwise.
     ridexp = RideXP(http, settings.timezone, settings.language) if settings.ridexp_enabled else None
@@ -1122,6 +1137,7 @@ def build_registry(
         workout_sources,
         getattr(registry, "withings", None),
         lambda: getattr(registry, "meals", None),
+        registry.health,
     )
     registry.goals = GoalStore(Path(settings.goals_path)) if settings.goals_enabled else None
     registry.extend(build_goal_tools(registry.goals, registry.goal_sources, settings.language))
@@ -1135,7 +1151,7 @@ def build_registry(
             language=settings.language,
         )
     )
-    registry.meals = build_meals(settings, llm, registry.guides)
+    registry.meals = build_meals(settings, llm, registry.guides, registry.health)
     registry.extend(
         build_meal_tools(
             registry.meals,
@@ -1272,9 +1288,15 @@ def build_watches(
     )
 
 
-def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -> MealStore | None:
+def build_meals(
+    settings: Settings,
+    llm: LLMClient,
+    guides: GuideStore | None,
+    health: HealthStore | None = None,
+) -> MealStore | None:
     """The food journal (docs/meals.md), with its background estimates and the day's
-    advice when MEALS_AUTO_ESTIMATE is on; the hub serves the same store (hub_meals.py)."""
+    advice when MEALS_AUTO_ESTIMATE is on; the hub serves the same store (hub_meals.py).
+    The advice weighs what Apple Health says of the day (steps, sport) when it holds it."""
     if not settings.meals_enabled:
         return None
     protein, kcal = settings.meals_protein_target_g, settings.meals_kcal_target
@@ -1286,6 +1308,9 @@ def build_meals(settings: Settings, llm: LLMClient, guides: GuideStore | None) -
         goal=settings.meals_goal,
         leave_out=tuple(settings.dreams_leave_out),
     )
+    if health is not None:
+        tz = ZoneInfo(settings.timezone)
+        store.activity = lambda day: health.day_line(day, tz)
     if settings.meals_auto_estimate:
         model = settings.meals_estimate_model or settings.llm_model
         engine = subscription_engine(settings, model)
@@ -3212,6 +3237,7 @@ def start_hub(
     serve_meals(app, getattr(registry, "meals", None))
     serve_goals(app, getattr(registry, "goals", None), getattr(registry, "goal_sources", None))
     serve_watches(app, getattr(registry, "watches", None))
+    app.state.health = getattr(registry, "health", None)
     serve_browser_exits(app, settings, http, getattr(registry, "browser", None))
     # What runs, for GET /hub/v1/about: it lists what of it the user did not turn off
     # (hub_features.py), so the app offers only the screens served here. The overview
@@ -3222,6 +3248,8 @@ def start_hub(
         for name in ("autonomy", "followups", "sentinel", "guides", "meals", "watches", "goals")
         if getattr(app.state, name) is not None
     }
+    if app.state.health is not None:
+        features.add("apple_health")
     if app.state.folder_suggestions is not None:
         features.add("mail_folders")
     if app.state.mail_automations is not None:
@@ -3389,7 +3417,10 @@ def live_switches(
         if on and app.state.meals is None:
             turned_on = settings.model_copy(update={"meals_enabled": True})
             llm = getattr(registry, "llm", None) or NoApi()
-            serve_meals(app, build_meals(turned_on, llm, app.state.guides))
+            serve_meals(
+                app,
+                build_meals(turned_on, llm, app.state.guides, getattr(registry, "health", None)),
+            )
             app.state.hub_features.add("meals")
         push = getattr(app.state, "hub_push", None)
         if push is not None:
@@ -3406,6 +3437,12 @@ def live_switches(
             )
             app.state.hub_features.add("goals")
         return (getattr(registry, "goals", None) is not None) == on
+
+    def apple_health(on: bool) -> bool:
+        if on and app.state.health is None:
+            app.state.health = HealthStore(Path(settings.hub_path) / HEALTH_DB)
+            app.state.hub_features.add("apple_health")
+        return (getattr(registry, "health", None) is not None) == on
 
     def watches(on: bool) -> bool:
         runner = app.state.watches
@@ -3467,6 +3504,7 @@ def live_switches(
         "guides": guides,
         "meals": meals,
         "goals": goals,
+        "apple_health": apple_health,
         "watches": watches,
         "autonomy": autonomy,
         "mail_folders": mail_folders,
@@ -4607,6 +4645,7 @@ app.include_router(server_bricks_router)
 app.include_router(hub_guides_router)
 app.include_router(hub_meals_router)
 app.include_router(hub_goals_router)
+app.include_router(hub_health_router)
 app.include_router(hub_browser_exits_router)
 app.include_router(hub_watches_router)
 app.include_router(hub_location_router)

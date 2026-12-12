@@ -12,11 +12,14 @@ from __future__ import annotations
 import asyncio
 from datetime import date, datetime, time, timedelta
 from statistics import mean
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
 from lineup_agent.tools.withings import TREND_DAYS, WeighIn, Withings
+
+if TYPE_CHECKING:
+    from lineup_agent.apple_health import HealthStore
 
 MAX_DAYS = 365
 MAX_LISTED = 31
@@ -38,12 +41,20 @@ VITALS = {
     139: "afib_ppg",
     155: "vascular_age",
 }
+# What only the Lineup app's Apple Health upload holds (apple_health.py): the heart rate as
+# hourly averages, the resting heart rate and the heart rate variability.
+APPLE_VITALS = ("heart_rate_avg_bpm", "resting_heart_rate_bpm", "hrv_ms")
 AFIB_MEASURES = ("afib_ecg", "afib_ppg")
 AFIB_RESULTS = {0: "no atrial fibrillation", 1: "atrial fibrillation", 2: "inconclusive"}
 SYNC_NOTE = (
     "Withings only has what the watch or Health Mate synced: an activity still going on "
     "(a walk not finished) shows up once they sync."
 )
+
+
+def sync_note(withings: Withings | None, apple_note: str) -> str:
+    return (SYNC_NOTE if withings else "") + apple_note
+
 
 NO_SLEEP_NOTE = (
     "No night from a Withings sleep tracker in that period. Withings' API only shares the "
@@ -283,7 +294,7 @@ def vitals_summary(readings: list[WeighIn], now: datetime, tz: ZoneInfo) -> dict
     """For each type measured: the latest reading, its averages over 7 and 30 days, and its
     range over the period."""
     out: dict[str, Any] = {}
-    for name in VITALS.values():
+    for name in (*VITALS.values(), *APPLE_VITALS):
         found = [(r.at, r.values[name]) for r in readings if name in r.values]
         if not found:
             continue
@@ -342,8 +353,30 @@ def _days(args: dict[str, Any], default: int) -> int:
     return min(max(int(args.get("days", default)), 1), MAX_DAYS)
 
 
-def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]:
+def build_withings_health_tools(
+    withings: Withings | None, timezone: str, health: HealthStore | None = None
+) -> list[Tool]:
+    """The activity, sleep and other measures from Withings and, when the Lineup app sends
+    them, from Apple Health (``health``): each tool merges what both hold without counting
+    the same walk, night or weigh-in twice (apple_health.py)."""
+    from lineup_agent.apple_health import merge_days, merge_nights
+
+    if withings is None and health is None:
+        return []
     tz = ZoneInfo(timezone)
+    where = (
+        "Withings and Apple Health"
+        if withings and health
+        else "Withings"
+        if withings
+        else "Apple Health"
+    )
+    apple_note = (
+        " Apple Health's figures are those the Lineup app sent from the phone: only up to its "
+        "last sync."
+        if health
+        else ""
+    )
     days_schema = {
         "type": "object",
         "properties": {"days": {"type": "integer", "minimum": 1, "maximum": MAX_DAYS}},
@@ -357,14 +390,21 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
         midnight = datetime.combine(today, time(), tz)
 
         async def intraday() -> dict[int, dict[str, Any]]:
+            if withings is None:
+                return {}
             try:
                 return await withings.intraday(midnight, now)
             except ToolError:
                 return {}
 
-        raw, slices = await asyncio.gather(withings.activity(first, today), intraday())
+        async def daily() -> list[dict[str, Any]]:
+            return await withings.activity(first, today) if withings else []
+
+        raw, slices = await asyncio.gather(daily(), intraday())
         ctx.account_read = True
         by_day = activity_days(raw)
+        if health is not None:
+            by_day = merge_days(by_day, await asyncio.to_thread(health.days, first, today, tz))
         today_row = dict(by_day.get(today.isoformat(), {}))
         live = so_far(slices, tz)
         if live:
@@ -409,22 +449,30 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
             "by_day": [
                 row for row in past if row["date"] > (today - timedelta(days=days)).isoformat()
             ][-MAX_LISTED:],
-            "note": "Averages count complete days only (today is still going on). " + SYNC_NOTE,
+            "note": "Averages count complete days only (today is still going on). "
+            + sync_note(withings, apple_note),
         }
         if not by_day and not live:
-            result["note"] = "No activity in that period. " + SYNC_NOTE
+            result["note"] = "No activity in that period. " + sync_note(withings, apple_note)
         return result
 
     async def get_sleep(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         days = _days(args, 7)
         today = datetime.now(tz).date()
         first = today - timedelta(days=max(days, TREND_DAYS[1]) - 1)
-        found = nights(await withings.sleep(first, today), tz)
+        found = nights(await withings.sleep(first, today), tz) if withings else []
+        if health is not None:
+            found = merge_nights(found, await asyncio.to_thread(health.nights, first, today, tz))
         ctx.account_read = True
         if not found:
             return {
                 "nights": 0,
-                "note": NO_SLEEP_NOTE,
+                "note": (
+                    "No night in that period: the Lineup app sends none from Apple Health yet "
+                    "(sleep is off in its Health settings, or nothing was synced)."
+                    if withings is None
+                    else NO_SLEEP_NOTE
+                ),
             }
 
         def since(n: int) -> list[dict[str, Any]]:
@@ -450,13 +498,23 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
         unavailable: dict[str, str] = {}
 
         async def ecgs() -> list[dict[str, Any]]:
+            if withings is None:
+                return []
             try:
                 return await withings.ecgs(now - timedelta(days=days), now)
             except ToolError as exc:
                 unavailable["ecg"] = str(exc)
                 return []
 
-        readings, recordings = await asyncio.gather(withings.measures(VITALS, since, now), ecgs())
+        async def measures() -> list[WeighIn]:
+            return await withings.measures(VITALS, since, now) if withings else []
+
+        readings, recordings = await asyncio.gather(measures(), ecgs())
+        if health is not None:
+            readings = sorted(
+                [*readings, *await asyncio.to_thread(health.vitals, since, now)],
+                key=lambda r: r.at,
+            )
         ctx.account_read = True
         shown = [r for r in readings if r.at >= now - timedelta(days=days)]
         result: dict[str, Any] = {"measures": vitals_summary(shown, now, tz)}
@@ -473,8 +531,8 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
         Tool(
             name="get_daily_activity",
             description=(
-                "The user's daily activity from Withings (their watch, Apple Health's steps "
-                "through Health Mate): today so far (steps, distance, floors, active "
+                f"The user's daily activity from {where} (their watch and phone; a walk both "
+                "count is given once): today so far (steps, distance, floors, active "
                 "calories, and until when it was synced), the period's totals (days, 7 by "
                 "default, ending today), the daily averages over the last 7 and 30 complete "
                 "days (steps, distance, floors, active and total calories, active and "
@@ -487,8 +545,9 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
         Tool(
             name="get_sleep",
             description=(
-                "The user's sleep from a Withings watch or sleep mat (Withings never shares "
-                "the nights Health Mate imports from Apple Health): last night (bedtime, "
+                f"The user's sleep from {where} (a Withings watch or sleep mat's night wins "
+                "over Apple Health's for the same day; Withings never shares the nights "
+                "Health Mate imports from Apple Health): last night (bedtime, "
                 "wake time, time asleep, time to fall asleep, wakeups, light, deep and REM "
                 "sleep, sleep score, heart and breathing rate, snoring and apnea when "
                 "measured), the period's averages (days, 7 by default, ending today), the "
@@ -501,9 +560,11 @@ def build_withings_health_tools(withings: Withings, timezone: str) -> list[Tool]
         Tool(
             name="get_health_measures",
             description=(
-                "The user's other health measures from Withings, only those their devices "
+                f"The user's other health measures from {where}, only those their devices "
                 "take: heart rate, blood pressure, SpO2, temperature, VO2max, ECG intervals, "
-                "atrial fibrillation results, vascular age; for each, the latest reading, "
+                "atrial fibrillation results, vascular age, and from Apple Health the "
+                "heart rate (hourly averages), resting heart rate and heart rate variability "
+                "(HRV); for each, the latest reading, "
                 "the averages over 7 and 30 days and the range; plus the ECG recordings. "
                 "days: the period ending now, 30 by default. After it, no new site opens in "
                 "this request."

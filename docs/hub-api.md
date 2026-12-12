@@ -2397,6 +2397,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `GET /accounts`, `POST /accounts`, `PATCH`/`DELETE /accounts/{id}`, `POST /accounts/{id}/calendars/refresh` | `app` | §28 |
 | `POST /accounts/oauth/google/app`, `POST /accounts/oauth/google/web`, `POST /accounts/oauth/microsoft`, `GET`/`DELETE /accounts/flows/{id}` | `app` | §28 |
 | `GET /v1/accounts/google/callback` (outside `/hub/v1`) | none (the flow's `state`) | §28 |
+| `GET /health`, `POST /health/samples`, `POST /health/deleted`, `DELETE /health` | `app` | §32 |
 
 ## 14. Knowledge base
 
@@ -3945,3 +3946,46 @@ Node = {"id": "100.80.208.22", "name": "pi-agence", "dns": "pi-agence.tail.ts.ne
   value is its `id`. `type` is `kernel` for a Linux node that forwards packets and
   `userspace` for the others (an Apple TV, a Mac, a phone): those open the connections again
   and can trip a bot check, so an app says so next to the node.
+
+## 32. Apple Health
+
+What the Lineup app on an iPhone or iPad reads from Apple Health, sent to the user's own
+server only (`hub_health.py` over `apple_health.py`; [apple-health.md](apple-health.md)).
+
+- **Feature detection.** `apple_health` in `GET /about`'s `features`. An app that does not
+  find it offers no Health screen and sends nothing; with the feature off
+  (`PUT /features/apple_health`, or `APPLE_HEALTH_ENABLED` unset) every route below answers
+  `404`. An older app never calls them. Health is on iPhone and iPad only.
+- **Opt-in is on the phone.** The app asks iOS for each type separately and sends only those
+  the user ticked; the server takes whatever types it lists in `GET /health`.
+- **Idempotent.** A sample is kept under its `id`: the HealthKit sample's UUID, or for the
+  hourly totals of `steps` and `active_energy` (which HealthKit adds up across the iPhone and
+  the watch without counting a walk twice) `hour:<type>:<epoch seconds of the hour>`. Sending
+  it again replaces it, so a retry, or two devices sending the same data, changes nothing.
+- **Never logged.** No value, id or sample is written to the server's log or journal.
+- Instants are ISO 8601 with their offset (`Z` or `+hh:mm`). At most 500 samples a request;
+  the body may be gzipped. `422` with its `field` for a wrong value, naming the sample
+  (`samples[3].value`).
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /health` | | `{"types": [...], "units": {type: unit}, "sleep_stages": [...], "max_batch": 500, "held": {type: {"samples", "latest_end", "received_at"}}}`; `latest_end` is where an app resumes a type it lost its anchor for |
+| `POST /health/samples` | `{"samples": [Sample]}` | `{"stored": n}` |
+| `POST /health/deleted` | `{"ids": [id]}`, the samples the user deleted in Apple Health | `{"deleted": n}`; an id never sent is ignored |
+| `DELETE /health` | `?types=steps,sleep` (none: everything) | `204`; the data is gone for good. The app calls it when the user turns a type off or leaves Health |
+
+```json
+Sample = {
+  "id": "A1B2…" | "hour:steps:1765526400",
+  "type": "steps" | "active_energy" | "heart_rate" | "resting_heart_rate" | "hrv"
+        | "weight" | "sleep" | "workout",
+  "start": "2026-12-12T08:00:00Z", "end": "2026-12-12T09:00:00Z",
+  "value": 812,             // every type but sleep and workout; units in GET /health
+  "stage": "asleep" | "core" | "deep" | "rem" | "awake" | "in_bed",   // sleep
+  "sport": "run", "calories_kcal": 310, "distance_km": 5.2,
+  "heart_rate_avg_bpm": 148                                            // workout, the last three optional
+}
+```
+
+Units: `steps` count, `active_energy` kcal, `heart_rate` and `resting_heart_rate` bpm (an hourly
+average), `hrv` ms (SDNN), `weight` kg. No device name, source app or location is sent or kept.

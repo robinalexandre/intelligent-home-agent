@@ -991,6 +991,14 @@ def ask_goals(p: Prompter, env: dict[str, str]) -> None:
     turn_on(env, "goals")
 
 
+def ask_apple_health(p: Prompter, env: dict[str, str]) -> None:
+    with_hub(p, env)
+    p.say("  Apple Health: steps, workouts, sleep, heart rate and weight the Lineup app reads")
+    p.say("  from the iPhone, type by type as you allow it, kept on this server only and merged")
+    p.say("  with Withings (docs/apple-health.md).")
+    turn_on(env, "apple_health")
+
+
 def ask_watches(p: Prompter, env: dict[str, str]) -> None:
     p.say("  Watches: a search or a price followed across sites, told only when something")
     p.say("  changes; 'any site' needs the web search, the Watches screen the hub")
@@ -1767,6 +1775,7 @@ GROUPS = [
     ),
     ("Guides (docs/guides.md)", ["GUIDES_ENABLED"]),
     ("Goals and activity (docs/goals.md)", ["GOALS_ENABLED"]),
+    ("Apple Health (docs/apple-health.md)", ["APPLE_HEALTH_ENABLED"]),
     ("Food journal (docs/meals.md)", ["MEALS_ENABLED"]),
     ("Watches (docs/watches.md)", ["WATCHES_ENABLED"]),
     (
@@ -1942,6 +1951,7 @@ FEATURES = {
     "meals": "the food journal, in the Lineup app",
     "goals": "long-term goals and the week's activity, in the Lineup app",
     "health": "weigh-ins, activity, sleep and workouts from Withings",
+    "apple-health": "steps, workouts, sleep and more from Apple Health, sent by the Lineup app",
     "outdoor": "outdoor activities: wind, surf, weather windows, alerts",
     "location": "where you are, from the Lineup app on your phone; the home checked as you leave",
     "github": "GitHub: pull requests waiting for you, notes for your coding sessions",
@@ -1965,7 +1975,7 @@ MENU = [
     ("mail_calendar", ["mail", "calendar", "apple"]),
     ("files", ["drives", "documents"]),
     ("home_car", ["devices", "home-assistant", "sentinel"]),
-    ("health_outdoors", ["guides", "meals", "goals", "health", "outdoor"]),
+    ("health_outdoors", ["guides", "meals", "goals", "apple-health", "health", "outdoor"]),
     ("places", ["location"]),
     ("work_code", ["github", "dev", "sessions", "signing", "wake", "jobs", "hosting"]),
     ("money", ["investments", "startups"]),
@@ -2002,6 +2012,7 @@ ASK_ORDER = [
     "guides",
     "meals",
     "goals",
+    "apple-health",
     "location",
     "dev",
     "sessions",
@@ -2174,6 +2185,7 @@ def ask_features(
         "guides": lambda: ask_guides(p, env),
         "meals": lambda: ask_meals(p, env),
         "goals": lambda: ask_goals(p, env),
+        "apple-health": lambda: ask_apple_health(p, env),
         "watches": lambda: ask_watches(p, env),
         "health": lambda: ask_health(p, env),
         "outdoor": outdoor,

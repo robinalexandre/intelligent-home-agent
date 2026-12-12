@@ -435,6 +435,14 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | `GOALS_ENABLED` | `false` | Long-term goals and the Activity view in Lineup (`HUB_ENABLED`), measured against the sessions, activity, measures and meals already read. Turned on once by itself when sport data exists, unless set. |
 | `GOALS_DIR` | `DATA_DIR/goals` | Where the goals are kept. |
 
+### Apple Health
+
+[apple-health.md](apple-health.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `APPLE_HEALTH_ENABLED` | `false` | What the Lineup app on an iPhone or iPad reads from Apple Health (steps, workouts, sleep, heart rate, resting heart rate, HRV, weight, active energy), type by type as the user allows it, kept on this server (`HUB_DIR/apple-health.sqlite`) and merged with Withings in the health tools. Needs `HUB_ENABLED`. |
+
 ### Food journal
 
 [meals.md](meals.md).

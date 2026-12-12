@@ -371,5 +371,6 @@ def test_the_prompt_keeps_activity_and_sleep_out_of_the_briefing():
     prompt = " ".join(build_system_prompt(cfg, display="chat").split())
     rule = prompt[prompt.index("get_daily_activity") :][:1500]
     assert "get_sleep" in rule
-    assert "Never bring them up unasked, nor in the briefing or the recap" in rule
+    assert "nor in the briefing or the recap" in rule
+    assert "Don't raise them in an unrelated answer" in rule
     assert "once the watch and the app sync" in rule

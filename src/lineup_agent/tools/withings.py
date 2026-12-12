@@ -17,13 +17,16 @@ import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from lineup_agent.tools.base import Tool, ToolContext, ToolError
+
+if TYPE_CHECKING:
+    from lineup_agent.apple_health import HealthStore
 
 AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2"
 TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2"  # noqa: S105 - an endpoint, not a secret
@@ -434,9 +437,24 @@ class WithingsLogin:
 
 
 def build_withings_tools(
-    withings: Withings, timezone: str, login: WithingsLogin | None = None
+    withings: Withings | None,
+    timezone: str,
+    login: WithingsLogin | None = None,
+    health: HealthStore | None = None,
 ) -> list[Tool]:
+    """Without a Withings account, the weigh-ins are those the Lineup app sent from Apple
+    Health (``health``); with both, an Apple Health weight that is a scale's weigh-in is given
+    once."""
+    if withings is None and health is None:
+        return []
     tz = ZoneInfo(timezone)
+    where = (
+        "Withings scale and Apple Health"
+        if withings and health
+        else "Withings scale"
+        if withings
+        else "Apple Health (weight only)"
+    )
 
     def shown(w: WeighIn) -> dict[str, Any]:
         return {"at": w.at.astimezone(tz).isoformat(timespec="minutes"), **w.values}
@@ -444,7 +462,12 @@ def build_withings_tools(
     async def get_body_measurements(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
         days = min(max(int(args.get("days", 30)), 1), 365)
         now = datetime.now(tz)
-        found = await withings.weigh_ins(now - timedelta(days=max(days, *TREND_DAYS)), now)
+        since = now - timedelta(days=max(days, *TREND_DAYS))
+        found = await withings.weigh_ins(since, now) if withings else []
+        if health is not None:
+            from lineup_agent.apple_health import merge_weigh_ins
+
+            found = merge_weigh_ins(found, await asyncio.to_thread(health.weigh_ins, since, now))
         ctx.account_read = True
         if not found:
             return {"weigh_ins": 0, "note": "No weigh-in in that period."}
@@ -459,7 +482,7 @@ def build_withings_tools(
         Tool(
             name="get_body_measurements",
             description=(
-                "The user's weigh-ins from their Withings scale: the latest one (weight, fat "
+                f"The user's weigh-ins from their {where}: the latest one (weight, fat "
                 "percent and mass, lean and muscle mass, water, bone mass, visceral fat "
                 "index, heart rate, as the scale measured them), how each changed over the "
                 "last 7 and 30 days, and every weigh-in of the period (days, 30 by default). "
@@ -472,7 +495,7 @@ def build_withings_tools(
             handler=get_body_measurements,
         )
     ]
-    if login is None:
+    if login is None or withings is None:
         return tools
 
     async def withings_login(args: dict[str, Any], ctx: ToolContext) -> dict[str, Any]:
