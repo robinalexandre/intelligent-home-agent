@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { buildQuery, type Build, type BuildStep, type Issue, type ReviewRequest } from '../../api/dev';
 import { isHubError } from '../../api/errors';
 import { hub } from '../../api/hub';
+import { offersSessionFeedback } from '../../api/sessionFeedback';
 import { SkeletonRow } from '../../design/components';
 import { commonCopy, errorMessage } from '../../shared/copy';
 import { agoAge, clock, parseInstant, parseMoment, shortDate } from '../../shared/format';
@@ -130,6 +131,8 @@ export function RunDetail({ run }: { run: Build }) {
     entries.push({ label: devCopy.action.ackOptions, onSelect: c.acknowledgeOptions });
   }
   if (run.ack) entries.push({ label: devCopy.action.reactivate, onSelect: c.reactivate });
+  const toSession = offersSessionFeedback() && (run.status === 'failed' || run.status === 'partially succeeded');
+  if (toSession) entries.push({ label: devCopy.toSession.menuCi, onSelect: c.sendCi });
   entries.push(
     { label: devCopy.action.diagnose, onSelect: c.diagnose },
     'separator',
@@ -165,6 +168,11 @@ export function RunDetail({ run }: { run: Build }) {
         {run.status === 'running' ? <IndeterminateBar /> : null}
         {offline && canRerun ? <StateLine icon="dot">{devCopy.runRerunOffline}</StateLine> : null}
         {seen ? <StateLine icon="clock">{devCopy.runLastSeen(clock(seen))}</StateLine> : null}
+        {toSession ? (
+          <StateLine icon="code" action={{ label: devCopy.toSession.action, onClick: c.sendCi }}>
+            {devCopy.toSession.runLine}
+          </StateLine>
+        ) : null}
         {run.ack ? (
           <StateLine icon="bellSlash" action={{ label: devCopy.action.reactivate, onClick: c.reactivate }}>
             {runAckSentence(run, now)}

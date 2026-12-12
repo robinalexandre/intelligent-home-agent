@@ -128,6 +128,19 @@ merge is refused unless the PR waits for the merge, whatever the token could byp
 names the commit it read so a push in between makes GitHub refuse it. GitLab and Azure
 DevOps actions are not built yet: their switch is kept for when they are.
 
+## Sending a failure to the PR's session
+
+With coding sessions driven from the app ([sessions.md](sessions.md#from-the-app)), a
+failed check, a review comment and a conflict with the base branch show "Send to the
+session" on the PR, and a failed run on the Pipelines screen; the PR's and the run's
+pushes carry it too. The server writes the message from what the PR already shows: the
+failed job and its log's tail (redacted, capped), the comment with its file and lines, the
+base branch. It picks the newest session of that branch and repository on a computer turned
+on for it, or offers to start one there. You read the message, may change it, and send it:
+nothing goes to a session without your tap, and the hosts are asked nothing more than the
+check's log and the comment's lines, once
+([hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)).
+
 ## Azure DevOps
 
 The pr-watch skill follows Azure DevOps PRs and pipelines too. By default the server never

@@ -109,6 +109,9 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     case appleHealth = "apple_health"
     /// Projects: long tasks planned in dated steps whose validated ones are reminders (§33).
     case projects
+    /// "Envoyer à la session": a failed run, a review comment or a conflict sent to the pull
+    /// request's coding session, on the user's tap (§8.4). Checked with `HubAbout.sendsDevToSessions`.
+    case devToSession = "dev_to_session"
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).

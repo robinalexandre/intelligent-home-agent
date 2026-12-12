@@ -187,7 +187,14 @@ const CHANGE_ICON: Record<ChangeLine['kind'], DevIconName> = {
   other: 'dot',
 };
 
-export function ChangeRows({ lines }: { lines: ChangeLine[] }) {
+export function ChangeRows({
+  lines,
+  action,
+}: {
+  lines: ChangeLine[];
+  /** A button under a row (the line, its index in `lines`), or nothing. */
+  action?: (line: ChangeLine, index: number) => ReactNode;
+}) {
   return (
     <ul className="dev-rows">
       {lines.map((line, index) => (
@@ -203,6 +210,7 @@ export function ChangeRows({ lines }: { lines: ChangeLine[] }) {
             {line.file ? <p className="dev-change__file t-mono">{line.file}</p> : null}
             {line.detail ? <p className="dev-change__detail t-mono">{line.detail}</p> : null}
             {line.quote ? <QuotedText text={line.quote} /> : null}
+            {action?.(line, index)}
           </div>
         </li>
       ))}

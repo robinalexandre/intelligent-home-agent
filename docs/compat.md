@@ -60,7 +60,11 @@ session from the app is another (`sessions_remote`, listed with `sessions`,
 [hub-api.md §8.4](hub-api.md#84-talking-to-a-session-from-the-app)): without the name the
 app shows the sessions read-only, as before. Its token kind `runner` is new too: an older
 app lists such a device as it lists an uploader, and an older uploader never sees a
-command, since only a `runner` token reads the queue.
+command, since only a `runner` token reads the queue. Sending a pull request's failed CI,
+review comment or conflict to its session (`dev_to_session`, listed with `sessions`,
+[hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)) adds
+one read-only route; the send itself is §8.4's, so an app without the name shows the Pull
+requests and Pipelines screens as before.
 
 Settings that an app can now change keep working from `.env` both ways too. The accounts
 (feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,

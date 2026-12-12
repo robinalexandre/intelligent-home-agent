@@ -35,7 +35,9 @@ struct NotificationCategoryTests {
     }
 
     @Test func buttonsFollowTheDesignTable() {
-        #expect(NotificationCategory.prAttention.actions == [.open, .acknowledge, .acknowledgeUntilTomorrow])
+        #expect(NotificationCategory.prAttention.actions == [.open, .acknowledge, .acknowledgeUntilTomorrow, .sendToSession])
+        #expect(NotificationCategory.prComment.actions == [.open, .markRead, .sendToSession])
+        #expect(NotificationCategory.runFailed.actions == [.open, .acknowledge, .sendToSession])
         #expect(NotificationCategory.prReady.actions == [.merge, .open])
         #expect(NotificationCategory.handoffNeedsYou.actions == [.reply, .open])
         #expect(NotificationCategory.reminderDue.actions.first == .done)
@@ -143,6 +145,23 @@ struct NotificationActionPlanTests {
     @Test func anHourLaterCrossesMidnight() {
         let late = NotificationActionPlanner(now: now.addingTimeInterval(8 * 3600), timeZone: paris)
         #expect(late.inAnHour.description == "2026-11-27 00:31")
+    }
+
+    /// "Envoyer à la session" only opens the item with its message: the send stays a tap in the
+    /// app, and the button is there only where the hub offers `dev_to_session`.
+    @Test func sendToSessionOpensTheItemAndFollowsTheHub() {
+        guard case .sendToSession(let url) = planner.plan(.sendToSession, payload: payload(.runFailed, "b_91c2e07a")) else {
+            Issue.record("send to the session opens the app on the item")
+            return
+        }
+        #expect(url?.absoluteString == "hub://run/b_91c2e07a")
+        #expect(NotificationAction.sendToSession.opensApp && NotificationAction.sendToSession.needsUnlock)
+        #expect(NotificationAction.sendToSession.title == "Envoyer à la session")
+        let older: (HubFeature) -> Bool = { $0 != .devToSession }
+        #expect(NotificationCategory.prAttention.actions(offering: older) == [.open, .acknowledge, .acknowledgeUntilTomorrow])
+        #expect(NotificationCategory.prComment.actions(offering: older) == [.open, .markRead])
+        #expect(NotificationCategory.runFailed.actions(offering: { _ in true }).last == .sendToSession)
+        #expect(NotificationCategory.runFailed.actions(offering: { $0 != .dev }).isEmpty)
     }
 
     @Test func openingTimerAndMismatchedButtons() {

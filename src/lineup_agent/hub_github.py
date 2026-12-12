@@ -125,6 +125,11 @@ _FRAME_STEPS = frozenset({"Set up job", "Complete job"})
 _AFTER_STEPS = frozenset({"Post job cleanup.", "Cleaning up orphan processes"})
 NAME_LIMIT = 300
 WORD_LIMIT = 40
+# A review comment read for a session (``HubGitHub.review_comment``).
+COMMENT_LIMIT = 4000
+_COMMENT_LINK = re.compile(
+    r"https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pull/[0-9]+#discussion_r[0-9]+"
+)
 # A workflow run's steps (API §7.1, GET /dev/builds/{id}), in pr-watch's words.
 RUN_KEPT = timedelta(seconds=10)
 RUNS_KEPT = 32
@@ -991,6 +996,9 @@ class GitHubHost:
     async def annotations(self, ref: RunRef, job: int) -> Any:
         return await self._get(f"repos/{ref.owner}/{ref.repo}/check-runs/{job}/annotations")
 
+    async def review_comment(self, ref: PullRef, comment: int) -> Any:
+        return await self._get(f"repos/{ref.owner}/{ref.repo}/pulls/comments/{comment}")
+
     async def job_log(self, ref: PullRef, job: int) -> str:
         """The job's log as plain text, its last ``LOG_DOWNLOAD`` bytes at most. GitHub
         answers with a redirect to a signed address, asked without the token."""
@@ -1259,6 +1267,29 @@ class HubGitHub:
         while len(self._jobs) > JOBS_KEPT:
             del self._jobs[min(self._jobs, key=lambda k: self._jobs[k][0])]
         return details
+
+    # --- A review comment's place --------------------------------------------------------
+
+    async def review_comment(self, ref: PullRef, comment: int) -> dict[str, Any]:
+        """A review comment's file, lines and words, read once when the user sends it to a
+        session: the records keep only its file and an excerpt. Someone else's text: one
+        file name, plain lines cut at ``COMMENT_LIMIT``, redacted whole."""
+        found = await self.host.review_comment(ref, comment)
+        if not isinstance(found, dict) or _int(found.get("id")) != comment:
+            raise HostDown("GitHub answered oddly.")
+        line = _int(found.get("line")) or _int(found.get("original_line"))
+        start = _int(found.get("start_line")) or _int(found.get("original_start_line"))
+        if start is None or line is None or start >= line:
+            start = None
+        body = hub_prs.plain_lines(found.get("body"), COMMENT_LIMIT)
+        link = found.get("html_url")
+        return {
+            "file": _plain(found.get("path"), NAME_LIMIT) or None,
+            "line": line,
+            "start_line": start,
+            "text": redaction.redact(body, REDACTED),
+            "url": link if isinstance(link, str) and _COMMENT_LINK.fullmatch(link) else None,
+        }
 
     # --- A workflow run's steps ------------------------------------------------------------
 

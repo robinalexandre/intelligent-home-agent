@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import type { Check, PullRequest, RecentPR } from '../../api/dev';
+import { offersSessionFeedback } from '../../api/sessionFeedback';
 import { paths } from '../../app/links';
 import { commonCopy } from '../../shared/copy';
 import { agoAge, parseInstant, parseMoment, shortDate } from '../../shared/format';
@@ -37,6 +38,7 @@ import {
   adoAsLastSeen,
   hostActionsAllowed,
   isAdo,
+  isFinal,
   isMerged,
   openLabel,
   prRef,
@@ -51,6 +53,8 @@ import {
 import { useDev } from './useDev';
 
 const DESCRIPTION_LINES = 40;
+/** The check states the server sends to a session (`hub_prs.FAILED`). */
+const FAILED_CHECKS = ['failed', 'broken', 'expired'];
 
 const keyHint = (label: string, key: string) => devCopy.keys.with(label, key);
 
@@ -107,6 +111,13 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
       ? { label: devCopy.action.resume, onSelect: c.resume, hint: 'P' }
       : { label: devCopy.action.parkOptions, onSelect: c.park, hint: 'P' },
   );
+  const toSession = offersSessionFeedback() && !isFinal(pr.status);
+  const failed = pr.checks.some((check) => FAILED_CHECKS.includes(check.state));
+  if (toSession && (failed || pr.conflicts)) {
+    entries.push('separator');
+    if (failed) entries.push({ label: devCopy.toSession.menuCi, onSelect: () => c.sendCi() });
+    if (pr.conflicts) entries.push({ label: devCopy.toSession.menuConflict, onSelect: c.sendConflict });
+  }
   entries.push(
     'separator',
     { label: devCopy.action.delegate, onSelect: c.delegate },
@@ -146,7 +157,11 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
         {ado && pr.checked ? (
           <StateLine icon="computer">{devCopy.ado.seen(agoAge(parseInstant(pr.checked) ?? now, now))}</StateLine>
         ) : null}
-        {pr.conflicts ? <StateLine icon="merge">{devCopy.state.conflict(pr.target)}</StateLine> : null}
+        {pr.conflicts ? (
+          <StateLine icon="merge" action={toSession ? { label: devCopy.toSession.action, onClick: c.sendConflict } : undefined}>
+            {devCopy.state.conflict(pr.target)}
+          </StateLine>
+        ) : null}
         {pr.ack ? (
           <StateLine icon="bellSlash" action={{ label: devCopy.action.reactivate, onClick: c.reactivate }}>
             {ackSentence(pr, now)}
@@ -163,7 +178,23 @@ export function PullRequestDetail({ pr }: { pr: PullRequest }) {
       <div className="dev-columns">
         {lines.length > 0 ? (
           <DetailSection title={devCopy.detail.news} count={lines.length}>
-            <ChangeRows lines={lines} />
+            <ChangeRows
+              lines={lines}
+              action={(line, index) => {
+                const change = shownChanges[index];
+                if (!toSession || line.kind !== 'comment' || line.bot || !change) return null;
+                return (
+                  <button
+                    type="button"
+                    className="button button--plain dev-change__action"
+                    onClick={() => c.sendComment(change.text)}
+                    aria-label={devCopy.toSession.commentLabel(line.headline)}
+                  >
+                    {devCopy.toSession.action}
+                  </button>
+                );
+              }}
+            />
           </DetailSection>
         ) : null}
         <DetailSection

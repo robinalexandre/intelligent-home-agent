@@ -57,7 +57,10 @@ struct CheckDetailView: View {
             } else {
                 hostOnly(pr, item)
             }
-            openButton(pr, link: job?.job.url ?? item.link)
+            HStack(spacing: Spacing.m) {
+                openButton(pr, link: job?.job.url ?? item.link)
+                sendButton(pr, item)
+            }
         }
         .navigationTitle(item.name)
         .refreshable {
@@ -214,6 +217,20 @@ struct CheckDetailView: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .tint(Color.hub.tint)
+        }
+    }
+
+    /// "Envoyer à la session": this failed check, its job and log tail, to the PR's session.
+    @ViewBuilder
+    private func sendButton(_ pr: PullRequest, _ item: Check) -> some View {
+        if HubCapabilities.sendingToSessions, !pr.status.isFinal, item.state == .failed || item.state == .broken {
+            Button(DevCopy.string("dev.action.send_to_session"), systemImage: "paperplane") {
+                router.open(.dev(.sendToSession(.failedCheck(item.name, pr: pr.id))))
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Color.hub.tint)
         }
     }
 

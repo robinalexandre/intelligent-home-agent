@@ -56,6 +56,15 @@ export function useDevCommands() {
             mode: item.attention ? 'fix' : 'review',
             space: item.space,
           }),
+        sendCi: (check?: string) =>
+          ui.open({
+            kind: 'toSession',
+            request: { about: { kind: 'pr', id: item.id }, topic: 'ci', ...(check !== undefined ? { check } : {}) },
+          }),
+        sendComment: (text: string) =>
+          ui.open({ kind: 'toSession', request: { about: { kind: 'pr', id: item.id }, topic: 'comment', comment: text } }),
+        sendConflict: () =>
+          ui.open({ kind: 'toSession', request: { about: { kind: 'pr', id: item.id }, topic: 'conflict' } }),
         copyPrompt: async () => {
           try {
             const draft = await draftHandoff(hub, {
@@ -164,6 +173,7 @@ export function useDevCommands() {
           }),
         diagnose: () =>
           ui.open({ kind: 'delegate', about: { kind: 'build', id: item.id }, mode: 'diagnose', space: item.space }),
+        sendCi: () => ui.open({ kind: 'toSession', request: { about: { kind: 'build', id: item.id }, topic: 'ci' } }),
         open: () => actions.open(item.url),
         copyLink: () => void actions.copy(item.url, devCopy.toast.linkCopied),
       };

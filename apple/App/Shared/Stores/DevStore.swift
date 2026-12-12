@@ -290,6 +290,31 @@ final class DevStore {
         }
     }
 
+    // MARK: The send-to-session sheet (docs/hub-api.md §8.4)
+
+    /// The hub's message for the item's session and where it would go; nothing is queued.
+    func sessionDraft(_ request: SessionMessageDraftRequest) async throws(APIError) -> SessionMessageDraft {
+        try await repository.client.send(Routes.SessionMessages.draft(request))
+    }
+
+    /// The user's tap: the message to the session, or a new session started for it. Never
+    /// through the outbox (a message waiting on the phone would reach the session late and
+    /// unseen); `key` is the sheet's own, so a second tap queues nothing more.
+    func sendToSession(_ text: String, to target: SessionMessageDraft.Target, key: String) async throws(APIError) -> SessionMessageQueued? {
+        switch target {
+        case .session(let session):
+            try await repository.client.send(
+                Routes.SessionMessages.send(SessionMessageSend(sessionID: session.id, text: text), idempotencyKey: key))
+        case .start(let start):
+            try await repository.client.send(
+                Routes.SessionMessages.start(
+                    SessionMessageStart(machine: start.machine, repo: start.repo, branch: start.branch, text: text),
+                    idempotencyKey: key))
+        case .nowhere:
+            nil
+        }
+    }
+
     // MARK: Plumbing
 
     private func loadBase() async {

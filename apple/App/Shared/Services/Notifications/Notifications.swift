@@ -51,12 +51,12 @@ final class Notifications {
         assert(NotificationCategory.timerDone.rawValue == TimerAlarms.category && NotificationResponse.timerKeyInfo == TimerAlarms.keyInfo)
         self.model = model
         NotificationActionContext.use(model.repository)
-        center.setNotificationCategories(Self.categories(offering: model.capabilities.offers))
+        center.setNotificationCategories(Self.categories(offering: model.capabilities.offersButton))
         // A feature turned off on the hub keeps no button on its notifications, and the
         // widgets redraw without it (hub-api.md §2.5).
         model.capabilities.onChange = { [weak self, weak model] in
             guard let self, let model else { return }
-            center.setNotificationCategories(Self.categories(offering: model.capabilities.offers))
+            center.setNotificationCategories(Self.categories(offering: model.capabilities.offersButton))
             WidgetCenter.shared.reloadAllTimelines()
         }
         NotificationCenterRelay.shared.attach(self)
@@ -266,6 +266,9 @@ final class Notifications {
         case .merge(let url):
             pendingMerge = payload?.id
             await open(url)
+        case .sendToSession(let url):
+            await open(url)
+            if let payload, let id = payload.id { await presentSendToSession(kind: payload.kind, id: id) }
         case .timer(let action, let key):
             if action == .stopTimer { model.timers.dismiss(key) } else { model.timers.addMinute(key) }
         case .write:
@@ -273,6 +276,23 @@ final class Notifications {
         case .nothing:
             break
         }
+    }
+
+    /// "Envoyer à la session" from a push: the item's likeliest message (its red CI, its conflict,
+    /// its latest comment) in the send sheet, over the item. Nothing leaves before the sheet's tap.
+    private func presentSendToSession(kind: PushKind, id: String) async {
+        guard let model, model.capabilities.sendsToSessions else { return }
+        if model.dev.activity == nil { await model.dev.refresh() }
+        let request: SessionMessageDraftRequest?
+        switch kind.attentionKind {
+        case .build:
+            request = model.dev.run(id).map { SessionMessageDraftRequest.suggested(for: $0) } ?? .failedRun(id)
+        case .pr:
+            request = model.dev.pullRequest(id).flatMap { SessionMessageDraftRequest.suggested(for: $0, commentFirst: kind == .prComment) }
+        default:
+            request = nil
+        }
+        if let request { model.router.open(.dev(.sendToSession(request))) }
     }
 
     /// Runs the button's App Intent, then refreshes what it changed. A refusal from the server

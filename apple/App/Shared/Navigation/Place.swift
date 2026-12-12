@@ -164,6 +164,7 @@ enum Place: String, Hashable, Sendable, CaseIterable {
             case .pipelines, .run, .ackRun: .pipelines
             case .issues, .issue: .issues
             case .repos: .repos
+            case .sendToSession(let request): request.about.kind == .build ? .pipelines : .pullRequests
             }
         case .reminders(.list(let space)), .reminders(.new(let space)): space == .perso ? .persoReminders : .proReminders
         case .reminders: nil

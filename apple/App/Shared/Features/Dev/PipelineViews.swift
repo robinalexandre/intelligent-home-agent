@@ -295,6 +295,11 @@ struct RunDetailView: View {
                 Button(DevCopy.string("dev.action.diagnose"), systemImage: "sparkles") {
                     router.open(.dev(.delegate(.init(kind: .build, id: run.id), mode: .diagnose)))
                 }
+                if HubCapabilities.sendingToSessions, let request = SessionMessageDraftRequest.suggested(for: run) {
+                    Button(DevCopy.string("dev.action.send_to_session"), systemImage: "paperplane") {
+                        router.open(.dev(.sendToSession(request)))
+                    }
+                }
                 Divider()
                 Button(run.host.isWork ? DevCopy.string("dev.action.open_ado") : DevCopy.string("dev.action.open_browser"), systemImage: "safari") {
                     actions.open(run.devURL)

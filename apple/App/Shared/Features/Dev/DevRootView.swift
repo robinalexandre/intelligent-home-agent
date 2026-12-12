@@ -40,6 +40,8 @@ struct DevRootView: View {
             ParkSheet(id: id)
         case .delegate(let about, let mode):
             DelegateSheet(about: about, mode: mode)
+        case .sendToSession(let request):
+            SendToSessionSheet(request: request)
         case .repos(let opening):
             FollowedReposScreen(opening: opening)
         }

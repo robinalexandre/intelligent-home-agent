@@ -60,6 +60,20 @@ final class HubCapabilities {
         (about?.followsRepositories ?? false) && offers(.dev)
     }
 
+    /// "Envoyer à la session" on a failed run, a review comment or a conflict: the hub lists
+    /// `dev_to_session` (hub-api.md §8.4) and serves the dev activity and the sessions.
+    var sendsToSessions: Bool {
+        (about?.sendsDevToSessions ?? false) && offers(HubFeature.dev) && offers(HubFeature.sessions)
+    }
+
+    /// The live model's, for the action builders that hold no model (a row's menu).
+    static var sendingToSessions: Bool { current?.sendsToSessions ?? false }
+
+    /// What the notification buttons may offer: `dev_to_session` only where it is listed.
+    func offersButton(_ feature: HubFeature) -> Bool {
+        feature == .devToSession ? sendsToSessions : offers(feature)
+    }
+
     /// The hub follows releases and can say so: the server's updates came with API level 2
     /// (hub-api.md §24). An older hub shows nothing of them.
     var offersUpdates: Bool { (about?.level ?? 0) >= 2 }
