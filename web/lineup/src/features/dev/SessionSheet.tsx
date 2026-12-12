@@ -33,6 +33,7 @@ type Phase =
 function draftFailure(error: unknown): string {
   const code = serverCode(error);
   if (code === 'nothing_to_send') return devCopy.toSession.queueError.nothing_to_send!;
+  if (code === 'head_moved') return devCopy.files.headMoved;
   return `${devCopy.toSession.failed} ${failureMessage(error)}`;
 }
 
@@ -63,7 +64,10 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
   const [attempt, setAttempt] = useState(0);
   const key = useRef(newIdempotencyKey());
   const textId = useId();
-  const { about, topic, check, comment } = request;
+  const { about, topic, check, comment, hunk, question } = request;
+  const hunkPath = hunk?.path;
+  const hunkIndex = hunk?.index;
+  const hunkHead = hunk?.head;
 
   useEffect(() => {
     let live = true;
@@ -73,6 +77,10 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
       topic,
       ...(check !== undefined ? { check } : {}),
       ...(comment !== undefined ? { comment } : {}),
+      ...(hunkPath !== undefined && hunkIndex !== undefined && hunkHead !== undefined
+        ? { hunk: { path: hunkPath, index: hunkIndex, head: hunkHead } }
+        : {}),
+      ...(question ? { question } : {}),
     }).then(
       (draft) => {
         if (!live) return;
@@ -86,7 +94,7 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
     return () => {
       live = false;
     };
-  }, [about.kind, about.id, topic, check, comment, attempt]);
+  }, [about.kind, about.id, topic, check, comment, hunkPath, hunkIndex, hunkHead, question, attempt]);
 
   const draft = phase.kind === 'ready' ? phase.draft : null;
   const target = draft?.session ?? draft?.start ?? null;
@@ -97,9 +105,10 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
     setSending(true);
     setSendError(null);
     try {
+      const mode = draft.permission_mode;
       const answer = draft.session
-        ? await sendToSession(hub, draft.session.id, text, key.current)
-        : await startSession(hub, draft.start!, text, key.current);
+        ? await sendToSession(hub, draft.session.id, text, key.current, mode)
+        : await startSession(hub, draft.start!, text, key.current, mode);
       void queryClient.invalidateQueries({ queryKey: ['sessions'] });
       setPhase({ kind: 'sent', command: answer.command });
     } catch (error) {
@@ -127,7 +136,9 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
 
   return (
     <Modal title={devCopy.toSession.title} onCancel={onClose} wide footer={footer}>
-      <p className="dev-sheet__subject">{devCopy.toSession.topic[topic] ?? devCopy.toSession.title}</p>
+      <p className="dev-sheet__subject">
+        {hunk ? devCopy.files.hunkSubject(hunk.path) : (devCopy.toSession.topic[topic] ?? devCopy.toSession.title)}
+      </p>
       {phase.kind === 'loading' ? (
         <div aria-busy="true" aria-label={devCopy.toSession.preparing}>
           <p className="t-section-header">{devCopy.toSession.preparing}</p>
@@ -177,6 +188,7 @@ export function SessionSheet({ request, onClose }: { request: SessionDraftReques
               </p>
             ) : null}
             <p className="field__help">{devCopy.toSession.footnote}</p>
+            {phase.draft.permission_mode === 'plan' ? <p className="field__help">{devCopy.files.planFootnote}</p> : null}
           </div>
         </>
       )}

@@ -212,7 +212,10 @@ Device = {
   run notes, §6.2) with `HUB_SIGNING` and a notes repository, `sessions` (§8) and
   `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`,
   `dev_to_session` (a PR's or a run's failure sent to its session, §8.5) with both
-  `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
+  `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository,
+  `dev_pr_files` (a GitHub PR's changed files, §7.1), `dev_pr_actions` (its conversation
+  and its actions, §7.4) and `dev_deployments` (deployments waiting for a review, §7.5) with
+  `dev` and the server's GitHub token, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1579,8 +1582,39 @@ exactly `https://github.com/{owner}/{repo}/actions/runs/{run}/job/{job}` for the
 repo is read; anything else, and an Azure DevOps PR, is `409`. GitHub down is `502
 upstream`.
 
+`GET /dev/prs/{id}/files` (feature `dev_pr_files`, listed with `dev` when the server holds a
+GitHub token; an older server answers `404`: hide the files) reads a GitHub PR's changed files
+and their hunks at its head commit, for the app's diff view. Read-only, on the app's request
+only (no poll reads them), and it does not need `HUB_GITHUB_ACTIONS`:
+
+```json
+{
+  "head": "3f9c…40 hex", "base": "main", "changed_files": 12, "truncated": false, "fetched": instant,
+  "files": [{
+    "path": "src/app.py", "previous_path": "src/old.py" | null,
+    "status": "added" | "removed" | "modified" | "renamed" | "copied" | "changed" | "unchanged",
+    "additions": 3, "deletions": 2, "no_patch": false, "truncated": false,
+    "hunks": [{"index": 0, "old_start": 10, "old_lines": 3, "new_start": 10, "new_lines": 4,
+               "section": "def main():", "lines": [" import os", "-x = 1", "+x = 2", "\\ No newline at end of file"]}]
+  }]
+}
+```
+
+- Each line keeps its mark: a space (context), `+`, `-`, or `\` (a note). The app numbers the
+  lines from the hunk's header. A control or invisible format character (a bidirectional
+  override) is shown as `U+FFFD`; a line is cut at 500 characters. The code is served as GitHub
+  gives it, not redacted: it is the repository's content, which the user can read there.
+- At most the first 300 files (three pages), 1500 lines a file and 15 000 in all: a file cut
+  says `truncated`, and `truncated` at the top says more files changed than are listed.
+  `no_patch`: GitHub gives no diff (a binary or a very large file).
+- One head commit's files are kept 5 minutes; a push makes another head, read again.
+- `409 not_github` for an Azure DevOps or GitLab PR (those hosts are not read here), `503
+  disabled` without a GitHub token, `409 host_refused` and `502 upstream` as in §7.3, `404`
+  for an unknown PR.
+
 With coding sessions driven from the app, a failed check, a review comment, a conflict and
-a failed run can be sent to the session that works on the branch, on the user's tap: §8.5.
+a failed run can be sent to the session that works on the branch, on the user's tap, and a
+question asked about one hunk of the files above: §8.5.
 
 ### 7.2 Writes to the notes repository (every host)
 
@@ -1660,6 +1694,119 @@ The app shows a confirmation dialog before calling one of these.
 - After an action, the record is brought up to date from GitHub with the refresh's rules
   (§4). The action stands even when that update fails; it is never answered `500` once
   GitHub took it. Each action is logged with the device that asked it.
+
+### 7.4 A pull request's conversation and its actions (GitHub only)
+
+Feature `dev_pr_actions` (listed with `dev` when the server holds a GitHub token; an older
+server answers `404`: hide the conversation and these actions). Reply in a review thread, add
+a conversation or line comment, add a reaction, mark a PR ready for review or back to draft,
+close and reopen it, on GitHub with the server's token. **GitHub only**: an Azure DevOps or
+GitLab PR answers `409 host_unreachable` (the server does not act on those hosts yet).
+
+`GET /dev/prs/{id}/conversation` reads the PR as GitHub shows it now (kept 10 seconds). It
+needs no `HUB_GITHUB_ACTIONS`:
+
+```json
+{
+  "head": "3f9c…40 hex", "state": "open" | "closed" | "merged", "draft": false,
+  "author": "ana", "me": "ana" | null, "can_act": true, "truncated": false, "fetched": instant,
+  "comments": [{
+    "id": "issue/1" | "review/7", "kind": "issue" | "review", "author": "jane", "bot": false,
+    "text": "≤4000 chars, plain lines, redacted", "at": instant | null, "url": "https://…" | null,
+    "file": "src/a.py" | null, "line": 12 | null, "start_line": 10 | null, "side": "RIGHT" | "LEFT" | null,
+    "reply_to": "review/7" | null, "outdated": false, "reactions": {"+1": 2, "heart": 1}
+  }]
+}
+```
+
+- `comments`: the conversation's comments (`issue/…`) and the review comments (`review/…`),
+  oldest first, at most 100 of each (`truncated` past that). A review thread is its first
+  comment and those whose `reply_to` names it; `outdated` when its line is no longer in the
+  diff. Their words are someone else's: data, plain lines, redacted.
+- `can_act`: the server's actions switch (`HUB_GITHUB_ACTIONS`, or the GitHub account's "Allow
+  actions"): without it the app shows the conversation read-only.
+- `head` is what the app sends back with every action below.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `POST /dev/prs/{id}/comments` | `{"head", "text": string (1-10000), "reply_to"?: "review/<n>", "path"?, "line"?, "side"?: "RIGHT" (default) \| "LEFT", "start_line"?}` | `201 {"comment": Comment}` |
+| `POST /dev/prs/{id}/reactions` | `{"head", "on": "pr" \| "issue/<n>" \| "review/<n>", "content": "+1" \| "-1" \| "laugh" \| "confused" \| "heart" \| "hooray" \| "rocket" \| "eyes"}` | `201 {"reaction": {"on", "content"}}` |
+| `POST /dev/prs/{id}/ready` | `{"head", "draft": bool}` (`false`: ready for review, `true`: back to draft) | `{"pr": PR, "draft": bool}` |
+| `POST /dev/prs/{id}/state` | `{"head", "state": "closed" \| "open"}` | `{"pr": PR}` |
+
+- **The head shown.** Every action names `head`, the commit the app showed (from the
+  conversation, or §7.1's files for a line comment). The server reads the PR again first: a
+  push in between answers `409 head_moved` and nothing is done. A line comment also passes it
+  to GitHub as its `commit_id`.
+- **A comment**: without `reply_to` nor `path`, in the conversation; with `reply_to`, a reply in
+  that review thread (a review comment the PR holds now, else `404`); with `path` and `line`,
+  on that line of the diff (`start_line` for a range, same `side`). Text that looks like a key
+  or a token answers `422` (`text`) and nothing is posted.
+- **A reaction** on the PR itself or on one of its comments (one it holds now, else `404`).
+  GitHub keeps one reaction of each kind per person: adding it again changes nothing.
+- **Ready / draft** goes through GitHub's GraphQL API (`markPullRequestReadyForReview`,
+  `convertPullRequestToDraft`); already as asked, nothing is asked of GitHub. Only an open PR.
+- **Close / reopen**: a merged PR answers `409 host_refused`. The user's own close is no news
+  (its record ends with `endedByUser`, as a merge from the app); a reopened PR is followed
+  again, its record back from `done/`.
+- **Order of the answers**, as §7.3: `413` / `400` for the body, `404` for an unknown PR, `409
+  host_unreachable` off GitHub, `503 disabled` without the actions switch, `422` (with
+  `field`) for a malformed request, `409 head_moved`, then GitHub: `409 host_refused` with its
+  reason (a token not allowed, a locked conversation), `502 upstream` when down. The app shows
+  a confirmation before close, reopen, ready and draft, and the text before a comment is sent.
+
+### 7.5 Deployments waiting for a review (GitHub only)
+
+Feature `dev_deployments` (listed with `dev` when the server holds a GitHub token; an older
+server answers `404`: hide the screen). A GitHub Actions job that deploys to a protected
+environment with required reviewers waits for one of them; the app lists those runs and lets
+a reviewer approve or reject them. **GitHub only**: Azure DevOps approvals and GitLab are not
+read.
+
+`GET /dev/deployments` asks GitHub, for each repository the dev activity follows for CI (the
+followed list's `ci`, the repositories of the tracked PRs and of `builds.json`, `githubRepos`;
+at most 40), its runs `status=waiting` (20 each) and their `pending_deployments`. Kept 30
+seconds.
+
+```json
+{
+  "deployments": [{
+    "id": "d_1a2b3c4d", "space": "perso", "url": "https://github.com/acme/widgets/actions/runs/4242",
+    "owner": "acme", "repo": "widgets", "run": 4242, "workflow": "deploy", "number": 31,
+    "branch": "main" | null, "commit": "feat: ship it", "head": "3f9c…40 hex", "actor": "ana" | null,
+    "event": "push" | null, "created": instant | null, "can_approve": true,
+    "environments": [{"id": 7, "name": "production", "url": "https://…" | null, "can_approve": true,
+                      "wait_timer": 0, "reviewers": ["jane", "team:ops"]}]
+  }],
+  "can_act": true, "repos": 12, "errors": ["acme/other: GitHub HTTP 403: …"], "fetched": instant
+}
+```
+
+- `id` is `d_` and 8 hex characters of the run's link's sha1. `space` is the run's (kind
+  `build`, §3). `commit` is the head commit's first line, `head` its sha.
+- `can_approve` on an environment is GitHub's `current_user_can_approve` for the token's user:
+  only the reviewers the environment names (a user, or a member of a team it names) may review
+  it. `reviewers` lists them (`team:<slug>` for a team). A run is listed even when the user may
+  not review it, with `can_approve: false`.
+- A repository GitHub refused or did not answer is in `errors`, and its runs are left out.
+
+`POST /dev/deployments/{id}/review` (needs `HUB_GITHUB_ACTIONS`):
+`{"head": "<the run's head sha shown>", "state": "approved" | "rejected", "comment"?: string
+(≤1000), "environments"?: [7]}` (default: every environment of the run the user may review)
+→ `{"state", "environments": [7]}`.
+
+- Order of the answers: `404` for an id no listing holds (read again once), `503 disabled`
+  without the actions switch, `422` (`head`, `state`, `comment`, `environments`; a comment that
+  looks like a key or a token is refused), then the run as GitHub shows it now: `409
+  head_moved` when its head is not `head`, `409 not_waiting` when it no longer waits, `409
+  not_reviewer` (naming each environment's reviewers) when the user may not review an
+  environment asked, or any; then GitHub's own `409 host_refused` or `502 upstream`.
+- The review is GitHub's `POST /repos/{o}/{r}/actions/runs/{run}/pending_deployments` with the
+  environments, the state and the comment; GitHub records it in the user's name.
+- **The push.** With `HUB_PUSH` and the GitHub poll on (`HUB_GITHUB_POLL_SECONDS`), the server
+  reads the list at each poll interval and pushes `deploy.waiting` (§11.3) for each run with an
+  environment the user may review, once per run and set of environments. Through the relay
+  (§11.4), the relay must know the kind: one of this release or later.
 
 ## 8. Sessions
 
@@ -2166,11 +2313,23 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
 
 ```json
 {"about": {"kind": "pr" | "build", "id": "widgets-412-ab12cd34"},
- "topic": "ci" | "comment" | "conflict",
+ "topic": "ci" | "comment" | "conflict" | "hunk",
  "check"?: "build",            // ci on a PR: a check's `name` as GET /dev gives it; default the first failed one
- "comment"?: "new comment by Jane on src/a.py: …"}  // comment: the Change's `text` as GET /dev gave it,
+ "comment"?: "new comment by Jane on src/a.py: …",  // comment: the Change's `text` as GET /dev gave it,
                                // only to pick the comment: its words are the record's, never the app's
+ "hunk"?: {"path": "src/app.py", "index": 1, "head": "3f9c…"}, // hunk: as GET /dev/prs/{id}/files gave it
+ "question"?: "Why is x 2 now?"}  // hunk: the user's own words (≤2000, line breaks kept); none: explain it
 ```
+
+Topic `hunk` (with `dev_pr_files` too; an older server answers `422` on `topic`) asks the
+PR's session about one hunk of its diff. The server reads the files again (§7.1's 5 minutes
+apply) and refuses with `409 head_moved` when the PR's head is no longer the `head` the app
+showed, so a push in between is never answered about. The message says to answer only: change
+no file, commit, push or post nothing. The answer adds `"permission_mode": "plan"`, which the
+app passes to `/send` or `/start`: in plan mode Claude Code reads and answers but edits no file
+and runs nothing that writes, so the turn cannot change the repository. An app that does not
+know the field sends in the default mode, where the message's own words still ask for no
+change.
 
 ```json
 {
@@ -2181,7 +2340,8 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
   "start": {"machine": "mac", "repo": "widgets", "branch": "fix/x" | null} | null, // else: a new session there
   "reason": null | "no_computer" | "no_folder" | "no_branch", // why both are null
   "can_send": true,
-  "refusal": null | "untrusted_pairing" | "no_passkey" | "passkey_required" // §8.4's bar for send
+  "refusal": null | "untrusted_pairing" | "no_passkey" | "passkey_required", // §8.4's bar for send
+  "permission_mode"?: "plan"    // topic hunk only: the mode to send it in
 }
 ```
 
@@ -2202,6 +2362,10 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
   - `ci` on a pipeline run (`kind: "build"`, which takes no other topic): the run's link,
     status and branch, the pipeline, the commit and the failed steps with their errors, as
     `GET /dev/builds/{id}` gives them.
+  - `hunk`: the new lines it covers and the head commit, then the user's question (or the
+    ask to explain the change), then, as data, the file, the hunk's section line and its
+    code in a `diff` fence (at most 200 lines and 12 000 characters, redacted whole, backticks
+    turned into `'`).
 - **The session** is the newest whose `branch` is the PR's source branch (the run's branch)
   and whose repository is the PR's, on a computer that is `ready` (§8.4): its `repo` is
   the repository's name, or a folder a session opened a pull request of that repository
@@ -2213,9 +2377,11 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
 - `can_send` and `refusal` say whether this device may send (§8.4: a trusted native app,
   or a browser with a live passkey check); the draft is readable either way.
 - **Errors**: `404` for an unknown PR, run or check, or a comment the PR's record does not
-  hold (a line read since still names its comment: the app reads a PR it opens); `409
-  nothing_to_send` when the PR has no conflict, the check or the run did not
-  fail, or no check failed; `422` (`about`, `kind`, `topic`, `check`, `comment`) for a
+  hold (a line read since still names its comment: the app reads a PR it opens), or a hunk
+  no longer in the files; `409 nothing_to_send` when the PR has no conflict, the check or the
+  run did not fail, or no check failed; `409 head_moved` for a hunk read at another head, and
+  §7.1's errors of the files for a hunk (`not_github`, `disabled`, `host_refused`,
+  `upstream`); `422` (`about`, `kind`, `topic`, `check`, `comment`, `hunk`, `question`) for a
   malformed request, and `topic` other than `ci` on a run.
 
 ## 9. Guides, workouts, meals
@@ -2499,7 +2665,7 @@ sent.
   "locale": "en-US",
   "categories": {"pr_attention": true, "pr_comment": true, "pr_ready": true,
                  "pr_final": true, "review_requested": true, "run_failed": true,
-                 "issue_updated": true, "handoff_new": true, "handoff_needs_you": true,
+                 "deploy_waiting": true, "issue_updated": true, "handoff_new": true, "handoff_needs_you": true,
                  "handoff_done": true, "reminder_due": true, "meal_estimated": false,
                  "chat_reply": true, "chat_proposal": true, "session_prompt": true},
   "hide_titles": false,
@@ -2573,6 +2739,7 @@ sent.
 | A PR reaches a final state (once) | `pr.final` | passive |
 | A new entry in the review requests | `review.requested` | active |
 | A watched run fails (not acked) | `run.failed` | active |
+| A GitHub deployment waits for the user's review (§7.5), found by the server's poll | `deploy.waiting` | time-sensitive |
 | A followed issue gets a change line | `issue.updated` | passive |
 | A new handoff not written by this device's machine | `handoff.new` | active |
 | A run note turns `needs-you` or `failed` | `handoff.needs_you` | time-sensitive |
@@ -2704,8 +2871,11 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /handoffs/{id}/assistant`, `POST /handoffs/{id}/scope` | `app` | §6.2 |
 | `POST /handoffs/{id}/launch`, `GET /handoff-key` (with `HUB_SIGNING`) | `app` | §6.2 |
 | `GET /dev`, `GET /dev/builds/{id}`, `GET /dev/prs/{id}/checks/{name}` | `app` | §7.1 |
+| `GET /dev/prs/{id}/files` (feature `dev_pr_files`) | `app` | §7.1 |
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
+| `GET /dev/prs/{id}/conversation`, `POST /dev/prs/{id}/comments`, `/reactions`, `/ready`, `/state` (feature `dev_pr_actions`) | `app` | §7.4 |
+| `GET /dev/deployments`, `POST /dev/deployments/{id}/review` (feature `dev_deployments`) | `app` | §7.5 |
 | `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |

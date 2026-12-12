@@ -613,6 +613,50 @@ branch, else why no computer can take it. Nothing leaves before "Envoyer"; one k
 text, so a double tap queues once. A device paired with a browser's code sees why it
 cannot send.
 
+**Fichiers modifiés** (`doc.text.magnifyingglass`, with the hub's `dev_pr_files`, API §7.1;
+GitHub PRs only). A row under the CI, with the file count once read, pushes the files
+screen: one card per file (status mark and word, path in monospaced, "avant : …" for a
+rename, "+3 −2" in the diff colours), unfolding to its hunks. A short PR (3 files or
+fewer) opens unfolded. A hunk shows its `@@` header, then its lines in monospaced,
+scrolled sideways, with the old and new line numbers the app counts from the header;
+added lines tinted green, removed red, each read as "Ligne 12 ajoutée" by VoiceOver. A
+binary or too large file says GitHub shows no diff; a cut file or list says the rest is
+on GitHub, with "Ouvrir sur GitHub" under the list. Pull to refresh, "Recharger les
+fichiers" in the toolbar. On an open PR, with `dev_to_session` too, each hunk offers
+"Expliquer" and "Demander…" (a short sheet for the question, then "Continuer"): both open
+*Envoyer à la session* with the topic `hunk`, which names the file and its lines, quotes
+the question, and says the session answers in plan mode and changes nothing; the message
+is sent with the draft's `permission_mode`. A push since the files were read
+(`409 head_moved`) says "La PR a reçu un push depuis : recharge ses fichiers." with
+"Recharger les fichiers".
+
+**Conversation** (with the hub's `dev_pr_actions`, API §7.4; GitHub PRs only). A section
+under "Fichiers modifiés", read again when the PR moves: "Cette PR est un brouillon." when
+it is one, then the threads in the order they started. A review thread opens with its
+place in monospaced ("src/a.py, ligne 12 · obsolète"), then its comments, replies indented;
+a conversation comment stands alone. Each comment: author (semibold), "bot", relative time,
+the text as plain quoted lines (never markdown, links not live), its reaction counts as
+small capsules ("👍 2", read "Pouce levé : 2"). Where the server may act (`can_act`):
+"Répondre" under a review thread, "Commenter" and "Réagir à la PR" under the list, and a
+`face.smiling` menu on each comment with GitHub's eight reactions, each read by its name.
+Without it: "Lecture seule : les actions sur GitHub sont coupées sur le serveur." The comment
+sheet ("Commenter sur GitHub", "Répondre sur GitHub") names what it answers, holds the text
+(10 000 characters at most) and "Publier"; its footnote says it is posted on GitHub as you,
+at commit `3f9c012`, and refused if a push comes in between. One key per text. A push in
+between (`409 head_moved`) says inline "La PR a reçu un push entre-temps : rien n’a été
+fait. Regarde-la de nouveau.", reloads the conversation, and a reply or a comment takes the
+new commit for another try; a reaction or a menu action says it in a toast. On the files
+screen of an open PR, a line's numbers (tinted) and its context menu offer "Commenter cette
+ligne": the new line number, or a removed line's old number on the left side, at the files'
+head commit. Every success shows a toast and reads the conversation and the list again.
+
+**Ready, draft, close, reopen.** On an open PR where the server may act, the menu gains a
+section: "Marquer prête pour revue" (`eye`) on a draft, else "Repasser en brouillon"
+(`pencil.circle`), then "Fermer la PR" (`xmark.circle`, destructive). A PR closed lately
+without being merged offers "Rouvrir la PR" in its `ellipsis` menu. Each asks first, the
+dialog naming the PR and the commit: "Fermer widgets #412 sans la fusionner, au commit
+3f9c012 ?"
+
 **Sheets**
 
 - *Acquitter*: optional "Jusqu'au" date, optional note, toggle "Créer aussi un rappel".
@@ -669,6 +713,8 @@ of the PR and run details, and the palette's actions (⌘Return), use these word
   3. The generated text, editable, its steps written for the option picked; then
      "Copier le prompt". PR data is sanitised by the server before it enters the text.
 - *Approuver / Fusionner / Relancer*: confirmation dialog naming the PR and target.
+- *Prête pour revue / Brouillon / Fermer / Rouvrir*: confirmation dialog naming the PR and
+  its head commit (7 characters); "Fermer la PR" is destructive.
 
 **Azure DevOps PRs.** Approuver, Fusionner and Relancer are hidden in v1 (§18): they appear
 neither in the action bar, nor in the menu, nor as a swipe. A caption says "Depuis le
@@ -690,6 +736,24 @@ the sync repo). Under the header: "Azure DevOps · vu par le PC il y a 3 h."
   "demandé par", then steps grouped by job with a state mark; failed steps unfold their
   error lines. Actions: Relancer (dialog), Acquitter, Acquitter avec une note… (§6.3),
   Diagnostiquer avec Claude…, Ouvrir. Empty: "Aucun pipeline récent."
+- **Déploiements en attente** (with the hub's `dev_deployments`, API §7.5; GitHub only): a
+  section at the top of Pipelines while some run waits on a protected environment. Row:
+  attention glyph when the user may review it (else waiting), "deploy #31", context
+  "`widgets` · `main` · Attend ta revue · production" ("Attend la revue de jane, team:ops"
+  when the user is not a reviewer), age. Detail (`hub://deployment/<id>`): "Ce déploiement
+  attend ta revue." (or who it waits for), "Lancé il y a 12 min"; "Environnements", each with
+  "Tu peux le relire" or "Relecteurs : …" and "minuterie de 5 min"; Infos (pipeline, branch,
+  commit as `3f9c012 · title`, trigger, "Lancé par"); caption "GitHub seulement : les
+  approbations d’Azure DevOps ne sont pas lues." Where the user may review and the server
+  may act: "Approuver" (prominent) in the bar, "Refuser" (destructive) in the menu, each
+  opening a sheet that is itself the confirmation: "Approuver widgets · deploy vers
+  production, au commit 3f9c012 ?", an optional comment (1 000 characters), the footnote
+  "Envoyé à GitHub à ton nom. Refusé si un push arrive entre-temps." It sends the head shown
+  and the environments the user may review, one key per text. Refusals are said inline: a
+  push in between, "Ce déploiement n’attend plus…", "Tu n’es pas relecteur…" naming who is,
+  actions off on the server. A success shows "Déploiement vers production approuvé" (or
+  refusé) and reads the list again. Not a reviewer: who may, no action. `can_act` false: "Les
+  actions sur GitHub sont coupées sur le serveur : relis-le sur GitHub."
 - **Issues** (GitHub only): grouped by repo. Row: title, context "`acme/widgets#9` ·
   3 commentaires", labels as small capsules, unread dot. Change lines: "nouveau
   commentaire de Jane", "fermée (non planifiée)", "rouverte", "étiquette bug". Detail:
@@ -1997,6 +2061,7 @@ clears its notification on the others (silent push).
 | `pr.final` | Pro | "widgets #412 fusionnée" | none | passive |
 | `review.requested` | Pro | "Revue demandée" / "Jane · widgets #77" | Ouvrir | active |
 | `run.failed` | Pro | "Pipeline échoué" / "widgets · deploy · main" | Ouvrir · Acquitter · Envoyer à la session | active |
+| `deploy.waiting` (with `dev_deployments`) | Pro | "Déploiement en attente de ta revue" / "widgets · deploy · production" | Ouvrir (the deployment; the review is a tap there) | time-sensitive |
 | `issue.updated` | Pro | "widgets #9" / "Nouveau commentaire de Jane" | Ouvrir · Ne plus suivre | passive |
 | `handoff.new` | Pro | "Handoff de windows" / title | Ouvrir | active |
 | `handoff.needs_you` | Pro | "windows attend ta réponse" / title | Répondre (text input) · Ouvrir | time-sensitive |

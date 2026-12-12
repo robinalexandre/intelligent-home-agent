@@ -69,6 +69,31 @@ final class HubCapabilities {
     /// The live model's, for the action builders that hold no model (a row's menu).
     static var sendingToSessions: Bool { current?.sendsToSessions ?? false }
 
+    /// "Fichiers modifiés" on a GitHub PR: the hub lists `dev_pr_files` (hub-api.md §7.1).
+    var readsPullRequestFiles: Bool {
+        (about?.readsPullRequestFiles ?? false) && offers(HubFeature.dev)
+    }
+
+    /// "Expliquer" and "Demander…" on a hunk: the files, and the sessions to send to.
+    var asksAboutHunks: Bool { sendsToSessions && readsPullRequestFiles }
+
+    static var readingPullRequestFiles: Bool { current?.readsPullRequestFiles ?? false }
+    static var askingAboutHunks: Bool { current?.asksAboutHunks ?? false }
+
+    /// A GitHub PR's conversation, and reply, comment, react, ready or draft, close and reopen:
+    /// the hub lists `dev_pr_actions` (hub-api.md §7.4).
+    var actsOnPullRequests: Bool {
+        (about?.actsOnPullRequests ?? false) && offers(HubFeature.dev)
+    }
+
+    static var actingOnPullRequests: Bool { current?.actsOnPullRequests ?? false }
+
+    /// The GitHub deployments waiting for a review, at the top of Pipelines: the hub lists
+    /// `dev_deployments` (hub-api.md §7.5).
+    var reviewsDeployments: Bool {
+        (about?.reviewsDeployments ?? false) && offers(HubFeature.dev)
+    }
+
     /// What the notification buttons may offer: `dev_to_session` only where it is listed.
     func offersButton(_ feature: HubFeature) -> Bool {
         feature == .devToSession ? sendsToSessions : offers(feature)
@@ -193,6 +218,8 @@ extension Route {
     var features: [HubFeature] {
         switch self {
         case .today, .hub, .timers, .search, .onboarding: []
+        case .dev(.pullRequestFiles): [.dev, .devPrFiles]
+        case .dev(.deployment): [.dev, .devDeployments]
         case .dev: [.dev]
         case .reminders(.sendToAssistant): [.reminders, .requests]
         case .reminders: [.reminders]

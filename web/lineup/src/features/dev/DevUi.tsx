@@ -5,12 +5,13 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { DraftKind, DraftMode } from '../../api/delegate';
-import type { SessionDraftRequest } from '../../api/sessionFeedback';
+import type { CommentBody, Deployment } from '../../api/dev';
+import type { HunkRef, SessionDraftRequest } from '../../api/sessionFeedback';
 import type { Space } from '../../api/types';
 import { ConfirmDialog } from './components';
 import { DelegateSheet } from './DelegateSheet';
 import { SessionSheet } from './SessionSheet';
-import { AckSheet, ParkSheet } from './sheets';
+import { AckSheet, AskHunkSheet, CommentSheet, DeploymentReviewSheet, ParkSheet } from './sheets';
 import { useDevActions } from './useDev';
 
 export type DevSheet =
@@ -19,6 +20,9 @@ export type DevSheet =
   | { kind: 'park'; prId: string; ref: string }
   | { kind: 'delegate'; about: { kind: DraftKind; id: string }; mode: DraftMode; space?: Space | undefined }
   | { kind: 'toSession'; request: SessionDraftRequest }
+  | { kind: 'askHunk'; prId: string; hunk: HunkRef }
+  | { kind: 'comment'; prId: string; subject: string; body: Omit<CommentBody, 'text'> }
+  | { kind: 'deployReview'; deployment: Deployment; state: 'approved' | 'rejected' }
   | { kind: 'confirm'; title: string; button: string; destructive?: boolean; onConfirm: () => void };
 
 interface DevUiValue {
@@ -59,6 +63,25 @@ export function DevUiProvider({ children }: { children: ReactNode }) {
       case 'toSession':
         shown = <SessionSheet request={sheet.request} onClose={close} />;
         break;
+      case 'comment':
+        shown = <CommentSheet prId={sheet.prId} subject={sheet.subject} body={sheet.body} onClose={close} />;
+        break;
+      case 'deployReview':
+        shown = <DeploymentReviewSheet deployment={sheet.deployment} state={sheet.state} onClose={close} />;
+        break;
+      case 'askHunk': {
+        const { prId, hunk } = sheet;
+        shown = (
+          <AskHunkSheet
+            path={hunk.path}
+            onCancel={close}
+            onNext={(question) =>
+              setSheet({ kind: 'toSession', request: { about: { kind: 'pr', id: prId }, topic: 'hunk', hunk, question } })
+            }
+          />
+        );
+        break;
+      }
       case 'confirm':
         shown = (
           <ConfirmDialog

@@ -392,6 +392,11 @@ public enum Routes {
             .get("/dev/prs/\(segment(id))/checks/\(segment(name))")
         }
 
+        /// A GitHub PR's changed files and their hunks, read at its head (feature `dev_pr_files`).
+        public static func files(pr id: String) -> Endpoint<PullRequestFiles> {
+            .get("/dev/prs/\(segment(id))/files")
+        }
+
         public static func markRead(pr id: String) -> Endpoint<PRResponse> { .send(.post, "/dev/prs/\(segment(id))/read") }
 
         /// Carries an `Idempotency-Key`: an ack with `reply` writes a handoff reply once.

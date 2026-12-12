@@ -46,6 +46,23 @@ struct NotificationCategoryTests {
         #expect(NotificationCategory.timerDone.actions == [.stopTimer, .addMinute])
     }
 
+    /// A deployment waiting for the user's review only opens: the review sheet names the
+    /// environments and the commit before anything is sent. It needs the hub's `dev_deployments`.
+    @Test func aWaitingDeploymentOpensItsReview() {
+        #expect(PushKind(rawValue: "deploy.waiting") == .deployWaiting)
+        #expect(PushKind.deployWaiting.category == .deployWaiting && PushCategory.deployWaiting.isOnByDefault)
+        #expect(NotificationCategory(kind: .deployWaiting) == .deployWaiting)
+        #expect(NotificationCategory.deployWaiting.actions == [.open] && NotificationCategory.deployWaiting.space == .pro)
+        #expect(NotificationCategory.deployWaiting.feature == .devDeployments)
+        #expect(NotificationCategory.deployWaiting.actions(offering: { $0 != .devDeployments }).isEmpty)
+        #expect(PushKind.deployWaiting.refreshedList == .dev)
+        guard case .open(let url) = NotificationActionPlanner().plan(.open, payload: payload(.deployWaiting, "d_1a2b3c4d")) else {
+            Issue.record("Ouvrir opens the deployment")
+            return
+        }
+        #expect(url?.absoluteString == "hub://deployment/d_1a2b3c4d")
+    }
+
     @Test func buttonsAreInFrenchAndIdentifiersAreUnique() {
         #expect(NotificationAction.done.title == "Fait")
         #expect(NotificationAction.acknowledgeUntilTomorrow.title == "Reporter à demain")
@@ -73,6 +90,8 @@ struct NotificationCategoryTests {
         #expect(payload(.reminderDue, "2026-11-20-appeler").openURL?.absoluteString == "hub://reminder/2026-11-20-appeler")
         #expect(payload(.reviewRequested, "widgets-77").openURL?.absoluteString == "hub://review/widgets-77")
         #expect(payload(.mealEstimated, "2026-11-26").openURL?.absoluteString == "hub://meals/2026-11-26")
+        #expect(payload(.deployWaiting, "d_1a2b3c4d").openURL?.absoluteString == "hub://deployment/d_1a2b3c4d")
+        #expect(payload(.deployWaiting, "x", url: "hub://deployment/d_1a2b3c4d").openURL?.absoluteString == "hub://deployment/d_1a2b3c4d")
         #expect(payload(.prAttention, nil).openURL == nil)
         #expect(payload(.prAttention, "x", url: "https://evil.example").openURL?.absoluteString == "hub://pr/x")
     }

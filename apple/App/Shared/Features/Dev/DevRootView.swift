@@ -18,6 +18,8 @@ struct DevRootView: View {
             PullRequestDetailView(id: id).id(route)
         case .checkSteps(let pullRequest, let check):
             CheckDetailView(pullRequest: pullRequest, check: check).id(route)
+        case .pullRequestFiles(let id):
+            PullRequestFilesView(id: id).id(route)
         case .reviews:
             ReviewListView()
         case .review(let id):
@@ -26,6 +28,8 @@ struct DevRootView: View {
             PipelineListView()
         case .run(let id):
             RunDetailView(id: id).id(route)
+        case .deployment(let id):
+            DeploymentDetailView(id: id).id(route)
         case .issues:
             IssueListView()
         case .issue(let id):

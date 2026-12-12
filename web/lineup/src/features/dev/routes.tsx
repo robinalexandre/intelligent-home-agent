@@ -9,6 +9,7 @@ export const devRoutes: RouteObject[] = [
   { path: DEEP_LINKS.review, element: <DevScreen kind="review" /> },
   { path: PAGES.pipelines, element: <DevScreen kind="run" /> },
   { path: DEEP_LINKS.run, element: <DevScreen kind="run" /> },
+  { path: DEEP_LINKS.deployment, element: <DevScreen kind="run" deployment /> },
   { path: PAGES.issues, element: <DevScreen kind="issue" /> },
   { path: DEEP_LINKS.issue, element: <DevScreen kind="issue" /> },
 ];

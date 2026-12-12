@@ -44,6 +44,7 @@ function installFlush(): void {
 
 export function failureMessage(error: unknown): string {
   if (!isHubError(error)) return commonCopy.state.sendFailed;
+  if (error.body?.code === 'head_moved') return devCopy.conversation.headMoved;
   switch (error.code) {
     case 'offline':
     case 'timeout':

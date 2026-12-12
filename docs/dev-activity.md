@@ -128,6 +128,24 @@ merge is refused unless the PR waits for the merge, whatever the token could byp
 names the commit it read so a push in between makes GitHub refuse it. GitLab and Azure
 DevOps actions are not built yet: their switch is kept for when they are.
 
+A GitHub PR also shows its conversation: the comments and review threads as GitHub has them
+now. With actions allowed you can reply in a review thread, add a comment to the
+conversation or to a line of its files, add a reaction, mark it ready for review or back to
+draft, and close or reopen it. Each is one tap, with a confirmation for the ones that change
+the PR's state, and carries the head commit the app showed: a push in between and the server
+refuses, nothing done ([hub-api.md §7.4](hub-api.md#74-a-pull-requests-conversation-and-its-actions-github-only)).
+GitHub only: Azure DevOps and GitLab PRs show none of these.
+
+**Deployments waiting for you.** A GitHub Actions run deploying to a protected environment
+waits for one of the reviewers the environment names. Lineup lists those runs in the
+repositories you follow for CI, with what they deploy (workflow, branch, commit), and, when
+GitHub says you are one of the reviewers, lets you approve or reject them with a comment,
+after a confirmation; the run's head commit goes with it, so a push in between is refused.
+Others' runs show who may review them. With pushes on, a deployment you may review is pushed
+once ([hub-api.md §7.5](hub-api.md#75-deployments-waiting-for-a-review-github-only)). GitHub
+only; verified against recorded GitHub answers only. Verified against recorded GitHub
+answers only; the GraphQL calls for ready and draft were never run against GitHub from here.
+
 ## Sending a failure to the PR's session
 
 With coding sessions driven from the app ([sessions.md](sessions.md#from-the-app)), a
@@ -140,6 +158,17 @@ on for it, or offers to start one there. You read the message, may change it, an
 nothing goes to a session without your tap, and the hosts are asked nothing more than the
 check's log and the comment's lines, once
 ([hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)).
+
+## A GitHub PR's files, and a question about a change
+
+A GitHub PR shows "Files changed": each file's diff at the PR's head commit, read on GitHub
+with the server's token when you open it (no poll reads them; the first 300 files, capped
+lines). On any hunk, "Explain" and "Ask…" prepare a message for the PR's session: the file,
+the lines, the code (redacted, as data) and your question, telling it to answer only. It is
+sent in plan mode, where Claude Code reads and answers but changes no file, and only on your
+tap; its answer comes back in the session's transcript. A push between reading the files and
+asking is refused: read the files again. Azure DevOps and GitLab PRs have no files view
+([hub-api.md §7.1](hub-api.md#71-read)). Verified against recorded GitHub answers only.
 
 ## Azure DevOps
 

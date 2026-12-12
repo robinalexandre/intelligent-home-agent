@@ -790,3 +790,118 @@ button.dev-run-step__line:hover {
   font-weight: 600;
   color: var(--label-secondary);
 }
+
+/* A PR's changed files: one block per hunk, old and new line numbers, added and removed tinted. */
+.dev-files__summary,
+.dev-files__moved {
+  margin: 0;
+  color: var(--label-secondary);
+}
+.dev-files__counts {
+  white-space: nowrap;
+}
+.dev-hunk {
+  margin-top: var(--space-s);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--fill-quaternary);
+}
+.dev-hunk__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-m);
+  background: var(--fill-tertiary);
+}
+.dev-hunk__range {
+  font-size: var(--text-caption);
+  color: var(--label-secondary);
+  overflow-wrap: anywhere;
+}
+.dev-hunk__actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+.dev-diff {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: var(--text-caption);
+  line-height: 1.5;
+}
+.dev-diff__number {
+  min-width: 3ch;
+  padding: 0 var(--space-xs);
+  text-align: right;
+  color: var(--label-tertiary);
+  user-select: none;
+  vertical-align: top;
+}
+.dev-diff__text {
+  width: 100%;
+  padding: 0 var(--space-m) 0 var(--space-xs);
+  white-space: pre;
+}
+.dev-diff__line--add {
+  background: color-mix(in srgb, var(--status-ok-text) 12%, transparent);
+}
+.dev-diff__line--del {
+  background: color-mix(in srgb, var(--status-attention-text) 12%, transparent);
+}
+.dev-diff__comment {
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+
+/* A PR's conversation: threads, comments, reactions. */
+.dev-thread {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-m);
+}
+.dev-thread__place {
+  margin: 0;
+  color: var(--label-secondary);
+  overflow-wrap: anywhere;
+}
+.dev-thread__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-s);
+  padding: var(--space-s) var(--space-m);
+}
+.dev-comment__head,
+.dev-comment__text {
+  margin: 0;
+}
+.dev-comment__author {
+  font-weight: 600;
+}
+.dev-comment__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dev-comment__reactions,
+.dev-reaction-picker,
+.dev-reaction-picker__choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.dev-reaction {
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--fill-tertiary);
+  font-size: var(--text-caption);
+}
+.dev-diff__line--note .dev-diff__text {
+  font-style: italic;
+  color: var(--label-secondary);
+}

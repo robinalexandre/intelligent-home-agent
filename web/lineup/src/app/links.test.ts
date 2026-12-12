@@ -75,6 +75,7 @@ describe('deep links', () => {
       ['pr', paths.pr('a b'), 'hub://pr/a%20b'],
       ['review', paths.review('r1'), 'hub://review/r1'],
       ['run', paths.run('b_1'), 'hub://run/b_1'],
+      ['deployment', paths.deployment('d_1a2b3c4d'), 'hub://deployment/d_1a2b3c4d'],
       ['issue', paths.issue('i1'), 'hub://issue/i1'],
       ['reminder', paths.reminder('x'), 'hub://reminder/x'],
       ['handoff', paths.handoff('h'), 'hub://handoff/h'],

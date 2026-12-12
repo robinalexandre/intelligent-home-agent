@@ -28,6 +28,39 @@ struct SessionMessagesTests {
         #expect((run["about"] as? [String: String])?["kind"] == "build" && run["topic"] as? String == "ci")
     }
 
+    @Test("A hunk names its file, index and head; the question goes only when there is one, line breaks kept")
+    func hunkRequest() throws {
+        let hunk = SessionMessageDraftRequest.Hunk(path: "src/app.py", index: 1, head: "0123abcd")
+        let explain = json(Routes.SessionMessages.draft(.hunk(hunk, pr: "p")).body)
+        #expect(explain as NSDictionary == [
+            "about": ["kind": "pr", "id": "p"], "topic": "hunk",
+            "hunk": ["path": "src/app.py", "index": 1, "head": "0123abcd"],
+        ])
+        #expect(json(Routes.SessionMessages.draft(.hunk(hunk, pr: "p", question: "  \n ")).body)["question"] == nil)
+        let asked = json(Routes.SessionMessages.draft(.hunk(hunk, pr: "p", question: " Why x?\nAnd y? \n")).body)
+        #expect(asked["question"] as? String == "Why x?\nAnd y?")
+        let long = SessionMessageDraftRequest.hunk(hunk, pr: "p", question: String(repeating: "é", count: 2_500))
+        #expect(long.question?.unicodeScalars.count == SessionMessageLimits.question)
+
+        // The other topics are encoded as before: no hunk, no question.
+        let conflict = try HubJSON.encode(SessionMessageDraftRequest.conflict(pr: "p"))
+        #expect(String(decoding: conflict, as: UTF8.self) == #"{"about":{"id":"p","kind":"pr"},"topic":"conflict"}"#)
+    }
+
+    @Test("A hunk's draft asks for plan mode, and send and start carry it; the others carry none")
+    func permissionMode() throws {
+        let body = #"{"topic": "hunk", "text": "Explain this hunk.", "start": {"machine": "mac"}, "permission_mode": "plan"}"#
+        let draft = try HubJSON.decode(SessionMessageDraft.self, from: Data(body.utf8))
+        #expect(draft.topic == .hunk && draft.permissionMode == "plan" && draft.isReadOnly)
+        #expect(try HubJSON.decode(SessionMessageDraft.self, from: Data(#"{"text": "t"}"#.utf8)).permissionMode == nil)
+
+        let send = Routes.SessionMessages.send(SessionMessageSend(sessionID: "3f2a", text: "Q", permissionMode: "plan"), idempotencyKey: "k")
+        #expect(json(send.body) as NSDictionary == ["session_id": "3f2a", "text": "Q", "permission_mode": "plan"])
+        let start = Routes.SessionMessages.start(
+            SessionMessageStart(machine: "mac", repo: nil, branch: "feat/x", text: "Q", permissionMode: "plan"), idempotencyKey: "k")
+        #expect(json(start.body) as NSDictionary == ["machine": "mac", "branch": "feat/x", "text": "Q", "permission_mode": "plan"])
+    }
+
     @Test("Send and start carry the sheet's one key, so a second tap queues nothing more")
     func sendAndStart() {
         let send = Routes.SessionMessages.send(SessionMessageSend(sessionID: "3f2a", text: "Fix it"), idempotencyKey: "k-1")

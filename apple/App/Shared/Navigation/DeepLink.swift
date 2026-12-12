@@ -119,6 +119,7 @@ enum DeepLink: Hashable, Sendable {
         case "pr": self = .route(.dev(.pullRequest(id: id)))
         case "review": self = .route(.dev(.review(id: id)))
         case "run": self = .route(.dev(.run(id: id)))
+        case "deployment": self = .route(.dev(.deployment(id: id)))
         case "issue": self = .route(.dev(.issue(id: id)))
         case "reminder": self = .route(.reminders(.detail(id: id)))
         case "handoff": self = .route(.handoffs(.detail(id: id)))
@@ -155,6 +156,7 @@ enum DeepLink: Hashable, Sendable {
         case .dev(.pullRequest(let id)): components.host = "pr"; components.path = "/\(id)"
         case .dev(.review(let id)): components.host = "review"; components.path = "/\(id)"
         case .dev(.run(let id)): components.host = "run"; components.path = "/\(id)"
+        case .dev(.deployment(let id)): components.host = "deployment"; components.path = "/\(id)"
         case .dev(.issue(let id)): components.host = "issue"; components.path = "/\(id)"
         case .reminders(.detail(let id)): components.host = "reminder"; components.path = "/\(id)"
         case .handoffs(.detail(let id)): components.host = "handoff"; components.path = "/\(id)"

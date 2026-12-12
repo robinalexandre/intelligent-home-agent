@@ -242,6 +242,39 @@ export interface CheckJob {
   fetched: Instant | null;
 }
 
+/** One hunk of a file's diff; each line keeps its mark (` `, `+`, `-` or `\`). */
+export interface DiffHunk {
+  index: number;
+  old_start: number;
+  old_lines: number;
+  new_start: number;
+  new_lines: number;
+  section: string;
+  lines: string[];
+}
+
+export interface ChangedFile {
+  path: string;
+  previous_path: string | null;
+  status: string;
+  additions: number;
+  deletions: number;
+  hunks: DiffHunk[];
+  /** A binary file, or one GitHub gives no diff for. */
+  no_patch: boolean;
+  truncated: boolean;
+}
+
+/** `GET /dev/prs/{id}/files` (feature `dev_pr_files`): a GitHub PR's files at its head commit. */
+export interface PullRequestFiles {
+  head: string;
+  base: string;
+  files: ChangedFile[];
+  changed_files: number;
+  truncated: boolean;
+  fetched: Instant | null;
+}
+
 const enc = encodeURIComponent;
 
 // --- Reads ---------------------------------------------------------------------------------
@@ -286,6 +319,15 @@ export function checkJobQuery(client: HubClient, prId: string, name: string, sta
     queryKey: ['dev', 'check', prId, name, state] as const,
     queryFn: () => client.request<CheckJob>(`/dev/prs/${enc(prId)}/checks/${enc(name)}`),
     staleTime: 20_000,
+  });
+}
+
+export function prFilesQuery(client: HubClient, prId: string, updated: string) {
+  return queryOptions({
+    // The PR's `updated` is in the key: a push reads its files again.
+    queryKey: ['dev', 'files', prId, updated] as const,
+    queryFn: () => client.request<PullRequestFiles>(`/dev/prs/${enc(prId)}/files`),
+    staleTime: 60_000,
   });
 }
 
@@ -427,4 +469,138 @@ export function rerunCheck(client: HubClient, id: string, name: string, key = ne
 
 export function rerunBuild(client: HubClient, id: string, key = newIdempotencyKey()) {
   return client.request<BuildAnswer>(`/dev/builds/${enc(id)}/rerun`, { method: 'POST', idempotencyKey: key });
+}
+
+// --- A GitHub PR's conversation and its actions (§7.4, feature `dev_pr_actions`) ------------
+
+export const REACTIONS = ['+1', '-1', 'laugh', 'confused', 'heart', 'hooray', 'rocket', 'eyes'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export interface PrComment {
+  id: string;
+  kind: 'issue' | 'review';
+  author: string;
+  bot: boolean;
+  text: string;
+  at: Instant | null;
+  url: string | null;
+  file: string | null;
+  line: number | null;
+  start_line: number | null;
+  side: 'LEFT' | 'RIGHT' | null;
+  reply_to: string | null;
+  outdated: boolean;
+  reactions: Partial<Record<string, number>>;
+}
+
+export interface Conversation {
+  head: string;
+  state: 'open' | 'closed' | 'merged';
+  draft: boolean;
+  author: string;
+  me: string | null;
+  can_act: boolean;
+  comments: PrComment[];
+  truncated: boolean;
+  fetched: Instant | null;
+}
+
+export function conversationQuery(client: HubClient, prId: string, updated: string) {
+  return queryOptions({
+    queryKey: ['dev', 'conversation', prId, updated] as const,
+    queryFn: () => client.request<Conversation>(`/dev/prs/${enc(prId)}/conversation`),
+    staleTime: 15_000,
+  });
+}
+
+export interface CommentBody {
+  head: string;
+  text: string;
+  reply_to?: string;
+  path?: string;
+  line?: number;
+  side?: 'LEFT' | 'RIGHT';
+}
+
+export function postComment(client: HubClient, id: string, body: CommentBody, key = newIdempotencyKey()) {
+  return client.request<{ comment: PrComment | null }>(`/dev/prs/${enc(id)}/comments`, { method: 'POST', body, idempotencyKey: key });
+}
+
+export function postReaction(client: HubClient, id: string, head: string, on: string, content: Reaction, key = newIdempotencyKey()) {
+  return client.request<{ reaction: { on: string; content: Reaction } }>(`/dev/prs/${enc(id)}/reactions`, {
+    method: 'POST',
+    body: { head, on, content },
+    idempotencyKey: key,
+  });
+}
+
+export function setDraft(client: HubClient, id: string, head: string, draft: boolean, key = newIdempotencyKey()) {
+  return client.request<PRAnswer & { draft: boolean }>(`/dev/prs/${enc(id)}/ready`, {
+    method: 'POST',
+    body: { head, draft },
+    idempotencyKey: key,
+  });
+}
+
+// --- Deployments waiting for a review (§7.5, feature `dev_deployments`) ---------------------
+
+export interface DeploymentEnvironment {
+  id: number;
+  name: string;
+  url: string | null;
+  can_approve: boolean;
+  wait_timer: number;
+  reviewers: string[];
+}
+
+export interface Deployment {
+  id: string;
+  space: Space;
+  url: string;
+  owner: string;
+  repo: string;
+  run: number;
+  workflow: string;
+  number: number | null;
+  branch: string | null;
+  commit: string;
+  head: string;
+  actor: string | null;
+  event: string | null;
+  created: Instant | null;
+  can_approve: boolean;
+  environments: DeploymentEnvironment[];
+}
+
+export interface Deployments {
+  deployments: Deployment[];
+  can_act: boolean;
+  repos: number;
+  errors: string[];
+  fetched: Instant | null;
+}
+
+export function deploymentsQuery(client: HubClient) {
+  return queryOptions({
+    queryKey: ['dev', 'deployments'] as const,
+    queryFn: () => client.request<Deployments>('/dev/deployments'),
+    staleTime: 30_000,
+  });
+}
+
+export function reviewDeployment(
+  client: HubClient,
+  id: string,
+  body: { head: string; state: 'approved' | 'rejected'; comment: string; environments?: number[] },
+  key = newIdempotencyKey(),
+) {
+  return client.request<{ state: string; environments: number[] }>(`/dev/deployments/${enc(id)}/review`, {
+    method: 'POST',
+    body,
+    idempotencyKey: key,
+  });
+}
+
+export function setPrState(client: HubClient, id: string, head: string, state: 'open' | 'closed', key = newIdempotencyKey()) {
+  return client.request<PRAnswer>(`/dev/prs/${enc(id)}/state`, { method: 'POST', body: { head, state }, idempotencyKey: key });
 }

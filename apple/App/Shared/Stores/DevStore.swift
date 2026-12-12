@@ -41,6 +41,12 @@ final class DevStore {
     private(set) var runDetails: [String: Loadable<BuildDetail>] = [:]
     /// `GET /dev/prs/{id}/checks/{name}`, by `checkJobKey`.
     private(set) var checkJobs: [String: Loadable<CheckJob>] = [:]
+    /// `GET /dev/prs/{id}/files`, by PR.
+    private(set) var pullRequestFiles: [String: Loadable<PullRequestFiles>] = [:]
+    /// `GET /dev/prs/{id}/conversation`, by PR.
+    private(set) var conversations: [String: Loadable<PullRequestConversation>] = [:]
+    /// `GET /dev/deployments`: the GitHub deployments waiting for a review, once Pipelines asked.
+    private(set) var deployments: Loadable<DeploymentsResponse> = .empty
     private(set) var isRefreshing = false
     /// The last proposal for each request, so the handoff sheet reopens on its text at once.
     private(set) var drafts: [HandoffDraftRequest: HandoffDraft] = [:]
@@ -74,6 +80,8 @@ final class DevStore {
     func refresh() async {
         await loadBase()
         await reconcileOutbox(reloadsWhenReplayed: false)
+        // Read again with the list once a screen asked for them on a hub that has them.
+        if deployments.value != nil { await loadDeployments() }
     }
 
     /// Pull to refresh and ⌘R: asks the hub to read GitHub again, then reloads. Azure DevOps is never
@@ -148,6 +156,50 @@ final class DevStore {
     }
 
     private static func checkJobKey(pr id: String, check name: String) -> String { "\(id)\n\(name)" }
+
+    /// A GitHub PR's changed files and hunks, read by the hub on GitHub at the PR's head.
+    func loadFiles(pr id: String) async {
+        await repository.load(Routes.Dev.files(pr: id), current: pullRequestFiles[id] ?? .empty) {
+            self.pullRequestFiles[id] = $0
+        }
+    }
+
+    func files(pr id: String) -> Loadable<PullRequestFiles> {
+        pullRequestFiles[id] ?? .empty
+    }
+
+    /// A GitHub PR's conversation as GitHub shows it now, with the head every action sends back.
+    func loadConversation(pr id: String) async {
+        await repository.load(Routes.Dev.conversation(pr: id), current: conversations[id] ?? .empty) {
+            self.conversations[id] = $0
+        }
+    }
+
+    func conversation(pr id: String) -> Loadable<PullRequestConversation> {
+        conversations[id] ?? .empty
+    }
+
+    /// The GitHub deployments waiting for a review (§7.5), as GitHub shows them now.
+    func loadDeployments() async {
+        await repository.load(Routes.Dev.deployments(), current: deployments) { self.deployments = $0 }
+    }
+
+    func deployment(_ id: String) -> Deployment? { deployments.value?.deployment(id) }
+
+    /// Approve or reject at the head shown, never queued. `key` is the sheet's own, so a second
+    /// tap sends once. Whatever the answer, the list is read again: a refusal (`head_moved`,
+    /// `not_waiting`) means it changed on GitHub.
+    func review(deployment id: String, _ request: DeploymentReviewRequest, key: String) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(Routes.Dev.reviewDeployment(id, request, idempotencyKey: key))
+        } catch {
+            if case .server(409, _, _) = error { await loadDeployments() }
+            throw error
+        }
+        // The run goes on: the pipelines are read again, and the deployments with them.
+        await refresh()
+        if deployments.value == nil { await loadDeployments() }
+    }
 
     // MARK: Lookups
 
@@ -272,6 +324,76 @@ final class DevStore {
         }
     }
 
+    // MARK: A PR's conversation and its actions (§7.4), GitHub only, never queued
+
+    // Each names the head commit shown; a push in between answers `409 head_moved`, nothing is
+    // done, and the conversation is read again. After a success, the list is read again too.
+
+    /// `key` is the comment sheet's own, so a second tap on the same text posts once.
+    func comment(pr id: String, _ request: PullRequestCommentRequest, key: String) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(Routes.Dev.comment(pr: id, request, idempotencyKey: key))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        await reloadAfterAction(pr: id)
+    }
+
+    func react(pr id: String, head: String, on target: String, _ reaction: PullRequestReaction) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(
+                Routes.Dev.react(pr: id, PullRequestReactionRequest(head: head, on: target, content: reaction)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        await loadConversation(pr: id)
+    }
+
+    /// `draft` false: ready for review; true: back to draft.
+    func setDraft(pr id: String, head: String, draft: Bool) async throws(APIError) {
+        let answer: PRResponse
+        do throws(APIError) {
+            answer = try await repository.client.send(Routes.Dev.ready(pr: id, PullRequestReadyRequest(head: head, draft: draft)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        edit { $0.replace(answer.pr) }
+        await reloadAfterAction(pr: id)
+    }
+
+    func setState(pr id: String, head: String, _ state: PullRequestStateRequest.State) async throws(APIError) {
+        let answer: PRResponse
+        do throws(APIError) {
+            answer = try await repository.client.send(Routes.Dev.state(pr: id, PullRequestStateRequest(head: head, state: state)))
+        } catch {
+            await reloadAfterRefusal(pr: id, error)
+            throw error
+        }
+        edit { $0.replace(answer.pr) }
+        await reloadAfterAction(pr: id)
+    }
+
+    private func reloadAfterAction(pr id: String) async {
+        await loadConversation(pr: id)
+        await refresh()
+    }
+
+    /// A push came in between: what the screen shows is read again, the files too.
+    private func reloadAfterRefusal(pr id: String, _ error: APIError) async {
+        guard Self.isHeadMoved(error) else { return }
+        await loadConversation(pr: id)
+        if pullRequestFiles[id] != nil { await loadFiles(pr: id) }
+    }
+
+    /// `409 head_moved`: the PR got a push after the head the app sent.
+    static func isHeadMoved(_ error: APIError) -> Bool {
+        if case .server(_, "head_moved"?, _) = error { return true }
+        return false
+    }
+
     // MARK: The handoff sheet (docs/hub-api.md §6.2)
 
     /// The server's proposed note; nothing is written.
@@ -299,16 +421,21 @@ final class DevStore {
 
     /// The user's tap: the message to the session, or a new session started for it. Never
     /// through the outbox (a message waiting on the phone would reach the session late and
-    /// unseen); `key` is the sheet's own, so a second tap queues nothing more.
-    func sendToSession(_ text: String, to target: SessionMessageDraft.Target, key: String) async throws(APIError) -> SessionMessageQueued? {
+    /// unseen); `key` is the sheet's own, so a second tap queues nothing more. `permissionMode`
+    /// is the draft's, sent as is (`plan` for a question about a hunk).
+    func sendToSession(
+        _ text: String, to target: SessionMessageDraft.Target, key: String, permissionMode: String? = nil
+    ) async throws(APIError) -> SessionMessageQueued? {
         switch target {
         case .session(let session):
             try await repository.client.send(
-                Routes.SessionMessages.send(SessionMessageSend(sessionID: session.id, text: text), idempotencyKey: key))
+                Routes.SessionMessages.send(
+                    SessionMessageSend(sessionID: session.id, text: text, permissionMode: permissionMode), idempotencyKey: key))
         case .start(let start):
             try await repository.client.send(
                 Routes.SessionMessages.start(
-                    SessionMessageStart(machine: start.machine, repo: start.repo, branch: start.branch, text: text),
+                    SessionMessageStart(
+                        machine: start.machine, repo: start.repo, branch: start.branch, text: text, permissionMode: permissionMode),
                     idempotencyKey: key))
         case .nowhere:
             nil

@@ -220,6 +220,8 @@ public enum PushCategory: String, Codable, CaseIterable, Sendable {
     case prFinal = "pr_final"
     case reviewRequested = "review_requested"
     case runFailed = "run_failed"
+    /// A GitHub deployment waits for the user's review (§7.5).
+    case deployWaiting = "deploy_waiting"
     case issueUpdated = "issue_updated"
     case handoffNew = "handoff_new"
     case handoffNeedsYou = "handoff_needs_you"
@@ -295,6 +297,8 @@ public enum PushKind: String, LenientEnum, CaseIterable {
     case prFinal = "pr.final"
     case reviewRequested = "review.requested"
     case runFailed = "run.failed"
+    /// A GitHub deployment waits for the user's review; its url is `hub://deployment/<id>`.
+    case deployWaiting = "deploy.waiting"
     case issueUpdated = "issue.updated"
     case handoffNew = "handoff.new"
     case handoffNeedsYou = "handoff.needs_you"
@@ -320,7 +324,7 @@ public enum PushKind: String, LenientEnum, CaseIterable {
         switch self {
         case .prAttention, .prComment, .prReady, .prFinal: .pr
         case .reviewRequested: .review
-        case .runFailed: .build
+        case .runFailed, .deployWaiting: .build
         case .issueUpdated: .issue
         case .handoffNew, .handoffNeedsYou, .handoffDone: .handoff
         case .reminderDue: .reminder
