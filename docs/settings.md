@@ -442,6 +442,14 @@ Everything is under `DATA_DIR`, readable by the agent's user only:
 | Setting | Default | What it does |
 |---|---|---|
 | `APPLE_HEALTH_ENABLED` | `false` | What the Lineup app on an iPhone or iPad reads from Apple Health (steps, workouts, sleep, heart rate, resting heart rate, HRV, weight, active energy), type by type as the user allows it, kept on this server (`HUB_DIR/apple-health.sqlite`) and merged with Withings in the health tools. Needs `HUB_ENABLED`. |
+### Projects
+
+[projects.md](projects.md).
+
+| Setting | Default | What it does |
+|---|---|---|
+| `PROJECTS_ENABLED` | `false` | Long tasks planned in dated steps in Lineup (`HUB_ENABLED`): the assistant drafts them, you validate, each step becomes a reminder (`NOTES_REPO`). Your goals show there as measured projects. |
+| `PROJECTS_DIR` | `DATA_DIR/projects` | Where the plans are kept. |
 
 ### Food journal
 

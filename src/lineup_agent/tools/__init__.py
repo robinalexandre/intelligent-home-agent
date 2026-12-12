@@ -44,6 +44,7 @@ from lineup_agent.tools.past_conversations import build_past_conversation_tools
 from lineup_agent.tools.pdf_forms import build_pdf_form_tools
 from lineup_agent.tools.pdf_pages import build_pdf_page_tools
 from lineup_agent.tools.procedures import build_procedure_tools
+from lineup_agent.tools.projects import build_project_tools
 from lineup_agent.tools.proposals import build_proposal_tools
 from lineup_agent.tools.qonto import Qonto, build_qonto_tools
 from lineup_agent.tools.reminders import ICloudReminders, build_reminder_tools
@@ -151,6 +152,7 @@ __all__ = [
     "build_generation_tools",
     "build_github_tools",
     "build_goal_tools",
+    "build_project_tools",
     "build_guide_tools",
     "build_home_assistant_tools",
     "build_illustration_tools",

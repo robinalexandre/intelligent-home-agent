@@ -168,6 +168,10 @@ class Strings:
     goal_delete_summary: str
     goal_periods: dict[str, str]
     goal_metrics: dict[str, str]
+    project_validate_summary: str
+    project_delete_summary: str
+    project_open_link: str
+    project_plan_label: str
     reminder_named: str
     reminder_in_list: str
     reminder_in_minutes: str
@@ -839,6 +843,10 @@ LANGUAGES: dict[str, Strings] = {
         reminder_complete_summary="Tick the reminder {reminder}",
         goal_set_summary="Set the goal: {goal}",
         goal_delete_summary="Delete the goal: {goal}",
+        project_validate_summary="Add these steps to your reminders: {steps}",
+        project_delete_summary="Delete the project: {project}",
+        project_open_link="Review the plan in Lineup: {link}",
+        project_plan_label="Plan: {plan}, space: {space}.",
         goal_periods={"week": "a week", "month": "a month", "year": "a year"},
         goal_metrics={
             "sessions": "{target} sport sessions {period}",
@@ -1426,6 +1434,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Goals",
                 "your long-term goals, where each stands, and this week's activity",
             ),
+            "projects": (
+                "Projects",
+                "your plans for long tasks: dated steps, which are reminders and which are done",
+            ),
             "watches": (
                 "Watches",
                 "a search or a price followed across sites, told only when something changes",
@@ -1902,6 +1914,10 @@ LANGUAGES: dict[str, Strings] = {
         reminder_complete_summary="Cocher le rappel {reminder}",
         goal_set_summary="Fixer l'objectif : {goal}",
         goal_delete_summary="Supprimer l'objectif : {goal}",
+        project_validate_summary="Ajouter ces étapes à tes rappels : {steps}",
+        project_delete_summary="Supprimer le projet : {project}",
+        project_open_link="Relire le plan dans Lineup : {link}",
+        project_plan_label="Plan : {plan}, espace : {space}.",
         goal_periods={"week": "par semaine", "month": "par mois", "year": "par an"},
         goal_metrics={
             "sessions": "{target} séances de sport {period}",
@@ -2538,6 +2554,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Objectifs",
                 "tes objectifs à long terme, où en est chacun, et l'activité de la semaine",
             ),
+            "projects": (
+                "Projets",
+                "tes plans de longues tâches : étapes datées, rappels créés, étapes faites",
+            ),
             "watches": (
                 "Veilles",
                 "une recherche ou un prix suivi sur plusieurs sites, dit seulement quand ça bouge",
@@ -3008,6 +3028,10 @@ LANGUAGES: dict[str, Strings] = {
         reminder_complete_summary="Marcar como hecho el recordatorio {reminder}",
         goal_set_summary="Fijar el objetivo: {goal}",
         goal_delete_summary="Eliminar el objetivo: {goal}",
+        project_validate_summary="Añadir estos pasos a tus recordatorios: {steps}",
+        project_delete_summary="Eliminar el proyecto: {project}",
+        project_open_link="Revisar el plan en Lineup: {link}",
+        project_plan_label="Plan: {plan}, espacio: {space}.",
         goal_periods={"week": "a la semana", "month": "al mes", "year": "al año"},
         goal_metrics={
             "sessions": "{target} sesiones de deporte {period}",
@@ -3632,6 +3656,10 @@ LANGUAGES: dict[str, Strings] = {
                 "Objetivos",
                 "tus objetivos a largo plazo, cómo va cada uno y la actividad de la semana",
             ),
+            "projects": (
+                "Proyectos",
+                "tus planes para tareas largas: pasos con fecha, recordatorios y pasos hechos",
+            ),
             "watches": (
                 "Seguimientos",
                 "una búsqueda o un precio seguido en varios sitios, avisado solo cuando cambia",
@@ -4091,6 +4119,10 @@ LANGUAGES: dict[str, Strings] = {
         reminder_complete_summary="勾选完成提醒 {reminder}",
         goal_set_summary="设定目标：{goal}",
         goal_delete_summary="删除目标：{goal}",
+        project_validate_summary="把这些步骤加入你的提醒：{steps}",
+        project_delete_summary="删除项目：{project}",
+        project_open_link="在 Lineup 中查看计划：{link}",
+        project_plan_label="计划：{plan}，空间：{space}。",
         goal_periods={"week": "每周", "month": "每月", "year": "每年"},
         goal_metrics={
             "sessions": "{period}{target}次运动",
@@ -4642,6 +4674,10 @@ LANGUAGES: dict[str, Strings] = {
             "goals": (
                 "目标",
                 "你的长期目标、每个目标的进度，以及本周的活动",
+            ),
+            "projects": (
+                "项目",
+                "你的长期任务计划：带日期的步骤、哪些已确认为提醒，以及哪些已完成",
             ),
             "watches": (
                 "关注",

@@ -519,6 +519,24 @@ FEATURES: tuple[Feature, ...] = (
         requires=lambda s: s.hub_enabled,
     ),
     Feature(
+        "projects",
+        "PROJECTS_ENABLED",
+        {"en": "Projects", "fr": "Projets", "es": "Proyectos", "zh": "项目"},
+        _wizard(
+            "Needs PROJECTS_ENABLED",
+            "Il faut PROJECTS_ENABLED",
+            "Necesita PROJECTS_ENABLED",
+            "需要 PROJECTS_ENABLED",
+        ),
+        _about(
+            "Plan any long task in dated steps: you validate, each step becomes a reminder.",
+            "Planifie une longue tâche en étapes datées : tu valides, chaque étape est un rappel.",
+            "Planifica una tarea larga en pasos con fecha: tú validas y cada paso es un aviso.",
+            "把长期任务拆成带日期的步骤：你确认后，每一步都会成为提醒。",
+        ),
+        paths=("/projects",),
+    ),
+    Feature(
         "watches",
         "WATCHES_ENABLED",
         {"en": "Watches", "fr": "Veilles", "es": "Seguimientos", "zh": "关注"},

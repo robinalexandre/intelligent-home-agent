@@ -3996,3 +3996,39 @@ Sample = {
 
 Units: `steps` count, `active_energy` kcal, `heart_rate` and `resting_heart_rate` bpm (an hourly
 average), `hrv` ms (SDNN), `weight` kg. No device name, source app or location is sent or kept.
+## 33. Projects
+
+The user's long tasks: the goals of §30 as projects of kind `measured`, and plans of dated
+steps (`hub_projects.py` over `projects.py`; [projects.md](projects.md)).
+
+- **Feature detection.** `projects` in `GET /about`'s `features`. An app that does not find
+  it hides Projects, an older server never has it. Off (`PUT /features/projects`), every route
+  below answers `404`. `/goals` and `/activity` are unchanged: a goal is stored as one, so an
+  older app keeps working, and the goals show here with the same ids (`g…`).
+- `kinds` says which kinds this server takes (`measured` needs `GOALS_ENABLED`); `reminders`
+  says whether a validated step can become a reminder (the hub has a notes repository);
+  `metrics` and `periods` are those of §30, there when goals are on.
+- A step is `draft`, then `validated` (its `reminder` is the id of the reminder written,
+  §6.1), then `done`. Validating never books or pays anything: a step is for the user to do.
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /projects` | | `{"projects": [Project], "kinds", "reminders", "metrics"?, "periods"?}` |
+| `POST /projects` | `{"kind": "plan", "title", "notes"?, "space"?, "steps"?: [{"title", "on", "details"?}]}` or a goal's fields with `"kind": "measured"`; `Idempotency-Key` | `201 {"project": Project}`; `422` with its `field`, at most 20 plans and 40 steps |
+| `GET /projects/{id}` | | `{"project": Project}`; `404` |
+| `PUT /projects/{id}` | a plan's fields, or a goal's; `steps` is the list of drafts wanted | `{"project": Project}`. Validated and done steps stay as they are; a draft left out is dropped |
+| `DELETE /projects/{id}` | | `204`; `404`. The reminders already written stay |
+| `POST /projects/{id}/validate` | `{"step_ids": [..], "digests"?: {step id: digest}, "plan_digest"?: digest}` (the plan's own `digest` covers its title, notes and space, which go into every reminder: changed since, `409` too); `Idempotency-Key` | `{"project": Project}`: each step now `validated` with its `reminder`. `step_ids` is required: the server never validates "all the drafts" on its own. With `digests` (each step's `digest` as the app showed it), a step whose title, day or details changed since answers `409 steps_changed` and nothing is made: show the plan again. Without `digests` (an older app) only the ids sent are validated. `404` when there is no notes repository, `422` when there is no draft |
+| `POST /projects/{id}/steps/{step}/done` | `{"done"?: true}` | `{"project": Project}`; `false` takes it back |
+
+```json
+Project (plan) = {
+  "id": "p0123456789ab", "kind": "plan", "title": "Week in Lisbon", "notes": "...",
+  "space": "perso" | "pro" | null, "created_at": "...", "updated_at": "...",
+  "steps": [{"id": "s01234567", "title": "Choose a hotel", "on": "2026-12-20" | "2026-12-20 18:00",
+             "details": "...", "state": "draft" | "validated" | "done", "reminder": "id" | null,
+             "digest": "16 hex"}],
+  "progress": {"steps": 3, "drafts": 1, "validated": 1, "done": 1, "next": "2026-12-20" | null}
+}
+Project (measured) = Goal of §30 + {"kind": "measured", "title": its label, else its metric}
+```

@@ -1148,6 +1148,13 @@ class Settings(BaseSettings):
     # user allows it, sent to this server only and merged with Withings in the health tools.
     # Needs HUB_ENABLED. Off: the routes answer 404 and the app offers nothing.
     apple_health_enabled: bool = False
+    # --- Projects (docs/projects.md) ------------------------------------------------------
+    # Long tasks planned in dated steps (holidays, a route, a move): the assistant drafts
+    # them, the user validates, each step becomes a reminder. Goals show there as measured
+    # projects. Off: no project tool or route.
+    projects_enabled: bool = False
+    # Where the plans are kept. Empty: DATA_DIR/projects.
+    projects_dir: str = ""
 
     # --- The food journal (docs/meals.md) -------------------------------------------------
     # Meals noted in Lineup (a photo, a few words), estimated by the model, with the day's
@@ -1621,6 +1628,11 @@ class Settings(BaseSettings):
     def goals_path(self) -> str:
         """Where the goals are kept: GOALS_DIR, else DATA_DIR/goals."""
         return self.goals_dir or str(Path(self.data_dir) / "goals")
+
+    @property
+    def projects_path(self) -> str:
+        """Where the plans are kept: PROJECTS_DIR, else DATA_DIR/projects."""
+        return self.projects_dir or str(Path(self.data_dir) / "projects")
 
     @property
     def meals_path(self) -> str:
