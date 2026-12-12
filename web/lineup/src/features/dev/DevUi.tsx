@@ -5,12 +5,12 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import type { DraftKind, DraftMode } from '../../api/delegate';
-import type { SessionDraftRequest } from '../../api/sessionFeedback';
+import type { HunkRef, SessionDraftRequest } from '../../api/sessionFeedback';
 import type { Space } from '../../api/types';
 import { ConfirmDialog } from './components';
 import { DelegateSheet } from './DelegateSheet';
 import { SessionSheet } from './SessionSheet';
-import { AckSheet, ParkSheet } from './sheets';
+import { AckSheet, AskHunkSheet, ParkSheet } from './sheets';
 import { useDevActions } from './useDev';
 
 export type DevSheet =
@@ -19,6 +19,7 @@ export type DevSheet =
   | { kind: 'park'; prId: string; ref: string }
   | { kind: 'delegate'; about: { kind: DraftKind; id: string }; mode: DraftMode; space?: Space | undefined }
   | { kind: 'toSession'; request: SessionDraftRequest }
+  | { kind: 'askHunk'; prId: string; hunk: HunkRef }
   | { kind: 'confirm'; title: string; button: string; destructive?: boolean; onConfirm: () => void };
 
 interface DevUiValue {
@@ -59,6 +60,19 @@ export function DevUiProvider({ children }: { children: ReactNode }) {
       case 'toSession':
         shown = <SessionSheet request={sheet.request} onClose={close} />;
         break;
+      case 'askHunk': {
+        const { prId, hunk } = sheet;
+        shown = (
+          <AskHunkSheet
+            path={hunk.path}
+            onCancel={close}
+            onNext={(question) =>
+              setSheet({ kind: 'toSession', request: { about: { kind: 'pr', id: prId }, topic: 'hunk', hunk, question } })
+            }
+          />
+        );
+        break;
+      }
       case 'confirm':
         shown = (
           <ConfirmDialog

@@ -41,6 +41,8 @@ final class DevStore {
     private(set) var runDetails: [String: Loadable<BuildDetail>] = [:]
     /// `GET /dev/prs/{id}/checks/{name}`, by `checkJobKey`.
     private(set) var checkJobs: [String: Loadable<CheckJob>] = [:]
+    /// `GET /dev/prs/{id}/files`, by PR.
+    private(set) var pullRequestFiles: [String: Loadable<PullRequestFiles>] = [:]
     private(set) var isRefreshing = false
     /// The last proposal for each request, so the handoff sheet reopens on its text at once.
     private(set) var drafts: [HandoffDraftRequest: HandoffDraft] = [:]
@@ -148,6 +150,17 @@ final class DevStore {
     }
 
     private static func checkJobKey(pr id: String, check name: String) -> String { "\(id)\n\(name)" }
+
+    /// A GitHub PR's changed files and hunks, read by the hub on GitHub at the PR's head.
+    func loadFiles(pr id: String) async {
+        await repository.load(Routes.Dev.files(pr: id), current: pullRequestFiles[id] ?? .empty) {
+            self.pullRequestFiles[id] = $0
+        }
+    }
+
+    func files(pr id: String) -> Loadable<PullRequestFiles> {
+        pullRequestFiles[id] ?? .empty
+    }
 
     // MARK: Lookups
 
@@ -299,16 +312,21 @@ final class DevStore {
 
     /// The user's tap: the message to the session, or a new session started for it. Never
     /// through the outbox (a message waiting on the phone would reach the session late and
-    /// unseen); `key` is the sheet's own, so a second tap queues nothing more.
-    func sendToSession(_ text: String, to target: SessionMessageDraft.Target, key: String) async throws(APIError) -> SessionMessageQueued? {
+    /// unseen); `key` is the sheet's own, so a second tap queues nothing more. `permissionMode`
+    /// is the draft's, sent as is (`plan` for a question about a hunk).
+    func sendToSession(
+        _ text: String, to target: SessionMessageDraft.Target, key: String, permissionMode: String? = nil
+    ) async throws(APIError) -> SessionMessageQueued? {
         switch target {
         case .session(let session):
             try await repository.client.send(
-                Routes.SessionMessages.send(SessionMessageSend(sessionID: session.id, text: text), idempotencyKey: key))
+                Routes.SessionMessages.send(
+                    SessionMessageSend(sessionID: session.id, text: text, permissionMode: permissionMode), idempotencyKey: key))
         case .start(let start):
             try await repository.client.send(
                 Routes.SessionMessages.start(
-                    SessionMessageStart(machine: start.machine, repo: start.repo, branch: start.branch, text: text),
+                    SessionMessageStart(
+                        machine: start.machine, repo: start.repo, branch: start.branch, text: text, permissionMode: permissionMode),
                     idempotencyKey: key))
         case .nowhere:
             nil

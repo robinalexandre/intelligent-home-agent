@@ -16,6 +16,8 @@ public struct SessionMessageDraftRequest: Codable, Hashable, Sendable {
         case comment
         /// The PR's conflict with its base branch.
         case conflict
+        /// One hunk of the PR's diff, explained or asked about (feature `dev_pr_files` too).
+        case hunk
     }
 
     public struct About: Codable, Hashable, Sendable {
@@ -28,18 +30,46 @@ public struct SessionMessageDraftRequest: Codable, Hashable, Sendable {
         }
     }
 
+    /// A hunk as `GET /dev/prs/{id}/files` served it, with the head commit it was read at.
+    public struct Hunk: Codable, Hashable, Sendable {
+        public var path: String
+        public var index: Int
+        public var head: String
+
+        public init(path: String, index: Int, head: String) {
+            self.path = path
+            self.index = index
+            self.head = head
+        }
+    }
+
     public var about: About
     public var topic: Topic
     /// `ci` on a PR: the check's `name` as `GET /dev` serves it; the first failed one when absent.
     public var check: String?
     /// `comment`: the `Change.text` exactly as `GET /dev` served it.
     public var comment: String?
+    /// `hunk`: the one asked about.
+    public var hunk: Hunk?
+    /// `hunk`: the user's own question, line breaks kept; absent to have the change explained.
+    public var question: String?
 
-    public init(about: About, topic: Topic, check: String? = nil, comment: String? = nil) {
+    public init(
+        about: About, topic: Topic, check: String? = nil, comment: String? = nil, hunk: Hunk? = nil, question: String? = nil
+    ) {
         self.about = about
         self.topic = topic
         self.check = check
         self.comment = comment
+        self.hunk = hunk
+        self.question = question
+    }
+
+    /// A hunk of a PR's diff, explained (`question` nil or blank) or asked about.
+    public static func hunk(_ hunk: Hunk, pr id: String, question: String? = nil) -> SessionMessageDraftRequest {
+        let asked = question.map { SessionMessageLimits.clipQuestion($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        return SessionMessageDraftRequest(
+            about: About(kind: .pr, id: id), topic: .hunk, hunk: hunk, question: asked?.isEmpty == false ? asked : nil)
     }
 
     /// A PR's failed check.
@@ -124,11 +154,14 @@ public struct SessionMessageDraft: Decodable, Hashable, Sendable {
     public var canSend: Bool
     /// Why it may not: `untrusted_pairing`, `no_passkey`, `passkey_required`.
     public var refusal: String?
+    /// The mode the session must run the message in, sent as is with it: `plan` for a question
+    /// about a hunk, so the session reads and answers and edits nothing.
+    public var permissionMode: String?
 
     public init(
         topic: SessionMessageDraftRequest.Topic? = nil, text: String, repo: String? = nil, branch: String? = nil,
         session: SessionSummary? = nil, start: Start? = nil, reason: Reason? = nil, canSend: Bool = true,
-        refusal: String? = nil
+        refusal: String? = nil, permissionMode: String? = nil
     ) {
         self.topic = topic
         self.text = text
@@ -139,12 +172,17 @@ public struct SessionMessageDraft: Decodable, Hashable, Sendable {
         self.reason = reason
         self.canSend = canSend
         self.refusal = refusal
+        self.permissionMode = permissionMode
     }
 
     enum CodingKeys: String, CodingKey {
         case topic, text, repo, branch, session, start, reason, refusal
         case canSend = "can_send"
+        case permissionMode = "permission_mode"
     }
+
+    /// The session answers in plan mode: it reads, it changes nothing.
+    public var isReadOnly: Bool { permissionMode == "plan" }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -159,6 +197,7 @@ public struct SessionMessageDraft: Decodable, Hashable, Sendable {
         // An older answer without the field: the send route decides, as it always does.
         canSend = (try? values.decodeIfPresent(Bool.self, forKey: .canSend)) ?? true
         refusal = try? values.decodeIfPresent(String.self, forKey: .refusal)
+        permissionMode = (try? values.decodeIfPresent(String.self, forKey: .permissionMode))?.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// Where the message goes.
@@ -179,15 +218,19 @@ public struct SessionMessageDraft: Decodable, Hashable, Sendable {
 public struct SessionMessageSend: Codable, Hashable, Sendable {
     public var sessionID: String
     public var text: String
+    /// The draft's `permission_mode`, left out when it named none.
+    public var permissionMode: String?
 
-    public init(sessionID: String, text: String) {
+    public init(sessionID: String, text: String, permissionMode: String? = nil) {
         self.sessionID = sessionID
         self.text = text
+        self.permissionMode = permissionMode
     }
 
     enum CodingKeys: String, CodingKey {
         case text
         case sessionID = "session_id"
+        case permissionMode = "permission_mode"
     }
 }
 
@@ -197,12 +240,20 @@ public struct SessionMessageStart: Codable, Hashable, Sendable {
     public var repo: String?
     public var branch: String?
     public var text: String
+    /// The draft's `permission_mode`, left out when it named none.
+    public var permissionMode: String?
 
-    public init(machine: String, repo: String?, branch: String?, text: String) {
+    public init(machine: String, repo: String?, branch: String?, text: String, permissionMode: String? = nil) {
         self.machine = machine
         self.repo = repo
         self.branch = branch
         self.text = text
+        self.permissionMode = permissionMode
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case machine, repo, branch, text
+        case permissionMode = "permission_mode"
     }
 }
 
@@ -245,4 +296,13 @@ public struct SessionMessageQueued: Decodable, Hashable, Sendable {
 /// The longest message the send and start routes take.
 public enum SessionMessageLimits {
     public static let text = 20_000
+    /// The longest question about a hunk, counted as the hub counts: in Unicode scalars.
+    public static let question = 2_000
+
+    public static func clipQuestion(_ text: String) -> String {
+        guard text.unicodeScalars.count > question else { return text }
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: text.unicodeScalars.prefix(question))
+        return String(scalars)
+    }
 }

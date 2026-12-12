@@ -1,6 +1,7 @@
 """What the app sends a coding session about a pull request or a pipeline run
 (docs/hub-api.md §8.5): a failed check with its log's tail, a review comment with its file
-and lines, a conflict with the base branch; and the session that works on it.
+and lines, a conflict with the base branch, a question about one hunk of its diff; and the
+session that works on it.
 
 The server writes the message from what the dev activity already holds (``hub_dev``), with
 the rules of the handoff drafts (``hub_notes``): the lines it vouches for name only what it
@@ -20,7 +21,7 @@ from typing import Any
 from fastapi import APIRouter, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from lineup_agent import hub_dev, hub_prs
+from lineup_agent import hub_dev, hub_pr_files, hub_prs, redaction
 from lineup_agent.hub import (
     ROUTE,
     AppDevice,
@@ -37,11 +38,18 @@ from lineup_agent.hub_notes import pr_link, run_link, safe_line, safe_ref
 from lineup_agent.hub_passkeys import positions_refusal
 from lineup_agent.hub_sessions import Filters, SessionStore
 from lineup_agent.i18n import strings
+from lineup_agent.tools.assistant_notes import REDACTED
 
 router = APIRouter(prefix=ROUTE, include_in_schema=False)
 
 KINDS = ("pr", "build")
-TOPICS = ("ci", "comment", "conflict")
+TOPICS = ("ci", "comment", "conflict", "hunk")
+# A question about a hunk: the user's own words, and the hunk's code a message quotes.
+QUESTION_CHARS = 2000
+HUNK_LINES = 200
+HUNK_CHARS = 12_000
+# A question runs in plan mode: Claude may read, never edit (§8.4's permission_mode).
+ASK_MODE = "plan"
 # The tail of a failed step's log a message carries, and a comment's words.
 LOG_LINES = 80
 LOG_CHARS = 8000
@@ -74,9 +82,14 @@ class Message:
     owner_repo: str | None = None
     branch: str | None = None
     pr_url: str | None = None
+    # The user's own question, said before what others wrote.
+    question: str = ""
+    permission_mode: str | None = None
 
     def text(self, data_head: str) -> str:
         parts = [f"{self.head} {self.ask}", "\n".join(f"- {fact}" for fact in self.facts)]
+        if self.question:
+            parts.append(self.question)
         data = [f"> {line}" for line in self.fields if line]
         if self.quoted:
             data += [f"> {line}" for line in self.quoted.split("\n")]
@@ -298,6 +311,71 @@ def _conflict(pr: dict[str, Any], language: str) -> Message:
     return message
 
 
+def _hunk_request(body: dict[str, Any]) -> tuple[str, int, str, str]:
+    """The hunk the app shows (its file, its place in that file, the head commit the files
+    were read at) and the user's question, "" to have it explained."""
+    hunk = body.get("hunk")
+    if not isinstance(hunk, dict):
+        raise invalid("hunk", 'hunk is {"path", "index", "head"}, as the PR\'s files give them.')
+    path, index, head = hunk.get("path"), hunk.get("index"), hunk.get("head")
+    if not isinstance(path, str) or not path or len(path) > 1000:
+        raise invalid("hunk", "hunk.path is a file's path, as GET /dev/prs/{id}/files gives it.")
+    if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < 100_000:
+        raise invalid("hunk", "hunk.index is the hunk's index in its file.")
+    if not isinstance(head, str) or not hub_pr_files.HEAD.fullmatch(head):
+        raise invalid("hunk", "hunk.head is the head commit the files were read at.")
+    question = body.get("question")
+    if question is not None and not isinstance(question, str):
+        raise invalid("question", "question is the user's question, at most 2000 characters.")
+    question = hub_prs.plain_lines(question or "", QUESTION_CHARS + 1).strip()
+    if len(question) > QUESTION_CHARS:
+        raise invalid("question", "question is the user's question, at most 2000 characters.")
+    return path, index, head, question
+
+
+def _code_block(lines: list[str], words: dict[str, str]) -> str:
+    """The hunk as written, redacted whole, in a fence nothing inside can close."""
+    kept = lines[:HUNK_LINES]
+    text = redaction.redact(redaction.bounded("\n".join(kept), HUNK_CHARS), REDACTED)
+    text = text.replace("`", "'")
+    head = words["hunk_code_head"].format(lines=len(text.split("\n")))
+    more = f"\n\n{words['hunk_cut']}" if len(lines) > len(kept) else ""
+    return f"{head}\n\n```diff\n{text}\n```{more}"
+
+
+async def _hunk(
+    request: Request, pr: dict[str, Any], body: dict[str, Any], language: str
+) -> Message:
+    words, d_words = strings(language).session_words, strings(language).draft_words
+    path, index, head, question = _hunk_request(body)
+    files = await hub_pr_files.pr_files(request, pr)
+    if files.head != head:
+        raise HubError(
+            409, "head_moved", "The PR's head moved since its files were read: read them again."
+        )
+    shown = next((f for f in files.files if f["path"] == path), None)
+    hunk = shown["hunks"][index] if shown and index < len(shown["hunks"]) else None
+    if hunk is None:
+        raise not_found("No such hunk in this PR's files.")
+    message = _pr_base(pr, d_words)
+    message.head = words["hunk_head"].format(
+        ref=_ref(pr["repo"], pr["number"], d_words), on=_on(message.branch, words)
+    )
+    message.ask = words["hunk_ask"]
+    start = hunk["new_start"]
+    end = start + max(hunk["new_lines"] - 1, 0)
+    message.facts.append(words["hunk_fact"].format(start=start, end=end, head=head[:12]))
+    message.fields.append(f"{words['file']}{_quote(path, 300)}")
+    if hunk["section"]:
+        message.fields.append(f"{words['section']}{_quote(hunk['section'], 200)}")
+    message.question = (
+        f"{words['question_head']}\n\n{question}" if question else words["explain_ask"]
+    )
+    message.log = _code_block(hunk["lines"], words)
+    message.permission_mode = ASK_MODE
+    return message
+
+
 # --- A pipeline run ----------------------------------------------------------------------
 
 
@@ -448,6 +526,8 @@ async def session_draft(request: Request, device: AppDevice) -> Response:
             message = await _ci(request, view, ctx, pr, body.get("check"), language)
         elif topic == "comment":
             message = await _comment(request, view, ctx, pr, body.get("comment"), language)
+        elif topic == "hunk":
+            message = await _hunk(request, pr, body, language)
         else:
             message = _conflict(pr, language)
     machines = await run_in_threadpool(
@@ -465,4 +545,6 @@ async def session_draft(request: Request, device: AppDevice) -> Response:
         "can_send": refusal is None,
         "refusal": refusal.code if refusal is not None else None,
     }
+    if message.permission_mode is not None:
+        content["permission_mode"] = message.permission_mode
     return respond(request, content)

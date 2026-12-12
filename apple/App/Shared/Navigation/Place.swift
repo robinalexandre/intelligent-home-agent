@@ -159,7 +159,8 @@ enum Place: String, Hashable, Sendable, CaseIterable {
         case .hub: nil
         case .dev(let dev):
             switch dev {
-            case .pullRequests, .pullRequest, .checkSteps, .ackPullRequest, .snoozePullRequest, .park, .delegate: .pullRequests
+            case .pullRequests, .pullRequest, .checkSteps, .pullRequestFiles, .ackPullRequest, .snoozePullRequest, .park, .delegate:
+                .pullRequests
             case .reviews, .review: .reviews
             case .pipelines, .run, .ackRun: .pipelines
             case .issues, .issue: .issues
