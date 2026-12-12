@@ -78,6 +78,7 @@ struct SettingsSectionView: View {
             case .devices: DevicesSettings()
             case .data: DataSettings()
             case .appearance: AppearanceSettings()
+            case .updates: UpdatesSettings()
             case .about: AboutSettings()
             }
         }
@@ -203,6 +204,10 @@ struct SettingsHome: View {
             } else {
                 settings.cacheBytes.map(SettingsCopy.bytes)
             }
+        case .updates:
+            model.serverUpdates.updates?.canInstall == true
+                ? model.serverUpdates.updates?.latest.map { SettingsCopy.string("settings.updates.available \($0.version)") }
+                : nil
         case .about: SettingsAppInfo.shortVersion
         case .workout, .meals, .sessions, .assistant, .features, .accounts: nil
         }

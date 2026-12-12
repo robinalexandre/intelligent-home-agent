@@ -112,6 +112,7 @@ struct ShellRoot: View {
             #endif
         }
         .shellPresentations()
+        .serverUpdateOffer()
         .inAppLinks()
         .undoToast(model.toasts)
         .tint(Color.hub.tint)
@@ -126,7 +127,10 @@ struct ShellRoot: View {
             guard phase == .active, !model.pairing.needsPairing else { return }
             Task { await model.refreshHub(nil, ifOlderThan: AppModel.freshFor) }
             // A feature may have been turned off or on from another device (hub-api.md §2.5).
-            Task { await model.capabilities.refresh(using: model.repository.client) }
+            Task {
+                await model.capabilities.refresh(using: model.repository.client)
+                await model.serverUpdates.foregroundCheck()
+            }
         }
         // What came from outside during onboarding opens once it closes.
         .onChange(of: isOnboarding) { _, onboarding in

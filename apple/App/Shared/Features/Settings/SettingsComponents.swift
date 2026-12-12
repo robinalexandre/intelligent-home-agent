@@ -19,6 +19,7 @@ extension SettingsRoute.Section {
         case .devices: "laptopcomputer.and.iphone"
         case .data: "externaldrive.fill"
         case .appearance: "circle.lefthalf.filled"
+        case .updates: "arrow.down.circle.fill"
         case .about: "info"
         }
     }
@@ -37,6 +38,7 @@ extension SettingsRoute.Section {
         case .devices: .hub.domainReminders
         case .data: .hub.statusPending
         case .appearance: .blue
+        case .updates: .mint
         case .about: .gray
         }
     }
@@ -47,7 +49,7 @@ extension SettingsRoute.Section {
     static var groups: [[Self]] {
         [
             [.spaces, .features, .notifications, .appearance], [.accounts], [.workout, .meals, .sessions], [.assistant],
-            [.security, .devices, .data], [.about],
+            [.security, .devices, .data], [.updates, .about],
         ]
     }
 
@@ -59,6 +61,7 @@ extension SettingsRoute.Section {
                     if section == .assistant {
                         return capabilities.offers(Place.assistant) || capabilities.offers(.mainChannels)
                     }
+                    if section == .updates { return capabilities.offersUpdates }
                     return section.feature.map(capabilities.offers) ?? true
                 }
             }

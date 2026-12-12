@@ -71,6 +71,8 @@ final class AppModel {
     let chat: ChatStore
     /// What the assistant's card says under each of its screens, and the chat title's dot.
     let assistantCard: AssistantCardStore
+    /// The server's updates: Réglages › Mises à jour and the offer of a new release.
+    let serverUpdates: ServerUpdatesStore
 
     let workout: WorkoutEngine
     let timers: TimerEngine
@@ -113,6 +115,11 @@ final class AppModel {
         knowledge = KnowledgeStore(repository: repository)
         chat = ChatStore(repository: repository)
         assistantCard = AssistantCardStore(repository: repository)
+        // The demo hub always has a release waiting: it is offered only when a UI test launches with `-UpdateOffer 1`.
+        serverUpdates = ServerUpdatesStore(
+            client: client, isOffered: { capabilities.offersUpdates },
+            proposes: !mode.isMock || UserDefaults.standard.bool(forKey: "UpdateOffer"),
+            defaults: DeviceSettingsStorage.defaults)
         workout = WorkoutEngine(local: stores.local)
         timers = TimerEngine(local: stores.local)
         let guides = guides
@@ -124,6 +131,12 @@ final class AppModel {
             return guides.guide(id)
         }
         timers.connect(audio: audio, speech: speech, haptics: haptics, toasts: toasts)
+        serverUpdates.onFinish = { [toasts] status in
+            toasts.show(
+                ToastItem(
+                    SettingsCopy.updateResult(status), symbol: status.state == .done ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                    actionTitle: nil, duration: 8))
+        }
     }
 
     /// The scope as the design system's picker reads it.
@@ -157,12 +170,14 @@ final class AppModel {
         let capabilities = capabilities
         let client = repository.client
         let knowledge = knowledge
+        let updates = serverUpdates
         Task {
             // A hub that names the assistant's notes root after it is known only from /about:
             // a graph read before that is read again with the name.
             let before = KBRoot.assistantName
             await capabilities.refresh(using: client)
             if KBRoot.assistantName != before, knowledge.state.value != nil { await knowledge.rebuild() }
+            await updates.foregroundCheck()
         }
         // `GET /chat` also tells a hub that does not list its features whether it has the chat.
         let chat = chat
@@ -242,6 +257,7 @@ final class AppModel {
     /// included, so none is flushed to the next server.
     func forgetPairedData() async {
         capabilities.forget()
+        serverUpdates.forget()
         chat.forget()
         await notifications.unregister()
         await spotlight.removeAll()

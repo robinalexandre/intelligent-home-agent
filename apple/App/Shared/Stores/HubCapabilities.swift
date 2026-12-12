@@ -60,6 +60,10 @@ final class HubCapabilities {
         (about?.followsRepositories ?? false) && offers(.dev)
     }
 
+    /// The hub follows releases and can say so: the server's updates came with API level 2
+    /// (hub-api.md §24). An older hub shows nothing of them.
+    var offersUpdates: Bool { (about?.level ?? 0) >= 2 }
+
     /// Whether the hub serves anything of a space: one of the places of its hub.
     func offers(_ space: Space) -> Bool {
         Place.hub(space).contains(where: offers)

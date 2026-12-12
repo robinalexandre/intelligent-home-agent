@@ -280,6 +280,21 @@ extension APIError {
     }
 }
 
+extension APIError {
+    /// Why the server refused an install with `409` (`not_latest`, `not_set_up`, `busy`, `refused`).
+    public var updateRefusal: UpdateInstallRefusal? {
+        guard case .server(409, let code?, _) = self else { return nil }
+        return UpdateInstallRefusal(rawValue: code)
+    }
+
+    /// The server says it has no such route (`404 not_found`): an older one, or one that does not
+    /// follow updates. A bare `404` is the proxy answering while the agent restarts, not this.
+    public var isNotOnThisServer: Bool {
+        if case .notFound = self { return true }
+        return false
+    }
+}
+
 extension LocationOutbox.Outcome {
     /// How a failed location report ends: a body the hub refused stays refused, anything else
     /// (no network, a timeout, the hub restarting or answering 5xx, the pairing in doubt) is
