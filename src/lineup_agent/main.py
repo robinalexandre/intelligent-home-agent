@@ -164,6 +164,8 @@ from lineup_agent.hub_reviews import ReviewCloser
 from lineup_agent.hub_sentinel import router as hub_sentinel_router
 from lineup_agent.hub_sessions import open_sessions
 from lineup_agent.hub_sessions import router as hub_sessions_router
+from lineup_agent.hub_sessions_remote import RemoteQueue
+from lineup_agent.hub_sessions_remote import router as hub_sessions_remote_router
 from lineup_agent.hub_signing import load_key, note_signer
 from lineup_agent.hub_space import open_space_settings
 from lineup_agent.hub_space import router as hub_space_router
@@ -3190,6 +3192,7 @@ def start_hub(
     app.state.hub_cache = None
     app.state.hub_push = None
     app.state.hub_sessions = None
+    app.state.hub_sessions_remote = None
     app.state.handoff_wakes = None
     app.state.hub_refresh_skips = {}
     if getattr(app.state, "hub", None) is None:
@@ -3211,7 +3214,12 @@ def start_hub(
     if settings.hub_sessions:
         # The coding sessions the uploaders send (hub_sessions.py, clients/session_upload):
         # in the space the rule set gives the kind "session" at the time of each answer.
-        open_sessions(app, settings.hub_path, lambda: app.state.hub_space.space("session", {}))
+        store = open_sessions(
+            app, settings.hub_path, lambda: app.state.hub_space.space("session", {})
+        )
+        # What the app sends to a session, queued for its computer's runner (the app's
+        # requests only: hub_sessions_remote.py).
+        app.state.hub_sessions_remote = RemoteQueue(store)
         # Each computer's uploader sends them: POST /refresh has nothing to read again.
         app.state.hub_refresh_skips = {"sessions": "uploaded"}
     tasks: list[asyncio.Task] = []
@@ -3310,7 +3318,7 @@ def start_hub(
         features.add("handoff_signing")
         log.info("hub handoff signing: on; each computer trusts it once: %s", key.trust_command)
     if app.state.hub_sessions is not None:
-        features |= {"sessions"}
+        features |= {"sessions", "sessions_remote"}
     if app.state.hub_pr_snapshot is not None:
         features |= {"dev"}
     filler = getattr(registry, "password_filler", None)
@@ -4714,6 +4722,8 @@ app.include_router(hub_browser_exits_router)
 app.include_router(hub_watches_router)
 app.include_router(hub_location_router)
 app.include_router(hub_passkeys_router)
+# Before the sessions' own routes: /sessions/remote is no session id.
+app.include_router(hub_sessions_remote_router)
 app.include_router(hub_sessions_router)
 app.include_router(hub_github_router)
 app.include_router(hub_dev_router)

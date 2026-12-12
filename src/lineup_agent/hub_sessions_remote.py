@@ -1,0 +1,1197 @@
+"""Driving a coding session from the app (docs/hub-api.md §8.4, docs/sessions.md).
+
+The app sends a message to a session, or starts a new one on a computer; a runner on that
+computer (clients/session_upload/session_remote.py) fetches it through a channel it opens
+itself, runs Claude Code headless, relays its permission prompts and questions here, and
+the reply comes back through the uploader like any transcript.
+
+Three rules hold it:
+
+- **Only the user's own request queues anything.** The routes that queue (send, start)
+  take an ``app`` token only. No agent tool, chat, mail or page reaches them: nothing but
+  this module's routes writes ``remote_commands``, and tests/test_hub_sessions_remote.py
+  checks that no other module imports it.
+- **Both switches on.** The hub's switch per computer (the app's) and the computer's own
+  (``session_remote.py on``, a local file the hub never writes). A computer turned off
+  in the app gets nothing; one turned off locally never asks.
+- **A runner token reads its own queue and nothing else.** Kind ``runner``, bound to its
+  machine; an ``uploader`` token never gets a command.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import secrets
+from datetime import datetime, timedelta
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Request, Response
+from starlette.concurrency import run_in_threadpool
+
+from lineup_agent.hub import (
+    _MACHINE,
+    ROUTE,
+    HubError,
+    bad_request,
+    hub_store,
+    idempotent,
+    invalid,
+    not_found,
+    read_json,
+    require_device,
+    respond,
+    visible,
+)
+from lineup_agent.hub_sessions import (
+    TITLE_LIMIT,
+    SessionStore,
+    clean_line,
+    clean_text,
+    session_store,
+)
+from lineup_agent.hub_store import Device, iso
+
+router = APIRouter(prefix=ROUTE, include_in_schema=False)
+
+COMMAND_KINDS = ("send", "start")
+STATES = ("queued", "running", "done", "failed", "canceled", "expired")
+ACTIVE = ("queued", "running")
+FINAL = ("done", "failed", "canceled", "expired")
+HELD = ("open_in_terminal", "busy")
+PERMISSION_MODES = ("default", "acceptEdits", "plan")
+PROMPT_KINDS = ("permission", "question", "plan")
+PROMPT_STATES = ("pending", "answered", "expired", "canceled")
+DECISIONS = ("allow", "deny")
+EVENTS = ("progress", "done", "failed", "canceled")
+COMPUTER = ("on", "off")
+
+# A message waits this long for its computer by default, at most MAX_QUEUE_HOURS.
+QUEUE_HOURS = 48
+MAX_QUEUE_HOURS = 168
+# A permission prompt or a question waits this long for the user, then is denied.
+PROMPT_LIFETIME = timedelta(minutes=30)
+# A run whose computer stopped reporting for this long failed.
+LOST_AFTER = timedelta(hours=6)
+# A running command its runner's poll leaves out after this long ended on the computer.
+CLAIM_GRACE = timedelta(minutes=2)
+# A runner that asked within this long is online.
+ONLINE_WITHIN = timedelta(seconds=90)
+# Finished commands and their prompts are forgotten after this long.
+KEPT_FOR = timedelta(days=30)
+MAX_WAIT = 25
+MAX_TEXT = 20_000
+MAX_REPOS = 100
+MAX_LIST = 200
+DETAIL_LIMIT = 500
+PROMPT_DETAIL_LIMIT = 4_000
+ANSWER_LIMIT = 1_000
+MAX_QUESTIONS = 4
+MAX_OPTIONS = 10
+
+_SESSION = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_COMMAND_ID = re.compile(r"rc_[0-9a-f]{16}")
+_PROMPT_ID = re.compile(r"rp_[0-9a-f]{16}")
+_RUN_ID = re.compile(r"[A-Za-z0-9-]{8,64}")
+REPO_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
+# A plain branch name: no option, no range, no reflog, nothing git would refuse.
+_BRANCH = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/-]{0,199}")
+
+
+def valid_branch(name: str) -> bool:
+    """A branch the runner may check out: letters, digits and ``. _ / -``, never an option,
+    ``..``, ``//``, a ``.lock`` part, nor a part starting with a dot."""
+    if not _BRANCH.fullmatch(name) or ".." in name or "//" in name or name.endswith("/"):
+        return False
+    parts = name.split("/")
+    return not any(p.startswith(".") or p.endswith(".lock") or not p for p in parts)
+
+
+def _new_id(prefix: str) -> str:
+    return f"{prefix}_{secrets.token_hex(8)}"
+
+
+def _session_uuid() -> str:
+    raw = bytearray(secrets.token_bytes(16))
+    raw[6] = (raw[6] & 0x0F) | 0x40
+    raw[8] = (raw[8] & 0x3F) | 0x80
+    text = raw.hex()
+    return f"{text[:8]}-{text[8:12]}-{text[12:16]}-{text[16:20]}-{text[20:]}"
+
+
+# --- Request fields ----------------------------------------------------------------------
+
+
+def _text(body: dict[str, Any], key: str = "text", limit: int = MAX_TEXT) -> str:
+    """The user's message as typed: line breaks kept, invisible characters dropped."""
+    value = body.get(key)
+    if not isinstance(value, str):
+        raise invalid(key, f"{key} is required.")
+    text = visible(value).strip()
+    if not text:
+        raise invalid(key, f"{key} is required.")
+    if len(text) > limit:
+        raise invalid(key, f"{key} is at most {limit} characters.")
+    return text
+
+
+def _mode(body: dict[str, Any]) -> str:
+    value = body.get("permission_mode", "default")
+    if value not in PERMISSION_MODES:
+        raise invalid("permission_mode", f"permission_mode is one of {PERMISSION_MODES}.")
+    return value
+
+
+def _hours(body: dict[str, Any]) -> int:
+    value = body.get("expires_in_hours", QUEUE_HOURS)
+    ok = isinstance(value, int) and not isinstance(value, bool)
+    if not ok or not 1 <= value <= MAX_QUEUE_HOURS:
+        raise invalid("expires_in_hours", f"expires_in_hours is 1 to {MAX_QUEUE_HOURS}.")
+    return value
+
+
+def _machine_name(value: Any, field: str = "machine") -> str:
+    if not isinstance(value, str) or not _MACHINE.fullmatch(value):
+        raise invalid(field, "machine is the computer's sync name, such as mac or windows.")
+    return value
+
+
+def _optional(body: dict[str, Any], key: str) -> str | None:
+    value = body.get(key)
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str):
+        raise invalid(key, f"{key} must be a string.")
+    return value
+
+
+def _run_id(body: dict[str, Any]) -> str:
+    value = body.get("run_id")
+    if not isinstance(value, str) or not _RUN_ID.fullmatch(value):
+        raise invalid("run_id", "run_id is 8 to 64 letters, digits or dashes.")
+    return value
+
+
+# --- The queue ---------------------------------------------------------------------------
+
+
+class Refused(Exception):
+    """A request the queue cannot take: ``status``, ``code`` and a sentence for the app."""
+
+    def __init__(self, status: int, code: str, detail: str, field: str | None = None):
+        super().__init__(detail)
+        self.status, self.code, self.detail, self.field = status, code, detail, field
+
+    def error(self) -> HubError:
+        return HubError(self.status, self.code, self.detail, field=self.field)
+
+
+def _repos(raw: str | None) -> list[dict[str, Any]]:
+    try:
+        value = json.loads(raw or "[]")
+    except ValueError:
+        return []
+    return value if isinstance(value, list) else []
+
+
+class RemoteQueue:
+    """The remote queue over the sessions' database (``sessions.sqlite``)."""
+
+    def __init__(self, store: SessionStore) -> None:
+        self.store = store
+        # The sessions' own reads expire the queue first: a start that never ran leaves
+        # the list, a message past its time stops marking its session open.
+        store.upkeep = self._expire
+
+    @property
+    def now(self) -> datetime:
+        return self.store.now()
+
+    # --- Upkeep ----------------------------------------------------------------------
+
+    def _expire(self) -> None:
+        """Queued commands past their time expire, prompts nobody answered expire, runs whose
+        computer went quiet fail, and what ended long ago is forgotten. Called by every
+        route, under the lock."""
+        db, now = self.store.db, self.now
+        stamp = iso(now)
+        expired = db.execute(
+            "SELECT id, kind, session_id FROM remote_commands "
+            "WHERE state = 'queued' AND expires_at < ?",
+            (stamp,),
+        ).fetchall()
+        for row in expired:
+            self._finish(row["id"], "expired", "Not delivered in time.", stamp)
+            if row["kind"] == "start":
+                self._drop_placeholder(row["session_id"])
+        lost = db.execute(
+            "SELECT id FROM remote_commands WHERE state = 'running' AND seen_at < ?",
+            (iso(now - LOST_AFTER),),
+        ).fetchall()
+        for row in lost:
+            self._finish(row["id"], "failed", "The computer stopped reporting.", stamp)
+        db.execute(
+            "UPDATE remote_prompts SET state = 'expired' WHERE state = 'pending' "
+            "AND expires_at < ?",
+            (stamp,),
+        )
+        old = iso(now - KEPT_FOR)
+        db.execute(
+            "DELETE FROM remote_prompts WHERE command_id IN (SELECT id FROM remote_commands "
+            "WHERE state IN ('done', 'failed', 'canceled', 'expired') AND finished_at < ?)",
+            (old,),
+        )
+        db.execute(
+            "DELETE FROM remote_commands WHERE state IN ('done', 'failed', 'canceled', "
+            "'expired') AND finished_at < ?",
+            (old,),
+        )
+
+    def _finish(self, command_id: str, state: str, detail: str | None, stamp: str) -> None:
+        """Ends a command; the message it carried is not kept past its run."""
+        self.store.db.execute(
+            "UPDATE remote_commands SET state = ?, finished_at = ?, text = NULL, held = NULL, "
+            "detail = COALESCE(?, detail) WHERE id = ?",
+            (state, stamp, detail, command_id),
+        )
+        self.store.db.execute(
+            "UPDATE remote_prompts SET state = 'canceled' WHERE command_id = ? "
+            "AND state = 'pending'",
+            (command_id,),
+        )
+
+    def _drop_placeholder(self, session_id: str) -> None:
+        """A session started from the app that never ran leaves no empty row behind."""
+        db = self.store.db
+        if db.execute(
+            "SELECT 1 FROM messages WHERE session_id = ? UNION SELECT 1 FROM streams "
+            "WHERE session_id = ? LIMIT 1",
+            (session_id, session_id),
+        ).fetchone():
+            return
+        others = db.execute(
+            "SELECT 1 FROM remote_commands WHERE session_id = ? AND state IN ('queued', "
+            "'running') LIMIT 1",
+            (session_id,),
+        ).fetchone()
+        if others:
+            return
+        db.execute("DELETE FROM sessions WHERE id = ? AND messages = 0", (session_id,))
+        db.execute("DELETE FROM titles_fts WHERE session_id = ?", (session_id,))
+
+    def _locked(self, work: Any) -> Any:
+        with self.store.lock, self.store.db:
+            self._expire()
+            return work()
+
+    # --- Machines --------------------------------------------------------------------
+
+    def _machine_row(self, machine: str) -> Any:
+        return self.store.db.execute(
+            "SELECT * FROM remote_machines WHERE machine = ?", (machine,)
+        ).fetchone()
+
+    def _machine_json(self, machine: str, row: Any, runners: set[str]) -> dict[str, Any]:
+        last = row["last_poll_at"] if row else None
+        online = bool(last) and last >= iso(self.now - ONLINE_WITHIN)
+        enabled = bool(row and row["enabled"])
+        computer = row["computer"] if row else None
+        return {
+            "machine": machine,
+            "enabled": enabled,
+            "computer": computer,
+            "runner": machine in runners,
+            "online": online and machine in runners,
+            "last_poll_at": last,
+            "repos": _repos(row["repos"]) if row else [],
+            "coder": bool(row and row["coder"]),
+            "runner_version": row["runner_version"] if row else None,
+            "ready": enabled and computer == "on" and machine in runners,
+        }
+
+    def machines(self, runners: set[str], known: set[str]) -> list[dict[str, Any]]:
+        def work() -> list[dict[str, Any]]:
+            rows = {
+                row["machine"]: row
+                for row in self.store.db.execute("SELECT * FROM remote_machines").fetchall()
+            }
+            names = sorted(set(rows) | runners | known)
+            return [self._machine_json(name, rows.get(name), runners) for name in names]
+
+        return self._locked(work)
+
+    def set_enabled(
+        self, machine: str, enabled: bool, by: str, runners: set[str]
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            db, stamp = self.store.db, iso(self.now)
+            db.execute(
+                "INSERT INTO remote_machines (machine, enabled, changed_at, changed_by) "
+                "VALUES (?, ?, ?, ?) ON CONFLICT (machine) DO UPDATE SET "
+                "enabled = excluded.enabled, changed_at = excluded.changed_at, "
+                "changed_by = excluded.changed_by",
+                (machine, int(enabled), stamp, by),
+            )
+            if not enabled:
+                self._stop_all(machine, "Turned off in the app.", stamp)
+            return self._machine_json(machine, self._machine_row(machine), runners)
+
+        return self._locked(work)
+
+    def _stop_all(self, machine: str, why: str, stamp: str) -> None:
+        db = self.store.db
+        queued = db.execute(
+            "SELECT id, kind, session_id FROM remote_commands WHERE machine = ? "
+            "AND state = 'queued'",
+            (machine,),
+        ).fetchall()
+        for row in queued:
+            self._finish(row["id"], "canceled", why, stamp)
+            if row["kind"] == "start":
+                self._drop_placeholder(row["session_id"])
+        db.execute(
+            "UPDATE remote_commands SET stop_requested = 1 WHERE machine = ? AND state = 'running'",
+            (machine,),
+        )
+
+    def _ready(self, machine: str, runners: set[str]) -> Any:
+        row = self._machine_row(machine)
+        if not row or not row["enabled"]:
+            raise Refused(409, "remote_off", f"Turn on sessions from the app for {machine}.")
+        if machine not in runners:
+            raise Refused(409, "no_runner", f"{machine} has no session runner paired.")
+        if row["computer"] == "off":
+            raise Refused(409, "computer_off", f"{machine} turned sessions from the app off.")
+        return row
+
+    # --- The app's requests ----------------------------------------------------------
+
+    def send(
+        self, session_id: str, text: str, mode: str, hours: int, by: str, runners: set[str]
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self.store.db.execute(
+                "SELECT machine FROM sessions WHERE id = ?", (session_id,)
+            ).fetchone()
+            if row is None:
+                raise Refused(404, "not_found", "No such session.")
+            machine = row["machine"]
+            self._ready(machine, runners)
+            return self._add(machine, "send", session_id, None, None, text, mode, hours, by)
+
+        return self._locked(work)
+
+    def start(
+        self,
+        machine: str,
+        repo: str | None,
+        branch: str | None,
+        text: str,
+        mode: str,
+        hours: int,
+        by: str,
+        runners: set[str],
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self._ready(machine, runners)
+            offered = {r.get("id") for r in _repos(row["repos"]) if isinstance(r, dict)}
+            if repo is not None and repo not in offered:
+                raise Refused(422, "invalid", f"{machine} does not offer {repo}.", "repo")
+            if repo is None and not offered:
+                raise Refused(409, "no_repo", f"{machine} offers no folder to start in yet.")
+            session_id = _session_uuid()
+            self._placeholder(session_id, machine, repo, branch, text)
+            return self._add(machine, "start", session_id, repo, branch, text, mode, hours, by)
+
+        return self._locked(work)
+
+    def _placeholder(
+        self, session_id: str, machine: str, repo: str | None, branch: str | None, text: str
+    ) -> None:
+        """The new session listed at once, open, before its computer even runs it; the
+        uploader's first batch fills it in (it comes from the same computer)."""
+        stamp = iso(self.now)
+        first = clean_line(text, TITLE_LIMIT) or None
+        self.store.db.execute(
+            "INSERT INTO sessions (id, machine, repo, branch, kind, first_prompt, last_prompt, "
+            "started_at, last_at, created_at, ingested_at) "
+            "VALUES (?, ?, ?, ?, 'interactive', ?, ?, ?, ?, ?, ?)",
+            (session_id, machine, repo, branch, first, first, stamp, stamp, stamp, stamp),
+        )
+        if first:
+            self.store.db.execute(
+                "INSERT INTO titles_fts (session_id, title) VALUES (?, ?)", (session_id, first)
+            )
+
+    def _add(
+        self,
+        machine: str,
+        kind: str,
+        session_id: str,
+        repo: str | None,
+        branch: str | None,
+        text: str,
+        mode: str,
+        hours: int,
+        by: str,
+    ) -> dict[str, Any]:
+        command_id, now = _new_id("rc"), self.now
+        self.store.db.execute(
+            "INSERT INTO remote_commands (id, machine, kind, session_id, repo, branch, text, "
+            "permission_mode, state, created_at, created_by, expires_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?)",
+            (
+                command_id,
+                machine,
+                kind,
+                session_id,
+                repo,
+                branch,
+                text,
+                mode,
+                iso(now),
+                by,
+                iso(now + timedelta(hours=hours)),
+            ),
+        )
+        self.store.db.execute(
+            "UPDATE sessions SET kind = 'interactive' WHERE id = ?", (session_id,)
+        )
+        return self._command_json(self._command(command_id))
+
+    def _command(self, command_id: str) -> Any:
+        return self.store.db.execute(
+            "SELECT * FROM remote_commands WHERE id = ?", (command_id,)
+        ).fetchone()
+
+    def _command_json(self, row: Any) -> dict[str, Any]:
+        pending = self.store.db.execute(
+            "SELECT * FROM remote_prompts WHERE command_id = ? AND state = 'pending' "
+            "ORDER BY created_at LIMIT 1",
+            (row["id"],),
+        ).fetchone()
+        return {
+            "id": row["id"],
+            "machine": row["machine"],
+            "kind": row["kind"],
+            "session_id": row["session_id"],
+            "repo": row["repo"],
+            "branch": row["branch"],
+            "permission_mode": row["permission_mode"],
+            "text": row["text"],
+            "state": row["state"],
+            "held": row["held"],
+            "stop_requested": bool(row["stop_requested"]),
+            "created_at": row["created_at"],
+            "expires_at": row["expires_at"],
+            "started_at": row["started_at"],
+            "finished_at": row["finished_at"],
+            "detail": row["detail"],
+            "prompt": _prompt_json(pending) if pending else None,
+        }
+
+    def commands(
+        self, session_id: str | None, machine: str | None, active: bool, limit: int
+    ) -> list[dict[str, Any]]:
+        def work() -> list[dict[str, Any]]:
+            clauses, params = ["1"], []
+            if session_id:
+                clauses.append("session_id = ?")
+                params.append(session_id)
+            if machine:
+                clauses.append("machine = ?")
+                params.append(machine)
+            if active:
+                clauses.append("state IN ('queued', 'running')")
+            rows = self.store.db.execute(
+                f"SELECT * FROM remote_commands WHERE {' AND '.join(clauses)} "  # noqa: S608
+                "ORDER BY created_at DESC, id DESC LIMIT ?",
+                (*params, limit),
+            ).fetchall()
+            return [self._command_json(row) for row in rows]
+
+        return self._locked(work)
+
+    def command(self, command_id: str) -> dict[str, Any] | None:
+        def work() -> dict[str, Any] | None:
+            row = self._command(command_id)
+            return self._command_json(row) if row else None
+
+        return self._locked(work)
+
+    def cancel(self, command_id: str) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self._command(command_id)
+            if row is None:
+                raise Refused(404, "not_found", "No such command.")
+            if row["state"] == "queued":
+                self._finish(command_id, "canceled", "Canceled in the app.", iso(self.now))
+                if row["kind"] == "start":
+                    self._drop_placeholder(row["session_id"])
+            elif row["state"] == "running":
+                self.store.db.execute(
+                    "UPDATE remote_commands SET stop_requested = 1 WHERE id = ?", (command_id,)
+                )
+            else:
+                raise Refused(409, "finished", "This command already ended.")
+            return self._command_json(self._command(command_id))
+
+        return self._locked(work)
+
+    def prompts(self, state: str | None, session_id: str | None) -> list[dict[str, Any]]:
+        def work() -> list[dict[str, Any]]:
+            clauses, params = ["1"], []
+            if state:
+                clauses.append("state = ?")
+                params.append(state)
+            if session_id:
+                clauses.append("session_id = ?")
+                params.append(session_id)
+            rows = self.store.db.execute(
+                f"SELECT * FROM remote_prompts WHERE {' AND '.join(clauses)} "  # noqa: S608
+                "ORDER BY created_at DESC LIMIT ?",
+                (*params, MAX_LIST),
+            ).fetchall()
+            return [_prompt_json(row) for row in rows]
+
+        return self._locked(work)
+
+    def answer(
+        self,
+        prompt_id: str,
+        decision: str,
+        message: str | None,
+        answers: dict[str, Any] | None,
+        by: str,
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            db = self.store.db
+            row = db.execute("SELECT * FROM remote_prompts WHERE id = ?", (prompt_id,)).fetchone()
+            if row is None:
+                raise Refused(404, "not_found", "No such prompt.")
+            if row["state"] != "pending":
+                code = "answered" if row["state"] == "answered" else row["state"]
+                raise Refused(409, code, f"This prompt is {row['state']}.")
+            kept = None
+            if row["kind"] == "question" and decision == "allow":
+                _check_answers(answers, json.loads(row["questions"] or "[]"))
+                kept = answers
+            db.execute(
+                "UPDATE remote_prompts SET state = 'answered', decision = ?, message = ?, "
+                "answers = ?, answered_at = ?, answered_by = ? WHERE id = ?",
+                (
+                    decision,
+                    message,
+                    json.dumps(kept) if kept is not None else None,
+                    iso(self.now),
+                    by,
+                    prompt_id,
+                ),
+            )
+            return _prompt_json(
+                db.execute("SELECT * FROM remote_prompts WHERE id = ?", (prompt_id,)).fetchone()
+            )
+
+        return self._locked(work)
+
+    # --- The runner's requests -------------------------------------------------------
+
+    def poll(self, machine: str, report: dict[str, Any]) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            db, stamp = self.store.db, iso(self.now)
+            db.execute(
+                "INSERT INTO remote_machines (machine, computer, repos, runner_version, coder, "
+                "last_poll_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (machine) DO UPDATE SET "
+                "computer = excluded.computer, repos = excluded.repos, "
+                "runner_version = excluded.runner_version, coder = excluded.coder, "
+                "last_poll_at = excluded.last_poll_at",
+                (
+                    machine,
+                    report["computer"],
+                    json.dumps(report["repos"]),
+                    report["version"],
+                    int(report["coder"]),
+                    stamp,
+                ),
+            )
+            running = report["running"]
+            if running:
+                db.execute(
+                    f"UPDATE remote_commands SET seen_at = ? WHERE machine = ? "  # noqa: S608
+                    f"AND state = 'running' AND id IN ({', '.join('?' for _ in running)})",
+                    (stamp, machine, *running),
+                )
+            # A run its computer no longer runs (the runner restarted, or never got the
+            # answer to its claim) ended there; the grace covers a claim and the next poll.
+            # Only a runner's loop says what runs; a switch said by hand leaves it out.
+            forgotten = []
+            if report["runs_listed"]:
+                forgotten = db.execute(
+                    "SELECT id FROM remote_commands WHERE machine = ? AND state = 'running' "
+                    "AND started_at < ?",
+                    (machine, iso(self.now - CLAIM_GRACE)),
+                ).fetchall()
+            for lost in forgotten:
+                if lost["id"] not in running:
+                    self._finish(lost["id"], "failed", "The computer no longer runs it.", stamp)
+            db.execute(
+                "UPDATE remote_commands SET held = NULL WHERE machine = ? AND state = 'queued'",
+                (machine,),
+            )
+            for command_id, why in report["held"].items():
+                db.execute(
+                    "UPDATE remote_commands SET held = ? WHERE id = ? AND machine = ? "
+                    "AND state = 'queued'",
+                    (why, command_id, machine),
+                )
+            row = self._machine_row(machine)
+            enabled = bool(row["enabled"])
+            stop = [
+                r["id"]
+                for r in db.execute(
+                    "SELECT id FROM remote_commands WHERE machine = ? AND state = 'running' "
+                    "AND stop_requested = 1",
+                    (machine,),
+                ).fetchall()
+            ]
+            commands: list[dict[str, Any]] = []
+            if enabled and report["computer"] == "on":
+                rows = db.execute(
+                    "SELECT * FROM remote_commands WHERE machine = ? AND state = 'queued' "
+                    "ORDER BY created_at, id LIMIT 20",
+                    (machine,),
+                ).fetchall()
+                commands = [_runner_command(r) for r in rows]
+            return {"enabled": enabled, "commands": commands, "stop": stop}
+
+        return self._locked(work)
+
+    def _own(self, machine: str, command_id: str) -> Any:
+        row = self._command(command_id)
+        if row is None or row["machine"] != machine:
+            raise Refused(404, "not_found", "No such command for this computer.")
+        return row
+
+    def claim(self, machine: str, command_id: str, run_id: str) -> dict[str, Any]:
+        """Once per command: a second claim with the same ``run_id`` answers the same, any
+        other is refused, so a replayed or doubled delivery never runs twice."""
+
+        def work() -> dict[str, Any]:
+            row = self._own(machine, command_id)
+            if row["state"] == "running" and row["run_id"] == run_id:
+                return _runner_command(row)
+            if row["state"] != "queued":
+                raise Refused(409, "not_queued", f"This command is {row['state']}.")
+            machine_row = self._machine_row(machine)
+            if not machine_row or not machine_row["enabled"]:
+                raise Refused(409, "remote_off", "Turned off in the app.")
+            if machine_row["computer"] != "on":
+                raise Refused(409, "computer_off", "Turned off on this computer.")
+            stamp = iso(self.now)
+            self.store.db.execute(
+                "UPDATE remote_commands SET state = 'running', run_id = ?, started_at = ?, "
+                "seen_at = ?, held = NULL WHERE id = ? AND state = 'queued'",
+                (run_id, stamp, stamp, command_id),
+            )
+            return _runner_command(self._command(command_id))
+
+        return self._locked(work)
+
+    def _running(self, machine: str, command_id: str, run_id: str) -> Any:
+        row = self._own(machine, command_id)
+        if row["run_id"] != run_id:
+            raise Refused(409, "not_yours", "Another run holds this command.")
+        return row
+
+    def event(
+        self, machine: str, command_id: str, run_id: str, event: str, detail: str | None
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self._running(machine, command_id, run_id)
+            stamp = iso(self.now)
+            if row["state"] != "running":
+                if event in FINAL and row["state"] == event:
+                    return {"state": row["state"], "stop": False}
+                if row["state"] == "failed" and event in ("done", "failed", "canceled"):
+                    # Reported lost while the computer slept: its own word wins.
+                    self._finish(command_id, event, detail, stamp)
+                    return {"state": event, "stop": False}
+                raise Refused(409, "finished", "This command already ended.")
+            if event == "progress":
+                self.store.db.execute(
+                    "UPDATE remote_commands SET seen_at = ?, detail = COALESCE(?, detail) "
+                    "WHERE id = ?",
+                    (stamp, detail, command_id),
+                )
+            else:
+                self._finish(command_id, event, detail, stamp)
+            after = self._command(command_id)
+            return {"state": after["state"], "stop": bool(after["stop_requested"])}
+
+        return self._locked(work)
+
+    def add_prompt(
+        self, machine: str, command_id: str, run_id: str, prompt: dict[str, Any]
+    ) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self._running(machine, command_id, run_id)
+            if row["state"] != "running":
+                raise Refused(409, "finished", "This command already ended.")
+            prompt_id, now = _new_id("rp"), self.now
+            self.store.db.execute(
+                "INSERT INTO remote_prompts (id, command_id, session_id, machine, kind, tool, "
+                "summary, detail, questions, state, created_at, expires_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+                (
+                    prompt_id,
+                    command_id,
+                    row["session_id"],
+                    machine,
+                    prompt["kind"],
+                    prompt["tool"],
+                    prompt["summary"],
+                    prompt["detail"],
+                    json.dumps(prompt["questions"]) if prompt["questions"] is not None else None,
+                    iso(now),
+                    iso(now + PROMPT_LIFETIME),
+                ),
+            )
+            self.store.db.execute(
+                "UPDATE remote_commands SET seen_at = ? WHERE id = ?", (iso(now), command_id)
+            )
+            return _prompt_json(
+                self.store.db.execute(
+                    "SELECT * FROM remote_prompts WHERE id = ?", (prompt_id,)
+                ).fetchone()
+            )
+
+        return self._locked(work)
+
+    def runner_prompt(self, machine: str, prompt_id: str) -> dict[str, Any]:
+        def work() -> dict[str, Any]:
+            row = self.store.db.execute(
+                "SELECT * FROM remote_prompts WHERE id = ? AND machine = ?", (prompt_id, machine)
+            ).fetchone()
+            if row is None:
+                raise Refused(404, "not_found", "No such prompt for this computer.")
+            return _prompt_json(row)
+
+        return self._locked(work)
+
+
+def _prompt_json(row: Any) -> dict[str, Any]:
+    answers = json.loads(row["answers"]) if row["answers"] else None
+    return {
+        "id": row["id"],
+        "command_id": row["command_id"],
+        "session_id": row["session_id"],
+        "machine": row["machine"],
+        "kind": row["kind"],
+        "tool": row["tool"],
+        "summary": row["summary"],
+        "detail": row["detail"],
+        "questions": json.loads(row["questions"]) if row["questions"] else None,
+        "state": row["state"],
+        "decision": row["decision"],
+        "message": row["message"],
+        "answers": answers,
+        "created_at": row["created_at"],
+        "expires_at": row["expires_at"],
+        "answered_at": row["answered_at"],
+    }
+
+
+def _runner_command(row: Any) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "session_id": row["session_id"],
+        "repo": row["repo"],
+        "branch": row["branch"],
+        "text": row["text"],
+        "permission_mode": row["permission_mode"],
+        "expires_at": row["expires_at"],
+    }
+
+
+def _check_answers(answers: Any, questions: list[dict[str, Any]]) -> None:
+    """An answer for each question asked, by its text: a label, several for a multiple
+    choice, or the user's own words."""
+    if not isinstance(answers, dict):
+        raise Refused(422, "invalid", "answers maps each question to its answer.", "answers")
+    asked = {q.get("question") for q in questions if isinstance(q, dict)}
+    if set(answers) != asked:
+        raise Refused(422, "invalid", "answers holds one answer per question.", "answers")
+    for value in answers.values():
+        values = value if isinstance(value, list) else [value]
+        if not values or not all(
+            isinstance(v, str) and v.strip() and len(v) <= ANSWER_LIMIT for v in values
+        ):
+            raise Refused(422, "invalid", "Each answer is a label or a short text.", "answers")
+
+
+# --- What a runner reports ---------------------------------------------------------------
+
+
+def _report(body: dict[str, Any]) -> dict[str, Any]:
+    computer = body.get("computer")
+    if computer not in COMPUTER:
+        raise invalid("computer", "computer is on or off: this computer's own switch.")
+    raw_repos = body.get("repos", [])
+    if not isinstance(raw_repos, list) or len(raw_repos) > MAX_REPOS:
+        raise invalid("repos", f"repos is a list of at most {MAX_REPOS} folders.")
+    repos = []
+    for entry in raw_repos:
+        if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
+            raise invalid("repos", 'Each repo is {"id": name, "default"?: bool}.')
+        if not REPO_ID.fullmatch(entry["id"]):
+            raise invalid("repos", "A repo id is letters, digits and . _ - (at most 100).")
+        repos.append({"id": entry["id"], "default": entry.get("default") is True})
+    listed = "running" in body
+    running = body.get("running", [])
+    if (
+        not isinstance(running, list)
+        or len(running) > MAX_LIST
+        or not all(isinstance(v, str) and _COMMAND_ID.fullmatch(v) for v in running)
+    ):
+        raise invalid("running", "running lists the command ids running on the computer.")
+    held = body.get("held", {})
+    if not isinstance(held, dict) or not all(
+        _COMMAND_ID.fullmatch(k) and v in HELD for k, v in held.items()
+    ):
+        raise invalid("held", f"held maps command ids to one of {HELD}.")
+    version = body.get("version")
+    version = clean_line(version, 40) if isinstance(version, str) else None
+    return {
+        "computer": computer,
+        "repos": repos,
+        "running": running,
+        "runs_listed": listed,
+        "held": dict(list(held.items())[:50]),
+        "coder": body.get("coder") is True,
+        "version": version,
+    }
+
+
+def _prompt_body(body: dict[str, Any]) -> dict[str, Any]:
+    """What a runner says of a prompt, redacted here again (the runner redacted it first):
+    the command it would run or the file it would write may hold a secret."""
+    kind = body.get("kind")
+    if kind not in PROMPT_KINDS:
+        raise invalid("kind", f"kind is one of {PROMPT_KINDS}.")
+    tool = _optional(body, "tool")
+    summary = _optional(body, "summary")
+    detail = _optional(body, "detail")
+    questions = None
+    if kind == "question":
+        raw = body.get("questions")
+        if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_QUESTIONS:
+            raise invalid("questions", f"questions holds 1 to {MAX_QUESTIONS} questions.")
+        questions = [_question(q, i) for i, q in enumerate(raw)]
+    return {
+        "kind": kind,
+        "tool": clean_line(tool, 100) or None if tool else None,
+        "summary": clean_line(summary, 200) or None if summary else None,
+        "detail": clean_text(detail, PROMPT_DETAIL_LIMIT) or None if detail else None,
+        "questions": questions,
+    }
+
+
+def _question(value: Any, index: int) -> dict[str, Any]:
+    where = f"questions[{index}]"
+    if not isinstance(value, dict) or not isinstance(value.get("question"), str):
+        raise invalid(where, f"{where} needs its question.")
+    options = value.get("options", [])
+    if not isinstance(options, list) or len(options) > MAX_OPTIONS:
+        raise invalid(f"{where}.options", f"At most {MAX_OPTIONS} options.")
+    kept = []
+    for option in options:
+        if not isinstance(option, dict) or not isinstance(option.get("label"), str):
+            raise invalid(f"{where}.options", "Each option has a label.")
+        description = option.get("description")
+        kept.append(
+            {
+                "label": clean_line(option["label"], 200),
+                "description": clean_line(description, 500)
+                if isinstance(description, str)
+                else None,
+            }
+        )
+    header = value.get("header")
+    return {
+        # The question is the key its answer is given under: as the runner sent it.
+        "question": clean_line(value["question"], ANSWER_LIMIT),
+        "header": clean_line(header, 60) if isinstance(header, str) else None,
+        "multi_select": value.get("multi_select") is True,
+        "options": kept,
+    }
+
+
+# --- Routes ------------------------------------------------------------------------------
+
+AppDevice = Annotated[Device, Depends(require_device("app"))]
+RunnerDevice = Annotated[Device, Depends(require_device("runner"))]
+
+
+def remote_queue(request: Request) -> RemoteQueue:
+    store = session_store(request)
+    queue = getattr(request.app.state, "hub_sessions_remote", None)
+    if queue is None or queue.store is not store:
+        queue = request.app.state.hub_sessions_remote = RemoteQueue(store)
+    return queue
+
+
+def _runners(request: Request) -> set[str]:
+    """The computers with a live runner token."""
+    return {
+        device.machine
+        for device in hub_store(request).devices()
+        if device.kind == "runner" and device.revoked_at is None and device.machine
+    }
+
+
+def _known_machines(request: Request) -> set[str]:
+    """Computers that sent sessions: the app may turn them on before a runner is paired."""
+    return {row["machine"] for row in session_store(request).uploads()}
+
+
+def _runner_machine(body: dict[str, Any], device: Device) -> str:
+    machine = _machine_name(body.get("machine"))
+    if not device.machine:
+        raise invalid("machine", "Pair this runner with its computer's machine name.")
+    if machine != device.machine:
+        raise invalid("machine", f"This runner works for {device.machine}.")
+    return machine
+
+
+async def _call(work: Any, *args: Any) -> Any:
+    try:
+        return await run_in_threadpool(work, *args)
+    except Refused as refused:
+        raise refused.error() from None
+
+
+def _wait(request: Request) -> int:
+    value = request.query_params.get("wait", "0")
+    if not value.isdigit() or int(value) > MAX_WAIT:
+        raise bad_request(f"wait is 0 to {MAX_WAIT} seconds.")
+    return int(value)
+
+
+@router.get("/sessions/remote")
+async def remote_overview(request: Request, _: AppDevice) -> Response:
+    queue = remote_queue(request)
+    machines = await _call(queue.machines, _runners(request), _known_machines(request))
+    return respond(
+        request,
+        {
+            "machines": machines,
+            "queue_hours": {"default": QUEUE_HOURS, "max": MAX_QUEUE_HOURS},
+            "prompt_minutes": int(PROMPT_LIFETIME.total_seconds() // 60),
+            "permission_modes": list(PERMISSION_MODES),
+        },
+    )
+
+
+@router.put("/sessions/remote/machines/{machine}")
+async def switch_machine(machine: str, request: Request, device: AppDevice) -> Response:
+    _machine_name(machine)
+    body = await read_json(request)
+    enabled = body.get("enabled")
+    if not isinstance(enabled, bool):
+        raise invalid("enabled", "enabled is true or false.")
+    queue = remote_queue(request)
+    found = await _call(queue.set_enabled, machine, enabled, device.id, _runners(request))
+    return respond(request, {"machine": found})
+
+
+@router.post("/sessions/remote/send")
+async def send_message(request: Request, device: AppDevice) -> Response:
+    body = await read_json(request, 64 * 1024)
+    session_id = body.get("session_id")
+    if not isinstance(session_id, str) or not _SESSION.fullmatch(session_id):
+        raise invalid("session_id", "session_id is the session's id, a UUID.")
+    text, mode, hours = _text(body), _mode(body), _hours(body)
+    queue = remote_queue(request)
+
+    async def create() -> tuple[int, Any]:
+        command = await _call(
+            queue.send, session_id, text, mode, hours, device.id, _runners(request)
+        )
+        return 201, {"command": command}
+
+    return await idempotent(request, "sessions.remote", create, body)
+
+
+@router.post("/sessions/remote/start")
+async def start_session(request: Request, device: AppDevice) -> Response:
+    body = await read_json(request, 64 * 1024)
+    machine = _machine_name(body.get("machine"))
+    repo = _optional(body, "repo")
+    if repo is not None and not REPO_ID.fullmatch(repo):
+        raise invalid("repo", "repo is one of the folders the computer offers.")
+    branch = _optional(body, "branch")
+    if branch is not None and not valid_branch(branch):
+        raise invalid("branch", "branch is a plain branch name (letters, digits, . _ / -).")
+    text, mode, hours = _text(body), _mode(body), _hours(body)
+    queue = remote_queue(request)
+
+    async def create() -> tuple[int, Any]:
+        command = await _call(
+            queue.start, machine, repo, branch, text, mode, hours, device.id, _runners(request)
+        )
+        return 201, {"command": command}
+
+    return await idempotent(request, "sessions.remote", create, body)
+
+
+@router.get("/sessions/remote/commands")
+async def list_commands(request: Request, _: AppDevice) -> Response:
+    session_id = request.query_params.get("session_id")
+    if session_id is not None and not _SESSION.fullmatch(session_id):
+        raise bad_request("session_id is a session's id.")
+    machine = request.query_params.get("machine")
+    if machine is not None and not _MACHINE.fullmatch(machine):
+        raise bad_request("machine is a computer's sync name.")
+    active = request.query_params.get("active", "false")
+    if active not in ("true", "false"):
+        raise bad_request("active is true or false.")
+    limit = request.query_params.get("limit", "50")
+    if not limit.isdigit() or not 1 <= int(limit) <= MAX_LIST:
+        raise bad_request(f"limit is 1 to {MAX_LIST}.")
+    queue = remote_queue(request)
+    found = await _call(queue.commands, session_id, machine, active == "true", int(limit))
+    return respond(request, {"commands": found})
+
+
+@router.get("/sessions/remote/commands/{command_id}")
+async def get_command(command_id: str, request: Request, _: AppDevice) -> Response:
+    found = None
+    if _COMMAND_ID.fullmatch(command_id):
+        found = await _call(remote_queue(request).command, command_id)
+    if found is None:
+        raise not_found("No such command.")
+    return respond(request, {"command": found})
+
+
+@router.post("/sessions/remote/commands/{command_id}/cancel")
+async def cancel_command(command_id: str, request: Request, _: AppDevice) -> Response:
+    if not _COMMAND_ID.fullmatch(command_id):
+        raise not_found("No such command.")
+    found = await _call(remote_queue(request).cancel, command_id)
+    return respond(request, {"command": found})
+
+
+@router.get("/sessions/remote/prompts")
+async def list_prompts(request: Request, _: AppDevice) -> Response:
+    state = request.query_params.get("state")
+    if state is not None and state not in PROMPT_STATES:
+        raise bad_request(f"state is one of {PROMPT_STATES}.")
+    session_id = request.query_params.get("session_id")
+    if session_id is not None and not _SESSION.fullmatch(session_id):
+        raise bad_request("session_id is a session's id.")
+    found = await _call(remote_queue(request).prompts, state, session_id)
+    return respond(request, {"prompts": found})
+
+
+@router.post("/sessions/remote/prompts/{prompt_id}/answer")
+async def answer_prompt(prompt_id: str, request: Request, device: AppDevice) -> Response:
+    if not _PROMPT_ID.fullmatch(prompt_id):
+        raise not_found("No such prompt.")
+    body = await read_json(request)
+    decision = body.get("decision")
+    if decision not in DECISIONS:
+        raise invalid("decision", "decision is allow or deny.")
+    message = None
+    if body.get("message") is not None:
+        message = _text(body, "message", ANSWER_LIMIT)
+    answers = body.get("answers")
+    found = await _call(
+        remote_queue(request).answer, prompt_id, decision, message, answers, device.id
+    )
+    return respond(request, {"prompt": found})
+
+
+# --- The runner's routes -----------------------------------------------------------------
+
+
+@router.post("/sessions/remote/runner/poll")
+async def runner_poll(request: Request, device: RunnerDevice) -> Response:
+    """Long-polls the computer's queue: answers at once when something waits (or to stop),
+    else after ``wait`` seconds with nothing."""
+    body = await read_json(request)
+    machine = _runner_machine(body, device)
+    report = _report(body)
+    wait = body.get("wait", 0)
+    if not isinstance(wait, int) or isinstance(wait, bool) or not 0 <= wait <= MAX_WAIT:
+        raise invalid("wait", f"wait is 0 to {MAX_WAIT} seconds.")
+    queue = remote_queue(request)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    while True:
+        found = await _call(queue.poll, machine, report)
+        if found["commands"] or found["stop"] or loop.time() >= deadline:
+            return respond(request, found)
+        if await request.is_disconnected():
+            return respond(request, found)
+        await asyncio.sleep(min(1.0, max(0.0, deadline - loop.time())))
+
+
+@router.post("/sessions/remote/runner/commands/{command_id}/claim")
+async def runner_claim(command_id: str, request: Request, device: RunnerDevice) -> Response:
+    body = await read_json(request)
+    machine = _runner_machine(body, device)
+    if not _COMMAND_ID.fullmatch(command_id):
+        raise not_found("No such command.")
+    found = await _call(remote_queue(request).claim, machine, command_id, _run_id(body))
+    return respond(request, {"command": found})
+
+
+@router.post("/sessions/remote/runner/commands/{command_id}/events")
+async def runner_event(command_id: str, request: Request, device: RunnerDevice) -> Response:
+    body = await read_json(request)
+    machine = _runner_machine(body, device)
+    if not _COMMAND_ID.fullmatch(command_id):
+        raise not_found("No such command.")
+    event = body.get("event")
+    if event not in EVENTS:
+        raise invalid("event", f"event is one of {EVENTS}.")
+    detail = _optional(body, "detail")
+    detail = clean_line(detail, DETAIL_LIMIT) or None if detail else None
+    found = await _call(
+        remote_queue(request).event, machine, command_id, _run_id(body), event, detail
+    )
+    return respond(request, found)
+
+
+@router.post("/sessions/remote/runner/commands/{command_id}/prompts")
+async def runner_prompt(command_id: str, request: Request, device: RunnerDevice) -> Response:
+    body = await read_json(request, 64 * 1024)
+    machine = _runner_machine(body, device)
+    if not _COMMAND_ID.fullmatch(command_id):
+        raise not_found("No such command.")
+    prompt = await run_in_threadpool(_prompt_body, body)
+    found = await _call(
+        remote_queue(request).add_prompt, machine, command_id, _run_id(body), prompt
+    )
+    return respond(request, {"prompt": found}, 201)
+
+
+@router.get("/sessions/remote/runner/prompts/{prompt_id}")
+async def runner_answer(prompt_id: str, request: Request, device: RunnerDevice) -> Response:
+    """Long-polls the user's answer: at once when there is one (or the prompt ended), else
+    after ``wait`` seconds with the prompt still pending."""
+    if not _PROMPT_ID.fullmatch(prompt_id) or not device.machine:
+        raise not_found("No such prompt.")
+    wait = _wait(request)
+    queue = remote_queue(request)
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait
+    while True:
+        found = await _call(queue.runner_prompt, device.machine, prompt_id)
+        if found["state"] != "pending" or loop.time() >= deadline:
+            return respond(request, {"prompt": found})
+        if await request.is_disconnected():
+            return respond(request, {"prompt": found})
+        await asyncio.sleep(min(1.0, max(0.0, deadline - loop.time())))

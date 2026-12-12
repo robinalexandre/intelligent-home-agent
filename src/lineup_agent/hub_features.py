@@ -599,6 +599,9 @@ FEATURES: tuple[Feature, ...] = (
             "来自每台电脑的编程会话，可阅读和搜索。",
         ),
         paths=("/sessions",),
+        # Talking to a session and starting one from the app (hub_sessions_remote.py),
+        # each computer turned on in the app and on the computer itself.
+        also=("sessions_remote",),
     ),
     Feature(
         "dev",

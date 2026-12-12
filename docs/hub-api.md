@@ -63,6 +63,8 @@ Every error is `{"detail": string, "code": string, "field"?: string}`.
 | 409 | `no_passkey` | Passkey check options asked by a browser with no passkey for this address (§2.7) |
 | 409 | `needs_domain`, `needs_https` | A passkey ceremony on a hub reached by an IP address, or over plain http (§2.7) |
 | 409 | `ambiguous_note` | The hub would sign a handoff whose front matter a computer could read otherwise than the apps: a field twice, a line starting with `---` that is not exactly `---`, or a signed field whose spaces differ (§6). Fixed on a computer |
+| 409 | `remote_off`, `no_runner`, `computer_off`, `no_repo` | A message or a new session for a computer turned off in the app, without a runner, turned off on its side, or offering no folder (§8.4) |
+| 409 | `finished`, `answered`, `expired`, `canceled`, `not_queued`, `not_yours` | A remote command or prompt that already ended, or a runner's claim or report on a command another run holds (§8.4) |
 | 412 | `changed_elsewhere` | `If-Match` does not match. The body also carries `current` (the item as it is now) |
 | 413 | `too_large` | Body over the route's limit |
 | 422 | `invalid` | Validation. `field` names the field when there is one |
@@ -107,8 +109,11 @@ One bearer token per device: `Authorization: Bearer hub_<43 url-safe characters>
 - The server stores only `sha256(token)` (in `HUB_DIR/hub.sqlite`, readable by the
   agent's user only) and compares in constant time. The token is shown once, in the
   pairing response.
-- A token has a **kind**: `app` (the Lineup app, every route) or `uploader` (a computer's
-  hook that uploads coding sessions; only `GET /devices/me` today).
+- A token has a **kind**: `app` (the Lineup app, every route), `uploader` (a computer's
+  hook that uploads coding sessions; only `GET /devices/me` today) or `runner` (a
+  computer's session runner, §8.4: its own computer's queue under
+  `/sessions/remote/runner/` and `GET /devices/me`, nothing else). An older app may list a
+  `runner` device in `GET /devices`: it shows an unknown kind as it shows an uploader.
 - `AGENT_API_TOKEN` is accepted on `POST /pairing-codes` only.
 - Each authenticated request updates `last_seen_at` (at most once a minute).
 
@@ -116,7 +121,7 @@ One bearer token per device: `Authorization: Bearer hub_<43 url-safe characters>
 
 | Method + path | Auth | Request | Response |
 |---|---|---|---|
-| `POST /pairing-codes` | `AGENT_API_TOKEN` bearer, or an `app` device | `{"kind": "app" \| "uploader", "name"?: string}` | `201 {"code": string, "expires_at": instant, "pair_url": "hub://pair?host=<host>&code=<code>", "trusted": bool}` |
+| `POST /pairing-codes` | `AGENT_API_TOKEN` bearer, or an `app` device | `{"kind": "app" \| "uploader" \| "runner", "name"?: string}` (the assistant's pairing tool mints `app` and `uploader` codes only) | `201 {"code": string, "expires_at": instant, "pair_url": "hub://pair?host=<host>&code=<code>", "trusted": bool}` |
 | `POST /devices/pair` | none (rate limited: 5 codes tried per minute per address; each live code locked after 100 000 wrong codes from anyone) | `{"code": string, "name"?: string (1-60), "platform": "ios" \| "macos" \| "windows" \| "linux", "machine"?: string \| null, "app_version"?: string, "client"?: "web" \| "native"}` | `201 {"device": Device, "token": string}` |
 
 - A code is 10 characters from an unambiguous alphabet, valid 10 minutes, usable once.
@@ -204,8 +209,8 @@ Device = {
   and `knowledge` (§14, the native and the web app's names for it) with `KB_URL` and
   kb's token, `guides` (§9.1) with `GUIDES_ENABLED`, `meals` (§9.2) with
   `MEALS_ENABLED`, `location` (§15) with `LOCATION_ENABLED`, `handoff_signing` (signed
-  run notes, §6.2) with `HUB_SIGNING` and a notes repository, `sessions` (§8) with
-  `HUB_SESSIONS`, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
+  run notes, §6.2) with `HUB_SIGNING` and a notes repository, `sessions` (§8) and
+  `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1805,6 +1810,9 @@ SessionSummary = {
 
 `title` is the custom title, else the AI title, else the first typed prompt (≤120
 chars), else the first slash command or shell input; `null` while none was uploaded.
+`open` is also true for a session driven from the app (§8.4) while a message for it waits
+or runs, and for 12 hours after its last run ended; such a session is `interactive`
+whatever its entry point (a headless run says `sdk-cli`).
 `last_prompt` is the latest uploaded prompt, else the one the uploader sent. `state` is the
 last state its computer reported on `PUT /sessions/open` within 10 minutes, else `null`.
 `messages` is the length of the main stream's folded view (below), `prompts` its typed
@@ -1870,6 +1878,125 @@ Search response = {
   a message hit. `total_messages` counts the matching messages, `total_sessions` the
   matching sessions.
 - Results are ordered by rank (bm25), then recency.
+
+### 8.4 Talking to a session from the app
+
+Feature `sessions_remote` in `GET /about` (with `sessions`; an older server lists neither
+and answers `404` on these routes: hide the composer and the "New session" button). The
+app sends a message to a session, or starts a new one on a computer; a **runner** on that
+computer (`clients/session_upload/session_remote.py`, token kind `runner`) fetches it with
+a long poll it opens itself, runs Claude Code headless there, and relays its permission
+prompts and questions here. The reply comes back as any transcript does, through the
+uploader (§8.2), redacted twice. How the computer runs it: [sessions.md](sessions.md#from-the-app).
+
+**Only the user queues.** Send and start take an `app` token; `uploader` and `runner`
+tokens get `403`, `AGENT_API_TOKEN` `401`. No tool of the assistant, no chat, mail, page or
+session text can reach the queue (one module writes it, `hub_sessions_remote.py`, and a
+test checks that nothing else imports it).
+
+**Both switches on.** The hub's switch per computer (`PUT /sessions/remote/machines/{machine}`,
+off by default, the app's only) and the computer's own (`session_remote.py on`, a local
+file the hub never writes). The runner reports its own switch on each poll (`computer`);
+a computer turned off on its side never polls for work. Turning a computer off in the app
+cancels what waits for it and asks what runs to stop.
+
+```json
+RemoteMachine = {
+  "machine": "mac",
+  "enabled": false,              // the app's switch for this computer
+  "computer": "on" | "off" | null, // the computer's own switch, as its runner last said
+  "runner": true,                // a live runner token is paired for it
+  "online": true,                // its runner asked within 90 s
+  "last_poll_at": "2026-12-12T09:00:00Z" | null,
+  "repos": [{"id": "widgets", "default": true}], // the folders it allows a new session in
+  "coder": false,                // the coder container
+  "runner_version": "1.0" | null,
+  "ready": false                 // enabled, computer on and a runner: send and start work
+}
+
+Command = {
+  "id": "rc_0123456789abcdef",
+  "machine": "mac",
+  "kind": "send" | "start",
+  "session_id": "3f2a…uuid",     // for a start, the new session's id, chosen by the hub
+  "repo": "widgets" | null, "branch": "feat/export/csv" | null,
+  "permission_mode": "default" | "acceptEdits" | "plan",
+  "text": "Run the tests again" | null, // the message; null once the command ended
+  "state": "queued" | "running" | "done" | "failed" | "canceled" | "expired",
+  "held": "open_in_terminal" | "busy" | null, // why a queued one waits on its computer
+  "stop_requested": false,
+  "created_at": instant, "expires_at": instant,
+  "started_at": instant | null, "finished_at": instant | null,
+  "detail": "≤500 chars, redacted" | null, // why it failed, or the last news
+  "prompt": Prompt | null        // the prompt waiting for the user, if any
+}
+
+Prompt = {
+  "id": "rp_0123456789abcdef",
+  "command_id": "rc_…", "session_id": "3f2a…", "machine": "mac",
+  "kind": "permission" | "question" | "plan",
+  "tool": "Bash" | null,
+  "summary": "Run the tests" | null,        // ≤200 chars, redacted
+  "detail": "npm test" | null,              // the command, the edit or the plan: ≤4000, redacted
+  "questions": [{"question": "Which format?", "header": "Format" | null,
+                 "multi_select": false,
+                 "options": [{"label": "CSV", "description": "Plain" | null}]}] | null,
+  "state": "pending" | "answered" | "expired" | "canceled",
+  "decision": "allow" | "deny" | null,
+  "message": "Not on main" | null,          // the user's reason for a deny
+  "answers": {"Which format?": "CSV"} | null,
+  "created_at": instant, "expires_at": instant, "answered_at": instant | null
+}
+```
+
+| Method + path | Request | Response |
+|---|---|---|
+| `GET /sessions/remote` | | `{"machines": [RemoteMachine], "queue_hours": {"default": 48, "max": 168}, "prompt_minutes": 30, "permission_modes": ["default", "acceptEdits", "plan"]}`: every computer that sent sessions, has a runner or a switch, by name |
+| `PUT /sessions/remote/machines/{machine}` | `{"enabled": bool}` | `{"machine": RemoteMachine}`. Allowed before a runner is paired |
+| `POST /sessions/remote/send` | `{"session_id": uuid, "text": string (1-20000, line breaks kept), "permission_mode"?: "default" (default) \| "acceptEdits" \| "plan", "expires_in_hours"?: 1-168 (default 48)}`, `Idempotency-Key` | `201 {"command": Command}` for the session's computer. `404` for an unknown session; `409 remote_off`, `no_runner`, `computer_off` |
+| `POST /sessions/remote/start` | `{"machine": string, "repo"?: string (a `repos[].id` of that computer; default its `default` one), "branch"?: string, "text": string (1-20000), "permission_mode"?, "expires_in_hours"?}`, `Idempotency-Key` | `201 {"command": Command}`. The new session is listed at once (`GET /sessions`: open, `interactive`, its title the first line of `text`), before its computer runs it. `422` (`repo`) for a folder the computer does not offer, (`branch`) for anything but a plain branch name; `409 no_repo` when it offers none; `409 remote_off`, `no_runner`, `computer_off` |
+| `GET /sessions/remote/commands?session_id=&machine=&active=true\|false&limit=` | `limit` 1-200 (default 50) | `{"commands": [Command]}`, newest first; `active=true` keeps `queued` and `running` |
+| `GET /sessions/remote/commands/{id}` | | `{"command": Command}` |
+| `POST /sessions/remote/commands/{id}/cancel` | | `{"command": Command}`: a queued one is `canceled`; a running one gets `stop_requested` and ends `canceled` once its computer stopped it; `409 finished` otherwise |
+| `GET /sessions/remote/prompts?state=pending&session_id=` | | `{"prompts": [Prompt]}`, newest first (at most 200) |
+| `POST /sessions/remote/prompts/{id}/answer` | `{"decision": "allow" \| "deny", "message"?: string (≤1000, told to Claude on a deny), "answers"?: {"<question>": "label" \| ["label", …] \| "own words"}}` | `{"prompt": Prompt}`. A `question` allowed needs exactly one answer per question, keyed by its `question` text (`422`, `field: "answers"`); a deny needs none. `409 answered`, `expired` or `canceled` once it is no longer pending |
+
+- **A message waits for its computer.** A computer asleep or away gets it at its next poll.
+  `expires_at` is `created_at` plus `expires_in_hours` (48 by default, at most 168): a
+  message still queued then is `expired` and never runs. A start that never ran leaves no
+  session behind.
+- **Held on the computer.** A message for a session open in a terminal (or an IDE) stays
+  `queued` with `held: "open_in_terminal"` until that terminal session ends: two writers to
+  one transcript would lose messages. `held: "busy"` while another message to the same
+  session runs, or the computer runs as many as it takes at once.
+- **Permission prompts and questions** (`kind` `permission`, `question` for Claude's
+  `AskUserQuestion`, `plan` for `ExitPlanMode`) wait 30 minutes (`expires_at`), then
+  `expired`: the computer answers Claude with a deny. Nothing is ever allowed without the
+  user's `allow`. A question asked while its command ended is `canceled`.
+- **What comes back is redacted.** `summary`, `detail` and the questions were masked by the
+  runner, then by the hub, with the rules of §8.1; the transcript comes through §8.2.
+- **Text kept only while needed.** A command's `text` goes once it ended; commands and
+  their prompts are deleted 30 days after they ended. A run whose computer stopped
+  reporting for 6 hours is `failed` (its computer's later word still counts), and so is a
+  run its runner's poll no longer lists 2 minutes after the claim (the runner restarted).
+- Poll the command (`GET …/commands/{id}`) or the prompts while a session is shown; there
+  is no push for a prompt yet.
+
+**The runner's side** (token kind `runner`, paired with a `runner` pairing code and the
+computer's `machine`; every body carries `machine`, which must be the token's, else `422`):
+
+| Method + path | Request | Response |
+|---|---|---|
+| `POST /sessions/remote/runner/poll` | `{"machine", "computer": "on" \| "off", "repos"?: [{"id", "default"?}] (≤100), "running"?: [command id], "held"?: {"<command id>": "open_in_terminal" \| "busy"}, "version"?, "coder"?: bool, "wait"?: 0-25}` | `{"enabled": bool, "commands": [RunnerCommand], "stop": [command id]}`. Records the report, then answers at once when a command waits or one is to stop, else after `wait` seconds. Never a command while the app's switch or `computer` is off |
+| `POST /sessions/remote/runner/commands/{id}/claim` | `{"machine", "run_id": 8-64 letters, digits, dashes}` | `{"command": RunnerCommand}`, now `running`. The same `run_id` again answers the same; any other `409 not_queued`. `409 remote_off`, `computer_off` |
+| `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "progress" \| "done" \| "failed" \| "canceled", "detail"?: string}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
+| `POST /sessions/remote/runner/commands/{id}/prompts` | `{"machine", "run_id", "kind", "tool"?, "summary"?, "detail"?, "questions"?}` | `201 {"prompt": Prompt}` |
+| `GET /sessions/remote/runner/prompts/{id}?wait=0-25` | | `{"prompt": Prompt}`, at once when answered or ended, else after `wait` seconds |
+
+```json
+RunnerCommand = {"id": "rc_…", "kind": "send" | "start", "session_id": "3f2a…", "repo": "widgets" | null,
+                 "branch": null, "text": "…", "permission_mode": "default", "expires_at": instant}
+```
 
 ## 9. Guides, workouts, meals
 
@@ -2336,7 +2463,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /pairing-codes` | `AGENT_API_TOKEN` or `app` | §2.2 |
 | `POST /devices/pair` | none | §2.2 |
 | `GET /devices` | `app` | §2.3 |
-| `GET /devices/me` | `app`, `uploader` | §2.3 |
+| `GET /devices/me` | `app`, `uploader`, `runner` | §2.3 |
 | `PATCH /devices/me` | `app` | §2.3 |
 | `DELETE /devices/{id}` | `app` | §2.3 |
 | `GET /features`, `PUT /features/{name}` | `app` | §2.5 |
@@ -2362,6 +2489,8 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /github/webhook` | none (GitHub's signature) | §10.2 |
 | `POST /sessions/ingest`, `PUT /sessions/open` | `uploader` | §8.2 |
 | `GET /sessions`, `GET /sessions/facets`, `GET /sessions/search`, `GET /sessions/{id}`, `GET /sessions/{id}/messages` | `app` | §8.3 |
+| `GET /sessions/remote`, `PUT /sessions/remote/machines/{machine}`, `POST /sessions/remote/send`, `POST /sessions/remote/start`, `GET /sessions/remote/commands`, `GET /sessions/remote/commands/{id}`, `POST /sessions/remote/commands/{id}/cancel`, `GET /sessions/remote/prompts`, `POST /sessions/remote/prompts/{id}/answer` (feature `sessions_remote`) | `app` | §8.4 |
+| `POST /sessions/remote/runner/poll`, `POST /sessions/remote/runner/commands/{id}/claim`, `/events`, `/prompts`, `GET /sessions/remote/runner/prompts/{id}` | `runner` | §8.4 |
 | `GET /guides`, `GET`/`PUT`/`DELETE /guides/{id}`, `POST /guides/{id}/restore`, `POST /guides/{id}/logs` | `app` | §9.1 |
 | `GET /logs`, `GET`/`PUT`/`DELETE /logs/{id}`, `GET /exercises/history` | `app` | §9.1 |
 | `GET`/`PUT /workouts/schedule` | `app` | §9.1 |

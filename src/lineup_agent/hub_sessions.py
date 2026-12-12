@@ -660,6 +660,63 @@ _SCHEMA = (
         PRIMARY KEY (machine, session_id)
     );
     """,
+    # Driving a session from the app (hub_sessions_remote.py, docs/hub-api.md §8.4).
+    """
+    CREATE TABLE remote_machines (
+        machine TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL DEFAULT 0,
+        changed_at TEXT,
+        changed_by TEXT,
+        computer TEXT,
+        repos TEXT NOT NULL DEFAULT '[]',
+        runner_version TEXT,
+        coder INTEGER NOT NULL DEFAULT 0,
+        last_poll_at TEXT
+    );
+    CREATE TABLE remote_commands (
+        id TEXT PRIMARY KEY,
+        machine TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        repo TEXT,
+        branch TEXT,
+        text TEXT,
+        permission_mode TEXT NOT NULL,
+        state TEXT NOT NULL,
+        held TEXT,
+        stop_requested INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        run_id TEXT,
+        started_at TEXT,
+        seen_at TEXT,
+        finished_at TEXT,
+        detail TEXT
+    );
+    CREATE INDEX remote_commands_queue ON remote_commands (machine, state, created_at);
+    CREATE INDEX remote_commands_session ON remote_commands (session_id, created_at);
+    CREATE TABLE remote_prompts (
+        id TEXT PRIMARY KEY,
+        command_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        machine TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        tool TEXT,
+        summary TEXT,
+        detail TEXT,
+        questions TEXT,
+        state TEXT NOT NULL,
+        decision TEXT,
+        message TEXT,
+        answers TEXT,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        answered_at TEXT,
+        answered_by TEXT
+    );
+    CREATE INDEX remote_prompts_command ON remote_prompts (command_id, state);
+    """,
 )
 
 _SUMMARY_COLUMNS = (
@@ -759,6 +816,8 @@ class SessionStore:
         self.now = now or (lambda: datetime.now(UTC))
         # The space of every session under the rule set of the moment (``open_sessions``).
         self.space = space or (lambda: "pro")
+        # Run under the lock before each read of the list (hub_sessions_remote.py sets it).
+        self.upkeep: Callable[[], None] | None = None
         self._lock = threading.Lock()
         db_file.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(db_file, check_same_thread=False)
@@ -871,6 +930,10 @@ class SessionStore:
         if known is not None:
             entrypoint = entrypoint or known["entrypoint"]
             scripted = scripted or (bool(known["scripted"]) and not reset)
+        kind = session_kind(entrypoint, scripted)
+        # A headless run the user drives from the app is a conversation of theirs.
+        if main and self.driven_from_app(meta.id):
+            kind = "interactive"
         db.execute(
             "INSERT INTO sessions (id, machine, parent_id, cwd, repo, worktree, branch, "
             "entrypoint, version, custom_title, ai_title, sent_last_prompt, prs, scripted, "
@@ -901,7 +964,7 @@ class SessionStore:
                 meta.last_prompt if main else None,
                 prs_json,
                 int(scripted),
-                session_kind(entrypoint, scripted),
+                kind,
                 stamp,
                 stamp,
                 stamp,
@@ -1075,6 +1138,8 @@ class SessionStore:
     def _open_ids(self) -> set[str]:
         cutoff = iso(self.now() - OPEN_LIFETIME)
         with self._db:
+            if self.upkeep is not None:
+                self.upkeep()
             self._db.execute(
                 "DELETE FROM open_sessions WHERE opened_at < ? AND NOT EXISTS ("
                 "SELECT 1 FROM sessions WHERE sessions.id = open_sessions.session_id "
@@ -1085,7 +1150,33 @@ class SessionStore:
             "SELECT DISTINCT o.session_id FROM open_sessions o JOIN sessions s "
             "ON s.id = o.session_id AND s.machine = o.machine"
         ).fetchall()
-        return {row["session_id"] for row in rows}
+        # Driven from the app: a message waiting or running, or a run ended lately.
+        driven = self._db.execute(
+            "SELECT DISTINCT c.session_id FROM remote_commands c JOIN sessions s "
+            "ON s.id = c.session_id AND s.machine = c.machine "
+            "WHERE c.state IN ('queued', 'running') "
+            "OR (c.state IN ('done', 'failed') AND c.finished_at >= ?)",
+            (cutoff,),
+        ).fetchall()
+        return {row["session_id"] for row in rows} | {row["session_id"] for row in driven}
+
+    def driven_from_app(self, session_id: str) -> bool:
+        """Whether a message from the app ever went to this session (hub_sessions_remote)."""
+        row = self._db.execute(
+            "SELECT 1 FROM remote_commands WHERE session_id = ? AND state != 'canceled' LIMIT 1",
+            (session_id,),
+        ).fetchone()
+        return row is not None
+
+    # --- What the remote queue shares (hub_sessions_remote.py) -------------------------
+
+    @property
+    def db(self) -> sqlite3.Connection:
+        return self._db
+
+    @property
+    def lock(self) -> threading.Lock:
+        return self._lock
 
     # --- Reads (API §8.3) --------------------------------------------------------------
 
