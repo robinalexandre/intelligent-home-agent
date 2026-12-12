@@ -3,9 +3,11 @@ import HubCore
 import HubDesign
 import SwiftUI
 
-/// Pipelines (DESIGN §6.4): grouped by repo, running rows live, stale rows "as last seen".
+/// Pipelines (DESIGN §6.4): the deployments waiting for a review first, then the runs grouped
+/// by repo, running rows live, stale rows "as last seen".
 struct PipelineListView: View {
     @Environment(DevStore.self) private var store
+    @Environment(HubCapabilities.self) private var capabilities
     @Environment(ToastCenter.self) private var toasts
     @Environment(Router.self) private var router
     @Environment(\.openURL) private var openURL
@@ -13,15 +15,21 @@ struct PipelineListView: View {
 
     private var actions: DevActions { DevActions(store: store, toasts: toasts, router: router, openURL: openURL) }
 
+    private var waiting: [Deployment] {
+        capabilities.reviewsDeployments ? store.deployments.value?.deployments ?? [] : []
+    }
+
     var body: some View {
+        let waiting = self.waiting
         DevListScreen(
             title: DevCopy.string("dev.title.pipelines"),
             hosts: { $0.hosts(of: $0.builds.map(\.host)) },
-            isEmpty: { $0.builds.isEmpty },
+            isEmpty: { $0.builds.isEmpty && waiting.isEmpty },
             empty: EmptyState(DevCopy.string("dev.empty.pipelines"), symbol: "bolt.horizontal"),
             keyActions: keyActions
         ) { activity in
             let actions = self.actions
+            WaitingDeploymentsSection(deployments: waiting)
             ForEach(RepoGroup.group(activity.builds, by: \.repo)) { group in
                 Section {
                     ForEach(group.items) { run in
@@ -51,6 +59,9 @@ struct PipelineListView: View {
                 }
             }
             Button(CommonCopy.cancel, role: .cancel) {}
+        }
+        .task(id: capabilities.reviewsDeployments) {
+            if capabilities.reviewsDeployments { await store.loadDeployments() }
         }
     }
 

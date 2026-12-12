@@ -28,6 +28,8 @@ struct DevRootView: View {
             PipelineListView()
         case .run(let id):
             RunDetailView(id: id).id(route)
+        case .deployment(let id):
+            DeploymentDetailView(id: id).id(route)
         case .issues:
             IssueListView()
         case .issue(let id):

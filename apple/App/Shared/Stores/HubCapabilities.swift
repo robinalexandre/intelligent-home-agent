@@ -88,6 +88,12 @@ final class HubCapabilities {
 
     static var actingOnPullRequests: Bool { current?.actsOnPullRequests ?? false }
 
+    /// The GitHub deployments waiting for a review, at the top of Pipelines: the hub lists
+    /// `dev_deployments` (hub-api.md §7.5).
+    var reviewsDeployments: Bool {
+        (about?.reviewsDeployments ?? false) && offers(HubFeature.dev)
+    }
+
     /// What the notification buttons may offer: `dev_to_session` only where it is listed.
     func offersButton(_ feature: HubFeature) -> Bool {
         feature == .devToSession ? sendsToSessions : offers(feature)
@@ -213,6 +219,7 @@ extension Route {
         switch self {
         case .today, .hub, .timers, .search, .onboarding: []
         case .dev(.pullRequestFiles): [.dev, .devPrFiles]
+        case .dev(.deployment): [.dev, .devDeployments]
         case .dev: [.dev]
         case .reminders(.sendToAssistant): [.reminders, .requests]
         case .reminders: [.reminders]

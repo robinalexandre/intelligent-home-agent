@@ -45,6 +45,8 @@ final class DevStore {
     private(set) var pullRequestFiles: [String: Loadable<PullRequestFiles>] = [:]
     /// `GET /dev/prs/{id}/conversation`, by PR.
     private(set) var conversations: [String: Loadable<PullRequestConversation>] = [:]
+    /// `GET /dev/deployments`: the GitHub deployments waiting for a review, once Pipelines asked.
+    private(set) var deployments: Loadable<DeploymentsResponse> = .empty
     private(set) var isRefreshing = false
     /// The last proposal for each request, so the handoff sheet reopens on its text at once.
     private(set) var drafts: [HandoffDraftRequest: HandoffDraft] = [:]
@@ -78,6 +80,8 @@ final class DevStore {
     func refresh() async {
         await loadBase()
         await reconcileOutbox(reloadsWhenReplayed: false)
+        // Read again with the list once a screen asked for them on a hub that has them.
+        if deployments.value != nil { await loadDeployments() }
     }
 
     /// Pull to refresh and ⌘R: asks the hub to read GitHub again, then reloads. Azure DevOps is never
@@ -173,6 +177,28 @@ final class DevStore {
 
     func conversation(pr id: String) -> Loadable<PullRequestConversation> {
         conversations[id] ?? .empty
+    }
+
+    /// The GitHub deployments waiting for a review (§7.5), as GitHub shows them now.
+    func loadDeployments() async {
+        await repository.load(Routes.Dev.deployments(), current: deployments) { self.deployments = $0 }
+    }
+
+    func deployment(_ id: String) -> Deployment? { deployments.value?.deployment(id) }
+
+    /// Approve or reject at the head shown, never queued. `key` is the sheet's own, so a second
+    /// tap sends once. Whatever the answer, the list is read again: a refusal (`head_moved`,
+    /// `not_waiting`) means it changed on GitHub.
+    func review(deployment id: String, _ request: DeploymentReviewRequest, key: String) async throws(APIError) {
+        do throws(APIError) {
+            _ = try await repository.client.send(Routes.Dev.reviewDeployment(id, request, idempotencyKey: key))
+        } catch {
+            if case .server(409, _, _) = error { await loadDeployments() }
+            throw error
+        }
+        // The run goes on: the pipelines are read again, and the deployments with them.
+        await refresh()
+        if deployments.value == nil { await loadDeployments() }
     }
 
     // MARK: Lookups

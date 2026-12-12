@@ -736,6 +736,24 @@ the sync repo). Under the header: "Azure DevOps · vu par le PC il y a 3 h."
   "demandé par", then steps grouped by job with a state mark; failed steps unfold their
   error lines. Actions: Relancer (dialog), Acquitter, Acquitter avec une note… (§6.3),
   Diagnostiquer avec Claude…, Ouvrir. Empty: "Aucun pipeline récent."
+- **Déploiements en attente** (with the hub's `dev_deployments`, API §7.5; GitHub only): a
+  section at the top of Pipelines while some run waits on a protected environment. Row:
+  attention glyph when the user may review it (else waiting), "deploy #31", context
+  "`widgets` · `main` · Attend ta revue · production" ("Attend la revue de jane, team:ops"
+  when the user is not a reviewer), age. Detail (`hub://deployment/<id>`): "Ce déploiement
+  attend ta revue." (or who it waits for), "Lancé il y a 12 min"; "Environnements", each with
+  "Tu peux le relire" or "Relecteurs : …" and "minuterie de 5 min"; Infos (pipeline, branch,
+  commit as `3f9c012 · title`, trigger, "Lancé par"); caption "GitHub seulement : les
+  approbations d’Azure DevOps ne sont pas lues." Where the user may review and the server
+  may act: "Approuver" (prominent) in the bar, "Refuser" (destructive) in the menu, each
+  opening a sheet that is itself the confirmation: "Approuver widgets · deploy vers
+  production, au commit 3f9c012 ?", an optional comment (1 000 characters), the footnote
+  "Envoyé à GitHub à ton nom. Refusé si un push arrive entre-temps." It sends the head shown
+  and the environments the user may review, one key per text. Refusals are said inline: a
+  push in between, "Ce déploiement n’attend plus…", "Tu n’es pas relecteur…" naming who is,
+  actions off on the server. A success shows "Déploiement vers production approuvé" (or
+  refusé) and reads the list again. Not a reviewer: who may, no action. `can_act` false: "Les
+  actions sur GitHub sont coupées sur le serveur : relis-le sur GitHub."
 - **Issues** (GitHub only): grouped by repo. Row: title, context "`acme/widgets#9` ·
   3 commentaires", labels as small capsules, unread dot. Change lines: "nouveau
   commentaire de Jane", "fermée (non planifiée)", "rouverte", "étiquette bug". Detail:
@@ -2043,6 +2061,7 @@ clears its notification on the others (silent push).
 | `pr.final` | Pro | "widgets #412 fusionnée" | none | passive |
 | `review.requested` | Pro | "Revue demandée" / "Jane · widgets #77" | Ouvrir | active |
 | `run.failed` | Pro | "Pipeline échoué" / "widgets · deploy · main" | Ouvrir · Acquitter · Envoyer à la session | active |
+| `deploy.waiting` (with `dev_deployments`) | Pro | "Déploiement en attente de ta revue" / "widgets · deploy · production" | Ouvrir (the deployment; the review is a tap there) | time-sensitive |
 | `issue.updated` | Pro | "widgets #9" / "Nouveau commentaire de Jane" | Ouvrir · Ne plus suivre | passive |
 | `handoff.new` | Pro | "Handoff de windows" / title | Ouvrir | active |
 | `handoff.needs_you` | Pro | "windows attend ta réponse" / title | Répondre (text input) · Ouvrir | time-sensitive |

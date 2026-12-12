@@ -378,6 +378,7 @@ extension HubFeature {
         case "meals": self = .meals
         case "workout", "guide", "log": self = .guides
         case "pr", "review", "run", "issue": self = .dev
+        case "deployment": self = .devDeployments
         case "reminder": self = .reminders
         case "handoff": self = .handoffs
         case "session": self = .sessions

@@ -120,6 +120,9 @@ public enum HubFeature: String, CaseIterable, Codable, Hashable, Sendable {
     /// A GitHub pull request's conversation, and acting in it: reply, comment, react, ready or
     /// draft, close and reopen (§7.4). Checked with `HubAbout.actsOnPullRequests`.
     case devPrActions = "dev_pr_actions"
+    /// GitHub deployments waiting for a review, approved or rejected from the app (§7.5).
+    /// Checked with `HubAbout.reviewsDeployments`.
+    case devDeployments = "dev_deployments"
 
     /// The feature whose list or root a request path reads (`/dev`, `/kb/graph`), or `nil` for
     /// paths that are not a feature's root (an item, a write, the core routes).

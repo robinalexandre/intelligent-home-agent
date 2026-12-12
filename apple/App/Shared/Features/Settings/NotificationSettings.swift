@@ -15,12 +15,17 @@ struct NotificationSettings: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorization: UNAuthorizationStatus?
 
-    private static let pro: [PushCategory] = [
-        .prAttention, .prComment, .prReady, .prFinal, .reviewRequested, .runFailed, .issueUpdated,
+    private static let proAll: [PushCategory] = [
+        .prAttention, .prComment, .prReady, .prFinal, .reviewRequested, .runFailed, .deployWaiting, .issueUpdated,
         .handoffNew, .handoffNeedsYou, .handoffDone,
     ]
     private static let everydayAll: [PushCategory] = [.chatReply, .chatProposal, .reminderDue, .mealEstimated]
     @Environment(HubCapabilities.self) private var capabilities
+
+    /// The deployments' switch only while the hub lists them.
+    private var pro: [PushCategory] {
+        Self.proAll.filter { $0 != .deployWaiting || capabilities.reviewsDeployments }
+    }
 
     /// The chat's switches only while the hub serves the chat.
     private var everyday: [PushCategory] {
@@ -34,7 +39,7 @@ struct NotificationSettings: View {
             }
 
             Section {
-                ForEach(Self.pro, id: \.self) { category in
+                ForEach(pro, id: \.self) { category in
                     toggle(category)
                 }
             } header: {

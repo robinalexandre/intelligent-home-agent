@@ -102,6 +102,9 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
     case prFinal = "pr.final"
     case reviewRequested = "review.requested"
     case runFailed = "run.failed"
+    /// A GitHub deployment waits for the user's review: "Ouvrir" only, since the review sheet
+    /// names the commit before anything is sent.
+    case deployWaiting = "deploy.waiting"
     case issueUpdated = "issue.updated"
     case handoffNew = "handoff.new"
     case handoffNeedsYou = "handoff.needs_you"
@@ -133,7 +136,7 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
         case .prComment: [.open, .markRead, .sendToSession]
         case .prReady: [.merge, .open]
         case .prFinal, .mealEstimated, .workoutStep: []
-        case .reviewRequested: [.open]
+        case .reviewRequested, .deployWaiting: [.open]
         case .runFailed: [.open, .acknowledge, .sendToSession]
         case .issueUpdated: [.open, .unfollow]
         case .handoffNew: [.open]
@@ -165,6 +168,7 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
     public var feature: HubFeature? {
         switch self {
         case .prAttention, .prComment, .prReady, .prFinal, .reviewRequested, .runFailed, .issueUpdated: .dev
+        case .deployWaiting: .devDeployments
         case .handoffNew, .handoffNeedsYou, .handoffDone: .handoffs
         case .reminderDue, .reminderDueRepeating: .reminders
         case .mealEstimated: .meals
@@ -214,6 +218,7 @@ extension PushKind {
         switch self {
         case .prAttention, .prComment, .prReady, .prFinal: "pr"
         case .runFailed: "run"
+        case .deployWaiting: "deployment"
         case .issueUpdated: "issue"
         case .handoffNew, .handoffNeedsYou, .handoffDone: "handoff"
         case .reminderDue: "reminder"

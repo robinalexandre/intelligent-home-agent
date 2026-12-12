@@ -83,6 +83,7 @@ enum SettingsCopy {
         case .prFinal: string("settings.notifications.pr_final")
         case .reviewRequested: string("settings.notifications.review_requested")
         case .runFailed: string("settings.notifications.run_failed")
+        case .deployWaiting: string("settings.notifications.deploy_waiting")
         case .issueUpdated: string("settings.notifications.issue_updated")
         case .handoffNew: string("settings.notifications.handoff_new")
         case .handoffNeedsYou: string("settings.notifications.handoff_needs_you")

@@ -105,6 +105,9 @@ enum DevRoute: Hashable, Sendable {
     case review(id: String)
     case pipelines
     case run(id: String)
+    /// `hub://deployment/<id>`: a GitHub deployment waiting for a review (hub-api.md §7.5,
+    /// `dev_deployments`), under Pipelines.
+    case deployment(id: String)
     case issues
     case issue(id: String)
     /// "Acquitter…" on a PR (sheet).
