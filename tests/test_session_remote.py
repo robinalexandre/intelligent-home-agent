@@ -197,14 +197,24 @@ for raw in sys.stdin:
     out(dict(line, isReplay=True))
     out({"type": "command_lifecycle", "command_uuid": line["uuid"], "state": "started"})
     request = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
-               "tool_input": {"command": "GITHUB_TOKEN=%s npm test", "description": "Run tests"}}
+               "tool_input": {"command": "GITHUB_TOKEN=SECRET_HERE npm test",
+                              "description": "Run tests"}}
     done = subprocess.run(hook, shell=True, input=json.dumps(request), capture_output=True,
                           text=True)
     record["decisions"].append(json.loads(done.stdout or "{}"))
     save()
+    out({"type": "assistant", "message": {"id": "msg_1", "content": [
+        {"type": "tool_use", "id": "toolu_1", "name": "Bash",
+         "input": {"command": "GITHUB_TOKEN=SECRET_HERE npm test"}}]}})
+    out({"type": "stream_event", "event": {"type": "message_start", "message": {"id": "msg_2"}}})
+    for piece in ("All green. The key GITHUB_TOKEN=", "SECRET_HERE"[:9], "SECRET_HERE"[9:],
+                  " was not needed."):
+        out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0,
+             "delta": {"type": "text_delta", "text": piece}}})
+        time.sleep(0.05)
     time.sleep(pause)
-    out({"type": "command_lifecycle", "command_uuid": line["uuid"], "state": "completed"})
     out({"type": "result", "subtype": "success", "is_error": False})
+    out({"type": "command_lifecycle", "command_uuid": line["uuid"], "state": "completed"})
 """
 
 
@@ -212,7 +222,9 @@ for raw in sys.stdin:
 def fake_claude(tmp_path, monkeypatch):
     script = tmp_path / "bin" / "claude"
     script.parent.mkdir()
-    script.write_text(f"#!{sys.executable}\n" + FAKE_CLAUDE % SECRET, encoding="utf-8")
+    script.write_text(
+        f"#!{sys.executable}\n" + FAKE_CLAUDE.replace("SECRET_HERE", SECRET), encoding="utf-8"
+    )
     script.chmod(0o755)
     record = tmp_path / "record.json"
     monkeypatch.setenv("FAKE_CLAUDE_RECORD", str(record))
@@ -272,6 +284,7 @@ def test_the_command_line_holds_no_text_of_the_user(tmp_path):
         "stream-json",
         "--verbose",
         "--replay-user-messages",
+        "--include-partial-messages",
         "--permission-mode",
         "default",
         "--settings",
@@ -803,7 +816,9 @@ def test_a_message_sent_while_a_turn_runs_goes_into_the_same_process(
     # "Send now": the turn under way is interrupted, then the new message goes in.
     assert [line["type"] for line in lines] == ["user", "control_request", "user"]
     assert lines[1]["request"] == {"subtype": "interrupt"}
-    ended = {e["event"] for e in hub.events if e["event"] not in ("started", "progress")}
+    ended = {
+        e["event"] for e in hub.events if e["event"] not in ("started", "progress", "activity")
+    }
     assert ended == {"done"}
     assert len([e for e in hub.events if e["event"] == "done"]) == 2
 
@@ -850,6 +865,7 @@ def test_the_events_of_other_turns_end_no_message():
     first.written_at = 1.0
     live = sr.Live.__new__(sr.Live)
     live.deliveries, live.lock, live.lifecycle = [first], threading.Lock(), False
+    live.activity = sr.Activity()
     live._save_state = lambda: None
     # A plugin's own turn: lifecycle events under another uuid.
     other = "99999999-9999-4999-8999-999999999999"
@@ -859,6 +875,110 @@ def test_the_events_of_other_turns_end_no_message():
     live.on_event({"type": "user", "uuid": UUID_A, "isReplay": True})
     live.on_event({"type": "command_lifecycle", "command_uuid": UUID_A, "state": "completed"})
     assert first.outcome == ("done", None)
+
+
+# --- Live activity -----------------------------------------------------------------------
+
+
+def delta(text: str, index: int = 0) -> dict[str, Any]:
+    return {
+        "type": "stream_event",
+        "event": {
+            "type": "content_block_delta",
+            "index": index,
+            "delta": {"type": "text_delta", "text": text},
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    ("tool", "tool_input", "line"),
+    [
+        ("Bash", {"command": "npm test"}, "Running Bash: npm test"),
+        (
+            "Bash",
+            {"command": "npm test", "description": "Run the tests"},
+            "Running Bash: Run the tests",
+        ),
+        ("Edit", {"file_path": "src/x.py", "old_string": "a"}, "Editing src/x.py"),
+        ("Read", {"file_path": "README.md"}, "Reading README.md"),
+        ("WebFetch", {"url": "https://example.com/a?token=abc"}, "Fetching https://example.com/a"),
+        ("AskUserQuestion", {"questions": []}, "Asking you a question"),
+        ("mcp__x__y", {}, "Using mcp__x__y"),
+    ],
+)
+def test_an_activity_line_says_what_a_tool_does(tool, tool_input, line):
+    assert sr.activity_line(tool, tool_input) == line
+
+
+def test_activity_is_redacted_and_a_half_streamed_secret_never_leaves():
+    clock = [0.0]
+    activity = sr.Activity(clock=lambda: clock[0])
+    sent: list[dict[str, Any]] = []
+    tool = {"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": f"echo {SECRET}"}}
+    activity.add("rc_1", {"type": "assistant", "message": {"id": "m1", "content": [tool]}})
+    activity.add(
+        "rc_1",
+        {"type": "stream_event", "event": {"type": "message_start", "message": {"id": "m2"}}},
+    )
+    activity.add("rc_1", delta("The key is "))
+    for piece in (SECRET[:6], SECRET[6:14], SECRET[14:]):
+        activity.add("rc_1", delta(piece))
+        clock[0] += 1.5
+        sent += activity.take().get("rc_1", [])
+    activity.add("rc_1", delta(" and it works."))
+    activity.add("rc_1", {"type": "result", "subtype": "success", "is_error": False})
+    sent += activity.take().get("rc_1", [])
+    shown = json.dumps(sent)
+    assert SECRET[:6] not in shown and SECRET not in shown
+    assert sent[0] == {
+        "kind": "tool",
+        "tool": "Bash",
+        "text": "Running Bash: echo " + sent[0]["text"][19:],
+    }
+    texts = [i["text"] for i in sent if i["kind"] == "text"]
+    assert texts[0] == "The key is" and texts[-1].endswith("and it works.")
+    assert sent[-1] == {"kind": "turn_end", "text": None}
+
+
+def test_activity_is_throttled():
+    clock = [0.0]
+    activity = sr.Activity(clock=lambda: clock[0])
+    activity.add("rc_1", delta("one two "))
+    clock[0] = 1.0
+    assert activity.take() == {"rc_1": [{"kind": "text", "key": ":0", "text": "one two"}]}
+    activity.add("rc_1", delta("three four "))
+    clock[0] = 1.5
+    assert activity.take() == {}
+    clock[0] = 2.1
+    assert activity.take()["rc_1"][0]["text"] == "one two three four"
+    assert activity.take(force=True) == {}
+
+
+def test_a_flood_of_tool_calls_is_cut_to_the_latest():
+    activity = sr.Activity(clock=lambda: 10.0)
+    for n in range(200):
+        tool = {"type": "tool_use", "id": f"t{n}", "name": "Read", "input": {"file_path": f"f{n}"}}
+        activity.add("rc_1", {"type": "assistant", "message": {"id": "m", "content": [tool]}})
+    items = activity.take()["rc_1"]
+    assert len(items) == sr.MAX_ACTIVITY_ITEMS and items[-1]["text"] == "Reading f199"
+
+
+def test_a_run_tells_its_activity_before_it_ends(paired, hub, repo, fake_claude):
+    script, _ = fake_claude
+    hub.offer(command())
+    found = runner(paired, script)
+    found.step(0)
+    found.join(60)
+    names = [e["event"] for e in hub.events]
+    assert names[0] == "started" and names[-1] == "done"
+    items = [i for e in hub.events if e["event"] == "activity" for i in e["items"]]
+    assert names.index("activity") < names.index("done")
+    assert items[0]["kind"] == "tool" and items[0]["text"].startswith("Running Bash: ")
+    texts = [i["text"] for i in items if i["kind"] == "text"]
+    assert texts[-1].startswith("All green.") and texts[-1].endswith("was not needed.")
+    assert items[-1]["kind"] == "turn_end"
+    assert SECRET[:8] not in json.dumps(hub.events)
 
 
 def test_pairing_stores_the_runner_token_apart(files, hub):

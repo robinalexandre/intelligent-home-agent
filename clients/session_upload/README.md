@@ -244,14 +244,17 @@ hub client, the files and the redaction), so the two are installed together.
 | `permission --command ID --run ID [--live KEY] --home DIR` | The `PermissionRequest` hook the runner writes into each process's settings; not for you to call |
 
 What it runs, and nothing else: `claude -p --input-format stream-json --output-format
-stream-json --verbose --replay-user-messages --permission-mode <default|acceptEdits|plan>
+stream-json --verbose --replay-user-messages --include-partial-messages --permission-mode <default|acceptEdits|plan>
 --settings <the run's file> --resume <id>` (a message) or `--session-id <id>` (a new
 session). Each message goes on standard input as one stream-json user message under the
 uuid the hub gave it, with its images (checked again here on their bytes); the stdin stays
 open while the process runs, so a later message to the same session goes into the same
 process (after an interrupt request for "send now"), and the process stays
 `keep_alive_seconds` (180) after its last turn. After a restart, a message the hub queues
-again is looked for in the session's transcript by its uuid before it is sent again. The
+again is looked for in the session's transcript by its uuid before it is sent again. While
+a run lasts, it tells the hub what Claude is doing (`activity` events, at most once a
+second: a line per tool call, the reply's text up to its last whole word, each turn's
+end), redacted. The
 `claude` found on `PATH`, or `remote.json`'s `claude`. With a branch: `git check-ref-format
 --branch`, then `git worktree add` under `<folder>/.claude/worktrees/lineup-<branch>` when
 the branch has no worktree yet. Each command it gets is checked again here (ids, mode,

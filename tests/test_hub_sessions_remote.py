@@ -1,6 +1,7 @@
 """Driving a session from the app (hub_sessions_remote.py, docs/hub-api.md §8.4)."""
 
 import base64
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -903,3 +904,109 @@ def test_a_long_poll_answers_at_once_when_something_waits(client, app_token, upl
         )
         == "invalid"
     )
+
+
+# --- Live activity -----------------------------------------------------------------------
+
+TOKEN_SHAPE = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
+
+
+def activity(client, token, **params):
+    return client.get(
+        f"{BASE}/sessions/remote/activity",
+        params={"session_id": SID, **params},
+        headers=bearer(token),
+    )
+
+
+def test_a_run_s_activity_is_read_live_by_the_app(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    empty = activity(client, app_token).json()
+    assert empty == {"items": [], "last": 0, "active": True}
+    items = [
+        {"kind": "tool", "tool": "Bash", "text": f"Running Bash: echo {TOKEN_SHAPE}"},
+        {"kind": "text", "key": "msg_1:0", "text": "All green so"},
+    ]
+    told = event(client, runner, command["id"], "activity", items=items)
+    assert told.json() == {"state": "running", "stop": False}
+    first = activity(client, app_token).json()
+    assert [i["kind"] for i in first["items"]] == ["tool", "text"]
+    assert TOKEN_SHAPE not in json.dumps(first), "redacted on the hub too"
+    assert first["items"][0]["command_id"] == command["id"]
+    # The reply's text grows under its key: the old row goes, the new one comes after.
+    more = [{"kind": "text", "key": "msg_1:0", "text": "All green so far."}]
+    event(client, runner, command["id"], "activity", items=more)
+    after = activity(client, app_token, after=first["last"]).json()
+    assert [i["text"] for i in after["items"]] == ["All green so far."]
+    assert after["last"] > first["last"]
+    latest = activity(client, app_token).json()["items"]
+    assert [i["text"] for i in latest][-1] == "All green so far." and len(latest) == 2
+    event(client, runner, command["id"], "activity", items=[{"kind": "turn_end"}])
+    event(client, runner, command["id"], "done")
+    ended = activity(client, app_token, after=after["last"]).json()
+    assert [i["kind"] for i in ended["items"]] == ["turn_end"] and ended["active"] is False
+    nothing = activity(client, app_token, after=ended["last"], wait=0).json()
+    assert nothing["items"] == [] and nothing["last"] == ended["last"]
+    # Ended: no more activity for it.
+    late = event(client, runner, command["id"], "activity", items=[{"kind": "turn_end"}])
+    assert code_of(late, 409) == "finished"
+
+
+@pytest.mark.parametrize(
+    "items",
+    [
+        None,
+        [],
+        [{"kind": "shell", "text": "x"}],
+        [{"kind": "text", "key": "../x", "text": "x"}],
+        [{"kind": "text", "text": "no key"}],
+        [{"kind": "tool", "text": 5}],
+        [{"kind": "turn_end"}] * 51,
+    ],
+)
+def test_activity_is_checked(client, app_token, uploader, runner, items):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    body = {} if items is None else {"items": items}
+    assert code_of(event(client, runner, command["id"], "activity", **body), 422) == "invalid"
+
+
+def test_items_come_with_the_activity_event_only(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    told = event(client, runner, command["id"], "progress", items=[{"kind": "turn_end"}])
+    assert code_of(told, 422) == "invalid"
+
+
+def test_activity_keeps_the_latest_rows_of_a_command(
+    client, app_token, uploader, runner, monkeypatch
+):
+    from lineup_agent import hub_sessions_remote
+
+    monkeypatch.setattr(hub_sessions_remote, "MAX_ACTIVITY_ROWS", 3)
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    lines = [{"kind": "tool", "tool": "Read", "text": f"Reading f{n}"} for n in range(5)]
+    event(client, runner, command["id"], "activity", items=lines)
+    kept = activity(client, app_token).json()["items"]
+    assert [i["text"] for i in kept] == ["Reading f2", "Reading f3", "Reading f4"]
+
+
+def test_only_an_app_reads_the_activity(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    for token in (uploader, runner):
+        assert code_of(activity(client, token), 403) == "forbidden"
+    assert code_of(activity(client, app_token, session_id="../etc"), 400) == "bad_request"
+    other = "3f2a9c1e-0000-4000-8000-000000000009"
+    assert code_of(activity(client, app_token, session_id=other), 404) == "not_found"
+    assert code_of(activity(client, app_token, after="-1"), 400) == "bad_request"
+    assert code_of(activity(client, app_token, wait=26), 400) == "bad_request"
