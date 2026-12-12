@@ -1311,6 +1311,16 @@ LANGUAGES: dict[str, Strings] = {
             "log_head": "The end of the failed step's log ({lines} lines, secrets masked):",
             "no_log": "Its log could not be read from here: open the job's link.",
             "no_steps": "No step details were kept: open the run's link for its log.",
+            "hunk_head": "A question about a change in {ref}{on}.",
+            "hunk_ask": "Answer here only: change no file, and commit, push or post nothing "
+            "(no comment on the pull request).",
+            "hunk_fact": "The change: new lines {start} to {end}, at commit {head}.",
+            "section": "In: ",
+            "question_head": "The question:",
+            "explain_ask": "Explain what this change does, why it is likely there, and anything "
+            "in it that looks wrong or risky.",
+            "hunk_code_head": "The change ({lines} lines, secrets masked):",
+            "hunk_cut": "The change is longer: only its start is quoted.",
         },
         job_said_nothing="(said nothing)",
         job_said_masked="(answer masked: it looked like a key or token)",
@@ -2439,6 +2449,20 @@ LANGUAGES: dict[str, Strings] = {
             "lien du job.",
             "no_steps": "Aucun détail d'étape n'a été gardé\N{NARROW NO-BREAK SPACE}: ouvre le "
             "lien du run pour son log.",
+            "hunk_head": "Une question sur une modification de {ref}{on}.",
+            "hunk_ask": "Réponds ici seulement\N{NARROW NO-BREAK SPACE}: ne modifie aucun "
+            "fichier, ne commite, ne pousse et ne publie rien (aucun commentaire sur la pull "
+            "request).",
+            "hunk_fact": "La modification\N{NARROW NO-BREAK SPACE}: nouvelles lignes {start} à "
+            "{end}, au commit {head}.",
+            "section": "Dans\N{NARROW NO-BREAK SPACE}: ",
+            "question_head": "La question\N{NARROW NO-BREAK SPACE}:",
+            "explain_ask": "Explique ce que fait cette modification, pourquoi elle est "
+            "probablement là, et ce qui y paraît faux ou risqué.",
+            "hunk_code_head": "La modification ({lines} lignes, secrets masqués)"
+            "\N{NARROW NO-BREAK SPACE}:",
+            "hunk_cut": "La modification est plus longue\N{NARROW NO-BREAK SPACE}: seul son "
+            "début est cité.",
         },
         job_said_nothing="(rien dit)",
         job_said_masked="(réponse masquée : elle ressemblait à une clé ou un jeton)",
@@ -3569,6 +3593,16 @@ LANGUAGES: dict[str, Strings] = {
             "no_log": "Su log no se pudo leer desde aquí: abre el enlace del job.",
             "no_steps": "No se guardó ningún detalle de los pasos: abre el enlace de la "
             "ejecución para ver su log.",
+            "hunk_head": "Una pregunta sobre un cambio en {ref}{on}.",
+            "hunk_ask": "Responde solo aquí: no cambies ningún archivo, y no hagas commit, push "
+            "ni publiques nada (ningún comentario en la pull request).",
+            "hunk_fact": "El cambio: nuevas líneas {start} a {end}, en el commit {head}.",
+            "section": "En: ",
+            "question_head": "La pregunta:",
+            "explain_ask": "Explica qué hace este cambio, por qué probablemente está ahí, y lo "
+            "que parezca incorrecto o arriesgado en él.",
+            "hunk_code_head": "El cambio ({lines} líneas, secretos ocultos):",
+            "hunk_cut": "El cambio es más largo: solo se cita su comienzo.",
         },
         job_said_nothing="(no ha dicho nada)",
         job_said_masked="(respuesta oculta: parecía una clave o un token)",
@@ -4640,6 +4674,16 @@ LANGUAGES: dict[str, Strings] = {
             "log_head": "失败步骤日志的末尾（{lines} 行，密钥已隐藏）：",
             "no_log": "无法从这里读取它的日志：请打开作业的链接。",
             "no_steps": "没有保留任何步骤详情：请打开运行的链接查看日志。",
+            "hunk_head": "关于 {ref} 中一处改动的问题{on}。",
+            "hunk_ask": "只在这里回答：不要修改任何文件，"
+            "不要提交、推送或发布任何内容（不要在拉取请求上评论）。",
+            "hunk_fact": "改动：新文件第 {start} 至 {end} 行，提交 {head}。",
+            "section": "位于：",
+            "question_head": "问题：",
+            "explain_ask": "解释这处改动做了什么、为什么可能会有它，"
+            "以及其中看起来有误或有风险的地方。",
+            "hunk_code_head": "改动（{lines} 行，密钥已隐藏）：",
+            "hunk_cut": "改动更长：只引用了开头部分。",
         },
         job_said_nothing="（什么也没说）",
         job_said_masked="（回答已隐藏：看起来像密钥或令牌）",

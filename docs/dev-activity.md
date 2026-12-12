@@ -141,6 +141,17 @@ nothing goes to a session without your tap, and the hosts are asked nothing more
 check's log and the comment's lines, once
 ([hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)).
 
+## A GitHub PR's files, and a question about a change
+
+A GitHub PR shows "Files changed": each file's diff at the PR's head commit, read on GitHub
+with the server's token when you open it (no poll reads them; the first 300 files, capped
+lines). On any hunk, "Explain" and "Ask…" prepare a message for the PR's session: the file,
+the lines, the code (redacted, as data) and your question, telling it to answer only. It is
+sent in plan mode, where Claude Code reads and answers but changes no file, and only on your
+tap; its answer comes back in the session's transcript. A push between reading the files and
+asking is refused: read the files again. Azure DevOps and GitLab PRs have no files view
+([hub-api.md §7.1](hub-api.md#71-read)). Verified against recorded GitHub answers only.
+
 ## Azure DevOps
 
 The pr-watch skill follows Azure DevOps PRs and pipelines too. By default the server never

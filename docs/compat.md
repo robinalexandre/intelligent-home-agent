@@ -64,7 +64,10 @@ command, since only a `runner` token reads the queue. Sending a pull request's f
 review comment or conflict to its session (`dev_to_session`, listed with `sessions`,
 [hub-api.md §8.5](hub-api.md#85-a-pull-requests-or-a-runs-news-sent-to-its-session)) adds
 one read-only route; the send itself is §8.4's, so an app without the name shows the Pull
-requests and Pipelines screens as before.
+requests and Pipelines screens as before. A GitHub PR's files (`dev_pr_files`, listed with
+`dev`, [hub-api.md §7.1](hub-api.md#71-read)) add one more read-only route, and the draft's
+topic `hunk` and its optional `permission_mode` answer field: an older server lists no such
+name, so the app shows no files and no question; an older app never asks.
 
 Settings that an app can now change keep working from `.env` both ways too. The accounts
 (feature `accounts`, [accounts.md](accounts.md)) are the first: `.env`'s mailboxes,

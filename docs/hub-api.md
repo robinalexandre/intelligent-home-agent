@@ -212,7 +212,8 @@ Device = {
   run notes, §6.2) with `HUB_SIGNING` and a notes repository, `sessions` (§8) and
   `sessions_remote` (talking to a session from the app, §8.4) with `HUB_SESSIONS`,
   `dev_to_session` (a PR's or a run's failure sent to its session, §8.5) with both
-  `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository, `chat` (§20) with
+  `HUB_SESSIONS` and the dev activity, `dev` (§7) with `HUB_DEV` and a notes repository,
+  `dev_pr_files` (a GitHub PR's changed files, §7.1) with `dev` and the server's GitHub token, `chat` (§20) with
   `HUB_CHAT` (on by default), `portrait` (§21) with a memory or foresight, `dreams`
   (§22) while the night dreams run, `autonomy` (§17), `followups` (§18) and
   `sentinel` (§16) when the server runs them, `mail_folders` (§23) and `mail_automations`
@@ -1579,8 +1580,39 @@ exactly `https://github.com/{owner}/{repo}/actions/runs/{run}/job/{job}` for the
 repo is read; anything else, and an Azure DevOps PR, is `409`. GitHub down is `502
 upstream`.
 
+`GET /dev/prs/{id}/files` (feature `dev_pr_files`, listed with `dev` when the server holds a
+GitHub token; an older server answers `404`: hide the files) reads a GitHub PR's changed files
+and their hunks at its head commit, for the app's diff view. Read-only, on the app's request
+only (no poll reads them), and it does not need `HUB_GITHUB_ACTIONS`:
+
+```json
+{
+  "head": "3f9c…40 hex", "base": "main", "changed_files": 12, "truncated": false, "fetched": instant,
+  "files": [{
+    "path": "src/app.py", "previous_path": "src/old.py" | null,
+    "status": "added" | "removed" | "modified" | "renamed" | "copied" | "changed" | "unchanged",
+    "additions": 3, "deletions": 2, "no_patch": false, "truncated": false,
+    "hunks": [{"index": 0, "old_start": 10, "old_lines": 3, "new_start": 10, "new_lines": 4,
+               "section": "def main():", "lines": [" import os", "-x = 1", "+x = 2", "\\ No newline at end of file"]}]
+  }]
+}
+```
+
+- Each line keeps its mark: a space (context), `+`, `-`, or `\` (a note). The app numbers the
+  lines from the hunk's header. A control or invisible format character (a bidirectional
+  override) is shown as `U+FFFD`; a line is cut at 500 characters. The code is served as GitHub
+  gives it, not redacted: it is the repository's content, which the user can read there.
+- At most the first 300 files (three pages), 1500 lines a file and 15 000 in all: a file cut
+  says `truncated`, and `truncated` at the top says more files changed than are listed.
+  `no_patch`: GitHub gives no diff (a binary or a very large file).
+- One head commit's files are kept 5 minutes; a push makes another head, read again.
+- `409 not_github` for an Azure DevOps or GitLab PR (those hosts are not read here), `503
+  disabled` without a GitHub token, `409 host_refused` and `502 upstream` as in §7.3, `404`
+  for an unknown PR.
+
 With coding sessions driven from the app, a failed check, a review comment, a conflict and
-a failed run can be sent to the session that works on the branch, on the user's tap: §8.5.
+a failed run can be sent to the session that works on the branch, on the user's tap, and a
+question asked about one hunk of the files above: §8.5.
 
 ### 7.2 Writes to the notes repository (every host)
 
@@ -2060,11 +2092,23 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
 
 ```json
 {"about": {"kind": "pr" | "build", "id": "widgets-412-ab12cd34"},
- "topic": "ci" | "comment" | "conflict",
+ "topic": "ci" | "comment" | "conflict" | "hunk",
  "check"?: "build",            // ci on a PR: a check's `name` as GET /dev gives it; default the first failed one
- "comment"?: "new comment by Jane on src/a.py: …"}  // comment: the Change's `text` as GET /dev gave it,
+ "comment"?: "new comment by Jane on src/a.py: …",  // comment: the Change's `text` as GET /dev gave it,
                                // only to pick the comment: its words are the record's, never the app's
+ "hunk"?: {"path": "src/app.py", "index": 1, "head": "3f9c…"}, // hunk: as GET /dev/prs/{id}/files gave it
+ "question"?: "Why is x 2 now?"}  // hunk: the user's own words (≤2000, line breaks kept); none: explain it
 ```
+
+Topic `hunk` (with `dev_pr_files` too; an older server answers `422` on `topic`) asks the
+PR's session about one hunk of its diff. The server reads the files again (§7.1's 5 minutes
+apply) and refuses with `409 head_moved` when the PR's head is no longer the `head` the app
+showed, so a push in between is never answered about. The message says to answer only: change
+no file, commit, push or post nothing. The answer adds `"permission_mode": "plan"`, which the
+app passes to `/send` or `/start`: in plan mode Claude Code reads and answers but edits no file
+and runs nothing that writes, so the turn cannot change the repository. An app that does not
+know the field sends in the default mode, where the message's own words still ask for no
+change.
 
 ```json
 {
@@ -2075,7 +2119,8 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
   "start": {"machine": "mac", "repo": "widgets", "branch": "fix/x" | null} | null, // else: a new session there
   "reason": null | "no_computer" | "no_folder" | "no_branch", // why both are null
   "can_send": true,
-  "refusal": null | "untrusted_pairing" | "no_passkey" | "passkey_required" // §8.4's bar for send
+  "refusal": null | "untrusted_pairing" | "no_passkey" | "passkey_required", // §8.4's bar for send
+  "permission_mode"?: "plan"    // topic hunk only: the mode to send it in
 }
 ```
 
@@ -2096,6 +2141,10 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
   - `ci` on a pipeline run (`kind: "build"`, which takes no other topic): the run's link,
     status and branch, the pipeline, the commit and the failed steps with their errors, as
     `GET /dev/builds/{id}` gives them.
+  - `hunk`: the new lines it covers and the head commit, then the user's question (or the
+    ask to explain the change), then, as data, the file, the hunk's section line and its
+    code in a `diff` fence (at most 200 lines and 12 000 characters, redacted whole, backticks
+    turned into `'`).
 - **The session** is the newest whose `branch` is the PR's source branch (the run's branch)
   and whose repository is the PR's, on a computer that is `ready` (§8.4): its `repo` is
   the repository's name, or a folder a session opened a pull request of that repository
@@ -2107,9 +2156,11 @@ the hosts: a failed check's log and a review comment's lines are read once, on t
 - `can_send` and `refusal` say whether this device may send (§8.4: a trusted native app,
   or a browser with a live passkey check); the draft is readable either way.
 - **Errors**: `404` for an unknown PR, run or check, or a comment the PR's record does not
-  hold (a line read since still names its comment: the app reads a PR it opens); `409
-  nothing_to_send` when the PR has no conflict, the check or the run did not
-  fail, or no check failed; `422` (`about`, `kind`, `topic`, `check`, `comment`) for a
+  hold (a line read since still names its comment: the app reads a PR it opens), or a hunk
+  no longer in the files; `409 nothing_to_send` when the PR has no conflict, the check or the
+  run did not fail, or no check failed; `409 head_moved` for a hunk read at another head, and
+  §7.1's errors of the files for a hunk (`not_github`, `disabled`, `host_refused`,
+  `upstream`); `422` (`about`, `kind`, `topic`, `check`, `comment`, `hunk`, `question`) for a
   malformed request, and `topic` other than `ci` on a run.
 
 ## 9. Guides, workouts, meals
@@ -2597,6 +2648,7 @@ hub should never put a title or a body in a relayed push: the generic alert abov
 | `POST /handoffs/{id}/assistant`, `POST /handoffs/{id}/scope` | `app` | §6.2 |
 | `POST /handoffs/{id}/launch`, `GET /handoff-key` (with `HUB_SIGNING`) | `app` | §6.2 |
 | `GET /dev`, `GET /dev/builds/{id}`, `GET /dev/prs/{id}/checks/{name}` | `app` | §7.1 |
+| `GET /dev/prs/{id}/files` (feature `dev_pr_files`) | `app` | §7.1 |
 | `POST /dev/prs/{id}/read`, `PUT`/`DELETE /dev/prs/{id}/ack`, `POST /dev/prs/ack-all`, `PUT`/`DELETE /dev/prs/{id}/park`, `DELETE /dev/prs/{id}`, `POST /dev/reviews/{id}/track`, `PUT`/`DELETE /dev/builds/{id}/ack`, `POST /dev/issues/{id}/read`, `DELETE /dev/issues/{id}`, `DELETE /dev/issues`, `POST /dev/news/read` | `app` | §7.2 |
 | `POST /dev/prs/{id}/approve`, `/merge`, `/checks/rerun`, `POST /dev/builds/{id}/rerun` | `app` | §7.3 |
 | `GET`/`POST /dev/accounts`, `PUT`/`DELETE /dev/accounts/{id}`, `POST /dev/accounts/{id}/device`, `POST /dev/accounts/{id}/device/poll`, `GET /dev/accounts/{id}/repos`, `GET`/`PUT /dev/repos`, `PUT`/`DELETE /dev/repos/{id}` | `app` | §29 |
