@@ -244,7 +244,8 @@ hub client, the files and the redaction), so the two are installed together.
 | `permission --command ID --run ID [--live KEY] --home DIR` | The `PermissionRequest` hook the runner writes into each process's settings; not for you to call |
 
 What it runs, and nothing else: `claude -p --input-format stream-json --output-format
-stream-json --verbose --replay-user-messages --include-partial-messages --permission-mode <default|acceptEdits|plan>
+stream-json --verbose --replay-user-messages --include-partial-messages
+--permission-prompt-tool stdio --permission-mode <default|acceptEdits|plan>
 --settings <the run's file> --resume <id>` (a message) or `--session-id <id>` (a new
 session). Each message goes on standard input as one stream-json user message under the
 uuid the hub gave it, with its images (checked again here on their bytes); the stdin stays
@@ -271,6 +272,7 @@ whole tree.
 | `runner-token` | The runner token and the hub origin it was paired with |
 | `remote.json` | `url`, `machine`, `enabled`, `repos` (name to folder), `default`; optional `claude`, `max_runs` (2, processes at once), `max_minutes` (120, per turn), `keep_alive_seconds` (180) |
 | `remote-runs/` | A process's settings file, its error output and the command its turn is on (for the hook), while it runs only |
+| `remote-session-rules/` | Per session, the allow rules the user chose "always for this session" in the app; read for that session's next processes only |
 | `remote.log` | Errors, one line each |
 
 `tests/test_session_remote.py` runs it against a fake hub, with a stand-in for Claude Code

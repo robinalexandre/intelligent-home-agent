@@ -47,6 +47,7 @@ from lineup_agent.hub import (
     visible,
 )
 from lineup_agent.hub_passkeys import positions_refusal
+from lineup_agent.hub_push import Event
 from lineup_agent.hub_sessions import (
     TITLE_LIMIT,
     SessionStore,
@@ -55,6 +56,7 @@ from lineup_agent.hub_sessions import (
     session_store,
 )
 from lineup_agent.hub_store import Device, iso
+from lineup_agent.i18n import strings
 
 router = APIRouter(prefix=ROUTE, include_in_schema=False)
 
@@ -67,6 +69,14 @@ PERMISSION_MODES = ("default", "acceptEdits", "plan")
 PROMPT_KINDS = ("permission", "question", "plan")
 PROMPT_STATES = ("pending", "answered", "expired", "canceled")
 DECISIONS = ("allow", "deny")
+SCOPES = ("once", "session")
+RISK_LEVELS = ("normal", "high")
+MAX_REASONS = 5
+MAX_SESSION_RULES = 10
+# A prompt pushes once when it waited this long and no app read its session meanwhile.
+PUSH_AFTER = 20.0
+# An app that asked about a session within this long is looking at it.
+WATCH_WINDOW = timedelta(seconds=30)
 EVENTS = ("started", "progress", "activity", "done", "failed", "canceled")
 ACTIVITY_KINDS = ("tool", "text", "turn_end")
 # Items in one activity event, rows kept per command, and their sizes.
@@ -76,6 +86,7 @@ ACTIVITY_TEXT_LIMIT = 4_000
 ACTIVITY_LINE_LIMIT = 300
 MAX_ACTIVITY_READ = 200
 _ACTIVITY_KEY = re.compile(r"[A-Za-z0-9_:.-]{1,100}")
+_DIGEST = re.compile(r"[0-9a-f]{64}")
 RIGHT_SOURCES = ("project", "local", "runner")
 RIGHT_KINDS = ("allow", "ask", "deny")
 MAX_RULES = 200
@@ -269,6 +280,9 @@ class RemoteQueue:
 
     def __init__(self, store: SessionStore) -> None:
         self.store = store
+        # When an app last asked about each session (prompts, commands, activity): a prompt
+        # nobody is looking at pushes.
+        self.watched: dict[str, datetime] = {}
         # The sessions' own reads expire the queue first: a start that never ran leaves
         # the list, a message past its time stops marking its session open.
         store.upkeep = self._expire
@@ -686,6 +700,40 @@ class RemoteQueue:
 
         return self._locked(work)
 
+    def watch(self, session_id: str) -> None:
+        """An app asked about this session now."""
+        self.watched[session_id] = self.now
+        if len(self.watched) > 1000:
+            cutoff = self.now - WATCH_WINDOW
+            self.watched = {k: v for k, v in self.watched.items() if v >= cutoff}
+
+    def unseen(self, prompt_id: str) -> dict[str, Any] | None:
+        """The prompt to push now, once: still pending, never pushed, and no app asked
+        about its session within WATCH_WINDOW. Marks it pushed."""
+
+        def work() -> dict[str, Any] | None:
+            db = self.store.db
+            row = db.execute("SELECT * FROM remote_prompts WHERE id = ?", (prompt_id,)).fetchone()
+            if row is None or row["state"] != "pending" or row["pushed_at"]:
+                return None
+            seen = self.watched.get(row["session_id"])
+            if seen is not None and seen >= self.now - WATCH_WINDOW:
+                return None
+            db.execute(
+                "UPDATE remote_prompts SET pushed_at = ? WHERE id = ?", (iso(self.now), prompt_id)
+            )
+            session = db.execute(
+                "SELECT repo, worktree, branch, cwd, custom_title, ai_title, first_prompt "
+                "FROM sessions WHERE id = ?",
+                (row["session_id"],),
+            ).fetchone()
+            found = _prompt_json(row)
+            # What the space rule reads of the session (its repository, folder, title).
+            found["session"] = {k: session[k] for k in session.keys()} if session else {}
+            return found
+
+        return self._locked(work)
+
     def answer(
         self,
         prompt_id: str,
@@ -693,6 +741,8 @@ class RemoteQueue:
         message: str | None,
         answers: dict[str, Any] | None,
         by: str,
+        scope: str | None = None,
+        digest: str | None = None,
     ) -> dict[str, Any]:
         def work() -> dict[str, Any]:
             db = self.store.db
@@ -706,15 +756,33 @@ class RemoteQueue:
             if row["kind"] == "question" and decision == "allow":
                 _check_answers(answers, json.loads(row["questions"] or "[]"))
                 kept = answers
+            if scope == "session" and (
+                decision != "allow" or not _loads(row["session_rules"]) or not row["session_digest"]
+            ):
+                raise Refused(
+                    422,
+                    "invalid",
+                    "Always for this session is an allow, for a prompt that offers it.",
+                    "scope",
+                )
+            if scope == "session" and digest != row["session_digest"]:
+                # The app confirms the very rules it showed.
+                raise Refused(
+                    422,
+                    "invalid",
+                    "session_digest is the prompt's own: the rules shown.",
+                    "session_digest",
+                )
             db.execute(
                 "UPDATE remote_prompts SET state = 'answered', decision = ?, message = ?, "
-                "answers = ?, answered_at = ?, answered_by = ? WHERE id = ?",
+                "answers = ?, answered_at = ?, answered_by = ?, scope = ? WHERE id = ?",
                 (
                     decision,
                     message,
                     json.dumps(kept) if kept is not None else None,
                     iso(self.now),
                     by,
+                    scope if decision == "allow" else None,
                     prompt_id,
                 ),
             )
@@ -977,8 +1045,9 @@ class RemoteQueue:
             prompt_id, now = _new_id("rp"), self.now
             self.store.db.execute(
                 "INSERT INTO remote_prompts (id, command_id, session_id, machine, kind, tool, "
-                "summary, detail, questions, state, created_at, expires_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
+                "summary, detail, questions, state, created_at, expires_at, risk, "
+                "session_rules, session_digest) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)",
                 (
                     prompt_id,
                     command_id,
@@ -991,6 +1060,9 @@ class RemoteQueue:
                     json.dumps(prompt["questions"]) if prompt["questions"] is not None else None,
                     iso(now),
                     iso(now + PROMPT_LIFETIME),
+                    json.dumps(prompt["risk"]),
+                    json.dumps(prompt["session_rules"]),
+                    prompt["session_digest"],
                 ),
             )
             self.store.db.execute(
@@ -1036,9 +1108,26 @@ class RemoteQueue:
         return self._locked(work)
 
 
+def _loads(raw: str | None) -> Any:
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return None
+
+
 def _prompt_json(row: Any) -> dict[str, Any]:
     answers = json.loads(row["answers"]) if row["answers"] else None
+    risk = _loads(row["risk"])
+    risk = risk if isinstance(risk, dict) else {"level": "normal", "reasons": []}
+    rules = _loads(row["session_rules"])
     return {
+        "risk": risk,
+        # What the app preselects: Deny for a risky prompt, Allow otherwise.
+        "default_decision": "deny" if risk.get("level") == "high" else "allow",
+        "session_rules": rules if isinstance(rules, list) else [],
+        "session_digest": row["session_digest"],
+        "scope": row["scope"],
+        "pushed": bool(row["pushed_at"]),
         "id": row["id"],
         "command_id": row["command_id"],
         "session_id": row["session_id"],
@@ -1160,13 +1249,46 @@ def _prompt_body(body: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(raw, list) or not 1 <= len(raw) <= MAX_QUESTIONS:
             raise invalid("questions", f"questions holds 1 to {MAX_QUESTIONS} questions.")
         questions = [_question(q, i) for i, q in enumerate(raw)]
+    rules = _session_rules(body.get("session_rules")) if kind == "permission" else []
+    digest = body.get("session_digest")
+    if digest is not None and (not isinstance(digest, str) or not _DIGEST.fullmatch(digest)):
+        raise invalid("session_digest", "session_digest is 64 hex digits.")
+    if rules and digest is None:
+        # Nothing to bind an answer to: "always for this session" is not offered.
+        rules = []
     return {
         "kind": kind,
         "tool": clean_line(tool, 100) or None if tool else None,
         "summary": clean_line(summary, 200) or None if summary else None,
         "detail": clean_text(detail, PROMPT_DETAIL_LIMIT) or None if detail else None,
         "questions": questions,
+        "risk": _risk(body.get("risk")),
+        "session_rules": rules,
+        "session_digest": digest if rules else None,
     }
+
+
+def _risk(value: Any) -> dict[str, Any]:
+    """How risky the runner judged the call (a runner older than this sends none)."""
+    if value is None:
+        return {"level": "normal", "reasons": []}
+    if not isinstance(value, dict) or value.get("level") not in RISK_LEVELS:
+        raise invalid("risk", f"risk is {{level: one of {RISK_LEVELS}, reasons}}.")
+    reasons = value.get("reasons", [])
+    if not isinstance(reasons, list) or len(reasons) > MAX_REASONS:
+        raise invalid("risk", f"risk.reasons holds at most {MAX_REASONS} short reasons.")
+    kept = [clean_line(r, 80) for r in reasons if isinstance(r, str) and r.strip()]
+    return {"level": value["level"], "reasons": [r for r in kept if r]}
+
+
+def _session_rules(value: Any) -> list[str]:
+    """What "always for this session" would allow, as the runner shows it (redacted)."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or len(value) > MAX_SESSION_RULES:
+        raise invalid("session_rules", f"session_rules holds at most {MAX_SESSION_RULES}.")
+    kept = [clean_line(r, 300) for r in value if isinstance(r, str) and r.strip()]
+    return [r for r in kept if r]
 
 
 def _question(value: Any, index: int) -> dict[str, Any]:
@@ -1367,6 +1489,8 @@ async def list_commands(request: Request, _: AppDevice) -> Response:
     if not limit.isdigit() or not 1 <= int(limit) <= MAX_LIST:
         raise bad_request(f"limit is 1 to {MAX_LIST}.")
     queue = remote_queue(request)
+    if session_id:
+        queue.watch(session_id)
     found = await _call(queue.commands, session_id, machine, active == "true", int(limit))
     return respond(request, {"commands": found})
 
@@ -1378,6 +1502,7 @@ async def get_command(command_id: str, request: Request, _: AppDevice) -> Respon
         found = await _call(remote_queue(request).command, command_id)
     if found is None:
         raise not_found("No such command.")
+    remote_queue(request).watch(found["session_id"])
     return respond(request, {"command": found})
 
 
@@ -1397,7 +1522,10 @@ async def list_prompts(request: Request, _: AppDevice) -> Response:
     session_id = request.query_params.get("session_id")
     if session_id is not None and not _SESSION.fullmatch(session_id):
         raise bad_request("session_id is a session's id.")
-    found = await _call(remote_queue(request).prompts, state, session_id)
+    queue = remote_queue(request)
+    if session_id:
+        queue.watch(session_id)
+    found = await _call(queue.prompts, state, session_id)
     return respond(request, {"prompts": found})
 
 
@@ -1414,8 +1542,18 @@ async def answer_prompt(prompt_id: str, request: Request, device: AppDevice) -> 
     if body.get("message") is not None:
         message = _text(body, "message", ANSWER_LIMIT)
     answers = body.get("answers")
+    scope = body.get("scope", "once")
+    if scope not in SCOPES:
+        raise invalid("scope", f"scope is one of {SCOPES}.")
     found = await _call(
-        remote_queue(request).answer, prompt_id, decision, message, answers, device.id
+        remote_queue(request).answer,
+        prompt_id,
+        decision,
+        message,
+        answers,
+        device.id,
+        scope,
+        body.get("session_digest"),
     )
     return respond(request, {"prompt": found})
 
@@ -1537,6 +1675,8 @@ async def session_activity(request: Request, _: AppDevice) -> Response:
         found = await _call(queue.activity, session_id, int(after))
         if found is None:
             raise not_found("No such session.")
+        # An app waiting here is looking at the session: its prompts need no push.
+        queue.watch(session_id)
         if found["items"] or loop.time() >= deadline or await request.is_disconnected():
             return respond(request, found)
         await asyncio.sleep(min(1.0, max(0.0, deadline - loop.time())))
@@ -1636,10 +1776,87 @@ async def runner_prompt(command_id: str, request: Request, device: RunnerDevice)
     if not _COMMAND_ID.fullmatch(command_id):
         raise not_found("No such command.")
     prompt = await run_in_threadpool(_prompt_body, body)
-    found = await _call(
-        remote_queue(request).add_prompt, machine, command_id, _run_id(body), prompt
-    )
+    queue = remote_queue(request)
+    found = await _call(queue.add_prompt, machine, command_id, _run_id(body), prompt)
+    push_later(request.app, queue, found)
     return respond(request, {"prompt": found}, 201)
+
+
+# --- One push for a prompt nobody looks at ------------------------------------------------
+
+_PUSHES: set[asyncio.Task] = set()
+
+
+def push_later(app: Any, queue: RemoteQueue, prompt: dict[str, Any]) -> None:
+    """In PUSH_AFTER seconds, one push for this prompt if it still waits and no app read its
+    session meanwhile (RemoteQueue.unseen). Through the hub's own pushes (§11): nothing
+    when they are off. A restart of the server forgets the wait: the prompt still waits in
+    the app, without its push."""
+    center = getattr(app.state, "hub_push", None)
+    if center is None or not getattr(center, "enabled", False):
+        return
+
+    async def later() -> None:
+        await asyncio.sleep(PUSH_AFTER)
+        found = await run_in_threadpool(queue.unseen, prompt["id"])
+        if found is not None:
+            center.notify(prompt_event(app, found))
+
+    task = asyncio.get_running_loop().create_task(later())
+    _PUSHES.add(task)
+    task.add_done_callback(_PUSHES.discard)
+
+
+def prompt_space(app: Any, item: dict[str, Any]) -> str:
+    """The push's space from the session's own fields (machine, repository, folder, title)
+    and the prompt's words, by the user's rule set; Pro when there is no rule or it fails,
+    so confidential work never reaches a lock screen as Perso."""
+    rule = getattr(app.state, "hub_space", None)
+    if rule is None:
+        return "pro"
+    try:
+        return "perso" if rule.space("session", item) == "perso" else "pro"
+    except Exception:  # noqa: BLE001 (a rule that cannot judge keeps it off the lock screen)
+        return "pro"
+
+
+def prompt_event(app: Any, prompt: dict[str, Any]) -> Event:
+    """The push of a prompt: who asks, on which computer, and what about (redacted already).
+    Sessions are in the space the rule set gives them, and the push center judges its words
+    again; a Pro one carries the generic text."""
+    settings = getattr(app.state, "settings", None)
+    s = strings(getattr(settings, "language", None) or "en")
+    machine = prompt["machine"]
+    if prompt["kind"] == "question":
+        questions = prompt.get("questions") or [{}]
+        title = s.hub_push_session_question.format(machine=machine)
+        body = str(questions[0].get("question") or "")
+    elif prompt["kind"] == "plan":
+        title, body = s.hub_push_session_plan.format(machine=machine), ""
+    else:
+        title = s.hub_push_session_prompt.format(machine=machine)
+        body = ": ".join(p for p in (prompt.get("tool"), prompt.get("summary")) if p)
+    if prompt.get("risk", {}).get("level") == "high":
+        body = f"⚠ {body}" if body else "⚠"
+    item = {
+        **{k: v for k, v in (prompt.get("session") or {}).items() if isinstance(v, str)},
+        "machine": machine,
+        "tool": prompt.get("tool") or "",
+        "summary": prompt.get("summary") or "",
+        "detail": prompt.get("detail") or "",
+        "title": title,
+        "body": body,
+    }
+    return Event(
+        kind="session.prompt",
+        item_id=prompt["id"],
+        space=prompt_space(app, item),
+        title=title,
+        body=clean_line(body, 140),
+        thread="sessions",
+        url=f"hub://sessions/{prompt['session_id']}",
+        occurrence=prompt["id"],
+    )
 
 
 @router.get("/sessions/remote/runner/prompts/{prompt_id}")

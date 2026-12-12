@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -904,6 +905,208 @@ def test_a_long_poll_answers_at_once_when_something_waits(client, app_token, upl
         )
         == "invalid"
     )
+
+
+# --- Risk, always for this session, the push ---------------------------------------------
+
+
+def test_a_prompt_carries_its_risk_and_what_always_would_allow(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    risky = ask(
+        client,
+        runner,
+        command["id"],
+        summary="git push -f",
+        risk={"level": "high", "reasons": ["force push", f"token {TOKEN_SHAPE}"]},
+        session_rules=["Bash(git push:*)", f"Bash(echo {TOKEN_SHAPE})"],
+        session_digest=DIGEST,
+    ).json()["prompt"]
+    assert risky["risk"]["level"] == "high" and risky["default_decision"] == "deny"
+    assert risky["risk"]["reasons"][0] == "force push"
+    assert TOKEN_SHAPE not in json.dumps(risky)
+    assert risky["session_rules"][0] == "Bash(git push:*)" and risky["scope"] is None
+    # A runner older than this sends neither: a normal prompt, nothing to allow always.
+    plain = ask(client, runner, command["id"]).json()["prompt"]
+    assert plain["risk"] == {"level": "normal", "reasons": []}
+    assert plain["default_decision"] == "allow" and plain["session_rules"] == []
+    for bad in (
+        {"risk": {"level": "extreme"}},
+        {"risk": "high"},
+        {"session_rules": "x"},
+        {"session_rules": ["Bash"], "session_digest": "../x"},
+    ):
+        assert code_of(ask(client, runner, command["id"], **bad), 422) == "invalid"
+    # Rules with nothing to bind an answer to are not offered.
+    unbound = ask(client, runner, command["id"], session_rules=["Bash"]).json()["prompt"]
+    assert unbound["session_rules"] == [] and unbound["session_digest"] is None
+
+
+DIGEST = "ab" * 32
+
+
+def answer(client, app_token, prompt_id, **body):
+    return client.post(
+        f"{BASE}/sessions/remote/prompts/{prompt_id}/answer", json=body, headers=bearer(app_token)
+    )
+
+
+def test_always_for_this_session_goes_back_to_the_runner(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    offered = ask(
+        client, runner, command["id"], session_rules=["Bash(npm test:*)"], session_digest=DIGEST
+    ).json()
+    plain = ask(client, runner, command["id"]).json()
+    no_rules = answer(client, app_token, plain["prompt"]["id"], decision="allow", scope="session")
+    assert code_of(no_rules, 422) == "invalid"
+    denied = answer(client, app_token, offered["prompt"]["id"], decision="deny", scope="session")
+    assert code_of(denied, 422) == "invalid"
+    assert code_of(
+        answer(client, app_token, offered["prompt"]["id"], decision="allow", scope="x"), 422
+    )
+    prompt_id = offered["prompt"]["id"]
+    # The app confirms the very rules it showed, by their digest.
+    unbound = answer(client, app_token, prompt_id, decision="allow", scope="session")
+    assert code_of(unbound, 422) == "invalid" and unbound.json()["field"] == "session_digest"
+    other = answer(
+        client, app_token, prompt_id, decision="allow", scope="session", session_digest="0" * 64
+    )
+    assert code_of(other, 422) == "invalid"
+    done = answer(
+        client, app_token, prompt_id, decision="allow", scope="session", session_digest=DIGEST
+    )
+    assert done.json()["prompt"]["scope"] == "session"
+    seen = get(client, runner, f"/sessions/remote/runner/prompts/{prompt_id}")
+    assert seen["prompt"]["scope"] == "session" and seen["prompt"]["decision"] == "allow"
+    assert seen["prompt"]["session_digest"] == DIGEST
+
+
+class FakePush:
+    enabled = True
+
+    def __init__(self) -> None:
+        self.events: list = []
+
+    def notify(self, event, world=None):
+        self.events.append(event)
+        return "n_1"
+
+    async def aclose(self) -> None:
+        pass
+
+
+def pushed(center, count, seconds=3.0):
+    deadline = time.monotonic() + seconds
+    while len(center.events) < count and time.monotonic() < deadline:
+        time.sleep(0.02)
+    return center.events
+
+
+def test_a_prompt_nobody_looks_at_pushes_once(client, app_token, uploader, runner, monkeypatch):
+    from lineup_agent import hub_sessions_remote
+
+    monkeypatch.setattr(hub_sessions_remote, "PUSH_AFTER", 0.1)
+    center = FakePush()
+    monkeypatch.setattr(client.app.state, "hub_push", center)
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    prompt = ask(
+        client,
+        runner,
+        command["id"],
+        summary="Run the tests",
+        risk={"level": "high", "reasons": []},
+    ).json()["prompt"]
+    (event,) = pushed(center, 1)
+    assert event.kind == "session.prompt" and event.item_id == prompt["id"]
+    assert event.url == f"hub://sessions/{SID}" and "mac" in event.title
+    assert event.body.startswith("⚠") and "Run the tests" in event.body
+    time.sleep(0.3)
+    assert len(center.events) == 1, "once"
+    found = get(client, app_token, "/sessions/remote/prompts", session_id=SID)["prompts"]
+    assert found[0]["pushed"] is True
+
+
+def test_a_prompt_the_app_is_looking_at_or_answered_does_not_push(
+    client, app_token, uploader, runner, monkeypatch
+):
+    from lineup_agent import hub_sessions_remote
+
+    monkeypatch.setattr(hub_sessions_remote, "PUSH_AFTER", 0.2)
+    center = FakePush()
+    monkeypatch.setattr(client.app.state, "hub_push", center)
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    # The app has the session open: it polls its activity.
+    activity(client, app_token)
+    ask(client, runner, command["id"])
+    answered = ask(client, runner, command["id"]).json()["prompt"]
+    answer(client, app_token, answered["id"], decision="deny")
+    time.sleep(0.6)
+    assert center.events == []
+
+
+class FakeRule:
+    def __init__(self, answer="perso", fails=False) -> None:
+        self.answer, self.fails, self.items = answer, fails, []
+
+    def space(self, kind, item):
+        self.items.append((kind, dict(item)))
+        if self.fails:
+            raise RuntimeError("the rule broke")
+        return self.answer
+
+
+def test_the_push_takes_the_session_s_own_space(client, app_token, uploader, runner, monkeypatch):
+    from lineup_agent import hub_sessions_remote
+
+    monkeypatch.setattr(hub_sessions_remote, "PUSH_AFTER", 0.05)
+    center = FakePush()
+    monkeypatch.setattr(client.app.state, "hub_push", center)
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    state = client.app.state
+    kept = state.hub_space
+    rule = FakeRule("perso")
+    try:
+        state.hub_space = rule
+        ask(client, runner, command["id"], summary="Run the tests")
+        (event,) = pushed(center, 1)
+        kind, item = [entry for entry in rule.items if entry[1]][-1]
+        # The rule judged this session's own fields and the prompt's words.
+        assert kind == "session" and item["machine"] == "mac" and item["repo"] == "widgets"
+        assert item["cwd"] == "/Users/x/dev/widgets" and item["summary"] == "Run the tests"
+        assert event.space == "perso"
+        # A rule that fails keeps it Pro.
+        state.hub_space = FakeRule(fails=True)
+        ask(client, runner, command["id"])
+        assert pushed(center, 2)[1].space == "pro"
+    finally:
+        state.hub_space = kept
+    # No rule at all: Pro.
+
+    class Bare:
+        class state:  # noqa: N801
+            pass
+
+    assert hub_sessions_remote.prompt_space(Bare, {"machine": "mac"}) == "pro"
+
+
+def test_the_push_waits_for_twenty_seconds_by_default():
+    from lineup_agent import hub_sessions_remote
+
+    assert hub_sessions_remote.PUSH_AFTER == 20.0
 
 
 # --- Live activity -----------------------------------------------------------------------

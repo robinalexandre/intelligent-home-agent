@@ -594,6 +594,9 @@ class Strings:
     hub_push_other_computer: str
     hub_push_handoff_new: str  # {author}
     hub_push_handoff_needs_you: str  # {where}
+    hub_push_session_prompt: str  # {machine}
+    hub_push_session_question: str  # {machine}
+    hub_push_session_plan: str  # {machine}
     hub_push_handoff_failed: str  # {where}
     hub_push_handoff_done: str  # {where}
     hub_push_hidden_title: str
@@ -1637,6 +1640,9 @@ LANGUAGES: dict[str, Strings] = {
         hub_push_other_computer="the other computer",
         hub_push_handoff_new="Handoff from {author}",
         hub_push_handoff_needs_you="{where} is waiting for your answer",
+        hub_push_session_prompt="Claude Code on {machine} asks for your go",
+        hub_push_session_question="Claude Code on {machine} has a question",
+        hub_push_session_plan="Claude Code on {machine} has a plan for you",
         hub_push_handoff_failed="Failed on {where}",
         hub_push_handoff_done="Done on {where}",
         hub_push_hidden_title="Lineup",
@@ -2791,6 +2797,9 @@ LANGUAGES: dict[str, Strings] = {
         hub_push_other_computer="l'autre ordinateur",
         hub_push_handoff_new="Handoff de {author}",
         hub_push_handoff_needs_you="{where} attend ta réponse",
+        hub_push_session_prompt="Claude Code sur {machine} attend ton accord",
+        hub_push_session_question="Claude Code sur {machine} a une question",
+        hub_push_session_plan="Claude Code sur {machine} te propose un plan",
         hub_push_handoff_failed="Échec sur {where}",
         hub_push_handoff_done="Terminé sur {where}",
         hub_push_hidden_title="Lineup",
@@ -3918,6 +3927,9 @@ LANGUAGES: dict[str, Strings] = {
         hub_push_other_computer="el otro ordenador",
         hub_push_handoff_new="Handoff de {author}",
         hub_push_handoff_needs_you="{where} espera tu respuesta",
+        hub_push_session_prompt="Claude Code en {machine} espera tu aprobación",
+        hub_push_session_question="Claude Code en {machine} tiene una pregunta",
+        hub_push_session_plan="Claude Code en {machine} te propone un plan",
         hub_push_handoff_failed="Ha fallado en {where}",
         hub_push_handoff_done="Hecho en {where}",
         hub_push_hidden_title="Lineup",
@@ -4956,6 +4968,9 @@ LANGUAGES: dict[str, Strings] = {
         hub_push_other_computer="另一台电脑",
         hub_push_handoff_new="来自 {author} 的交接",
         hub_push_handoff_needs_you="{where}在等你回答",
+        hub_push_session_prompt="{machine} 上的 Claude Code 等你同意",
+        hub_push_session_question="{machine} 上的 Claude Code 有个问题",
+        hub_push_session_plan="{machine} 上的 Claude Code 有个计划给你",
         hub_push_handoff_failed="在{where}上失败",
         hub_push_handoff_done="已在{where}上完成",
         hub_push_hidden_title="Lineup",
