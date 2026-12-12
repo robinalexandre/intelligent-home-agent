@@ -516,3 +516,29 @@
 .assistant-status--flagged {
   color: var(--status-attention-text);
 }
+.exits-exit {
+  flex-direction: column;
+  align-items: stretch;
+}
+.exits-exit__switch,
+.exits-node {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+.exits-nodes {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+.exits-node__warn {
+  color: var(--status-pending-text);
+}
+.exits-rule__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
