@@ -117,6 +117,35 @@
         }
       }
     },
+    "NSHealthUpdateUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup never writes to Health: it only reads the types you tick in its settings and sends them to your own hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup nunca escribe en Salud: solo lee los tipos que marcas en sus ajustes y los envía a tu propio hub."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup n’écrit jamais dans Santé : il lit seulement les types que tu coches dans ses réglages et les envoie à ton propre hub."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lineup 从不写入“健康”：它只读取你在其设置中勾选的类型，并发送到你自己的 hub。"
+          }
+        }
+      }
+    },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
