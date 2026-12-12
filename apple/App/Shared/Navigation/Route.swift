@@ -115,13 +115,16 @@ enum DevRoute: Hashable, Sendable {
     case park(pullRequest: String)
     /// "Confier à Claude…" (sheet), from a PR, a run, a review, a reminder or a session (A9).
     case delegate(HandoffDraftRequest.About, mode: HandoffDraftRequest.Mode)
+    /// "Envoyer à la session…" (sheet): a failed run, a review comment or a conflict, as the
+    /// message for the item's coding session (hub-api.md §8.4).
+    case sendToSession(SessionMessageDraftRequest)
     /// `hub://repos`: the accounts and the repositories the dev activity follows (hub-api.md §29),
     /// with what it opens over itself at once, if anything.
     case repos(ReposOpening?)
 
     var presentation: Route.Presentation {
         switch self {
-        case .ackPullRequest, .snoozePullRequest, .ackRun, .park, .delegate: .sheet
+        case .ackPullRequest, .snoozePullRequest, .ackRun, .park, .delegate, .sendToSession: .sheet
         default: .push
         }
     }

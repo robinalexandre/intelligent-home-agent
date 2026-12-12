@@ -35,6 +35,11 @@ enum PRActions {
                 actions.router.open(.dev(.delegate(.init(kind: .pr, id: pr.id), mode: .diagnose)))
             })
         }
+        if HubCapabilities.sendingToSessions, let request = SessionMessageDraftRequest.suggested(for: pr) {
+            list.append(ItemAction(DevCopy.string("dev.action.send_to_session"), symbol: "paperplane") {
+                actions.router.open(.dev(.sendToSession(request)))
+            })
+        }
         if !pr.attention {
             list.append(stopWatching(pr, actions))
         }
@@ -185,6 +190,11 @@ enum RunActions {
         if run.status == .failed {
             list.append(ItemAction(DevCopy.string("dev.action.diagnose"), symbol: "sparkles") {
                 actions.router.open(.dev(.delegate(.init(kind: .build, id: run.id), mode: .diagnose)))
+            })
+        }
+        if HubCapabilities.sendingToSessions, let request = SessionMessageDraftRequest.suggested(for: run) {
+            list.append(ItemAction(DevCopy.string("dev.action.send_to_session"), symbol: "paperplane") {
+                actions.router.open(.dev(.sendToSession(request)))
             })
         }
         list.append(openInBrowser(run.devURL, actions))

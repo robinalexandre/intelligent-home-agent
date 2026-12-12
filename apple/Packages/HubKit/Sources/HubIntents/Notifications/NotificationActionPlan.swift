@@ -39,6 +39,9 @@ public enum NotificationActionPlan: Sendable {
     case open(URL?)
     /// "Fusionner": bring the app forward on the PR, then present its merge confirmation.
     case merge(URL?)
+    /// "Envoyer à la session": bring the app forward on the PR or the run, then present the message
+    /// for its session. Nothing is sent from the notification itself.
+    case sendToSession(URL?)
     /// "Arrêter" or "+1 min" on a kitchen timer: the app's timer engine answers.
     case timer(NotificationAction, key: String)
     /// Nothing to do: an empty reply, a button that does not fit the item.
@@ -64,6 +67,7 @@ public struct NotificationActionPlanner: Sendable {
         reminder: Reminder? = nil, timerKey: String? = nil
     ) -> NotificationActionPlan {
         if action == .merge { return .merge(payload?.openURL) }
+        if action == .sendToSession { return .sendToSession(payload?.openURL) }
         if action.opensApp { return .open(payload?.openURL) }
         if action == .stopTimer || action == .addMinute {
             return timerKey.map { .timer(action, key: $0) } ?? .nothing

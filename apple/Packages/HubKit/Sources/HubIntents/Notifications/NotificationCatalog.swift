@@ -22,6 +22,9 @@ public enum NotificationAction: String, CaseIterable, Sendable {
     case tomorrow = "lineup.snooze-tomorrow"
     case stopTimer = "lineup.timer-stop"
     case addMinute = "lineup.timer-add-minute"
+    /// "Envoyer à la session": opens the PR or the run with the message for its coding session;
+    /// the send itself is a tap in that sheet.
+    case sendToSession = "lineup.send-to-session"
 
     public var title: String {
         switch self {
@@ -39,6 +42,7 @@ public enum NotificationAction: String, CaseIterable, Sendable {
         case .tomorrow: NotificationCopy.string("notifications.action.tomorrow")
         case .stopTimer: NotificationCopy.string("notifications.action.stop-timer")
         case .addMinute: NotificationCopy.string("notifications.action.add-minute")
+        case .sendToSession: NotificationCopy.string("notifications.action.send-to-session")
         }
     }
 
@@ -57,13 +61,14 @@ public enum NotificationAction: String, CaseIterable, Sendable {
         case .tomorrow: "sunrise"
         case .stopTimer: "stop.fill"
         case .addMinute: "plus"
+        case .sendToSession: "paperplane"
         }
     }
 
     /// The action brings the app to the front instead of running in the background.
     public var opensApp: Bool {
         switch self {
-        case .open, .read, .merge: true
+        case .open, .read, .merge, .sendToSession: true
         default: false
         }
     }
@@ -72,7 +77,7 @@ public enum NotificationAction: String, CaseIterable, Sendable {
     /// answer from the Lock Screen.
     public var needsUnlock: Bool {
         switch self {
-        case .acknowledge, .acknowledgeUntilTomorrow, .markRead, .merge, .unfollow, .reply: true
+        case .acknowledge, .acknowledgeUntilTomorrow, .markRead, .merge, .unfollow, .reply, .sendToSession: true
         default: false
         }
     }
@@ -124,12 +129,12 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
     /// is short, so the most likely answer comes first after "Ouvrir".
     public var actions: [NotificationAction] {
         switch self {
-        case .prAttention: [.open, .acknowledge, .acknowledgeUntilTomorrow]
-        case .prComment: [.open, .markRead]
+        case .prAttention: [.open, .acknowledge, .acknowledgeUntilTomorrow, .sendToSession]
+        case .prComment: [.open, .markRead, .sendToSession]
         case .prReady: [.merge, .open]
         case .prFinal, .mealEstimated, .workoutStep: []
         case .reviewRequested: [.open]
-        case .runFailed: [.open, .acknowledge]
+        case .runFailed: [.open, .acknowledge, .sendToSession]
         case .issueUpdated: [.open, .unfollow]
         case .handoffNew: [.open]
         case .handoffNeedsYou: [.reply, .open]
@@ -170,11 +175,22 @@ public enum NotificationCategory: String, CaseIterable, Sendable {
     }
 
     /// Its buttons while `offers` says which features the hub serves: none for a feature turned
-    /// off there, whose routes would answer `404`.
+    /// off there, whose routes would answer `404`, and "Envoyer à la session" only where the hub
+    /// offers `dev_to_session`.
     public func actions(offering offers: (HubFeature) -> Bool) -> [NotificationAction] {
-        guard let feature, !offers(feature) else { return actions }
-        return []
+        if let feature, !offers(feature) { return [] }
+        return actions.filter { $0.feature.map(offers) ?? true }
     }
+}
+
+extension NotificationAction {
+    /// The hub feature a button needs beyond its notification's own; `nil` for most.
+    public var feature: HubFeature? {
+        self == .sendToSession ? .devToSession : nil
+    }
+}
+
+extension NotificationCategory {
 }
 
 extension PushPayload {

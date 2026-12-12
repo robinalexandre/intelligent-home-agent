@@ -130,7 +130,11 @@ struct PullRequestDetailView: View {
                 StateLine(symbol: "eye", text: DevCopy.string("dev.review.sentence"))
             }
             if pr.conflicts {
-                StateLine(symbol: "arrow.triangle.merge", text: DevCopy.string("dev.state.conflict \(pr.target)"))
+                StateLine(symbol: "arrow.triangle.merge", text: DevCopy.string("dev.state.conflict \(pr.target)"),
+                    actionTitle: sendsToSession(pr) ? DevCopy.string("dev.action.send_to_session") : nil
+                ) {
+                    router.open(.dev(.sendToSession(.conflict(pr: pr.id))))
+                }
             }
             if pr.ack != nil {
                 StateLine(
@@ -172,9 +176,32 @@ struct PullRequestDetailView: View {
 
     private func news(_ changes: [Change], pr: PullRequest) -> some View {
         let lines = changes.map { ChangeLine($0, votes: pr.votes) }
+        // A person's comment goes to the PR's session as it was written, file included.
+        let sendable = sendsToSession(pr) ? Dictionary(changes.filter(\.isHumanComment).map { ($0.id, $0) }) { first, _ in first } : [:]
         return DetailSection(DevCopy.string("dev.detail.news"), count: lines.count) {
-            CardRows(items: lines) { ChangeRow(line: $0) }
+            CardRows(items: lines) { line in
+                if let change = sendable[line.id] {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        ChangeRow(line: line)
+                        Button(DevCopy.string("dev.action.send_to_session"), systemImage: "paperplane") {
+                            router.open(.dev(.sendToSession(.comment(change, pr: pr.id))))
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .buttonStyle(.borderless)
+                        .tint(Color.hub.tint)
+                        .hubTouchTarget(width: false)
+                        .padding(.leading, HubSize.statusGlyph + Spacing.m)
+                    }
+                } else {
+                    ChangeRow(line: line)
+                }
+            }
         }
+    }
+
+    /// "Envoyer à la session" on what this PR needs: where the hub offers it, on a PR still open.
+    private func sendsToSession(_ pr: PullRequest) -> Bool {
+        HubCapabilities.sendingToSessions && !pr.status.isFinal
     }
 
     private func ci(_ pr: PullRequest) -> some View {
@@ -197,6 +224,10 @@ struct PullRequestDetailView: View {
                     if canDiagnose(pr) {
                         Divider()
                         diagnoseRow(pr)
+                        if sendsToSession(pr) {
+                            Divider()
+                            sendRow(pr)
+                        }
                     }
                 }
             }
@@ -221,6 +252,28 @@ struct PullRequestDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.xxs) {
                     Text(DevCopy.string("dev.action.diagnose")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.hub.tint)
                     Text(DevCopy.string("dev.ci.diagnose.detail")).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Spacing.cardPadding)
+            .padding(.vertical, Spacing.m)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "Envoyer à la session": the first failed check, its job and log tail, to the PR's session.
+    private func sendRow(_ pr: PullRequest) -> some View {
+        Button {
+            router.open(.dev(.sendToSession(.failedCheck(pr.failedChecks.first?.name, pr: pr.id))))
+        } label: {
+            HStack(spacing: Spacing.m) {
+                Image(systemName: "paperplane")
+                    .foregroundStyle(Color.hub.tint)
+                    .frame(width: HubSize.statusGlyph)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(DevCopy.string("dev.action.send_to_session")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.hub.tint)
+                    Text(DevCopy.string("dev.ci.send.detail")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -437,6 +490,11 @@ struct PullRequestDetailView: View {
                     }
                 }
                 Button(DevCopy.string("dev.action.copy_prompt"), systemImage: "text.badge.plus") { copyPrompt(pr) }
+                if sendsToSession(pr), let request = SessionMessageDraftRequest.suggested(for: pr) {
+                    Button(DevCopy.string("dev.action.send_to_session"), systemImage: "paperplane") {
+                        router.open(.dev(.sendToSession(request)))
+                    }
+                }
             }
             Section {
                 Button(pr.isWork ? DevCopy.string("dev.action.open_ado") : DevCopy.string("dev.action.open_browser"), systemImage: "safari") {

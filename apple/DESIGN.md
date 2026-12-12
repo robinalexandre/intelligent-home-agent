@@ -603,6 +603,16 @@ place of "Confier à Claude…"; the row's swipe and context menu; and Today's r
 PR whose reason is the CI to fix (or a review request that also says "CI en échec").
 It opens *Confier à Claude* with the mode `diagnose`.
 
+**Send to the session** (`paperplane`, with the hub's `dev_to_session`, API §8.5). A
+failed check, a person's comment in Nouveautés, the conflict line and a failed run (its
+menu, its row) each offer "Envoyer à la session". The sheet shows the message the hub
+wrote from what it already has (the failed job and the end of its log, the comment with
+its file and lines, the base branch), editable, and where it goes: the PR's session (title
+· computer), else "Nouvelle session sur <computer>" in the repo's folder on the PR's
+branch, else why no computer can take it. Nothing leaves before "Envoyer"; one key per
+text, so a double tap queues once. A device paired with a browser's code sees why it
+cannot send.
+
 **Sheets**
 
 - *Acquitter*: optional "Jusqu'au" date, optional note, toggle "Créer aussi un rappel".
@@ -1930,12 +1940,12 @@ clears its notification on the others (silent push).
 
 | Type | Space | Title / body | Actions | Level |
 |---|---|---|---|---|
-| `pr.attention` | Pro | "widgets #412" / "CI à réparer : build-validation a échoué" | Ouvrir · Acquitter · Reporter à demain | active |
-| `pr.comment` (humans only) | Pro | "widgets #412" / "Jane : « … »" | Ouvrir · Lu | active |
+| `pr.attention` | Pro | "widgets #412" / "CI à réparer : build-validation a échoué" | Ouvrir · Acquitter · Reporter à demain · Envoyer à la session | active |
+| `pr.comment` (humans only) | Pro | "widgets #412" / "Jane : « … »" | Ouvrir · Lu · Envoyer à la session | active |
 | `pr.ready` | Pro | "widgets #412 est prête à fusionner" | Fusionner (unlock, then dialog) · Ouvrir | passive |
 | `pr.final` | Pro | "widgets #412 fusionnée" | none | passive |
 | `review.requested` | Pro | "Revue demandée" / "Jane · widgets #77" | Ouvrir | active |
-| `run.failed` | Pro | "Pipeline échoué" / "widgets · deploy · main" | Ouvrir · Acquitter | active |
+| `run.failed` | Pro | "Pipeline échoué" / "widgets · deploy · main" | Ouvrir · Acquitter · Envoyer à la session | active |
 | `issue.updated` | Pro | "widgets #9" / "Nouveau commentaire de Jane" | Ouvrir · Ne plus suivre | passive |
 | `handoff.new` | Pro | "Handoff de windows" / title | Ouvrir | active |
 | `handoff.needs_you` | Pro | "windows attend ta réponse" / title | Répondre (text input) · Ouvrir | time-sensitive |
@@ -1953,6 +1963,10 @@ clears its notification on the others (silent push).
 - The Pro and Perso categories map to the Focus filter. The badge is the "À traiter"
   count in the chosen scope. Silent pushes refresh the cache and the widgets.
 - Mac: the same notifications; a click opens the item in the main window.
+- **Envoyer à la session** is there only when the hub offers `dev_to_session`. It needs
+  the device unlocked and opens the item with the send sheet (red CI first, then the
+  conflict, then the latest comment; the comment first for `pr.comment`); it sends nothing
+  by itself.
 
 ### 11.2 Live Activities and Dynamic Island
 
