@@ -705,18 +705,24 @@ def _daily_help(cfg: PromptConfig) -> str:
         )
     if "get_daily_activity" in t:
         lines.append(
-            "- Withings health, read-only: get_daily_activity gives the user's steps, "
+            "- Health, read-only, from Withings and from Apple Health on the user's phone, "
+            "whichever they set up, merged so nothing counts twice: get_daily_activity gives the "
+            "user's steps, "
             "distance, floors, calories, active minutes and the day's heart rate; get_sleep "
             "their nights (bedtime, wake time, time asleep, time to fall asleep, wakeups, deep "
             "and REM sleep, score, heart and breathing rate, snoring); get_health_measures the "
             "other measures their devices take (heart rate, blood pressure, SpO2, "
             "temperature, VO2max, ECG and atrial fibrillation results). days is the period "
-            "ending today: 7 for this week, 30 for the month. Never bring them up unasked, "
-            "nor in the briefing or the recap. Give a few rounded figures and the trend over "
+            "ending today: 7 for this week, 30 for the month. Don't raise them in an unrelated "
+            "answer, nor in the briefing or the recap. Do read them first, and work a few "
+            "figures in, when what the user asked for is about their week, their training, "
+            "their food or their goals (a weekly review, a workout to plan, what to eat after "
+            "a hard day, how a goal stands). Give a few rounded figures and the trend over "
             "7 or 30 days, never the whole list; only what came back, without listing what "
-            "their devices don't measure. Today's figures are only what the watch or Health "
-            "Mate synced (synced_until): during a walk or an activity not yet finished, say "
-            "its steps will show once the watch and the app sync. An ECG or atrial "
+            "their devices don't measure. Today's figures are only what the watch, Health "
+            "Mate or the phone's last upload synced (synced_until): during a walk or an "
+            "activity not yet finished, say its steps will show once the watch and the app "
+            "sync. An ECG or atrial "
             "fibrillation result is given as Withings states it, never as a diagnosis."
         )
     if "get_workouts" in t:

@@ -1,6 +1,6 @@
 ---
 source: README.md
-source-sha256: 05ced523f7a0323ebbf526c054ec27e0b2c4ab121483b976459a3c47ee194c5a
+source-sha256: 3da5f14169677256c20a9bf66f35837840c42c64f0d06c739371808611bd1fd3
 ---
 
 # Lineup
@@ -125,7 +125,7 @@ Tout est éteint tant que vous ne l'avez pas configuré, et l'assistant ne conna
 qui est allumé.
 
 <!-- features:start -->
-246 fonctions en 18 catégories, chacune en une ligne ici :
+247 fonctions en 18 catégories, chacune en une ligne ici :
 
 - **Il apprend à vous connaître** (13) : Avec le temps, il apprend comment vous vivez et travaillez, en fait plus avant que vous demandiez et vous demande moins : une pensée chaque matin, des habitudes qu'il vérifie face à ce que vous avez vraiment fait, des idées, de petites tâches qu'il propose de faire seul quand vous dites toujours oui, un portrait de vous que vous lisez puis adoptez ou écartez. Tout reste sur votre ordinateur.<br><img src="../images/features/learns.webp" width="420" alt="Il apprend à vous connaître">
 - **Il se souvient, et vous voyez tout** (14) : Il retient ce que vous lui dites, garde la trace de vos conversations passées et cherche dans vos propres notes avant de dire qu'il ne sait pas. Tout ce qu'il sait tient dans des fichiers que vous pouvez lire et ranger, et dans l'app sous forme de carte.<br><img src="../images/features/memory.webp" width="420" alt="Il se souvient, et vous voyez tout">
@@ -137,7 +137,7 @@ qui est allumé.
 - **Voiture** (5) : Son état et sa position, verrouillée ou chauffée sur votre oui, déverrouillée seulement sur preuve, et ce que vous avez laissé ouvert (une Audi pour l'instant).
 - **Lieux et trajets** (7) : Où vous êtes et où vous étiez, des tâches à l'arrivée ou au départ, le temps de trajet, une maison qui bouge, Localiser.<br><img src="../images/features/places.webp" width="420" alt="Lieux et trajets">
 - **Météo et plein air** (9) : La météo partout, le vent par spot, le surf par plage, des créneaux secs pour un tour à vélo ou une randonnée, le vent mesuré maintenant, les marées, et un message quand un bon créneau arrive.
-- **Alimentation et santé** (15) : Un journal alimentaire à partir d'une photo, des programmes d'entraînement et leur lecteur, des recettes avec minuteurs, le poids, le sommeil, le cœur et le sport de Withings, le tout gardé sur votre serveur.<br><img src="../images/features/health.webp" width="420" alt="Alimentation et santé">
+- **Alimentation et santé** (16) : Un journal alimentaire à partir d'une photo, des programmes d'entraînement et leur lecteur, des recettes avec minuteurs, le poids, le sommeil, le cœur et le sport de Withings, le tout gardé sur votre serveur.<br><img src="../images/features/health.webp" width="420" alt="Alimentation et santé">
 - **Rappels et tâches** (7) : Des tâches programmées qui se taisent quand il n'y a rien de neuf, des rappels sur votre téléphone, dans un dépôt ou dans Rappels d'Apple.<br><img src="../images/features/tasks.webp" width="420" alt="Rappels et tâches">
 - **Web et navigateur** (18) : La recherche avec n'importe quel modèle, des pages lues de site en site, les pages hostiles repérées, des enquêtes, et un vrai Chrome pour les sites derrière votre connexion.<br><img src="../images/features/web.webp" width="420" alt="Web et navigateur">
 - **Travail et code** (19) : Pour qui code : pull requests et dépôts, des tâches de code qui finissent en pull request, une veille de sécurité, vos sessions Claude Code, des passations qui se lancent seules, vos serveurs.<br><img src="../images/features/code.webp" width="420" alt="Travail et code">
@@ -146,7 +146,7 @@ qui est allumé.
 - **Sécurité** (13) : Tenu par le code, quoi qu'on dise au modèle : ce qu'il lit ne peut pas le faire agir, chaque écriture est montrée d'abord, mot pour mot, et serrures, suppressions et monde extérieur attendent votre oui.<br><img src="../images/features/security.webp" width="420" alt="Sécurité">
 - **Auto-hébergement** (20) : Un assistant d'installation, n'importe quel modèle ou votre abonnement Claude, Docker partout, Tailscale ou votre propre domaine, les secrets dans Doppler, mises à jour et sauvegardes en une commande.
 
-**[Les 246 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
+**[Les 247 fonctions, une ligne chacune](../features.fr.md)**, aussi sur [lineup-agent.tech](https://lineup-agent.tech/fr/features/).
 <!-- features:end -->
 
 L'app native sur l'iPhone et le Mac : [construisez-la vous-même](#lapp-native-lineup)
@@ -417,6 +417,10 @@ encore été essayé avec le vrai service**, repris des pages des fonctions :
 - **Comptes Google et Microsoft** : leurs connexions, Google Agenda, Microsoft Graph et le
   mail Outlook (IMAP, et SMTP pour l'envoi) par XOAUTH2 ont été écrits d'après leur documentation et testés seulement face à des
   réponses enregistrées ([accounts.md](accounts.md)).
+- **Apple Santé** : le côté serveur (les routes d'envoi, la fusion avec Withings) a tourné
+  face à une app simulée seulement ; les lectures HealthKit de l'app et la livraison en
+  arrière-plan n'ont jamais tourné sur un appareil depuis ce dépôt
+  ([apple-health.md](apple-health.md)).
 - **Mises à jour du serveur** : la proposition, l'installation, la vérification et le
   retour en arrière ont tourné seulement face à un GitHub, un clone, une pile et une API
   Docker simulés ; la première vraie version après elles sera leur premier vrai essai

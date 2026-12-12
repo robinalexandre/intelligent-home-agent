@@ -28,6 +28,7 @@ from lineup_agent.tools.base import ToolError
 from lineup_agent.tools.workouts import Workout, WorkoutSource, merge
 
 if TYPE_CHECKING:
+    from lineup_agent.apple_health import HealthStore
     from lineup_agent.meals import MealStore
     from lineup_agent.tools.withings import Withings
 
@@ -204,6 +205,7 @@ class GoalSources:
     workouts: list[WorkoutSource] = field(default_factory=list)
     withings: Withings | None = None
     meals: Callable[[], MealStore | None] = lambda: None
+    health: HealthStore | None = None
 
     @property
     def tz(self) -> ZoneInfo:
@@ -217,10 +219,10 @@ class GoalSources:
         can_sessions = bool(self.workouts)
         return {
             "sessions": can_sessions,
-            "steps": self.withings is not None,
+            "steps": self.withings is not None or self.health is not None,
             "active_minutes": self.withings is not None or can_sessions,
             "meal_days": self.meals() is not None,
-            "weight_kg": self.withings is not None,
+            "weight_kg": self.withings is not None or self.health is not None,
             "fat_percent": self.withings is not None,
         }
 
@@ -243,32 +245,43 @@ class GoalSources:
         return merge(*found) if found else None
 
     async def days(self, first: date, last: date) -> dict[str, dict[str, Any]] | None:
-        """Withings' daily summaries by day, or None when not connected or unreachable."""
-        if self.withings is None:
+        """The daily summaries by day, from Withings and Apple Health merged (a walk both
+        count is not added up), or None when neither is connected or reachable."""
+        from lineup_agent.apple_health import merge_days
+
+        if self.withings is None and self.health is None:
             return None
         from lineup_agent.tools.withings_health import activity_days
 
-        try:
-            return activity_days(await self.withings.activity(first, last))
-        except ToolError as exc:
-            log.warning("Goals: the daily activity is unavailable: %s", exc)
-            return None
+        found: dict[str, dict[str, Any]] | None = None
+        if self.withings is not None:
+            try:
+                found = activity_days(await self.withings.activity(first, last))
+            except ToolError as exc:
+                log.warning("Goals: the daily activity is unavailable: %s", exc)
+        if self.health is not None:
+            apple = await asyncio.to_thread(self.health.days, first, last, self.tz)
+            found = merge_days(found or {}, apple)
+        return found
 
     async def latest(self, name: str) -> float | None:
         """The user's latest reading of a body measure in the last months."""
-        if self.withings is None:
-            return None
+        from lineup_agent.apple_health import merge_weigh_ins
         from lineup_agent.tools.withings import MEASURES
 
         until = datetime.now(UTC)
-        names = {k: v for k, v in MEASURES.items() if v == name}
-        try:
-            readings = await self.withings.measures(
-                names, until - timedelta(days=BODY_LOOKBACK_DAYS), until
+        since = until - timedelta(days=BODY_LOOKBACK_DAYS)
+        readings = []
+        if self.withings is not None:
+            names = {k: v for k, v in MEASURES.items() if v == name}
+            try:
+                readings = await self.withings.measures(names, since, until)
+            except ToolError as exc:
+                log.warning("Goals: the measures are unavailable: %s", exc)
+        if self.health is not None and name == "weight_kg":
+            readings = merge_weigh_ins(
+                readings, await asyncio.to_thread(self.health.weigh_ins, since, until)
             )
-        except ToolError as exc:
-            log.warning("Goals: the measures are unavailable: %s", exc)
-            return None
         values = [r.values[name] for r in readings if name in r.values]
         return values[-1] if values else None
 

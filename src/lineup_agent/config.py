@@ -1143,6 +1143,12 @@ class Settings(BaseSettings):
     # Where they are kept. Empty: DATA_DIR/goals.
     goals_dir: str = ""
 
+    # --- Apple Health (docs/apple-health.md) ------------------------------------------------
+    # What the Lineup app on an iPhone or iPad reads from Apple Health, type by type as the
+    # user allows it, sent to this server only and merged with Withings in the health tools.
+    # Needs HUB_ENABLED. Off: the routes answer 404 and the app offers nothing.
+    apple_health_enabled: bool = False
+
     # --- The food journal (docs/meals.md) -------------------------------------------------
     # Meals noted in Lineup (a photo, a few words), estimated by the model, with the day's
     # totals against the targets and a word on its balance. Off: no meal tool or route.

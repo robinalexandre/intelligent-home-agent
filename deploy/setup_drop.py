@@ -99,6 +99,7 @@ FORMS: dict[str, re.Pattern[str] | set[str]] = {
     "GUIDES_ENABLED": {"true"},
     "MEALS_ENABLED": {"true"},
     "GOALS_ENABLED": {"true"},
+    "APPLE_HEALTH_ENABLED": {"true"},
     "WATCHES_ENABLED": {"true"},
     "LOCATION_ENABLED": {"true"},
     "LOCATION_PLACE_NAMES": {"true"},

@@ -43,6 +43,10 @@ tools existed only has `user.metrics`: the tools then say so, and redoing the lo
 (`scripts/withings_login.py`, or the [link from the phone](#reconnect-from-the-phone))
 adds it.
 
+Apple Health, from the Lineup app on an iPhone or iPad, feeds the same tools
+([apple-health.md](apple-health.md)): with both connected, nothing is counted twice, and
+with no Withings account the tools answer from Apple Health alone.
+
 Other brands are not read. A service that offers an MCP server can be added as a
 [connector](connectors.md) instead.
 

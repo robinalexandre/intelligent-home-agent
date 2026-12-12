@@ -500,6 +500,25 @@ FEATURES: tuple[Feature, ...] = (
         paths=("/goals", "/activity"),
     ),
     Feature(
+        "apple_health",
+        "APPLE_HEALTH_ENABLED",
+        {"en": "Apple Health", "fr": "Apple Santé", "es": "Apple Salud", "zh": "苹果健康"},
+        _wizard(
+            "Needs APPLE_HEALTH_ENABLED",
+            "Il faut APPLE_HEALTH_ENABLED",
+            "Necesita APPLE_HEALTH_ENABLED",
+            "需要 APPLE_HEALTH_ENABLED",
+        ),
+        _about(
+            "Steps, workouts, sleep and more from Apple Health, sent to this server only.",
+            "Pas, séances, sommeil et plus depuis Apple Santé, envoyés à ce serveur seulement.",
+            "Pasos, entrenamientos, sueño y más desde Apple Salud, enviados solo a este servidor.",
+            "来自苹果健康的步数、训练、睡眠等数据，只发送到这台服务器。",
+        ),
+        paths=("/health",),
+        requires=lambda s: s.hub_enabled,
+    ),
+    Feature(
         "watches",
         "WATCHES_ENABLED",
         {"en": "Watches", "fr": "Veilles", "es": "Seguimientos", "zh": "关注"},
