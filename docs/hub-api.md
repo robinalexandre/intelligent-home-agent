@@ -3311,6 +3311,7 @@ and how the server installs a release: [updates.md](updates.md).
 | Method + path | Request | Response |
 |---|---|---|
 | `GET /updates?lang=fr` | | `Updates` |
+| `POST /updates/check` | | `Updates`, after looking for a release now |
 | `PUT /updates` | `{"mode": "ask" \| "auto" \| "never"}` | `Updates`, the choice saved |
 | `POST /updates/install` | `{"version": "1.4.0"}` | `202 Updates`: the server's root side was asked to install it |
 
@@ -3335,6 +3336,12 @@ Updates = {
 
 - `POST /updates/install` installs only `latest.version`: another version answers `409
   not_latest`; a server updated by hand `409 not_set_up`; an install under way `409 busy`.
+- `POST /updates/check` looks at the published releases now instead of waiting for the daily
+  look (9:00 to 20:00), whatever the mode, and answers like `GET /updates`. A server looks at
+  most once every 15 minutes: within that time, or when GitHub does not answer, it returns
+  what it already knows (`checked_at` tells when). It proposes nothing in the chats. An older
+  server answers `404 not_found`: the app falls back to `GET /updates`. Not an API level of
+  its own: an app that finds `404` simply has no "check now".
 - Only a paired app chooses the mode or installs: no tool of the model, no deep link. The
   chat's Install button (a choice, §20.6) does the same as `POST /updates/install`.
 - **Kept** in `DATA_DIR/self-update.json`.

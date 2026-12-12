@@ -406,3 +406,61 @@ def test_the_routes_need_a_paired_app(client):
 def test_the_agent_gets_the_tools_of_the_same_updates(client):
     names = client.app.state.agent.tools.names()
     assert {"server_version", "install_server_update"} <= names
+
+
+@pytest.mark.asyncio
+async def test_a_look_now_is_limited_to_one_every_fifteen_minutes(tmp_path):
+    clock = Clock()
+    async with httpx.AsyncClient() as http, respx.mock() as router:
+        github(router, "v1.3.0", "v1.4.0")
+        update = updates(tmp_path, http, Chats(), clock=clock)
+        await update.look()
+        assert update.latest is not None and update.latest.version == "1.4.0"
+        asked = router.calls.call_count
+        github(router, "v1.3.0", "v1.4.0", "v1.4.1")
+        router.get(NOTES_URL.format(repository=REPOSITORY, tag="v1.4.1", version="1.4.1")).respond(
+            404
+        )
+        await update.look()
+        assert router.calls.call_count == asked
+        clock.now += 16 * 60
+        await update.look()
+        assert update.latest.version == "1.4.1"
+
+
+@pytest.mark.asyncio
+async def test_a_failed_look_counts_too_and_nothing_is_proposed_by_it(tmp_path):
+    chats = Chats()
+    async with httpx.AsyncClient() as http, respx.mock() as router:
+        router.get(RELEASES).respond(500)
+        update = updates(tmp_path, http, chats)
+        await update.look()
+        await update.look()
+        assert router.calls.call_count == 1
+        github(router, "v1.3.0", "v1.4.0")
+        update.clock.now += 16 * 60
+        await update.look()
+    assert update.latest is not None and chats.asked == []
+
+
+def test_the_app_checks_now_and_gets_the_updates(client, monkeypatch):
+    update = client.app.state.self_update
+    update.current = "1.3.0"
+    found = {"version": "1.4.0", "published_at": "", "notes": NOTES["notes"]}
+
+    async def newest(current):
+        from lineup_agent.self_update import Release
+
+        return Release.of(found)
+
+    monkeypatch.setattr(update.feed, "newest", newest)
+    got = client.post("/hub/v1/updates/check", params={"lang": "es"})
+    assert got.status_code == 200
+    assert got.json()["latest"]["version"] == "1.4.0"
+    assert got.json()["latest"]["notes"][0] == "Tu servidor se actualiza."
+    assert got.json()["checked_at"] is not None
+
+
+def test_checking_needs_a_paired_app(client):
+    del client.headers["Authorization"]
+    assert client.post("/hub/v1/updates/check").status_code == 401

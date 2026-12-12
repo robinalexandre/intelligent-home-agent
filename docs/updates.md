@@ -36,6 +36,12 @@ In the web app, **Settings › Updates** (also `PUT /hub/v1/updates`,
   itself; it is proposed instead.
 - **Never** (`never`): nothing is looked for.
 
+**Check now**: the Settings button "Check for updates" (`POST /hub/v1/updates/check`) looks at
+the published releases at once instead of waiting for the daily look, whatever the mode. The
+server looks at most once every 15 minutes; in between it returns what it already knows.
+Nothing is proposed in the chats by it. An older server has no such route: the app then reads
+what the server knows.
+
 ## Asking in the chat
 
 You can also ask your assistant at any time: "which version are you running?", "are you up to

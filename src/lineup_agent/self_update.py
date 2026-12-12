@@ -58,6 +58,7 @@ MODES = ("ask", "auto", "never")
 STATE_FILE = "self-update.json"
 REQUEST_FILE = "update"
 CHECK_EVERY = 24 * 3600
+LOOK_EVERY_AT_MOST = 15 * 60
 # Local hours when a release is looked for, proposed or installed by itself: never at night.
 HOURS = (9, 20)
 LOOK_EVERY = 10 * 60
@@ -249,6 +250,7 @@ class SelfUpdate:
         self.tell = tell
         self.clock = clock
         self.state = self._read()
+        self._looked_at = 0.0
 
     # --- What is kept ------------------------------------------------------------------
 
@@ -337,6 +339,15 @@ class SelfUpdate:
         if found is not None and not force:
             await self.act(found)
         return found
+
+    async def look(self) -> None:
+        """The app's "check now": looks for a release unless one was looked for in the last
+        15 minutes, in which case what was found stays."""
+        last = max(self.state["checked_at"], self._looked_at)
+        if self.clock() - last < LOOK_EVERY_AT_MOST:
+            return
+        self._looked_at = self.clock()
+        await self.check(force=True)
 
     async def act(self, release: Release) -> None:
         """Once per release: proposed, installed (``auto``) or told how to install by hand."""
@@ -531,6 +542,14 @@ def _language(request: Request) -> str:
 @router.get("/updates")
 async def get_updates(request: Request, me: AppDevice) -> Response:
     return respond(request, _updates(request).as_json(_language(request)))
+
+
+@router.post("/updates/check")
+async def check_updates(request: Request, me: AppDevice) -> Response:
+    """Looks for a release now, at most every 15 minutes: the app's Check for updates."""
+    updates = _updates(request)
+    await updates.look()
+    return respond(request, updates.as_json(_language(request)))
 
 
 @router.put("/updates")
