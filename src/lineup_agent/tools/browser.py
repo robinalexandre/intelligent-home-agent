@@ -56,6 +56,8 @@ before it opens such a site, and says so plainly when it doesn't.
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import importlib.util
 import io
 import ipaddress
@@ -75,6 +77,7 @@ from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from lineup_agent.conversations import Attachment
+from lineup_agent.i18n import strings
 from lineup_agent.office import EXCEL, POWERPOINT, WORD
 from lineup_agent.password_fill import (
     FINGERPRINT_JS,
@@ -84,12 +87,14 @@ from lineup_agent.password_fill import (
     tab_filled,
 )
 from lineup_agent.tools.base import (
+    PINNED_DIGEST,
     ParkInstead,
     Tool,
     ToolContext,
     ToolError,
     WithImage,
     canonical_url,
+    request_context,
 )
 from lineup_agent.tools.home_exit import HomeExit
 from lineup_agent.tools.vpn import Exit, Vpn, country_name, same_country
@@ -542,6 +547,35 @@ async def capture(page: Any, **kwargs: Any) -> bytes:
             pass
 
 
+# The upload field an element stands for: itself, the one inside it, the one its <label>
+# points at, or the one beside it in the same block (a button or a drop zone next to a
+# hidden <input type=file>). Null when there is none.
+_FILE_INPUT_JS = """el => {
+  const isFile = (e) => e && e.tagName === 'INPUT' && e.type === 'file';
+  if (isFile(el)) return el;
+  const inside = el.querySelector('input[type=file]');
+  if (inside) return inside;
+  const label = el.closest('label');
+  if (label && isFile(label.control)) return label.control;
+  if (isFile(el.control)) return el.control;
+  let up = el.parentElement;
+  for (let i = 0; up && i < 4; i++, up = up.parentElement) {
+    const found = up.querySelectorAll('input[type=file]');
+    if (found.length === 1) return found[0];
+    if (found.length > 1) return null;
+  }
+  return null;
+}"""
+# A drop zone with no field behind it: the file dropped on it as a person's drag would.
+_DROP_JS = """(el, {data, name, type}) => {
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const transfer = new DataTransfer();
+  transfer.items.add(new File([bytes], name, {type}));
+  for (const kind of ['dragenter', 'dragover', 'drop']) {
+    el.dispatchEvent(
+      new DragEvent(kind, {bubbles: true, cancelable: true, dataTransfer: transfer}));
+  }
+}"""
 CHANGED = (
     "The page changed since its snapshot (element {number}): take a new snapshot with "
     "browser_open (the tab is taken as it is) before acting on it."
@@ -588,6 +622,17 @@ class Pinned:
 
     def locator(self, selector: str) -> Inside:
         return Inside(self._element, selector)
+
+    async def file_input(self) -> Any:
+        """The upload field this element stands for (an element handle), or None."""
+        found = await self._element.evaluate_handle(_FILE_INPUT_JS)
+        field = found.as_element()
+        if field is None:
+            await found.dispose()
+        return field
+
+    async def drop(self, file: dict[str, Any]) -> None:
+        await self._element.evaluate(_DROP_JS, file)
 
 
 class Inside:
@@ -1076,18 +1121,20 @@ class RemoteBrowser:
                 return site
         return host
 
-    def check_action(self, ctx: ToolContext, url: str) -> None:
+    def check_action(self, ctx: ToolContext, url: str, *, own_files: bool = False) -> None:
         """Acting on a site: only when this request read nothing but pages of that same
         site (a logged-in site groups its subdomains; any other host stands alone). The
         user chose to allow this on every site, knowing a hostile page could then steer
         clicks and typing on its own site only. A reply to one of the agent's own messages
-        is the user's own request; a reply quoting anything else may carry others' words."""
+        is the user's own request; a reply quoting anything else may carry others' words.
+        own_files: the files the user sent with this message are not counted as read."""
         if ctx.hostile_read:
             raise ToolError(
                 "Acting on a site is disabled: a page read in this request looked hostile. "
                 "Tell the user what you found and let them ask again."
             )
-        if ctx.private_read or ctx.web_read or (ctx.quoted and not ctx.quotes_own):
+        read_private = ctx.read_beyond_files if own_files else ctx.private_read
+        if read_private or ctx.web_read or (ctx.quoted and not ctx.quotes_own):
             raise ToolError(
                 "Acting on a site is disabled in a request that read emails, files, the "
                 "calendar, GitHub, repositories, the web or another site. Tell the user "
@@ -1489,7 +1536,7 @@ def _handed(ctx: ToolContext, file: Attachment, args: dict[str, Any], site: str)
     return file
 
 
-def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
+def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> list[Tool]:
     if browser is None:
         return []
 
@@ -1973,6 +2020,119 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             await browser.check_landing(page)
             return await seen(page, await shown(ctx, page))
 
+    def upload_digest(saved: Attachment, host: str) -> str:
+        """The file (name and content) and the site the user's go is for."""
+        digest = hashlib.sha256(f"{saved.filename}\0{host}\0".encode())
+        digest.update(saved.data)
+        return digest.hexdigest()
+
+    def from_this_message(ctx: ToolContext, saved: Attachment) -> bool:
+        """The user gave this file in the message that asks: attached to it, or named in
+        their own words. A task, a plan the agent wrote or a forward gives none."""
+        if ctx.scheduled or ctx.approved_plan:
+            return False
+        if saved.filename in ctx.attached:
+            return True
+        return saved.filename.casefold() in ctx.own_words.casefold()
+
+    async def upload_pin(args: dict[str, Any]) -> str:
+        ctx = request_context.get()
+        saved = ctx.conversation.files.get(str(args.get("file_name") or "")) if ctx else None
+        if ctx is None or saved is None:
+            raise ToolError("No saved file of this conversation to send: see list_saved_files.")
+        return upload_digest(saved, _host_of((await browser.tab(ctx)).url))
+
+    async def describe_upload(args: dict[str, Any]) -> str:
+        ctx = request_context.get()
+        host = _host_of((await browser.tab(ctx)).url) if ctx is not None else ""
+        return strings(language).browser_upload.format(
+            file=args.get("file_name", ""), site=host or "?"
+        )
+
+    async def browser_upload(args: dict[str, Any], ctx: ToolContext) -> Any:
+        name = str(args.get("file_name") or "")
+        # Only a file this conversation kept, by its name: no path is ever taken, the bytes
+        # go to the browser through its control connection.
+        saved = ctx.conversation.files.get(name)
+        if saved is None:
+            kept = ", ".join(sorted(ctx.conversation.files)) or "none"
+            raise ToolError(f"No saved file named {name}: see list_saved_files. Kept: {kept}.")
+        if ctx.abroad:
+            raise ToolError(
+                "Files go up only from the shared window: open the page without a country."
+            )
+        if not saved.data:
+            raise ToolError(f"{name} is empty.")
+        if len(saved.data) > MAX_DOWNLOAD_BYTES:
+            raise ToolError(f"{name} is larger than 30 MB: it can't be sent.")
+        payload = {"name": saved.filename, "mimeType": saved.mimetype, "buffer": saved.data}
+        element = str(args.get("element") or "")
+        approved = ctx.approving
+        async with browser.lock:
+            page = await browser.tab(ctx)
+            _check_loaded(page)
+            host = _host_of(page.url)
+            if not page.url.startswith("http"):
+                raise ToolError("Open the page with browser_open first, in this request.")
+            if approved:
+                # The user's go was for this file on this site: nothing else goes.
+                if args.get(PINNED_DIGEST) != upload_digest(saved, host):
+                    raise ToolError(
+                        "The page or the file changed since the user agreed: nothing was "
+                        "sent. Show it to them again and ask."
+                    )
+                browser.check_action(ctx, page.url)
+            elif from_this_message(ctx, saved):
+                if host not in ctx.page_hosts:
+                    raise ToolError("Open the page with browser_open first, in this request.")
+                browser.check_action(ctx, page.url, own_files=True)
+            else:
+                if ctx.hostile_read:
+                    browser.check_action(ctx, page.url)
+                raise ParkInstead(
+                    "A file the user did not give in this message waits for their go."
+                )
+            browser.bind(ctx)
+            held = await login_refusal(page)
+            if held:
+                raise ToolError(held)
+            await through_vpn(host, VPN_HOLD_SECONDS)
+            try:
+                if element:
+                    pinned = await pin(page, browser.mark, element)
+                    field = await pinned.file_input()
+                    if field is not None:
+                        await field.set_input_files(files=[payload], timeout=15_000)
+                    else:
+                        await pinned.drop(
+                            {
+                                "data": base64.b64encode(saved.data).decode(),
+                                "name": saved.filename,
+                                "type": saved.mimetype,
+                            }
+                        )
+                else:
+                    fields = page.locator("input[type=file]")
+                    count = await fields.count()
+                    if count != 1:
+                        raise ToolError(
+                            "No upload field on this page."
+                            if count == 0
+                            else f"{count} upload fields on this page: give the element's "
+                            "number of the one to fill (or of the button or zone beside it)."
+                        )
+                    await fields.set_input_files(files=[payload], timeout=15_000)
+            except ToolError:
+                raise
+            except Exception as exc:
+                raise ToolError(f"Couldn't send {name}: {exc}") from exc
+            await asyncio.sleep(SETTLE_SECONDS)
+            read(ctx, page.url)
+            await browser.check_landing(page)
+            snap = await shown(ctx, page)
+            snap["uploaded"] = saved.filename
+            return await seen(page, snap)
+
     async def browser_screenshot(args: dict[str, Any], ctx: ToolContext) -> Any:
         async with browser.lock:
             page = await browser.tab(ctx)
@@ -2152,6 +2312,33 @@ def build_browser_tools(browser: RemoteBrowser | None) -> list[Tool]:
             handler=browser_type,
             reads_pages=True,
             keeps=True,
+        ),
+        Tool(
+            name="browser_upload",
+            description=(
+                "Send a saved file (see list_saved_files) into an upload field of the current "
+                "page in the remote browser, as a person picking it in the file dialog: an "
+                "<input type=file> (also a hidden one behind a button or a drop zone), or a "
+                "drop zone dropped on. element is the field's number from the snapshot, or "
+                "the number of the button or zone that opens it; without it, the page's only "
+                "upload field. Only a file this conversation kept, by its file_name; one the "
+                "user did not attach or name in this message waits for their go. Then "
+                "check the capture, and click the page's own send or save button. Acts "
+                "inside the user's accounts: only on their request."
+            ),
+            input_schema={
+                "type": "object",
+                "properties": {
+                    "file_name": {"type": "string", "description": "A name from list_saved_files."},
+                    "element": element_schema,
+                },
+                "required": ["file_name"],
+            },
+            handler=browser_upload,
+            reads_pages=True,
+            keeps=True,
+            describe=describe_upload,
+            pin=upload_pin,
         ),
         Tool(
             name="browser_screenshot",

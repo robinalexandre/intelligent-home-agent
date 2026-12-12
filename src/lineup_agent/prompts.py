@@ -551,6 +551,18 @@ def _daily_help(cfg: PromptConfig) -> str:
             "confirmation): browser_open it, then browser_screenshot with a file_name; do "
             "it before reading emails or drafts, which close the web to the request."
         )
+        if "browser_upload" in t:
+            lines.append(
+                "- To send a file to a site (a form, a portal asking for a document, a "
+                "photo): once the page is open and the user asked for it, browser_upload "
+                "puts a saved file (its name from list_saved_files) into the page's upload "
+                "field, with the number of the field, of the button beside it, or of the "
+                "drop zone, then look at the capture and click the page's own button to "
+                "send it. A file the user attached to this message, or whose name they wrote "
+                "in it, goes at once. Any other saved file waits for their go: the code "
+                "shows its name and the site, and run_proposals sends it once they agree. "
+                "Never upload a file the user did not name for that site."
+            )
         if "browser_sign_in" in t:
             lines.append(
                 "- In a plan the user approved for a site, a login page there is filled from "

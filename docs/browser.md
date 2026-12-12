@@ -6,7 +6,7 @@
 | **What you need** | Docker, some 700 MB of memory, and a way to reach the browser's page: Caddy or Traefik on your own domain (behind a login page), or Tailscale. A VPN subscription for the other-country part; a Linux machine at home on your tailnet, or a proxy you run at home, for the home connection. |
 | **Settings** | `BROWSER_PUBLIC_URL`, `BROWSER_GATE`, `BROWSER_DOMAIN`, the `AUTH_` settings, `VPN_SERVICE_PROVIDER`, `BROWSER_VPN_SITES`, `BROWSER_HOME_SITES`, `BROWSER_PASSWORD_FILL`, the `BITWARDEN_` and `ONEPASSWORD_` settings; the wizard's `browser` item. All of them: [settings.md](settings.md#remote-browser). |
 | **Check it works** | `scripts/browser-check.sh` says Chrome answers the agent, and where the home sites go out; `browser_open` is in the startup log's tools (the log says why not otherwise); ask it to open a page that needs JavaScript, then to log you into a site. |
-| **Verified** | Run against the real service: the agent's code (Google Chrome stable driven through Patchright, the human-paced clicks and typing, the tab take-over, the robot-check handling, sites through the VPN and through a Tailscale exit node at home, the relay, profile and home scripts), behind Traefik on the host network, in an earlier setup. Here: the Compose files merged with `docker compose config`, the filtering proxy's files parsed by the real Squid image; none was started ([below](#if-it-doesnt-start)). A proxy of your own at home (`BROWSER_HOME_PROXY`) was never run. Filling logins was tested against a stand-in page and recorded vault answers (a Bitwarden vault encrypted here the way Bitwarden encrypts one, 1Password's SDK replaced by a fake): never against real Chrome, a real Bitwarden or Vaultwarden server or a real 1Password account; nor the session restore policy against the Chrome image. |
+| **Verified** | Run against the real service: the agent's code (Google Chrome stable driven through Patchright, the human-paced clicks and typing, the tab take-over, the robot-check handling, sites through the VPN and through a Tailscale exit node at home, the relay, profile and home scripts), behind Traefik on the host network, in an earlier setup. Here: the Compose files merged with `docker compose config`, the filtering proxy's files parsed by the real Squid image; none was started ([below](#if-it-doesnt-start)). A proxy of your own at home (`BROWSER_HOME_PROXY`) was never run. Uploads (`browser_upload`) were run against real headless Google Chrome over its control port on a local test page (a visible field, a hidden one behind a button, a drop zone): a PDF and a PNG arrived byte for byte; never against a real site's form or through the container's proxy. Filling logins was tested against a stand-in page and recorded vault answers (a Bitwarden vault encrypted here the way Bitwarden encrypts one, 1Password's SDK replaced by a fake): never against real Chrome, a real Bitwarden or Vaultwarden server or a real 1Password account; nor the session restore policy against the Chrome image. |
 
 Optional, Docker only. A real Chrome runs next to the agent. You log into a site in it from
 a link (your password never goes through the agent), the session stays in Chrome's profile,
@@ -42,6 +42,23 @@ start, and see "If it doesn't start" at the end.
   happened. A click on an entry of a drop-down list chooses it in its list, and a link or
   button kept hidden or moving (a menu's `javascript:void(0)` entry) gets its click event
   from a script once a mouse click can't reach it.
+- `browser_upload` puts a file the conversation kept (`list_saved_files`) into an upload
+  field of the open page, as a person picks it in the file dialog: an `<input type=file>`,
+  also a hidden one behind a button or a drop zone (give the number of the field, or of the
+  button or zone beside it; with none, the page's only upload field), or, for a drop zone
+  with no field behind it, a drop of the file on it. The file is named, never a path: only
+  a saved file of this conversation goes, and its bytes travel over Chrome's control
+  connection, so nothing is copied into the browser's container and no folder is shared
+  with it. Up to 30 MB, from the shared window only (not from a country). Same fences as a
+  click (only on your request, in a request that read only that site), a capture comes
+  back, and the page's own send button is then clicked by the agent. **Your own message
+  is the go:** a file you attached to it, or whose saved name you wrote in it, goes
+  without asking again, and a file you attached does not count as content read for this
+  tool (anything else read still does). Any other saved file (an older one, one an email
+  or a page handed over) waits for your go: the reply lists it with the file's name and
+  the site's host, and on your agreement the code checks the open page is still on that
+  host and the file is the same (name and content) before it sends, else nothing goes. A
+  task, a plan the agent wrote or a forwarded message never counts as your message.
 - The snapshot numbers a dialog's and the page's main area's elements first, the side
   bars' last, and says how many it left unnumbered. An element keeps its number while the
   page lives, so ticking a box renumbers nothing. A bare icon is named by its label, its
@@ -292,7 +309,7 @@ still blocks the browser after you passed its check, it is judging the address: 
   letting Lineup fill it from your phone's passwords or, if you turn one on, from a
   dedicated vault ([below](#logins-from-your-phones-passwords)). A page snapshot never shows
   a password field's value, nor a value filled that way.
-- **Acting needs a clean request.** On any site, clicking and typing work as long as the
+- **Acting needs a clean request.** On any site, clicking, typing and uploading a file work as long as the
   request read nothing but pages of that same site (a site you logged into groups its
   subdomains). After reading an email, a file, a search answer or another site, they are
   refused: the agent says what it would do and acts on your next message, or proposes the

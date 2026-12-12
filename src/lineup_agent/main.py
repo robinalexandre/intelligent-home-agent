@@ -1032,7 +1032,7 @@ def build_registry(
     registry.browser = browser
     if browser is not None and plugins is not None:
         browser.paces += plugins.paces
-    registry.extend(build_browser_tools(browser))
+    registry.extend(build_browser_tools(browser, language=settings.language))
     # Logins typed from the user's own passwords: the app's AutoFill sheet, and the vaults
     # the user turned on (password_fill.py, vaults.py); the model never sees one.
     registry.password_filler = (

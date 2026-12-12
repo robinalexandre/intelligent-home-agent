@@ -186,6 +186,7 @@ def test_every_tool_is_a_write_or_reviewed_as_read_only():
     "name",
     [
         "browser_type",
+        "browser_upload",
         "create_reminder",
         "add_workout_session",
         "save_exercise_photos",

@@ -1342,6 +1342,23 @@ async def test_without_an_api_key_the_subscription_answers_everywhere_and_says_w
     assert "scan.pdf" in conv.files  # kept by name all the same
 
 
+async def test_a_file_the_user_sent_taints_the_request_but_is_told_apart(tmp_path):
+    seen = []
+
+    async def look(_args, ctx):
+        seen.append((ctx.tainted, ctx.read_beyond_files, set(ctx.attached)))
+        ctx.tainted = True
+        seen.append((ctx.tainted, ctx.read_beyond_files, set(ctx.attached)))
+        return "ok"
+
+    fake = FakeLLM([tool_response(("t1", "look", {})), text_response("Done")])
+    agent = make_agent(fake, ToolRegistry([Tool("look", "", OBJECT, look)]))
+    pdf = Attachment("quote.pdf", "application/pdf", b"%PDF-1.7")
+    await agent.ask(Conversation(id="c"), "Use this", files=[pdf])
+
+    assert seen == [(True, False, {"quote.pdf"}), (True, True, {"quote.pdf"})]
+
+
 @pytest.mark.parametrize("language", ["en", "fr"])
 async def test_without_an_api_key_the_user_hears_that_claude_code_is_still_installing(
     tmp_path, monkeypatch, language
