@@ -26,6 +26,8 @@ describe('an older or a newer server', () => {
     expect(offers('dev')).toBe(false);
     // Sending emails came later: an older server hides its settings, and its cards have no email.
     expect(offers('mail_send')).toBe(false);
+    // Talking to a session from the app came later too: no composer, no new session, no badge.
+    expect(offers('sessions_remote')).toBe(false);
   });
 
   it('takes the level and the release of a newer server, and ignores what it does not know', () => {

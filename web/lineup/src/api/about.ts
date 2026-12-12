@@ -43,6 +43,8 @@ export const FEATURES = [
   'goals',
   // Projects: plans of dated steps whose validated ones are reminders (§33); absent before.
   'projects',
+  // Talking to a session and starting one from the app (§8.4): absent from a hub that predates it.
+  'sessions_remote',
 ] as const;
 
 export type Feature = (typeof FEATURES)[number];

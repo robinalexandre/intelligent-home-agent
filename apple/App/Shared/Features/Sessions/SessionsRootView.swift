@@ -16,6 +16,10 @@ struct SessionsRootView: View {
             TranscriptScreen(target: TranscriptTarget(sessionID: session, stream: agent))
         case .outline(let id):
             TranscriptOutlineRoute(sessionID: id)
+        case .newSession:
+            NewSessionSheet()
+        case .rights(let id):
+            SessionRightsScreen(sessionID: id)
         }
     }
 }

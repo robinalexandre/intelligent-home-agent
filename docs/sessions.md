@@ -6,7 +6,7 @@
 | **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. To talk to sessions from the app: the runner beside it (`session_remote.py`), paired and turned on, and Claude Code on that computer. |
 | **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). Talking from the app has no setting: each computer is turned on in the app and on the computer. |
 | **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. For the runner: `python3 -I ~/.claude/hooks/session_remote.py status`, then `run --once` with a message waiting. |
-| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook; it has **not** run against a real Claude Code yet: the headless flags, the `PermissionRequest` hook in `-p` mode and `AskUserQuestion` there are taken from Claude Code's documentation, not seen working. |
+| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook; it has **not** run against a real Claude Code yet: the headless flags, the `PermissionRequest` hook in `-p` mode and `AskUserQuestion` there are taken from Claude Code's documentation, not seen working. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
 
 The hub keeps the sessions in `HUB_DIR/sessions.sqlite` (SQLite with full-text search);
 the app reads them through the hub API ([hub-api.md](hub-api.md#8-sessions)). Nothing
@@ -169,6 +169,44 @@ on inside the container (`scripts/dc exec coder python -I
 /app/clients/session_upload/session_remote.py pair … --machine coder`, then `allow` its
 repositories and `on`). Not run for real yet; the coder's own permission hook (which asks
 in the chat) also runs there.
+
+### What the app shows
+
+The iPhone, iPad and Mac app and the web app show the same things, and only while the hub
+lists `sessions_remote` in `GET /about`; an older hub, or one that answers `404` on
+`/sessions/remote`, shows none of it ([compat.md](compat.md)).
+
+- **Settings › Sessions, "Pilot sessions from Lineup":** one switch per computer that sent
+  sessions or has a runner, with where it stands: ready, offline (and when its runner last
+  asked), off in the app, no runner paired, or the computer's own switch off ("run
+  `session_remote.py on` on it"). The web app has it at `/settings/sessions`.
+- **Under a session's transcript,** when its computer is ready (open or closed: a closed
+  session is resumed): a box to write to the session, with its mode (ask before acting,
+  accept edits, plan first). A computer asleep or offline still takes the message, which
+  waits for it up to 48 hours. Above the box, the messages sent from the app and where each
+  stands (waiting for the computer, waiting because the session is open in a terminal or
+  another message runs, running, done, failed, canceled, expired), with Cancel on a waiting
+  or running one. The app reads them again every few seconds while the session is shown, and
+  the transcript with them, so the reply appears by itself.
+- **Prompt and question cards:** a permission prompt shows the tool, what it is about and
+  the command or the edit, with Allow and Deny (an optional reason for Claude); a plan, with
+  Approve and Deny; a question, its choices to tap (one, or several where it says so) or your
+  own words. A card says when it will be denied without an answer (30 minutes).
+- **A badge on Sessions** counts the prompts waiting on every computer, read about once a
+  minute: there is no push for a prompt yet.
+- **New session:** the computer (the ready ones), the repository (the folders it allows, its
+  default chosen), an optional branch (checked as the hub checks it), the mode and the first
+  message. The session shows in the list at once and opens.
+- **Rights granted,** a page of each session (the transcript's More menu; the web app at
+  `/session/<id>/rights`): the run's mode and the project's default mode, the permission
+  rules as allowed without asking, asked every time and denied, the hooks (event, matcher,
+  command), and the settings files read, each with its source (project, local, or the runner
+  itself). "No run from the app has reported its rights yet" until one ran.
+- **Refusals in words:** a device paired with a browser's code (`403 untrusted_pairing`), a
+  browser without a passkey (`no_passkey`) or that needs its passkey check first
+  (`passkey_required`: the web app runs the check and tries once more), a computer off in
+  the app, without a runner, off on its side, or allowing no folder (`409 remote_off`,
+  `no_runner`, `computer_off`, `no_repo`), a prompt answered, expired or canceled meanwhile.
 
 ## Pro or Perso
 

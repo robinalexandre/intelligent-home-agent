@@ -201,12 +201,25 @@ struct SessionsBrowser: View {
     var searchFocused: FocusState<Bool>.Binding
 
     @Environment(SessionsStore.self) private var store
+    @Environment(SessionsRemoteStore.self) private var remote
+    @Environment(Router.self) private var router
     @State private var searchPresented = SessionsLaunch.searchPresented
 
     var body: some View {
         content
             .navigationTitle(SessionsCopy.title)
             .toolbar {
+                if remote.isAvailable, remote.overview != nil {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            router.open(.sessions(.newSession))
+                        } label: {
+                            Label(SessionsRemoteCopy.string("sessions.remote.new.title"), systemImage: "plus")
+                        }
+                        .keyboardShortcut("n", modifiers: [.command, .shift])
+                        .accessibilityIdentifier("NewSession")
+                    }
+                }
                 ToolbarItem(placement: .primaryAction) {
                     SessionsFilterMenu(control: store.filterControl)
                 }
@@ -214,6 +227,13 @@ struct SessionsBrowser: View {
             .task {
                 if store.state.value == nil || !store.state.isFresh { await store.refresh() }
                 if store.facets.value == nil { await store.refreshFacets() }
+            }
+            .task {
+                await remote.refreshOverview()
+                while !Task.isCancelled, remote.isAvailable {
+                    await remote.refreshPending()
+                    try? await Task.sleep(for: .seconds(15))
+                }
             }
             .refreshable {
                 await store.refresh()

@@ -21,6 +21,8 @@ struct MockDatabase: Sendable {
     var facets: SessionFacets
     var sessionDetail: SessionDetail?
     var sessionMessages: MessagesPage?
+    /// Talking to a session from the app (§8.4): the computers, the queue, the prompts, the rights.
+    var sessionsRemote = MockSessionsRemote()
     var guides: [Guide] = []
     /// Guides deleted from the app, by id, until restored (the server keeps them 30 days).
     var trash: [String: Guide] = [:]
@@ -249,6 +251,12 @@ struct MockDatabase: Sendable {
         sessions = load("sessions", as: SessionsPage.self)?.sessions ?? []
         sessionDetail = load("session", as: SessionDetail.self)
         sessionMessages = load("session-messages", as: MessagesPage.self)
+        sessionsRemote = .demo(machines: Set(sessions.map(\.machine)).sorted())
+        if let open = sessions.first(where: \.open) {
+            sessionsRemote.rights[open.id] = SessionRightsReport(
+                sessionID: open.id, machine: open.machine, commandID: "rc_0123456789abcdef", reportedAt: open.lastAt,
+                rights: MockSessionsRemote.demoRights())
+        }
         guides = ["guide-workout", "guide-recipe", "guide-steps"].compactMap { load($0, as: GuideResponse.self)?.guide }
         graph = load("kb-graph", as: KBGraphResponse.self)
         noteDetail = load("kb-note", as: KBNoteDetail.self)
@@ -295,6 +303,7 @@ struct MockDatabase: Sendable {
         finishAssistantRequests()
         finishChatTurns()
         finishHeldSends()
+        advanceRemote()
     }
 
     /// A fresh `rev`, a fresh id: stable across runs so tests can rely on them.

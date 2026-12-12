@@ -865,6 +865,57 @@ pt maximum on wide windows, text selectable everywhere.
   depuis cette session", "Copier le message", share as text.
 - Long transcripts load by pages around the anchor, with skeleton rows at both ends.
 
+**Driving a session from the app.** Only while the hub serves `sessions_remote`
+(hub-api.md §8.4): an older hub, or one that answers `404` on `/sessions/remote`, shows none
+of what follows. Each computer is turned on in Réglages › Sessions (§9) and on the computer
+itself (`session_remote.py on`).
+
+- **Foot of the transcript** (main stream only, on the `bar` material, 680 pt column): the
+  cards of what the session waits on, then the messages sent from the app, then the
+  composer. Read again every 4 s while shown (there is no push for a prompt yet), and the
+  transcript's tail with it while a message runs, so the reply appears by itself.
+- **Composer**, when the session's computer is ready (open or closed: a closed session is
+  resumed): a mode button (`slider.horizontal.3`; "Demander avant d'agir", "Accepter les
+  modifications", "Plan d'abord", or a mode a later hub adds by its name), a growing field
+  "Écrire à la session…", `arrow.up.circle.fill` (⌘↩). A computer offline still takes it:
+  "L'ordinateur est hors ligne : le message attendra jusqu'à 48 h qu'il le demande." A
+  computer turned on in the app but not ready shows its status line and "Réglages des
+  sessions" instead of the field. A send reuses its idempotency key until it went through.
+- **Messages sent**: the running and waiting ones, then the last one ended (for 15 min),
+  each with its status glyph and state: "En attente de l'ordinateur", "En attente : la
+  session est ouverte dans un terminal" (`held: open_in_terminal`), "En attente : un autre
+  message tourne" (`busy`), "En cours", "Arrêt demandé", "Terminé", "Échec" (with the hub's
+  detail), "Annulé", "Expiré : jamais envoyé"; "Annuler" on a waiting or running one.
+- **Prompt cards** (`hubCard`, an amber hairline): `hand.raised` "Autorisation demandée" with
+  the tool as a monospaced capsule, the summary and the detail (the command, the edit) in a
+  monospaced, horizontally scrolling block; "Autoriser" (prominent) and "Refuser", which asks
+  "Pourquoi ? (facultatif, dit à Claude)". A plan: "Plan à valider", "Approuver le plan" /
+  "Refuser". A question: each question's header, text and choices as rows to tap (radio for
+  one, checkboxes when "Plusieurs choix possibles"), "Autre réponse" for the user's own
+  words, "Répondre" once every question has an answer. Under each: "Sans réponse à 14:32,
+  c'est refusé." A card answered elsewhere, expired or canceled meanwhile leaves with its
+  reason in words.
+- **Badge**: the prompts waiting on every computer are the count of Sessions (the Mac
+  sidebar, the Pro hub row), read once a minute and on each hub refresh.
+- **Nouvelle session** (`plus` in the list's toolbar, ⇧⌘N; a sheet): Ordinateur (the ready
+  ones), Dépôt (the folders the computer allows, its default chosen), Branche (facultatif,
+  checked as the hub checks it: "Un nom de branche simple : lettres, chiffres et . _ / -"),
+  Mode, Premier message; "Démarrer". The session is listed at once and its transcript opens,
+  with the toast "La session démarre dès que l'ordinateur la demande." No computer ready:
+  "Aucun ordinateur prêt…" with "Réglages des sessions".
+- **Droits accordés** (the transcript's `ellipsis` menu, `checkmark.shield`; pushed): what
+  the latest run from the app reported (`GET /sessions/{id}/rights`). Modes ("Mode du
+  lancement", "Mode par défaut du projet"); rules in three sections, "Autorisé sans
+  demander", "Demandé à chaque fois", "Refusé" (and "Autres règles" for a kind a later hub
+  adds), each rule monospaced; "Hooks (s'exécutent d'eux-mêmes)": the event, the matcher
+  ("tous les outils" without one) and the command; "Fichiers lus", each found or "absent".
+  Every row carries its source as a capsule: "projet", "local", "runner Lineup". Footer:
+  "Signalés il y a 5 min…", the truncation note, and that the user's own `~/.claude` is not
+  listed. None reported yet: "Aucun lancement depuis l'app n'a encore signalé ses droits."
+- **Refusals in words**, never a code: `403 untrusted_pairing`, `no_passkey`,
+  `passkey_required`; `409 remote_off`, `no_runner`, `computer_off`, `no_repo`, `finished`,
+  `answered`, `expired`, `canceled`.
+
 ## 7. Perso screens
 
 ### 7.1 Perso hub (iPhone tab root) and `PersoHero`
@@ -1881,7 +1932,7 @@ sentence.
 | **Séance** | Sons, Voix (voice and rate), Haptique, "Sons même en mode silencieux", "Garder l'écran allumé", "Préparation : 10 s" (read-only), Live Activity |
 | **Santé** (iPhone and iPad only; while the hub serves `apple_health`, hub-api.md §32; not in the demo) | "Ce que Lineup peut lire": one switch per type the hub takes (Pas, Séances de sport, Sommeil, Fréquence cardiaque, au repos, Variabilité, Poids, Énergie active); a footer says it goes to the hub alone, never iCloud, and that unticking deletes it from the hub. Ticking one asks iOS for read access to that type (`HKHealthStore.requestAuthorization`, read only, never write), then reads and sends it in the background (observer query, background delivery, anchored queries; an anchor moves only once the hub took the samples). The first time the app sees a hub that serves `apple_health` (turned on from Fonctionnalités, or a hub that already had it; remembered per hub, never in the demo, never over onboarding), Réglages › Santé opens by itself with an explanatory line on top. "Tout autoriser" asks iOS once for every type (its own sheet lets the person pick each) and turns every switch on; iOS hides which reads were refused, so a footnote says a refused type sends nothing and where to change it. Refused or unavailable, the switch goes back with "Impossible d'activer Santé" and where to allow it in Réglages. Once one is on: "Dernier envoi", "Envoyer maintenant", and "Tout désactiver et l'effacer du hub" (asks first). Unpairing also has the hub forget it. The row's value reads "2 sur 8 activés" |
 | **Journal alimentaire** | Targets, read-only: "100 à 125 g · 2 300 à 2 500 kcal, réglées côté serveur" |
-| **Sessions** | "Afficher les automatisations" default; upload state per computer ("mac : envoyé il y a 5 min") |
+| **Sessions** | "Afficher les automatisations" default; upload state per computer ("mac : envoyé il y a 5 min"). While the hub serves `sessions_remote` (hub-api.md §8.4), "Piloter depuis Lineup": one switch per computer ("Piloter les sessions depuis Lineup"), its status glyph and one line from what the hub says: "Prêt", "Hors ligne · vu il y a 5 min", "Désactivé dans l'app", "Aucun runner appairé : appairez `session_remote.py` sur cet ordinateur.", "L'ordinateur ne l'a pas autorisé : lancez `session_remote.py on` dessus." The footer says both sides must allow it. A switch applies at once; a refusal goes back with its reason in words under the section ("Cet appareil a été appairé avec un code de navigateur…" for `403 untrusted_pairing`, "Ce navigateur n'a pas de clé d'accès…" for `no_passkey`) |
 | **Assistant** (the name set on the hub) | First, "Discussion principale" (`GET/PUT /main-channels`, while the hub serves `main_channels` and has two chats set up at least): one switch per configured chat (Lineup, WhatsApp, Telegram, or one a later hub adds, with its label), several may be on; footer "<name> t'écrit et te pose ses questions ici. La première réponse compte." The last one on is disabled, "Il en faut au moins une." under it (VoiceOver reads it as the hint); a chat not set up is greyed, "Pas configuré" and the hub's `missing` line. A switch applies at once; refused, it goes back with a toast. Then three screens. "Relances": on/off, default wait (1 to 30 days), each follow-up with its status and day, "Changer le jour", "Laisser tomber". "Sentinelle": the rules with their switches and what each lacks, the latest alerts, the devices on the network ("Je le connais", "Inconnu", "Renommer", "Oublier"). "Autorisations": on/off, "Proposer après" (2 to 10 validations), the active grants with "Retirer", what is being counted ("2/3 validations"), the declined ones with "Autoriser". "Envoi des mails" (while the hub serves `mail_send`): "L'assistant envoie un mail seulement après que tu as touché Envoyer sur ce mail précis…", one switch per mailbox (off by default; greyed with the hub's `why` where it cannot send), "10 mails par heure au plus · 10 s pour annuler après ta touche", then the sends of the last 30 days (subject, recipients, Envoyé / Pas envoyé / Annulé, the mailbox, when, the files, where the copy and the draft went) |
 | **Sécurité** | "Verrouiller l'espace Pro avec Face ID" (off; Touch ID on Mac). This device's name. "Cet ordinateur est : mac / windows / aucun" (Mac only; used for "À toi") |
 | **Appareils** | Paired devices with last seen and "Révoquer"; "Appairer un appareil"; uploader tokens listed apart as "Envoi des sessions · mac, windows" |
@@ -2554,8 +2605,8 @@ differs.
 | **Rappels** list and detail (§6.5) | List with 44 pt checkboxes; detail pushed | Portrait: the same. Landscape: list and detail side by side | List: `plus` (Nouveau rappel). Detail: Fait `checkmark.circle`, `ellipsis` |
 | **Reminder form**, **New handoff**, **Acquitter**, **Mettre de côté**, **Confier à Claude**, **Log form**, **Meal sheet**, **Corriger l'estimation** (sheets) | Sheet over the content column, one field per row; the segmented controls of "Confier à Claude" stack when they do not fit | Portrait and landscape: a centred sheet at the system's form width; the keyboard never covers the focused field | Annuler `xmark`, Enregistrer `checkmark` (or the sheet's own confirm: Créer le handoff, Noter) |
 | **Handoffs** list and detail (§6.6) | List; detail pushed, chips wrap; the reply composer is pinned above the bottom edge of the content | Portrait: the same, 680 pt reading width. Landscape: list and detail side by side, the composer in the detail pane | List: `plus` (Nouveau handoff). Detail: Terminer `checkmark.circle`, Modifier `pencil` when editable, `ellipsis` |
-| **Sessions** list and search (§6.7) | List with the search field; filter chips scroll horizontally | Portrait: the same. Landscape: list and transcript side by side | Filter menu |
-| **Transcript** (§6.7) | Reading column at full width; code blocks scroll horizontally; "Sommaire" is a sheet | Portrait: 680 pt column, "Sommaire" as a trailing sheet. Landscape: the detail pane, with "Sommaire" still a sheet | Sommaire `list.bullet`, find `magnifyingglass`, `ellipsis` |
+| **Sessions** list and search (§6.7) | List with the search field; filter chips scroll horizontally | Portrait: the same. Landscape: list and transcript side by side | Filter menu; `plus` (Nouvelle session) with `sessions_remote` |
+| **Transcript** (§6.7) | Reading column at full width; code blocks scroll horizontally; "Sommaire" is a sheet; with `sessions_remote`, the prompt cards and the composer at the foot | Portrait: 680 pt column, "Sommaire" as a trailing sheet. Landscape: the detail pane, with "Sommaire" still a sheet; the foot under the detail pane only | Sommaire `list.bullet`, find `magnifyingglass`, `ellipsis` (with "Droits accordés") |
 | **Sport** home (§7.2) | List | Portrait: list. Landscape: list and programme side by side | `plus` (Séance faite) |
 | **Programme** (§7.2) | Session cards stacked | Portrait: session cards in two columns. Landscape: the detail pane, cards stacked | Commencer `play.fill` (or Reprendre), `ellipsis` (Séance faite, Historique) |
 | **Exercise sheet** (§7.2) | Sheet, image on top | Trailing sheet beside the programme | Fermer `xmark` |

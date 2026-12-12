@@ -63,6 +63,40 @@ final class SessionsSnapshots: XCTestCase {
         try snapshot(SessionsScreen(), model: offlineModel, named: "sessions-offline")
     }
 
+    /// Driving a session from the app (§8.4) on the demo hub, whose "mac" is ready: a message
+    /// sent, running and asking a permission under the transcript; the rights page; a new
+    /// session; the computers' switches in Réglages.
+    func testDrivingASessionFromTheApp() async throws {
+        let model = AppModel.preview()
+        let store = model.sessions
+        let remote = model.sessionsRemote
+        await store.refresh()
+        await store.loadDetail(importer)
+        await prime(.session(importer), in: store)
+        await remote.refreshOverview()
+        XCTAssertEqual(remote.overview?.machine("mac")?.ready, true)
+        XCTAssertTrue(remote.canDrive(store.summary(importer)))
+
+        _ = try await remote.send(RemoteSend(sessionID: importer, text: "Run the tests again"), key: "snapshot-send")
+        // The demo's runner takes a step every 1.5 s of wall time: queued, running, then a prompt.
+        for _ in 0..<3 {
+            try await Task.sleep(for: .seconds(1.6))
+            await remote.refresh(session: importer)
+        }
+        XCTAssertEqual(remote.pending(for: importer).first?.kind, .permission)
+        await remote.refreshPending()
+        XCTAssertEqual(model.summary(of: .sessions).count, 1, "the prompt waiting is the count of Sessions")
+
+        model.router.showDetail(TranscriptTarget.session(importer).route)
+        try snapshot(SessionsScreen(), model: model, named: "sessions-remote-prompt", settle: 2)
+
+        await remote.refreshRights(importer)
+        XCTAssertNotNil(remote.rights(for: importer).value?.rights)
+        try snapshot(SessionRightsScreen(sessionID: importer), model: model, named: "sessions-remote-rights")
+        try snapshotScreen(.sessions(.newSession), named: "sessions-remote-new", model: model)
+        try snapshot(SessionsSettings(), model: model, named: "sessions-remote-settings")
+    }
+
     /// The Sommaire in the inspector column (⌥⌘0) and the find bar on a match (⌘F).
     func testTranscriptOutlineAndFind() async throws {
         let model = AppModel.preview()

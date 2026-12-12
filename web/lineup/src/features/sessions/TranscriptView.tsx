@@ -31,7 +31,11 @@ import { clock, parseInstant } from '../../shared/format';
 import { useNarrow, useNow } from '../../shared/hooks';
 import { useToast } from '../../shared/toast';
 import { sessionsCopy } from './copy';
+import { paths } from '../../app/links';
 import { DelegateDialog } from './DelegateDialog';
+import { remoteCopy } from './remote/copy';
+import { useRemoteStatus } from './remote/queries';
+import { RemoteDock } from './remote/RemoteDock';
 import { Glyph } from './Glyph';
 import { listPath, transcriptPath } from './links';
 import {
@@ -356,6 +360,11 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
   );
   const onCopyCode = useCallback((text: string) => void copy(text, sessionsCopy.action.codeCopied), [copy]);
   const command = isAgent ? null : resumeCommand(sessionId);
+  const remote = useRemoteStatus().data ?? null;
+  const onRemoteActivity = useCallback(() => {
+    void loader?.refreshTail();
+    void queryClient.invalidateQueries({ queryKey: ['sessions', 'detail', sessionId] });
+  }, [loader, queryClient, sessionId]);
 
   // --- Rows --------------------------------------------------------------------------------
 
@@ -648,6 +657,12 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
                     <Glyph name="sparkle" size={14} />
                     {sessionsCopy.action.handoff}
                   </button>
+                  {remote ? (
+                    <Link role="menuitem" className="menu__item" to={paths.sessionRights(sessionId)}>
+                      <Icon name="lock" size={14} />
+                      {remoteCopy.rights.title}
+                    </Link>
+                  ) : null}
                   {session ? (
                     <button
                       type="button"
@@ -702,32 +717,35 @@ export function TranscriptView({ sessionId, stream, message, keep, findSignal }:
 
       <div className="transcript__body">
         <div className="transcript__main">
-          {content}
-          <JumpToBottom visible={!atEnd && messages.length > 0} unread={unread} label={commonCopy.jumpToLatest} onClick={toEnd} />
-          {stops.length > 1 && messages.length > 0 ? (
-            <div className="prompt-chevrons">
-              <button
-                type="button"
-                className="button button--icon"
-                disabled={previousPrompt === undefined}
-                onClick={() => previousPrompt !== undefined && void reveal(previousPrompt)}
-                aria-label={sessionsCopy.transcript.previousPrompt}
-                title={`${sessionsCopy.transcript.previousPrompt} (Alt ↑)`}
-              >
-                <Glyph name="chevronUp" size={15} />
-              </button>
-              <button
-                type="button"
-                className="button button--icon"
-                disabled={nextPrompt === undefined}
-                onClick={() => nextPrompt !== undefined && void reveal(nextPrompt)}
-                aria-label={sessionsCopy.transcript.nextPrompt}
-                title={`${sessionsCopy.transcript.nextPrompt} (Alt ↓)`}
-              >
-                <Glyph name="chevronUp" size={15} className="is-flipped" />
-              </button>
-            </div>
-          ) : null}
+          <div className="transcript__stage">
+            {content}
+            <JumpToBottom visible={!atEnd && messages.length > 0} unread={unread} label={commonCopy.jumpToLatest} onClick={toEnd} />
+            {stops.length > 1 && messages.length > 0 ? (
+              <div className="prompt-chevrons">
+                <button
+                  type="button"
+                  className="button button--icon"
+                  disabled={previousPrompt === undefined}
+                  onClick={() => previousPrompt !== undefined && void reveal(previousPrompt)}
+                  aria-label={sessionsCopy.transcript.previousPrompt}
+                  title={`${sessionsCopy.transcript.previousPrompt} (Alt ↑)`}
+                >
+                  <Glyph name="chevronUp" size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="button button--icon"
+                  disabled={nextPrompt === undefined}
+                  onClick={() => nextPrompt !== undefined && void reveal(nextPrompt)}
+                  aria-label={sessionsCopy.transcript.nextPrompt}
+                  title={`${sessionsCopy.transcript.nextPrompt} (Alt ↓)`}
+                >
+                  <Glyph name="chevronUp" size={15} className="is-flipped" />
+                </button>
+              </div>
+            ) : null}
+          </div>
+          {!isAgent && remote ? <RemoteDock sessionId={sessionId} session={session} onActivity={onRemoteActivity} /> : null}
         </div>
         {panel === 'outline' ? (
           <OutlinePanel

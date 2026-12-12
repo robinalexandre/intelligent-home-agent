@@ -113,7 +113,9 @@ extension AppModel {
             }
 
         case .sessions:
-            return summarize(sessions.state) { page in
+            // A prompt or a question a session waits on needs you: it is the place's count.
+            let waiting = sessionsRemote.isAvailable ? sessionsRemote.pending.count : 0
+            var summary = summarize(sessions.state) { page in
                 let latest = page.sessions
                     .filter { $0.kind == .interactive }
                     .max { ($0.lastAt ?? .distantPast) < ($1.lastAt ?? .distantPast) }
@@ -121,6 +123,8 @@ extension AppModel {
                 let name = latest.repo ?? latest.title ?? latest.machine
                 return PlaceSummary(line: .text(ShellCopy.text("shell.summary.sessions.last \(name) \(RelativeAge().ago(at, now: now))")))
             }
+            summary.count = waiting
+            return summary
 
         case .knowledge:
             return summarize(knowledge.state) { response in
@@ -220,6 +224,7 @@ extension AppModel {
                 if due(dev.state.fetchedAt, .dev) { group.addTask { await self.dev.refresh() } }
                 if due(handoffs.state.fetchedAt, .handoffs) { group.addTask { await self.handoffs.refresh() } }
                 if due(sessions.state.fetchedAt, .sessions) { group.addTask { await self.sessions.refresh() } }
+                if !capabilities.isTurnedOff(.sessionsRemote) { group.addTask { await self.sessionsRemote.refreshPending() } }
             }
             if space != .pro {
                 if due(guides.state.fetchedAt, .guides) { group.addTask { await self.guides.refresh() } }

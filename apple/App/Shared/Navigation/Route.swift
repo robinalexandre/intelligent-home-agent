@@ -189,10 +189,16 @@ enum SessionsRoute: Hashable, Sendable {
     case agent(session: String, agent: String)
     /// "Sommaire" (sheet on iPhone, outline column on Mac).
     case outline(id: String)
+    /// "Nouvelle session": a computer, a repository, a branch, a mode and the first message (§8.4).
+    case newSession
+    /// "Droits accordés": the rules, modes and hooks the latest run from the app had (§8.4).
+    case rights(id: String)
 
     var presentation: Route.Presentation {
-        if case .outline = self { return .sheet }
-        return .push
+        switch self {
+        case .outline, .newSession: .sheet
+        default: .push
+        }
     }
 }
 

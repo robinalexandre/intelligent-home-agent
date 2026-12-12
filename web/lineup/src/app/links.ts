@@ -75,6 +75,8 @@ export const PAGES = {
   reminders: 'reminder',
   handoffs: 'handoff',
   sessions: 'session',
+  /** What a run from the app may do in a session (docs/hub-api.md §8.4, "The rights a run has"). */
+  sessionRights: 'session/:id/rights',
   sport: 'sport',
   /** Projects of a space (§33). */
   projects: 'projects',
@@ -94,6 +96,8 @@ export const PAGES = {
   mailSend: 'settings/mail-send',
   accounts: 'settings/accounts',
   features: 'settings/features',
+  /** Which computers take messages and new sessions from the app (§8.4). */
+  sessionsSettings: 'settings/sessions',
   /** Where a service sends the browser back after a connector's sign-in (docs/hub-api.md §2.10). */
   connectorsCallback: 'connectors/callback',
   /** Which repositories the dev activity follows, on which accounts (docs/hub-api.md §29). */
@@ -148,6 +152,7 @@ export const paths = {
   reminders: (space: 'pro' | 'perso') => withQuery('/reminder', { space }),
   handoffs: () => '/handoff',
   sessions: () => '/session',
+  sessionRights: (id: string) => `/session/${enc(id)}/rights`,
   sport: (day?: string | null) => withQuery('/sport', { day }),
   recipes: () => '/recipes',
   activity: () => '/activity',
@@ -170,6 +175,7 @@ export const paths = {
   mailSend: () => '/settings/mail-send',
   accounts: () => '/settings/accounts',
   features: () => '/settings/features',
+  sessionsSettings: () => '/settings/sessions',
   connectorsCallback: () => '/connectors/callback',
   followedRepos: () => '/settings/repos',
   portraitFacts: () => '/portrait/facts',

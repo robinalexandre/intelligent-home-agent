@@ -225,12 +225,16 @@ export class TranscriptLoader {
   /** Reads the last page again: a running session grows. */
   async refreshTail(): Promise<void> {
     const last = this.lastIndex;
-    if (last === null) return;
+    if (last === null && this.state.phase !== 'loaded') return;
     const { sessionId, stream } = this.target;
-    const page = pageOf(last);
+    const page = last === null ? 0 : pageOf(last);
     await this.queries.invalidateQueries({ queryKey: ['sessions', 'messages', sessionId, stream, page] });
     try {
-      this.join(await this.page(page));
+      const answer = await this.page(page);
+      // A session started from the app is listed before its first message arrives.
+      if (last === null) {
+        if (answer.messages.length > 0) this.set({ messages: answer.messages.slice(), total: Math.max(answer.total, (answer.last_index ?? -1) + 1) });
+      } else this.join(answer);
     } catch {
       // The tail stays as it was; the next refresh tries again.
     }
