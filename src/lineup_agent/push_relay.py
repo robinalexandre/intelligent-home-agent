@@ -86,6 +86,7 @@ CATEGORIES = frozenset(
         "meal.estimated",
         "chat.reply",
         "chat.proposal",
+        "session.prompt",
     }
 )
 ENVIRONMENTS = ("sandbox", "production")

@@ -92,6 +92,7 @@ CATEGORIES: dict[str, bool] = {
     "meal_estimated": False,
     "chat_reply": True,
     "chat_proposal": True,
+    "session_prompt": True,
 }
 LEVELS = {
     "pr.attention": "active",
@@ -108,6 +109,7 @@ LEVELS = {
     "meal.estimated": "passive",
     "chat.reply": "active",
     "chat.proposal": "time-sensitive",
+    "session.prompt": "time-sensitive",
 }
 # The kind of item (hub_space.KINDS) each family of events is about.
 EVENT_KINDS = {
@@ -119,6 +121,7 @@ EVENT_KINDS = {
     "reminder": "reminder",
     "meal": "meal",
     "chat": "chat",
+    "session": "session",
 }
 BADGES = ("pro", "all", "none")
 ENVIRONMENTS = ("sandbox", "production")

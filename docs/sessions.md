@@ -6,7 +6,7 @@
 | **What you need** | The hub for the Lineup app ([hub.md](hub.md)): `HUB_ENABLED=true` and `PUBLIC_URL`. On each computer, Python 3.9 or later and the uploader (`clients/session_upload/session_upload.py`) paired with the hub. To talk to sessions from the app: the runner beside it (`session_remote.py`), paired and turned on, and Claude Code on that computer. |
 | **Settings** | `HUB_SESSIONS=true`; whether sessions are Pro is the rule set's kind `session` (`HUB_PRO_KINDS`, or the app's settings). All of them: [settings.md](settings.md#coding-sessions). Talking from the app has no setting: each computer is turned on in the app and on the computer. |
 | **Check it works** | Pair an uploader (below), work a minute in Claude Code, then `python3 -I ~/.claude/hooks/session_upload.py status --check`: it names the hub and the last send. The session shows in Lineup's Sessions. For the runner: `python3 -I ~/.claude/hooks/session_remote.py status`, then `run --once` with a message waiting. |
-| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook. Against a real Claude Code (2.1.346, macOS), with the tests' fake hub: a new session started, a second message sent with "send now" interrupted the first turn in the same process and ran, the transcript kept each message's uuid (an interrupted one listed as dropped), and both ended `done`; a PNG sent with a message reached Claude, which named its colour; a Bash permission prompt went through the `PermissionRequest` hook in `-p` mode to the hub and the allow came back (the command ran); the live activity came through (tool lines, the reply's text as it streamed, the turn's end). Not seen working yet: an `AskUserQuestion` answered through the hook in `-p` mode, a runner killed mid-turn on a real computer, and the whole path with a real hub and the app. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
+| **Verified** | The test suite only, against a fake hub for the uploader and simulated uploads for the hub. Ported from a private deployment where the uploader runs on several computers and the coder every day. The runner was tested against a fake hub and a stand-in for Claude Code that calls its permission hook. Against a real Claude Code (2.1.346, macOS), with the tests' fake hub: a new session started, a second message sent with "send now" interrupted the first turn in the same process and ran, the transcript kept each message's uuid (an interrupted one listed as dropped), and both ended `done`; a PNG sent with a message reached Claude, which named its colour; a Bash permission prompt went through the `PermissionRequest` hook in `-p` mode to the hub and the allow came back (the command ran); the live activity came through (tool lines, the reply's text as it streamed, the turn's end); an `AskUserQuestion` with three choices reached the hook (only once the run had `--permission-prompt-tool stdio`: without it the tool is not offered headless) and Claude got the choice back; "always for this session" on a `mkdir` prompt was taken (Claude Code's suggestions applied with destination `session`, the second `mkdir` asked nothing). Not seen working yet: the app answering a question or a prompt (the fake hub answered), a push reaching a phone, a runner killed mid-turn on a real computer, and the whole path with a real hub and the app. The app's screens for it (web, iPhone, iPad, Mac) were tested against the Apple app's mock hub and the web app's test doubles only, never against a real hub and computer. |
 
 The hub keeps the sessions in `HUB_DIR/sessions.sqlite` (SQLite with full-text search);
 the app reads them through the hub API ([hub-api.md](hub-api.md#8-sessions)). Nothing
@@ -145,10 +145,33 @@ for the run: each prompt Claude Code would show goes to the app with what it is 
 command, the file and the edit, the plan), redacted on the computer and again on the hub,
 and waits for your answer up to 30 minutes. No answer, a hub out of reach, anything
 unexpected: the hook denies. What the computer's own Claude Code settings already allow
-(its `permissions.allow` rules) runs without asking, as it would in a terminal. `AskUserQuestion` goes the same way and your answers go back
-as Claude's answers. Limit: Claude Code offers `AskUserQuestion` to a headless run only
-when something can answer it; if it does not, Claude asks in plain text and you answer
-with your next message.
+(its `permissions.allow` rules) runs without asking, as it would in a terminal.
+
+- **Questions with choices.** `AskUserQuestion` goes the same way: the app shows its
+  choices (checkboxes for a multiple choice) and your answers go back as Claude's answers.
+  A headless run offers that tool, and `ExitPlanMode`, only when Claude Code has a host
+  for its prompts, so the runner starts it with `--permission-prompt-tool stdio`; the hook
+  answers first, and nothing is ever answered on that channel itself.
+- **Always for this session.** Next to Allow and Deny, the app offers what Claude Code
+  itself suggests with the request (an allow rule such as `Bash(npm test:*)`, a folder,
+  accepting edits), kept by the runner to this session: never written to a settings
+  file, a folder only inside the allowed ones, no mode but `acceptEdits`. The process
+  stops asking for it, and the allow rules start the session's next processes too (a
+  file per session in `~/.claude/session-upload/remote-session-rules/`); another session
+  still asks. What applies is exactly what the app showed (at most 10 lines, none changed
+  by the redaction, bound to the answer by a digest); a rule for a whole tool says "every
+  call" and flags the prompt as risky.
+- **Risk.** Each prompt says whether what it would run looks hard to undo or reaches past
+  the computer (a recursive delete, a force push, `reset --hard`, `DROP TABLE`, a publish
+  or a deploy, `sudo`, a write to `.env`, and similar: the list is in
+  [hub-api.md §8.4](hub-api.md#84-talking-to-a-session-from-the-app)), and the app then
+  preselects Deny. A hint: you decide.
+- **A push** when a prompt or a question has waited 20 seconds and no app is looking at
+  that session (no app asked about it in the last 30 seconds): one per prompt, through the
+  hub's pushes ([hub-api.md §11](hub-api.md#11-push-notifications)), category
+  `session_prompt`.
+- Limit: if the hook itself cannot run (Python missing, a crash), Claude Code waits for
+  an answer the runner never gives, and the run ends at its time limit.
 
 **Which folders.** Only the folders allowed on the computer (`allow`): a new session starts
 in one of them, and a message goes only to a session that started inside one (links

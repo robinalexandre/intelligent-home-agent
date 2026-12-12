@@ -754,6 +754,14 @@ _SCHEMA = (
     CREATE INDEX remote_activity_session ON remote_activity (session_id, seq);
     CREATE INDEX remote_activity_command ON remote_activity (command_id, seq);
     """,
+    # Richer prompts: their risk, "always for this session", and the push once unseen.
+    """
+    ALTER TABLE remote_prompts ADD COLUMN risk TEXT;
+    ALTER TABLE remote_prompts ADD COLUMN session_rules TEXT;
+    ALTER TABLE remote_prompts ADD COLUMN scope TEXT;
+    ALTER TABLE remote_prompts ADD COLUMN session_digest TEXT;
+    ALTER TABLE remote_prompts ADD COLUMN pushed_at TEXT;
+    """,
 )
 
 _SUMMARY_COLUMNS = (

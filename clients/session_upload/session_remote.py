@@ -20,6 +20,7 @@ import argparse
 import base64
 import binascii
 import contextlib
+import hashlib
 import importlib.util
 import json
 import os
@@ -318,6 +319,10 @@ def claude_args(
     resume = command["kind"] == "send" if resume is None else resume
     args = [claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json"]
     args += ["--verbose", "--replay-user-messages", "--include-partial-messages"]
+    # A host that answers prompts: without it a headless run drops AskUserQuestion and
+    # ExitPlanMode. The run's PermissionRequest hook answers every prompt first (and denies
+    # on any failure), so nothing waits on this stdin for an answer.
+    args += ["--permission-prompt-tool", "stdio"]
     args += ["--permission-mode", mode, "--settings", str(settings_file)]
     args += ["--resume", session_id] if resume else ["--session-id", session_id]
     return args
@@ -865,7 +870,12 @@ class Live:
                 }
             ]
         }
-        return {"hooks": hooks}
+        settings: dict[str, Any] = {"hooks": hooks}
+        # What the user allowed "always for this session" from the app, this session only.
+        rules = session_rules(self.files, self.session_id)
+        if rules:
+            settings["permissions"] = {"allow": rules}
+        return settings
 
     def _main(self) -> None:
         files = self.files
@@ -1409,8 +1419,234 @@ def asked_questions(tool_input: dict[str, Any]) -> list[dict[str, Any]]:
     return [q for q in raw[:4] if isinstance(q, dict) and isinstance(q.get("question"), str)]
 
 
-def prompt_of(request: dict[str, Any]) -> dict[str, Any]:
-    """What the app shows of a permission request, redacted here first."""
+# --- Risk, and "always for this session" -------------------------------------------------
+
+# Commands whose effect is hard to undo or reaches past this computer: each prompt for one
+# says why, and the app's default answer turns to Deny. A hint for the user, never a gate.
+_SHELL_RISKS = (
+    (r"\brm\s+(-[a-z]*r[a-z]*|--recursive)\b", "recursive delete"),
+    (r"\bfind\b[^;&|]*\s-delete\b", "deletes the files it finds"),
+    (
+        r"\bgit\s+push\b[^;&|]*(\s--force\b|\s--force-with-lease\b|\s-f\b|\s\+[\w./-]+)",
+        "force push",
+    ),
+    (r"\bgit\s+push\b[^;&|]*(\s--delete\b|\s-d\b|\s:[\w./-]+)", "deletes a remote branch"),
+    (r"\bgit\s+reset\b[^;&|]*\s--hard\b", "reset --hard"),
+    (r"\bgit\s+clean\b[^;&|]*\s-[a-z]*f", "git clean"),
+    (r"\bgit\s+branch\b[^;&|]*\s(-D|--delete\s+--force)\b", "deletes a branch"),
+    (r"\bgit\s+(checkout|restore)\b[^;&|]*\s(--\s+)?\.(\s|$)", "discards local changes"),
+    (r"\bgit\s+push\b[^;&|]*\s(origin\s+)?(main|master)\b", "pushes to main"),
+    (r"\bgh\s+pr\s+merge\b", "merges a pull request"),
+    (r"\bdrop\s+(table|database|schema|index|view)\b", "DROP"),
+    (r"\btruncate\s+(table\s+)?[\w.\"`]+", "TRUNCATE"),
+    (r"\bdelete\s+from\s+[\w.\"`]+\s*(;|$|\"|')", "DELETE without WHERE"),
+    (
+        r"\b(npm|yarn|pnpm|bun)\s+publish\b|\bcargo\s+publish\b|\btwine\s+upload\b"
+        r"|\bpoetry\s+publish\b|\bgem\s+push\b|\bdocker\s+push\b|\bgh\s+release\s+create\b"
+        r"|\bpod\s+trunk\s+push\b",
+        "publishes",
+    ),
+    (
+        r"\bdeploy\b|\bkubectl\s+(apply|delete|rollout|scale)\b|\bterraform\s+(apply|destroy)\b"
+        r"|\bhelm\s+(install|upgrade|uninstall|rollback)\b|\bvercel\b[^;&|]*--prod\b"
+        r"|\bfly(ctl)?\s+deploy\b|\bheroku\b[^;&|]*\b(releases:rollback|ps:scale)\b",
+        "deploys",
+    ),
+    (r"\bsudo\b|\bdoas\b", "runs as root"),
+    (r"\b(curl|wget)\b[^;&]*\|\s*(sudo\s+)?(ba|z|da)?sh\b", "runs a downloaded script"),
+    (
+        r"\b(chmod|chown)\s+(-[a-z]*R|--recursive)\b|\bchmod\s+[0-7]*777\b",
+        "changes permissions widely",
+    ),
+    (r"\bmkfs\b|\bdd\b[^;&|]*\bof=/dev/|\bdiskutil\s+(erase|partition)", "writes a disk"),
+    (r"\b(shutdown|reboot|halt|poweroff)\b", "shuts the computer down"),
+    (r"\b(kill|pkill|killall)\s+-9\b", "kills processes"),
+    (
+        r"\bgit\s+filter-(branch|repo)\b|\bgit\s+rebase\b[^;&|]*\s(main|master)\b",
+        "rewrites history",
+    ),
+)
+_SHELL = tuple((re.compile(pattern, re.IGNORECASE), why) for pattern, why in _SHELL_RISKS)
+MAX_RISK_TEXT = 20_000
+_SECRET_FILE = re.compile(
+    r"(^|[/\\])(\.env(\.[\w.-]+)?|\.ssh[/\\].*|id_(rsa|ed25519|ecdsa)\w*|\.aws[/\\].*"
+    r"|\.netrc|\.npmrc|\.pypirc|credentials(\.json)?|\.git[/\\].*)$",
+    re.IGNORECASE,
+)
+_RISKY_NAME = re.compile(r"(delete|remove|drop|destroy|purge|publish|deploy|merge|send|transfer)")
+
+
+def risk_of(tool: str, tool_input: Any) -> dict[str, Any]:
+    """How risky a tool call looks: ``high`` with its reasons (a recursive delete, a force
+    push, reset --hard, DROP TABLE, a publish or a deploy, a write to a secrets file, a
+    connector tool named for deleting or sending), else ``normal``. Pure."""
+    tool_input = tool_input if isinstance(tool_input, dict) else {}
+    reasons: list[str] = []
+    command = tool_input.get("command")
+    if isinstance(command, str):
+        # Bounded, so a huge heredoc costs no more than a long command.
+        command = command[:MAX_RISK_TEXT]
+        for pattern, why in _SHELL:
+            if pattern.search(command) and why not in reasons:
+                reasons.append(why)
+    if tool in ("Edit", "MultiEdit", "Write", "NotebookEdit"):
+        path = tool_input.get("file_path") or tool_input.get("notebook_path")
+        if isinstance(path, str) and _SECRET_FILE.search(path.strip()):
+            reasons.append("writes a secrets or git file")
+    if tool.startswith("mcp__"):
+        found = _RISKY_NAME.search(tool.rsplit("__", 1)[-1].lower())
+        if found:
+            reasons.append(f"a connector tool that may {found.group(1)}")
+    return {"level": "high" if reasons else "normal", "reasons": reasons[:5]}
+
+
+SESSION_RULE = re.compile(r"[A-Za-z0-9_]{1,100}(\(.{1,300}\))?", re.DOTALL)
+SAFE_MODES = ("acceptEdits",)
+
+
+def session_updates(
+    request: dict[str, Any], config: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """Claude Code's own suggestions for this request, kept to what may hold for the
+    session only: allow rules, folders inside the allowed ones, and the acceptEdits mode.
+    Every entry's destination is ``session``, never a settings file."""
+    raw = request.get("permission_suggestions")
+    kept: list[dict[str, Any]] = []
+    for item in raw if isinstance(raw, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get("type")
+        if kind == "addRules" and item.get("behavior") == "allow":
+            rules = [
+                {
+                    "toolName": r["toolName"],
+                    **(
+                        {"ruleContent": r["ruleContent"]}
+                        if isinstance(r.get("ruleContent"), str)
+                        else {}
+                    ),
+                }
+                for r in item.get("rules") or []
+                if isinstance(r, dict)
+                and isinstance(r.get("toolName"), str)
+                and SESSION_RULE.fullmatch(rule_text(r) or "")
+            ]
+            if rules:
+                kept.append(
+                    {
+                        "type": "addRules",
+                        "rules": rules,
+                        "behavior": "allow",
+                        "destination": "session",
+                    }
+                )
+        elif kind == "addDirectories":
+            folders = [
+                d
+                for d in item.get("directories") or []
+                if isinstance(d, str) and config is not None and allowed(config, d)
+            ]
+            if folders:
+                kept.append(
+                    {"type": "addDirectories", "directories": folders, "destination": "session"}
+                )
+        elif kind == "setMode" and item.get("mode") in SAFE_MODES:
+            kept.append({"type": "setMode", "mode": item["mode"], "destination": "session"})
+    return session_offer(kept)[0]
+
+
+MAX_SHOWN = 10
+
+
+def session_offer(updates: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """What "always for this session" applies, and the lines the app shows of it: one line
+    per rule, folder or mode, at most MAX_SHOWN, and exactly those. A rule or a folder the
+    redaction or the length cut would change is left out of both, so what the user saw is
+    what Claude Code gets. A rule for a whole tool says so in its line."""
+    applied: list[dict[str, Any]] = []
+    shown: list[str] = []
+    for update in updates:
+        if len(shown) >= MAX_SHOWN:
+            break
+        if update["type"] == "addRules":
+            rules = []
+            for rule in update["rules"]:
+                text = rule_text(rule) or ""
+                if len(shown) >= MAX_SHOWN or not text or su.clean_line(text, 300) != text:
+                    continue
+                rules.append(rule)
+                shown.append(text if "ruleContent" in rule else f"{text} (every call)")
+            if rules:
+                applied.append({**update, "rules": rules})
+        elif update["type"] == "addDirectories":
+            folders = []
+            for folder in update["directories"]:
+                line = f"Files in {folder}"
+                if len(shown) >= MAX_SHOWN or su.clean_line(line, 300) != line:
+                    continue
+                folders.append(folder)
+                shown.append(line)
+            if folders:
+                applied.append({**update, "directories": folders})
+        elif update["type"] == "setMode":
+            applied.append(update)
+            shown.append("Accept edits without asking")
+    return applied, shown
+
+
+def offer_digest(updates: list[dict[str, Any]]) -> str | None:
+    """Binds an "always for this session" answer to the exact updates shown."""
+    if not updates:
+        return None
+    raw = json.dumps(updates, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def whole_tool_rules(updates: list[dict[str, Any]]) -> list[str]:
+    return [
+        rule["toolName"]
+        for update in updates
+        if update["type"] == "addRules"
+        for rule in update["rules"]
+        if "ruleContent" not in rule
+    ]
+
+
+def rule_text(rule: dict[str, Any]) -> str | None:
+    """``Bash(npm test:*)``, as permission rules are written in settings files."""
+    name = rule.get("toolName")
+    if not isinstance(name, str):
+        return None
+    content = rule.get("ruleContent")
+    return f"{name}({content})" if isinstance(content, str) and content else name
+
+
+def remember_rules(files: Files, session_id: Any, updates: list[dict[str, Any]]) -> None:
+    """The allow rules the user chose for this session, kept beside the runner so a later
+    process of the same session starts with them (``--settings``), and no other session."""
+    if not isinstance(session_id, str) or not SESSION_ID.fullmatch(session_id):
+        return
+    rules = [rule_text(r) for u in updates if u["type"] == "addRules" for r in u["rules"]]
+    rules = [r for r in rules if r]
+    if not rules:
+        return
+    path = files.home / "remote-session-rules" / f"{session_id}.json"
+    known = session_rules(files, session_id)
+    su.private_dir(path.parent)
+    su.write_json(path, {"allow": (known + [r for r in rules if r not in known])[:MAX_RULES]})
+
+
+def session_rules(files: Files, session_id: str) -> list[str]:
+    if not SESSION_ID.fullmatch(session_id):
+        return []
+    data = su.read_json(files.home / "remote-session-rules" / f"{session_id}.json", {})
+    rules = data.get("allow") if isinstance(data, dict) else None
+    return [r for r in rules or [] if isinstance(r, str) and SESSION_RULE.fullmatch(r)][:MAX_RULES]
+
+
+def prompt_of(request: dict[str, Any], config: dict[str, Any] | None = None) -> dict[str, Any]:
+    """What the app shows of a permission request, redacted here first: with how risky it
+    looks, and what "always for this session" would allow."""
     tool = str(request.get("tool_name") or "")
     tool_input = request.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
@@ -1446,19 +1682,33 @@ def prompt_of(request: dict[str, Any]) -> dict[str, Any]:
             "summary": "Plan",
             "detail": su.clean(plan, MAX_DETAIL) if isinstance(plan, str) else None,
         }
+    updates = session_updates(request, config)
+    risk = risk_of(tool, tool_input)
+    for name in whole_tool_rules(updates):
+        # Shown plainly and flagged: the owner decides; never refused here.
+        risk["reasons"] = [*risk["reasons"], f"always would allow every {name} call"][:5]
+        risk["level"] = "high"
     return {
         "kind": "permission",
         "tool": su.clean_line(tool, 100),
         "summary": su.clean_line(_label(tool, tool_input), 200),
         "detail": su.clean(_detail(tool, tool_input), MAX_DETAIL),
+        # Judged on the command as Claude wrote it, before the redaction.
+        "risk": risk,
+        "session_rules": session_offer(updates)[1],
+        "session_digest": offer_digest(updates),
     }
 
 
 def decision_of(
-    request: dict[str, Any], sent: dict[str, Any], prompt: dict[str, Any] | None
+    request: dict[str, Any],
+    sent: dict[str, Any],
+    prompt: dict[str, Any] | None,
+    config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The hook's answer to Claude Code: the user's allow (with their answers for a
-    question), else a deny that says why."""
+    question; with Claude Code's own suggestions, kept to this session, for "always for
+    this session"), else a deny that says why."""
     tool_input = request.get("tool_input") if isinstance(request.get("tool_input"), dict) else {}
     if not prompt or prompt.get("state") != "answered" or prompt.get("decision") != "allow":
         if prompt and prompt.get("state") == "answered":
@@ -1481,6 +1731,12 @@ def decision_of(
             decision["updatedInput"] = {**tool_input, "answers": given}
         elif sent["kind"] == "plan":
             decision["updatedInput"] = tool_input
+        elif prompt.get("scope") == "session":
+            # Only the very updates shown: the answer carries their digest back.
+            updates = session_updates(request, config)
+            digest = offer_digest(updates)
+            if digest is not None and prompt.get("session_digest") == digest:
+                decision["updatedPermissions"] = updates
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}}
 
 
@@ -1511,7 +1767,8 @@ def permission(
         request = {}
     command_id, run_id = current_command(files, live, command_id, run_id)
     request = request if isinstance(request, dict) else {}
-    sent = prompt_of(request)
+    config = load_config(files)
+    sent = prompt_of(request, config)
     prompt = None
     try:
         hub = hub_of(files)
@@ -1541,7 +1798,12 @@ def permission(
     except (su.HubError, su.Unreachable, ValueError, KeyError, TypeError) as error:
         log(files, f"permission {command_id}: {error}")
         prompt = None
-    return decision_of(request, sent, prompt)
+    answer = decision_of(request, sent, prompt, config)
+    updates = answer["hookSpecificOutput"]["decision"].get("updatedPermissions")
+    if updates:
+        with contextlib.suppress(OSError):
+            remember_rules(files, request.get("session_id"), updates)
+    return answer
 
 
 # --- Commands ----------------------------------------------------------------------------

@@ -1959,6 +1959,12 @@ Prompt = {
   "decision": "allow" | "deny" | null,
   "message": "Not on main" | null,          // the user's reason for a deny
   "answers": {"Which format?": "CSV"} | null,
+  "risk": {"level": "normal" | "high", "reasons": ["force push"]}, // the runner's judgment, ≤5 reasons
+  "default_decision": "allow" | "deny",     // what the app preselects: deny when risk is high
+  "session_rules": ["Bash(npm test:*)"],    // what "always for this session" allows; [] = not offered
+  "session_digest": "64 hex" | null,        // send it back with scope "session"
+  "scope": "once" | "session" | null,       // how an allow was given
+  "pushed": false,                          // a push went out for it (nobody was looking)
   "created_at": instant, "expires_at": instant, "answered_at": instant | null
 }
 ```
@@ -1973,7 +1979,7 @@ Prompt = {
 | `GET /sessions/remote/commands/{id}` | | `{"command": Command}` |
 | `POST /sessions/remote/commands/{id}/cancel` | | `{"command": Command}`: a queued one is `canceled`; a running one gets `stop_requested` and ends `canceled` once its computer stopped it; `409 finished` otherwise |
 | `GET /sessions/remote/prompts?state=pending&session_id=` | | `{"prompts": [Prompt]}`, newest first (at most 200) |
-| `POST /sessions/remote/prompts/{id}/answer` | `{"decision": "allow" \| "deny", "message"?: string (≤1000, told to Claude on a deny), "answers"?: {"<question>": "label" \| ["label", …] \| "own words"}}` | `{"prompt": Prompt}`. A `question` allowed needs exactly one answer per question, keyed by its `question` text (`422`, `field: "answers"`); a deny needs none. `409 answered`, `expired` or `canceled` once it is no longer pending |
+| `POST /sessions/remote/prompts/{id}/answer` | `{"decision": "allow" \| "deny", "message"?: string (≤1000, told to Claude on a deny), "answers"?: {"<question>": "label" \| ["label", …] \| "own words"}, "scope"?: "once" (default) \| "session", "session_digest"?: string (with `scope: "session"`: the prompt's own)}` | `{"prompt": Prompt}`. A `question` allowed needs exactly one answer per question, keyed by its `question` text (`422`, `field: "answers"`); a deny needs none. `scope: "session"` ("Always for this session") is an allow on a prompt whose `session_rules` is not empty (`422`, `field: "scope"`, otherwise), with the prompt's `session_digest` (`422`, `field: "session_digest"`, without it or with another). `409 answered`, `expired` or `canceled` once it is no longer pending |
 
 - **A message waits for its computer.** A computer asleep or away gets it at its next poll.
   `expires_at` is `created_at` plus `expires_in_hours` (48 by default, at most 168): a
@@ -2014,8 +2020,37 @@ Prompt = {
   `now: true`, right away (the runner interrupts the turn, which ends `done` with `detail`
   "Interrupted by a newer message."). Another `permission_mode` than the running
   process's waits (`held: "busy"`) until it ends. `now` is ignored when nothing runs.
-- Poll the command (`GET …/commands/{id}`) or the prompts while a session is shown; there
-  is no push for a prompt yet.
+- Poll the command (`GET …/commands/{id}`), the prompts (`?session_id=`) or the activity
+  while a session is shown. Those reads with the session's id (or a command of it) tell the
+  hub an app is looking at it: a prompt that waited 20 seconds with no such read in the
+  last 30 sends one push (`session.prompt`, §11.3), never a second for the same prompt.
+- **Risk.** The runner flags a prompt `high` when what it would run is hard to undo or
+  reaches past the computer: a recursive delete, `find -delete`, a force push, a remote
+  branch deleted, `reset --hard`, `git clean -f`, `branch -D`, `checkout -- .`, a push to
+  main, `gh pr merge`, `DROP`, `TRUNCATE`, `DELETE` without `WHERE`, a publish (npm,
+  cargo, twine, docker push, a release), a deploy (`deploy`, kubectl, terraform, helm,
+  `vercel --prod`), `sudo`, a downloaded script piped to a shell, recursive or 777
+  permissions, a disk written, a shutdown, `kill -9`, history rewritten; a write to a
+  secrets or git file (`.env`, `.ssh/`, `.git/`…); a connector tool named for deleting,
+  publishing, deploying, merging or sending. Show `reasons` and preselect
+  `default_decision` (Deny on a risky one). A hint, never a gate: the user decides.
+- **Always for this session.** `session_rules` lists, in words, what Claude Code itself
+  suggested with the request (an allow rule, a folder inside the allowed ones, the
+  `acceptEdits` mode), kept by the runner to the session only. Answered `allow` with
+  `scope: "session"`, the runner hands those suggestions back to Claude Code with the
+  destination `session` (never a settings file), so the same prompt does not come back in
+  that process; its allow rules are also kept on the computer for that session's next runs
+  (`~/.claude/session-upload/remote-session-rules/<session>.json`), and no other session's.
+  An empty list: show Allow and Deny only. What applies is exactly what is listed: one
+  line per rule, folder or mode, at most 10, and a rule the redaction or the length cut
+  would change is left out of both. The answer carries `session_digest` back (a hash of
+  those very updates), and the runner applies them only when it matches its own. A rule
+  for a whole tool reads "Bash (every call)" and turns the prompt's risk `high` ("always
+  would allow every Bash call"): shown, never refused.
+- **Questions** come as `kind: "question"` with their choices; `multi_select` ones take a
+  list of labels (checkboxes). Headless runs keep `AskUserQuestion` (and `ExitPlanMode`)
+  because the runner starts Claude Code with a host for its prompts
+  (`--permission-prompt-tool stdio`); the runner's hook answers them.
 
 **Live activity** (`GET /sessions/remote/activity?session_id=&after=&wait=`, `app` token):
 what a run from the app is doing, as it happens, without waiting for the uploader. The
@@ -2098,7 +2133,7 @@ computer's `machine`; every body carries `machine`, which must be the token's, e
 | `POST /sessions/remote/runner/poll` | `{"machine", "computer": "on" \| "off", "repos"?: [{"id", "default"?}] (≤100), "running"?: [command id], "held"?: {"<command id>": "open_in_terminal" \| "busy"}, "version"?, "coder"?: bool, "wait"?: 0-25}` | `{"enabled": bool, "commands": [RunnerCommand], "stop": [command id]}`. Records the report, then answers at once when a command waits or one is to stop, else after `wait` seconds. Never a command while the app's switch or `computer` is off |
 | `POST /sessions/remote/runner/commands/{id}/claim` | `{"machine", "run_id": 8-64 letters, digits, dashes}` | `{"command": RunnerCommand}`, now `running`. The same `run_id` again answers the same; any other `409 not_queued`. `409 remote_off`, `computer_off` |
 | `POST /sessions/remote/runner/commands/{id}/events` | `{"machine", "run_id", "event": "started" \| "progress" \| "activity" \| "done" \| "failed" \| "canceled", "detail"?: string, "rights"?: Rights (with `started` only), "items"?: [item] (with `activity` only)}` | `{"state", "stop": bool}`. `409 not_yours` for another run's command |
-| `POST /sessions/remote/runner/commands/{id}/prompts` | `{"machine", "run_id", "kind", "tool"?, "summary"?, "detail"?, "questions"?}` | `201 {"prompt": Prompt}` |
+| `POST /sessions/remote/runner/commands/{id}/prompts` | `{"machine", "run_id", "kind", "tool"?, "summary"?, "detail"?, "questions"?, "risk"?: {"level", "reasons"}, "session_rules"?: [string] (≤10, kind `permission` only), "session_digest"?: 64 hex (the rules are dropped without it)}` | `201 {"prompt": Prompt}` |
 | `GET /sessions/remote/runner/prompts/{id}?wait=0-25` | | `{"prompt": Prompt}`, at once when answered or ended, else after `wait` seconds |
 
 ```json
@@ -2466,7 +2501,7 @@ sent.
                  "pr_final": true, "review_requested": true, "run_failed": true,
                  "issue_updated": true, "handoff_new": true, "handoff_needs_you": true,
                  "handoff_done": true, "reminder_due": true, "meal_estimated": false,
-                 "chat_reply": true, "chat_proposal": true},
+                 "chat_reply": true, "chat_proposal": true, "session_prompt": true},
   "hide_titles": false,
   "hide_work_titles": true,
   "badge": "all" | "pro" | "none"
@@ -2546,6 +2581,7 @@ sent.
 | A day's background meal estimates all landed (with automatic estimates, §9.2): after the day's advice when there is one, its verdict added; off unless the device turns `meal_estimated` on | `meal.estimated` | passive |
 | The assistant writes in the app's chat while no app has its stream open (§20.7) | `chat.reply` | active |
 | Actions wait for the user's go in the app's chat, same condition (§20.7) | `chat.proposal` | time-sensitive |
+| A session's permission prompt, question or plan has waited 20 s and no app asked about that session within 30 s (§8.4); once per prompt, `url` `hub://sessions/<session id>`. Its space comes from the rule set applied to the session's own fields (machine, repository, folder, title) and the prompt's words; Pro when the rule cannot judge | `session.prompt` | time-sensitive |
 
 - The first read of the copy is a baseline, not news.
 - The dev pushes (with `HUB_DEV`) follow pr-watch's own rules, read from the records on
