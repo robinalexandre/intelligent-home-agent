@@ -146,7 +146,12 @@ that it expires and never runs. A run lasts at most 120 minutes (`max_minutes`).
 
 **Only your own messages.** The queue is fed by the app's token only: no tool of the
 assistant, no chat, mail, page or session text can send a message or start a session (one
-module writes the queue, and a test checks nothing else can reach it).
+module writes the queue, and a test checks nothing else can reach it). And only a trusted
+app drives a computer: the iPhone or Mac app paired with a trusted code, or the web app
+after a passkey check, as for the position history ([location.md](location.md)). A
+browser without that check, or an app paired with a browser's code, may read and cancel,
+and turn a computer off, but never send, start, answer a prompt or turn a computer on. A
+runner's pairing code comes from the agent's token or a trusted native app only.
 
 **The coder** runs the same runner (`coder/entrypoint.sh`), quiet until paired and turned
 on inside the container (`scripts/dc exec coder python -I

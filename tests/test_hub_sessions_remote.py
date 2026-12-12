@@ -228,6 +228,58 @@ def test_only_an_app_queues_and_answers(client, app_token, uploader, runner):
     assert code_of(send(client, AGENT_TOKEN), 401) == "unauthorized"
 
 
+def web_and_untrusted(client):
+    """A browser's token, and a native app paired with that browser's code."""
+    minted = client.post(
+        f"{BASE}/pairing-codes", json={"kind": "app"}, headers=bearer(AGENT_TOKEN)
+    ).json()
+    web = client.post(
+        f"{BASE}/devices/pair",
+        json={"code": minted["code"], "platform": "macos", "client": "web"},
+    ).json()["token"]
+    from_web = client.post(f"{BASE}/pairing-codes", json={"kind": "app"}, headers=bearer(web))
+    assert from_web.json()["trusted"] is False
+    untrusted = client.post(
+        f"{BASE}/devices/pair", json={"code": from_web.json()["code"], "platform": "ios"}
+    ).json()["token"]
+    return web, untrusted
+
+
+def test_only_a_trusted_app_drives_a_computer(client, app_token, uploader, runner):
+    a_session(client, uploader)
+    ready(client, app_token, runner)
+    command = send(client, app_token).json()["command"]
+    claim(client, runner, command["id"])
+    prompt = ask(client, runner, command["id"]).json()["prompt"]
+    web, untrusted = web_and_untrusted(client)
+    for token, code in ((web, "no_passkey"), (untrusted, "untrusted_pairing")):
+        assert code_of(send(client, token), 403) == code
+        assert code_of(start(client, token), 403) == code
+        answer = client.post(
+            f"{BASE}/sessions/remote/prompts/{prompt['id']}/answer",
+            json={"decision": "allow"},
+            headers=bearer(token),
+        )
+        assert code_of(answer, 403) == code
+        on = client.put(
+            f"{BASE}/sessions/remote/machines/mac", json={"enabled": True}, headers=bearer(token)
+        )
+        assert code_of(on, 403) == code
+    # Either may still turn a computer off, and read what waits.
+    assert switch(client, untrusted, enabled=False)["enabled"] is False
+    assert get(client, web, "/sessions/remote/prompts")["prompts"]
+
+
+def test_only_a_trusted_minter_pairs_a_runner(client):
+    web, untrusted = web_and_untrusted(client)
+    for token in (web, untrusted):
+        minted = client.post(
+            f"{BASE}/pairing-codes", json={"kind": "runner"}, headers=bearer(token)
+        )
+        assert code_of(minted, 403) == "untrusted_pairing"
+    assert pair(client, "runner", "mac").startswith("hub_")
+
+
 def test_an_uploader_never_receives_a_command(client, app_token, uploader, runner):
     a_session(client, uploader)
     ready(client, app_token, runner)

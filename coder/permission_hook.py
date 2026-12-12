@@ -20,6 +20,10 @@ WAIT_SECONDS = 280
 
 
 def main() -> None:
+    # A run the session runner started from the Lineup app (session_remote.py): its own
+    # hook asks the app, so the chat is not asked the same thing again.
+    if os.environ.get("LINEUP_RUNNER") == "1":
+        return
     token = os.environ.get("CODER_TOKEN", "")
     try:
         request = json.load(sys.stdin)

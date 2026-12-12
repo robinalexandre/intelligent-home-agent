@@ -44,6 +44,7 @@ from lineup_agent.hub import (
     respond,
     visible,
 )
+from lineup_agent.hub_passkeys import positions_refusal
 from lineup_agent.hub_sessions import (
     TITLE_LIMIT,
     SessionStore,
@@ -965,6 +966,22 @@ def _runner_machine(body: dict[str, Any], device: Device) -> str:
     return machine
 
 
+_UNTRUSTED = {
+    "untrusted_pairing": "This device was paired with a code from a browser: it never drives "
+    "a session. Use the iPhone or Mac app.",
+    "no_passkey": "This browser has no passkey: driving a session stays in the Apple app.",
+    "passkey_required": "Driving a session needs a passkey check on this browser.",
+}
+
+
+def check_trusted(request: Request, device: Device) -> None:
+    """The positions' bar (hub_passkeys.positions_refusal): a trusted native app, or a
+    browser with a live passkey check. A stolen web token alone runs nothing on a computer."""
+    refusal = positions_refusal(request, device)
+    if refusal is not None:
+        raise HubError(403, refusal.code, _UNTRUSTED.get(refusal.code, refusal.detail))
+
+
 async def _call(work: Any, *args: Any) -> Any:
     try:
         return await run_in_threadpool(work, *args)
@@ -1001,6 +1018,9 @@ async def switch_machine(machine: str, request: Request, device: AppDevice) -> R
     enabled = body.get("enabled")
     if not isinstance(enabled, bool):
         raise invalid("enabled", "enabled is true or false.")
+    # Any paired app may turn a computer off; only a trusted one turns it on.
+    if enabled:
+        check_trusted(request, device)
     queue = remote_queue(request)
     found = await _call(queue.set_enabled, machine, enabled, device.id, _runners(request))
     return respond(request, {"machine": found})
@@ -1008,6 +1028,7 @@ async def switch_machine(machine: str, request: Request, device: AppDevice) -> R
 
 @router.post("/sessions/remote/send")
 async def send_message(request: Request, device: AppDevice) -> Response:
+    check_trusted(request, device)
     body = await read_json(request, 64 * 1024)
     session_id = body.get("session_id")
     if not isinstance(session_id, str) or not _SESSION.fullmatch(session_id):
@@ -1026,6 +1047,7 @@ async def send_message(request: Request, device: AppDevice) -> Response:
 
 @router.post("/sessions/remote/start")
 async def start_session(request: Request, device: AppDevice) -> Response:
+    check_trusted(request, device)
     body = await read_json(request, 64 * 1024)
     machine = _machine_name(body.get("machine"))
     repo = _optional(body, "repo")
@@ -1099,6 +1121,7 @@ async def list_prompts(request: Request, _: AppDevice) -> Response:
 async def answer_prompt(prompt_id: str, request: Request, device: AppDevice) -> Response:
     if not _PROMPT_ID.fullmatch(prompt_id):
         raise not_found("No such prompt.")
+    check_trusted(request, device)
     body = await read_json(request)
     decision = body.get("decision")
     if decision not in DECISIONS:

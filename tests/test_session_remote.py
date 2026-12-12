@@ -11,6 +11,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -158,7 +159,8 @@ def paired(files, hub, repo):
 
 FAKE_CLAUDE = r"""
 import json, os, subprocess, sys
-record = {"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.read()}
+record = {"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin": sys.stdin.read(),
+          "mark": os.environ.get("LINEUP_RUNNER")}
 settings = json.load(open(sys.argv[sys.argv.index("--settings") + 1]))
 hook = settings["hooks"]["PermissionRequest"][0]["hooks"][0]["command"]
 request = {"hook_event_name": "PermissionRequest", "tool_name": "Bash",
@@ -250,6 +252,61 @@ def test_the_hook_command_quotes_its_paths(monkeypatch):
     assert line.endswith(
         " permission --command rc_00000000000000a1 --run run-1234-abcd --home '/Users/Jo Doe/.x'"
     )
+
+
+def test_on_windows_claude_runs_in_its_own_group_and_its_tree_is_stopped(monkeypatch):
+    assert sr.spawn_options(windows=True) == {"creationflags": 0x200}
+    assert sr.spawn_options(windows=False) == {"start_new_session": True}
+    ran: list[list[str]] = []
+    monkeypatch.setattr(sr.subprocess, "run", lambda args, **kwargs: ran.append(args))
+
+    class Process:
+        pid = 4242
+
+        def wait(self, seconds):
+            return 0
+
+    sr._end(Process(), windows=True)
+    assert ran == [["taskkill", "/T", "/F", "/PID", "4242"]]
+
+
+def test_on_windows_claude_exe_comes_before_its_cmd_wrapper(tmp_path):
+    for name in ("claude.cmd", "claude.exe"):
+        (tmp_path / name).write_text("")
+        (tmp_path / name).chmod(0o755)
+    found = sr.find_claude("claude", path=str(tmp_path), windows=True)
+    assert Path(found).name == "claude.exe"
+    (tmp_path / "claude.exe").unlink()
+    assert Path(sr.find_claude("claude.cmd", path=str(tmp_path), windows=True)).name == (
+        "claude.cmd"
+    )
+
+
+def test_a_stopped_run_ends_with_what_it_started(tmp_path):
+    child = tmp_path / "child.pid"
+    script = (
+        "import subprocess, sys, time\n"
+        "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(child)!r}, 'w').write(str(p.pid))\n"
+        "time.sleep(60)\n"
+    )
+    process = subprocess.Popen([sys.executable, "-c", script], **sr.spawn_options())
+    for _ in range(100):
+        if child.exists() and child.read_text():
+            break
+        time.sleep(0.05)
+    sr._end(process)
+    pid = int(child.read_text())
+    for _ in range(100):
+        if not su.alive(pid):
+            break
+        time.sleep(0.05)
+    assert not su.alive(pid)
+
+
+def test_the_run_carries_the_runner_mark():
+    env = sr.run_env({"PATH": "/bin", "CLAUDECODE": "1"})
+    assert env == {"PATH": "/bin", "LINEUP_RUNNER": "1"}
 
 
 # --- Folders -----------------------------------------------------------------------------
@@ -438,6 +495,8 @@ def test_a_new_session_runs_end_to_end(paired, hub, repo, fake_claude):
     done = json.loads(record.read_text())
     # The text went in on stdin, never on the command line.
     assert done["stdin"] == "--dangerously-skip-permissions; rm -rf ~"
+    # The coder's own permission hook reads this mark and leaves the prompt to the runner.
+    assert done["mark"] == "1"
     assert "--session-id" in done["argv"] and NEW in done["argv"]
     assert Path(done["cwd"]).samefile(repo)
     # Its permission prompt went to the app, redacted, and the app's yes came back.

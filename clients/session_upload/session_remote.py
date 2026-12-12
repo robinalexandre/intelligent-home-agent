@@ -24,6 +24,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -383,7 +384,7 @@ class Run:
             }
             su.write_json(settings_file, {"hooks": hooks})
             args = claude_args(self.runner.claude, self.command, settings_file)
-            env = {k: v for k, v in os.environ.items() if k not in DROPPED_ENV}
+            env = run_env(os.environ)
             fd = os.open(str(errors_file), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as errors:
                 self.process = subprocess.Popen(  # noqa: S603 (claude_args: checked values)
@@ -393,6 +394,7 @@ class Run:
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=errors,
+                    **spawn_options(),
                 )
                 outcome = self._watch(self.process)
             if outcome == "done":
@@ -469,12 +471,67 @@ def _read_events(stream: Any, result: dict[str, Any]) -> None:
                 )
 
 
-def _end(process: subprocess.Popen) -> None:
-    process.terminate()
+def run_env(environ: Any) -> dict[str, str]:
+    """The run's environment: the runner's, less what it must not inherit, and the mark the
+    coder's own permission hook reads to leave this run's prompts to the runner's hook."""
+    env = {k: v for k, v in environ.items() if k not in DROPPED_ENV}
+    env["LINEUP_RUNNER"] = "1"
+    return env
+
+
+def _windows(windows: bool | None) -> bool:
+    return os.name == "nt" if windows is None else windows
+
+
+def spawn_options(windows: bool | None = None) -> dict[str, Any]:
+    """Claude Code in a process group of its own, so stopping it stops what it started
+    (node under claude.cmd on Windows, the commands it runs everywhere)."""
+    if _windows(windows):
+        return {"creationflags": getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)}
+    return {"start_new_session": True}
+
+
+def stop_command(pid: int) -> list[str]:
+    """Windows: the whole tree, cmd.exe and the node it started."""
+    return ["taskkill", "/T", "/F", "/PID", str(int(pid))]
+
+
+def _end(process: subprocess.Popen, windows: bool | None = None) -> None:
+    if _windows(windows):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
+            subprocess.run(  # noqa: S603 (a fixed command and a process id)
+                stop_command(process.pid),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+                check=False,
+            )
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(10)
+        return
+    signal_group(process.pid, signal.SIGTERM)
     try:
         process.wait(10)
     except subprocess.TimeoutExpired:
+        signal_group(process.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
         process.kill()
+
+
+def signal_group(pid: int, sig: int) -> None:
+    with contextlib.suppress(OSError):
+        os.killpg(pid, sig)
+
+
+def find_claude(name: str, path: str | None = None, windows: bool | None = None) -> str:
+    """Claude Code's program: on Windows ``claude.exe`` before a ``claude.cmd`` wrapper,
+    which a stop would not reach through."""
+    if _windows(windows) and not name.lower().endswith(".exe"):
+        stem = name[:-4] if name.lower().endswith((".cmd", ".bat")) else name
+        exe = shutil.which(stem + ".exe", path=path)
+        if exe:
+            return exe
+    return shutil.which(name, path=path) or name
 
 
 # --- The loop ----------------------------------------------------------------------------
@@ -491,7 +548,7 @@ class Runner:
     ) -> None:
         self.files, self.hub, self.config = files, hub, config
         self.paths = files.paths
-        self.claude = claude or shutil.which(str(config.get("claude") or "claude")) or "claude"
+        self.claude = claude or find_claude(str(config.get("claude") or "claude"))
         self.max_runs = int(config.get("max_runs") or MAX_RUNS)
         self.max_minutes = int(config.get("max_minutes") or MAX_MINUTES)
         self.runs: dict[str, Run] = {}

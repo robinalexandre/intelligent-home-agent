@@ -1890,7 +1890,13 @@ prompts and questions here. The reply comes back as any transcript does, through
 uploader (§8.2), redacted twice. How the computer runs it: [sessions.md](sessions.md#from-the-app).
 
 **Only the user queues.** Send and start take an `app` token; `uploader` and `runner`
-tokens get `403`, `AGENT_API_TOKEN` `401`. No tool of the assistant, no chat, mail, page or
+tokens get `403`, `AGENT_API_TOKEN` `401`. **And only a trusted app** (the bar of the
+position history, §2.7): a native app paired with a trusted code, or a browser with a live
+passkey check (its step-up header). Send, start, a prompt's answer and turning a computer
+on answer `403 untrusted_pairing` to an app paired with a browser's code, `403
+no_passkey` or `passkey_required` to a browser without that check. Any paired app may
+still read the queue, cancel, and turn a computer off. A `runner` pairing code is minted
+only by `AGENT_API_TOKEN` or a trusted native app (`403 untrusted_pairing` otherwise). No tool of the assistant, no chat, mail, page or
 session text can reach the queue (one module writes it, `hub_sessions_remote.py`, and a
 test checks that nothing else imports it).
 

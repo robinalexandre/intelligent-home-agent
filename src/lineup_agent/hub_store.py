@@ -434,6 +434,9 @@ class HubStore:
                 )
                 return None
             kind, code_name, minter, trusted = spent
+            if kind == "runner" and not trusted:
+                # Never minted so (hub.mint_pairing_code); a runner's code must be trusted.
+                return None
             device_name = name or code_name or default_name
             enroll_until = (
                 iso(self.now() + ENROLLMENT_WINDOW)

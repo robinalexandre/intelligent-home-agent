@@ -657,6 +657,14 @@ async def mint_pairing_code(request: Request) -> Response:
     minter, trusted = _minter(request)
     body = await read_json(request)
     kind = choice_field(body, "kind", KINDS)
+    if kind == "runner" and not trusted:
+        # A runner runs what the app sends on a computer (hub_sessions_remote.py): only the
+        # agent's token or a trusted native app pairs one, never a browser.
+        raise HubError(
+            403,
+            "untrusted_pairing",
+            "A runner is paired from the iPhone or Mac app, or with the agent's token.",
+        )
     name = text_field(body, "name", NAME_LIMIT)
     minted = hub_store(request).mint_code(kind, name, minter, trusted=trusted)
     log.info(
