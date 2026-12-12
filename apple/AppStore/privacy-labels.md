@@ -58,7 +58,8 @@ Health and Fitness is read on the iPhone and iPad (Settings › Health, type by 
 the HealthKit entitlements) but goes to the user's own hub only, never to the publisher,
 never to iCloud: not collected in Apple's sense, like Location. The privacy policy has an
 "Apple Health" section, `NSHealthShareUsageDescription` says it, and the app writes nothing
-to Health.
+to Health. `NSHealthUpdateUsageDescription` is there only because App Store Connect requires
+it with the HealthKit entitlement (ITMS-90683), and it says the app never writes.
 Location includes regular tracking (a position about every 100 m in the background, with the
 battery level, `LocationService.swift`): every request goes through the paired hub's client,
 none to the publisher, the relay included. The hub's silent pushes that ask the phone to
