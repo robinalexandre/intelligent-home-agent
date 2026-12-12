@@ -94,6 +94,7 @@ from lineup_agent.tools.base import (
     ToolError,
     WithImage,
     canonical_url,
+    park,
     request_context,
 )
 from lineup_agent.tools.home_exit import HomeExit
@@ -141,6 +142,8 @@ MAX_TEXT_CHARS = 60_000
 MAX_CAPTURE_BYTES = 1_500_000
 MAX_ELEMENTS = 150
 MAX_FILE_BYTES = 10 * 1024 * 1024
+# Where a file's name stops in a user's words: spaces, quotes, brackets and punctuation.
+_NAME_BREAKS = re.compile(r"[\s\"'`“”‘’«»(){}\[\]<>,;:!?]+")
 # A slide deck often weighs more than an invoice.
 MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024
 DOWNLOAD_WAIT_SECONDS = 30
@@ -1718,6 +1721,7 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
             and await browser.had_session(page.url)
         )
         read(ctx, page.url)
+        ctx.open_before.add(host)
         await browser.check_landing(page)
         browser.use(page)
         try:
@@ -2026,27 +2030,40 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
         digest.update(saved.data)
         return digest.hexdigest()
 
-    def from_this_message(ctx: ToolContext, saved: Attachment) -> bool:
-        """The user gave this file in the message that asks: attached to it, or named in
-        their own words. A task, a plan the agent wrote or a forward gives none."""
+    def upload_tool() -> Tool:
+        return next(t for t in tools if t.name == "browser_upload")
+
+    def words_of(text: str) -> list[str]:
+        return [w for w in (t.strip(".") for t in _NAME_BREAKS.split(text.casefold())) if w]
+
+    def from_this_message(ctx: ToolContext, saved: Attachment, host: str) -> bool:
+        """The user gave this file in the message that asks (attached to it, or its whole
+        name written in their own words) and the page is one they pointed at: a site they
+        named, or a tab that was already open before the request. A task, a plan the agent
+        wrote or a forward gives none. Anything else waits for their go."""
         if ctx.scheduled or ctx.approved_plan:
             return False
-        if saved.filename in ctx.attached:
-            return True
-        return saved.filename.casefold() in ctx.own_words.casefold()
+        given = saved.filename in ctx.attached
+        if not given:
+            name, words = words_of(saved.filename), words_of(ctx.own_words)
+            given = bool(name) and any(
+                words[i : i + len(name)] == name for i in range(len(words) - len(name) + 1)
+            )
+        named = host in ctx.open_before or any(
+            host == site or host.endswith(f".{site}") for site in ctx.named_hosts
+        )
+        return given and named
 
     async def upload_pin(args: dict[str, Any]) -> str:
         ctx = request_context.get()
         saved = ctx.conversation.files.get(str(args.get("file_name") or "")) if ctx else None
-        if ctx is None or saved is None:
+        if saved is None or not args.get("site"):
             raise ToolError("No saved file of this conversation to send: see list_saved_files.")
-        return upload_digest(saved, _host_of((await browser.tab(ctx)).url))
+        return upload_digest(saved, str(args["site"]))
 
     async def describe_upload(args: dict[str, Any]) -> str:
-        ctx = request_context.get()
-        host = _host_of((await browser.tab(ctx)).url) if ctx is not None else ""
         return strings(language).browser_upload.format(
-            file=args.get("file_name", ""), site=host or "?"
+            file=args.get("file_name", ""), site=args.get("site") or "?"
         )
 
     async def browser_upload(args: dict[str, Any], ctx: ToolContext) -> Any:
@@ -2076,22 +2093,29 @@ def build_browser_tools(browser: RemoteBrowser | None, language: str = "en") -> 
                 raise ToolError("Open the page with browser_open first, in this request.")
             if approved:
                 # The user's go was for this file on this site: nothing else goes.
-                if args.get(PINNED_DIGEST) != upload_digest(saved, host):
+                if args.get("site") != host or args.get(PINNED_DIGEST) != upload_digest(
+                    saved, host
+                ):
                     raise ToolError(
                         "The page or the file changed since the user agreed: nothing was "
                         "sent. Show it to them again and ask."
                     )
                 browser.check_action(ctx, page.url)
-            elif from_this_message(ctx, saved):
+            elif from_this_message(ctx, saved, host):
                 if host not in ctx.page_hosts:
                     raise ToolError("Open the page with browser_open first, in this request.")
                 browser.check_action(ctx, page.url, own_files=True)
             else:
                 if ctx.hostile_read:
                     browser.check_action(ctx, page.url)
-                raise ParkInstead(
-                    "A file the user did not give in this message waits for their go."
-                )
+                if ctx.repeating or not ctx.answerable:
+                    raise ToolError(
+                        "This file waits for the user's go, which a task can't ask for: "
+                        "leave it out, and do the rest."
+                    )
+                # The site is read once, here, under the lock: the summary the user is shown
+                # and the digest of their go both carry this value, never a second read.
+                return await park(upload_tool(), {**args, "site": host}, ctx)
             browser.bind(ctx)
             held = await login_refusal(page)
             if held:

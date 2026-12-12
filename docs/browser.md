@@ -52,13 +52,16 @@ start, and see "If it doesn't start" at the end.
   with it. Up to 30 MB, from the shared window only (not from a country). Same fences as a
   click (only on your request, in a request that read only that site), a capture comes
   back, and the page's own send button is then clicked by the agent. **Your own message
-  is the go:** a file you attached to it, or whose saved name you wrote in it, goes
-  without asking again, and a file you attached does not count as content read for this
-  tool (anything else read still does). Any other saved file (an older one, one an email
-  or a page handed over) waits for your go: the reply lists it with the file's name and
-  the site's host, and on your agreement the code checks the open page is still on that
-  host and the file is the same (name and content) before it sends, else nothing goes. A
-  task, a plan the agent wrote or a forwarded message never counts as your message.
+  is the go, for a site you pointed at:** a file you attached to it, or whose whole saved
+  name you wrote in it (not a part of a longer name), goes without asking again when the
+  site is one you named in your message (its subdomains count) or a tab that was already
+  open before the request; a file you attached does not count as content read for this
+  tool (anything else read still does). In every other case (a site the attachment's own
+  text led the agent to, an older file, one an email or a page handed over) the upload
+  waits for your go: the reply lists the file's name and the site's host, read once when
+  it waits, and on your agreement the code checks the open page is still on that host and
+  the file is the same (name and content) before it sends, else nothing goes. A task, a
+  plan the agent wrote or a forwarded message never counts as your message.
 - The snapshot numbers a dialog's and the page's main area's elements first, the side
   bars' last, and says how many it left unnumbered. An element keeps its number while the
   page lives, so ticking a box renumbers nothing. A bare icon is named by its label, its
