@@ -128,6 +128,15 @@ merge is refused unless the PR waits for the merge, whatever the token could byp
 names the commit it read so a push in between makes GitHub refuse it. GitLab and Azure
 DevOps actions are not built yet: their switch is kept for when they are.
 
+A GitHub PR also shows its conversation: the comments and review threads as GitHub has them
+now. With actions allowed you can reply in a review thread, add a comment to the
+conversation or to a line of its files, add a reaction, mark it ready for review or back to
+draft, and close or reopen it. Each is one tap, with a confirmation for the ones that change
+the PR's state, and carries the head commit the app showed: a push in between and the server
+refuses, nothing done ([hub-api.md §7.4](hub-api.md#74-a-pull-requests-conversation-and-its-actions-github-only)).
+GitHub only: Azure DevOps and GitLab PRs show none of these. Verified against recorded GitHub
+answers only; the GraphQL calls for ready and draft were never run against GitHub from here.
+
 ## Sending a failure to the PR's session
 
 With coding sessions driven from the app ([sessions.md](sessions.md#from-the-app)), a
